@@ -1,0 +1,89 @@
+import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
+import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { Roles } from '../auth/decorators'
+import { toPerson } from '../common/mappers'
+import { PrismaService } from '../prisma/prisma.service'
+
+const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
+
+class CreatePersonDto {
+  /** Optional client-generated id (optimistic UI). */
+  @IsOptional() @IsUUID() id?: string
+  @IsString() @MinLength(1) @MaxLength(80) firstName: string
+  @IsString() @MinLength(1) @MaxLength(80) lastName: string
+  @IsIn(['F', 'M']) gender: 'F' | 'M'
+  @IsOptional() @IsString() @MaxLength(200) email?: string
+  @IsOptional() @IsString() @MaxLength(40) phone?: string
+  @IsOptional() @IsString() @MaxLength(200) address?: string
+  @IsOptional() @IsString() @MaxLength(100) city?: string
+  @IsOptional() @IsDateString() birthdate?: string
+  @IsIn(STATUSES) status: (typeof STATUSES)[number]
+  @IsArray() @IsString({ each: true }) tags: string[]
+  @IsDateString() joinedAt: string
+  @IsOptional() @IsString() @MaxLength(2000) notes?: string
+}
+
+class UpdatePersonDto extends PartialType(CreatePersonDto) {}
+
+@Injectable()
+export class PeopleService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private data(dto: Partial<CreatePersonDto>) {
+    const { id: _id, birthdate, joinedAt, ...rest } = dto
+    return {
+      ...rest,
+      ...(birthdate !== undefined && { birthdate: birthdate ? new Date(birthdate) : null }),
+      ...(joinedAt !== undefined && { joinedAt: new Date(joinedAt) }),
+    }
+  }
+
+  async create(dto: CreatePersonDto) {
+    const { id, birthdate, joinedAt, ...rest } = dto
+    const person = await this.prisma.person.create({
+      data: { ...rest, id, birthdate: birthdate ? new Date(birthdate) : null, joinedAt: new Date(joinedAt) },
+    })
+    return toPerson(person)
+  }
+
+  async update(id: string, dto: UpdatePersonDto) {
+    await this.ensure(id)
+    return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
+  }
+
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous. */
+  async remove(id: string) {
+    await this.ensure(id)
+    await this.prisma.person.delete({ where: { id } })
+  }
+
+  private async ensure(id: string) {
+    if (!(await this.prisma.person.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Personne introuvable')
+  }
+}
+
+@Roles('admin')
+@Controller('people')
+export class PeopleController {
+  constructor(private readonly service: PeopleService) {}
+
+  @Post()
+  create(@Body() dto: CreatePersonDto) {
+    return this.service.create(dto)
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdatePersonDto) {
+    return this.service.update(id, dto)
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param('id') id: string) {
+    return this.service.remove(id)
+  }
+}
+
+@Module({ controllers: [PeopleController], providers: [PeopleService] })
+export class PeopleModule {}

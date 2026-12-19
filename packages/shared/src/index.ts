@@ -124,3 +124,38 @@ export interface Donation {
   date: string // ISO datetime
   recurring: boolean
 }
+
+// ─── API ──────────────────────────────────────────────────────────────────
+
+export type Role = 'admin' | 'member'
+
+export interface AuthUser {
+  id: string
+  email: string
+  role: Role
+  /** The directory entry linked to this account. */
+  personId: string
+}
+
+export interface AuthResponse {
+  accessToken: string
+  refreshToken: string
+  user: AuthUser
+}
+
+/** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
+export interface BootstrapData {
+  currentUserId: string
+  people: Person[]
+  teams: Team[]
+  serviceTypes: ServiceType[]
+  plans: Plan[]
+  checkIns: CheckIn[]
+  groups: Group[]
+  groupMessages: GroupMessage[]
+  events: CalendarEvent[]
+  donations: Donation[]
+}
+
+/** Socket.IO event name sent after any change: clients reload their data. */
+export type RealtimeEvent = 'invalidate'

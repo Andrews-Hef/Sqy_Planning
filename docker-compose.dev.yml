@@ -1,0 +1,14 @@
+# Base de données de développement : npm run db:up
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: rassemble
+      POSTGRES_PASSWORD: rassemble
+      POSTGRES_DB: rassemble
+    ports:
+      - "5432:5432"
+    volumes:
+      - rassemble-dev-db:/var/lib/postgresql/data
+volumes:
+  rassemble-dev-db:
