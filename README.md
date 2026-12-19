@@ -67,6 +67,21 @@ docker compose -f docker-compose.prod.yml exec -T db pg_dump -U rassemble -Fc ra
 docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --clean < sauvegarde.dump
 ```
 
+## Publier une version
+
+Les images de production sont publiées sur GHCR (`ghcr.io/andrews-hef/rassemble-api` et `rassemble-web`) par le workflow `.github/workflows/release.yml`, à partir d'un tag de version posé sur `main`.
+
+1. Ouvrir une pull request `dev` → `main` et la fusionner.
+2. Taguer le commit fusionné et pousser le tag :
+
+   ```sh
+   git switch main && git pull
+   git tag -a v0.1.0 -m "v0.1.0 : première version"
+   git push origin v0.1.0
+   ```
+
+Le workflow vérifie que le tag est sur `main`, relance lint, tests et build, construit les deux images, les scanne avec Trivy (échec sur une faille CRITICAL/HIGH corrigeable ; exceptions dans `.trivyignore`), puis les publie avec les tags `0.1.0` et `sha-<court>` (jamais `latest`) et crée la Release GitHub.
+
 ## Stack
 
 React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · Lucide · NestJS · Prisma · PostgreSQL · Socket.IO
