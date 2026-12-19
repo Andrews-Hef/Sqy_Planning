@@ -1,0 +1,43 @@
+import 'dotenv/config'
+import 'reflect-metadata'
+import { Logger, ValidationPipe } from '@nestjs/common'
+import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import { AppModule } from './app.module'
+
+/** Fail fast on missing or placeholder secrets. */
+function checkEnv() {
+  const missing = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'].filter((k) => !process.env[k])
+  if (missing.length) throw new Error(`Variables d'environnement manquantes : ${missing.join(', ')}`)
+  if (process.env.NODE_ENV === 'production') {
+    for (const k of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
+      const v = process.env[k]!
+      if (v.startsWith('change-me') || v.length < 32) throw new Error(`${k} doit être un secret aléatoire d'au moins 32 caractères en production`)
+    }
+  }
+}
+
+async function bootstrap() {
+  checkEnv()
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  // Behind Caddy (private Docker network): read the client IP from X-Forwarded-For.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal')
+  app.setGlobalPrefix('api')
+  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
+  app.enableShutdownHooks()
+
+  // Only needed when the front is served from another origin than the API.
+  if (process.env.CORS_ORIGIN) app.enableCors({ origin: process.env.CORS_ORIGIN.split(','), credentials: true })
+
+  if (process.env.NODE_ENV !== 'production') {
+    const config = new DocumentBuilder().setTitle('Rassemble API').setVersion('1.0').addBearerAuth().build()
+    SwaggerModule.setup('api/docs', app, SwaggerModule.createDocument(app, config))
+  }
+
+  const port = Number(process.env.PORT ?? 3000)
+  await app.listen(port)
+  Logger.log(`API prête sur http://localhost:${port}/api`, 'Bootstrap')
+}
+
+void bootstrap()

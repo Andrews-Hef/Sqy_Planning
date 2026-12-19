@@ -1,0 +1,319 @@
+import type { Account, AccountLink, Role, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
+import { useMemo } from 'react'
+import { create } from 'zustand'
+import { api } from '../lib/api'
+
+const uid = () => crypto.randomUUID()
+
+type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
+type AssignmentInput = Pick<Assignment, 'personId' | 'teamId' | 'position'>
+
+/** JSON drops `undefined`: send `null` for keys explicitly cleared in a patch. */
+const nullify = <T extends object>(patch: T) =>
+  Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v])) as T
+
+interface Status {
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  /** Last error shown to the user (toast). */
+  error: string | null
+}
+
+interface Actions {
+  /** Load (or reload) everything the user may see. */
+  load: () => Promise<void>
+  clear: () => void
+  dismissError: () => void
+
+  // People
+  addPerson: (input: Omit<Person, 'id'>) => string
+  updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>) => void
+  removePerson: (id: string) => void
+
+  // Services: plans
+  addPlan: (input: PlanInput) => string
+  updatePlan: (id: string, patch: Partial<PlanInput>) => void
+  removePlan: (id: string) => void
+
+  // Services: order of service
+  addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>) => void
+  updatePlanItem: (planId: string, itemId: string, patch: Partial<Omit<PlanItem, 'id'>>) => void
+  removePlanItem: (planId: string, itemId: string) => void
+  movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
+
+  // Services: volunteers
+  assign: (planId: string, input: AssignmentInput) => void
+  setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
+  unassign: (planId: string, assignmentId: string) => void
+
+  // Groups
+  addGroup: (input: Omit<Group, 'id'>) => string
+  updateGroup: (id: string, patch: Partial<Omit<Group, 'id'>>) => void
+  removeGroup: (id: string) => void
+  addGroupMembers: (groupId: string, personIds: string[]) => void
+  /** The current user joins a group (allowed for members). */
+  joinGroup: (groupId: string) => void
+  removeGroupMember: (groupId: string, personId: string) => void
+  sendGroupMessage: (groupId: string, text: string) => void
+
+  // Calendar & check-ins
+  addEvent: (input: Omit<CalendarEvent, 'id'>) => string
+  removeEvent: (id: string) => void
+  checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
+  undoCheckIn: (checkInId: string) => void
+
+  // Giving
+  addDonation: (input: Omit<Donation, 'id'>) => string
+
+  // Accounts (admin). Not optimistic: the server creates the one-time link.
+  createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
+  updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
+  newAccountLink: (id: string) => Promise<AccountLink>
+  removeAccount: (id: string) => Promise<void>
+}
+
+export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] } & Status & Actions
+
+const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
+  currentUserId: '',
+  people: [],
+  teams: [],
+  serviceTypes: [],
+  plans: [],
+  checkIns: [],
+  groups: [],
+  groupMessages: [],
+  events: [],
+  donations: [],
+  accounts: [],
+}
+
+const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
+
+export const useAppStore = create<AppState>()((set, get) => {
+  /** Apply `fn` to a single plan, leaving the others untouched. */
+  const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
+  const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
+  const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
+
+  /**
+   * The local state is already updated (optimistic). Send the change; adopt the
+   * server's version when it returns one; on failure, tell the user and resync.
+   */
+  const sync = <T>(request: Promise<T>, reconcile?: (result: T) => void) => {
+    request.then(
+      (result) => reconcile?.(result),
+      (err: Error) => {
+        set({ error: err.message || 'La modification n’a pas pu être enregistrée.' })
+        void get().load()
+      },
+    )
+  }
+
+  return {
+    ...EMPTY,
+    status: 'idle',
+    error: null,
+
+    load: async () => {
+      if (get().status !== 'ready') set({ status: 'loading' })
+      try {
+        const data = await api.bootstrap()
+        set({ ...data, accounts: data.accounts ?? [], status: 'ready' })
+      } catch (err) {
+        set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
+      }
+    },
+    clear: () => set({ ...EMPTY, status: 'idle', error: null }),
+    dismissError: () => set({ error: null }),
+
+    // ── People ──
+    addPerson: (input) => {
+      const id = uid()
+      set((s) => ({ people: [...s.people, { ...input, id }] }))
+      sync(api.people.create({ ...input, id }))
+      return id
+    },
+    updatePerson: (id, patch) => {
+      set((s) => ({ people: s.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
+      sync(api.people.update(id, nullify(patch)))
+    },
+    removePerson: (id) => {
+      set((s) => ({
+        people: s.people.filter((p) => p.id !== id),
+        checkIns: s.checkIns.filter((c) => c.personId !== id),
+        groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
+        groupMessages: s.groupMessages.filter((m) => m.personId !== id),
+        donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
+        accounts: s.accounts.filter((a) => a.personId !== id),
+        plans: s.plans.map((plan) => ({
+          ...plan,
+          assignments: plan.assignments.filter((a) => a.personId !== id),
+          items: plan.items.map((it) => (it.personId === id ? { ...it, personId: undefined } : it)),
+        })),
+      }))
+      sync(api.people.remove(id))
+    },
+
+    // ── Plans ── (the server fills the order of service from its template)
+    addPlan: (input) => {
+      const id = uid()
+      set((s) => ({ plans: [...s.plans, { ...input, id, items: [], assignments: [] }].sort(byDate) }))
+      sync(api.plans.create({ ...input, id }), replacePlan)
+      return id
+    },
+    updatePlan: (id, patch) => {
+      set((s) => ({ plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)).sort(byDate) }))
+      sync(api.plans.update(id, patch), replacePlan)
+    },
+    removePlan: (id) => {
+      set((s) => ({ plans: s.plans.filter((p) => p.id !== id) }))
+      sync(api.plans.remove(id))
+    },
+
+    addPlanItem: (planId, input) => {
+      const id = uid()
+      patchPlan(planId, (p) => ({ ...p, items: [...p.items, { ...input, id }] }))
+      sync(api.plans.addItem(planId, { ...input, id }), replacePlan)
+    },
+    updatePlanItem: (planId, itemId, patch) => {
+      patchPlan(planId, (p) => ({ ...p, items: p.items.map((it) => (it.id === itemId ? { ...it, ...patch } : it)) }))
+      sync(api.plans.updateItem(planId, itemId, nullify(patch)), replacePlan)
+    },
+    removePlanItem: (planId, itemId) => {
+      patchPlan(planId, (p) => ({ ...p, items: p.items.filter((it) => it.id !== itemId) }))
+      sync(api.plans.removeItem(planId, itemId), replacePlan)
+    },
+    movePlanItem: (planId, itemId, direction) => {
+      patchPlan(planId, (p) => {
+        const from = p.items.findIndex((it) => it.id === itemId)
+        const to = from + direction
+        if (from < 0 || to < 0 || to >= p.items.length) return p
+        const items = [...p.items]
+        ;[items[from], items[to]] = [items[to], items[from]]
+        return { ...p, items }
+      })
+      sync(api.plans.moveItem(planId, itemId, direction), replacePlan)
+    },
+
+    assign: (planId, input) => {
+      const id = uid()
+      patchPlan(planId, (p) => ({ ...p, assignments: [...p.assignments, { ...input, id, status: 'pending' }] }))
+      sync(api.plans.assign(planId, { ...input, id }), replacePlan)
+    },
+    setAssignmentStatus: (planId, assignmentId, status) => {
+      patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.map((a) => (a.id === assignmentId ? { ...a, status } : a)) }))
+      sync(api.plans.setStatus(planId, assignmentId, status), replacePlan)
+    },
+    unassign: (planId, assignmentId) => {
+      patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
+      sync(api.plans.unassign(planId, assignmentId), replacePlan)
+    },
+
+    // ── Groups ──
+    addGroup: (input) => {
+      const id = uid()
+      const memberIds = input.leaderId && !input.memberIds.includes(input.leaderId) ? [input.leaderId, ...input.memberIds] : input.memberIds
+      set((s) => ({ groups: [...s.groups, { ...input, memberIds, id }] }))
+      const { memberIds: _m, ...rest } = input
+      sync(api.groups.create({ ...rest, id }), replaceGroup)
+      return id
+    },
+    updateGroup: (id, patch) => {
+      set((s) => ({
+        groups: s.groups.map((g) => {
+          if (g.id !== id) return g
+          const next = { ...g, ...patch }
+          if (next.leaderId && !next.memberIds.includes(next.leaderId)) next.memberIds = [next.leaderId, ...next.memberIds]
+          return next
+        }),
+      }))
+      const { memberIds: _m, ...rest } = patch
+      sync(api.groups.update(id, nullify(rest)), replaceGroup)
+    },
+    removeGroup: (id) => {
+      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id) }))
+      sync(api.groups.remove(id))
+    },
+    addGroupMembers: (groupId, personIds) => {
+      set((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, ...personIds])] } : g)) }))
+      sync(api.groups.addMembers(groupId, personIds), replaceGroup)
+    },
+    joinGroup: (groupId) => {
+      const me = get().currentUserId
+      set((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, me])] } : g)) }))
+      // Joining reveals the group's chat: reload to get its messages.
+      sync(api.groups.join(groupId), () => void get().load())
+    },
+    removeGroupMember: (groupId, personId) => {
+      set((s) => ({
+        groups: s.groups.map((g) =>
+          g.id === groupId ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId } : g,
+        ),
+      }))
+      sync(api.groups.removeMember(groupId, personId), replaceGroup)
+    },
+    sendGroupMessage: (groupId, text) => {
+      const id = uid()
+      set((s) => ({ groupMessages: [...s.groupMessages, { id, groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }] }))
+      sync(api.groups.send(groupId, { id, text }), (msg) => set((s) => ({ groupMessages: s.groupMessages.map((m) => (m.id === msg.id ? msg : m)) })))
+    },
+
+    // ── Calendar & check-ins ──
+    addEvent: (input) => {
+      const id = uid()
+      set((s) => ({ events: [...s.events, { ...input, id }].sort((a, b) => a.start.localeCompare(b.start)) }))
+      sync(api.events.create({ ...input, id }))
+      return id
+    },
+    removeEvent: (id) => {
+      set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
+      sync(api.events.remove(id))
+    },
+    checkIn: (input) => {
+      if (get().checkIns.some((c) => c.personId === input.personId && c.eventId === input.eventId)) return
+      const id = uid()
+      set((s) => ({ checkIns: [...s.checkIns, { ...input, id, checkedInAt: new Date().toISOString() }] }))
+      // The server is idempotent and may return an existing check-in with another id.
+      sync(api.checkIns.create({ ...input, id }), (c) => set((s) => ({ checkIns: s.checkIns.map((x) => (x.id === id ? c : x)) })))
+    },
+    undoCheckIn: (checkInId) => {
+      set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) }))
+      sync(api.checkIns.remove(checkInId))
+    },
+
+    // ── Giving ── (the server sets the date, and the giver for members)
+    addDonation: (input) => {
+      const id = uid()
+      set((s) => ({ donations: [{ ...input, id }, ...s.donations] }))
+      const { date: _d, ...rest } = input
+      sync(api.donations.create({ ...rest, id }), (d) => set((s) => ({ donations: s.donations.map((x) => (x.id === id ? d : x)) })))
+      return id
+    },
+
+    // ── Accounts ──
+    createAccount: async (input) => {
+      const { account, link } = await api.accounts.create(input)
+      set((s) => ({ accounts: [...s.accounts, account] }))
+      return link
+    },
+    updateAccount: async (id, patch) => {
+      const account = await api.accounts.update(id, patch)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+    },
+    newAccountLink: async (id) => {
+      const { account, link } = await api.accounts.newLink(id)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+      return link
+    },
+    removeAccount: async (id) => {
+      await api.accounts.remove(id)
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }))
+    },
+  }
+})
+
+/** Lookup helper: id → person. */
+export const usePeopleById = () => {
+  const people = useAppStore((s) => s.people)
+  return useMemo(() => new Map(people.map((p) => [p.id, p])), [people])
+}

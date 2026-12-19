@@ -1,0 +1,109 @@
+import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ChangePasswordModal } from '../auth/ChangePasswordModal'
+import { Logo } from '../components/layout/Sidebar'
+import { Avatar } from '../components/ui/Avatar'
+import { cn, fullName } from '../lib/format'
+import { useAppStore } from '../store/useAppStore'
+import { useAuthStore } from '../store/useAuthStore'
+
+export const PORTAL_TABS = [
+  { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
+  { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
+  { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, color: '#7c3aed', end: false },
+  { to: '/portal/give', label: 'Don', icon: HandCoins, color: '#ea580c', end: false },
+]
+
+/** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
+export function PortalLayout() {
+  const { pathname } = useLocation()
+  const people = useAppStore((s) => s.people)
+  const currentUserId = useAppStore((s) => s.currentUserId)
+  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  const logout = useAuthStore((s) => s.logout)
+  const [changingPassword, setChangingPassword] = useState(false)
+  const me = people.find((p) => p.id === currentUserId)
+  const tab = [...PORTAL_TABS].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? PORTAL_TABS[0]
+
+  return (
+    <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
+      <header className="sticky top-0 z-30 border-b border-line bg-white/85 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+          <Logo />
+          {isAdmin && (
+            <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
+              <ArrowLeft className="size-3.5" /> Admin
+            </Link>
+          )}
+          {me && (
+            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
+              <Avatar person={me} size="sm" />
+              <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setChangingPassword(true)}
+            aria-label="Changer mon mot de passe"
+            title="Changer mon mot de passe"
+            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+          >
+            <KeyRound className="size-4" />
+          </button>
+          <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Se déconnecter"
+            title="Se déconnecter"
+            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+          >
+            <LogOut className="size-4" />
+          </button>
+        </div>
+        {/* Desktop tabs */}
+        <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">
+          {PORTAL_TABS.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              style={{ '--tab': t.color } as CSSProperties}
+              className={({ isActive }) =>
+                cn(
+                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition',
+                  isActive ? 'bg-(--tab) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                )
+              }
+            >
+              <t.icon className="size-4" /> {t.label}
+            </NavLink>
+          ))}
+        </nav>
+      </header>
+
+      <main className="mx-auto max-w-2xl px-4 py-6">
+        <Outlet />
+      </main>
+
+      {/* Mobile tab bar */}
+      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 backdrop-blur sm:hidden">
+        {PORTAL_TABS.map((t) => (
+          <NavLink
+            key={t.to}
+            to={t.to}
+            end={t.end}
+            style={{ '--tab': t.color } as CSSProperties}
+            className={({ isActive }) =>
+              cn('flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold', isActive ? 'text-(--tab)' : 'text-ink-soft')
+            }
+          >
+            <t.icon className="size-5" />
+            {t.label}
+          </NavLink>
+        ))}
+      </nav>
+    </div>
+  )
+}

@@ -1,0 +1,190 @@
+// Domain model shared by every module.
+
+export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
+
+export interface Person {
+  id: string
+  firstName: string
+  lastName: string
+  gender: 'F' | 'M'
+  email: string
+  phone: string
+  address: string
+  city: string
+  birthdate?: string // YYYY-MM-DD
+  status: MembershipStatus
+  tags: string[]
+  joinedAt: string // YYYY-MM-DD
+  notes?: string
+}
+
+export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
+
+export interface Team {
+  id: string
+  name: string
+  /** Tag used to suggest volunteers for this team. */
+  tag: string
+  positions: string[]
+}
+
+export interface ServiceType {
+  id: string
+  name: string
+  /** Default start time, HH:mm. */
+  defaultTime: string
+}
+
+export type PlanItemKind = 'header' | 'song' | 'item' | 'media'
+
+export interface PlanItem {
+  id: string
+  kind: PlanItemKind
+  title: string
+  durationMin: number
+  description?: string
+  personId?: string
+}
+
+export interface Assignment {
+  id: string
+  personId: string
+  teamId: string
+  position: string
+  status: AssignmentStatus
+}
+
+export interface Plan {
+  id: string
+  serviceTypeId: string
+  title: string
+  series?: string
+  date: string // ISO datetime of the start
+  items: PlanItem[]
+  assignments: Assignment[]
+}
+
+export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
+
+export interface Group {
+  id: string
+  name: string
+  category: GroupCategory
+  description: string
+  leaderId?: string
+  /** Free text, e.g. "Mardi · 20:00". */
+  schedule: string
+  location: string
+  memberIds: string[]
+}
+
+export interface GroupMessage {
+  id: string
+  groupId: string
+  personId: string
+  text: string
+  sentAt: string // ISO datetime
+}
+
+export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  category: EventCategory
+  start: string // ISO datetime
+  durationMin: number
+  location: string
+  description?: string
+  checkInEnabled: boolean
+}
+
+export interface CheckIn {
+  id: string
+  personId: string
+  /** Id of the CalendarEvent or Plan the person checked in to. */
+  eventId?: string
+  eventName: string
+  /** Event start (ISO). */
+  date: string
+  /** When the person actually arrived (ISO). */
+  checkedInAt?: string
+}
+
+export type FundId = 'offrandes' | 'missions' | 'batiment' | 'solidarite' | 'cotisation'
+export type PaymentMethod = 'carte' | 'virement' | 'cheque' | 'especes'
+
+export interface Donation {
+  id: string
+  /** Undefined for anonymous gifts. */
+  personId?: string
+  amount: number // euros
+  fund: FundId
+  method: PaymentMethod
+  date: string // ISO datetime
+  recurring: boolean
+}
+
+// ─── API ──────────────────────────────────────────────────────────────────
+
+export type Role = 'admin' | 'member'
+
+export interface AuthUser {
+  id: string
+  email: string
+  role: Role
+  /** The directory entry linked to this account. */
+  personId: string
+}
+
+export interface AuthResponse {
+  accessToken: string
+  refreshToken: string
+  user: AuthUser
+}
+
+/** Access to the app for one person of the directory (admin view). */
+export interface Account {
+  id: string
+  personId: string
+  email: string
+  role: Role
+  /** invited: the invitation link has not been used yet. */
+  status: 'active' | 'invited'
+  lastLoginAt?: string
+  /** Expiry of the pending invitation or reset link, if any. */
+  linkExpiresAt?: string
+}
+
+/** One-time link (invitation or password reset), shown once to the admin. */
+export interface AccountLink {
+  token: string
+  expiresAt: string
+}
+
+/** What the invitation page shows before the password is chosen. */
+export interface InvitationInfo {
+  email: string
+  firstName: string
+  /** reset: the account already had a password. */
+  kind: 'invite' | 'reset'
+}
+
+/** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
+export interface BootstrapData {
+  currentUserId: string
+  people: Person[]
+  teams: Team[]
+  serviceTypes: ServiceType[]
+  plans: Plan[]
+  checkIns: CheckIn[]
+  groups: Group[]
+  groupMessages: GroupMessage[]
+  events: CalendarEvent[]
+  donations: Donation[]
+  /** Admins only: who can sign in. */
+  accounts?: Account[]
+}
+
+/** Socket.IO event name sent after any change: clients reload their data. */
+export type RealtimeEvent = 'invalidate'

@@ -1,0 +1,77 @@
+import { Controller, Get, Injectable, Module } from '@nestjs/common'
+import type { AuthUser, BootstrapData } from '@rassemble/shared'
+import { CurrentUser, isAdmin } from '../auth/decorators'
+import {
+  GROUP_INCLUDE,
+  PLAN_INCLUDE,
+  toCheckIn,
+  toDonation,
+  toEvent,
+  toGroup,
+  toGroupMessage,
+  toPerson,
+  toPlan,
+  toPublicPerson,
+  toServiceType,
+  toTeam,
+} from '../common/mappers'
+import { toAccount } from '../accounts/accounts.controller'
+import { PrismaService } from '../prisma/prisma.service'
+
+@Injectable()
+export class BootstrapService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /**
+   * Admins get everything. Members get the shared data (plans, groups, events…),
+   * other people without contact details, and only their own check-ins and gifts.
+   */
+  async load(user: AuthUser): Promise<BootstrapData> {
+    const admin = isAdmin(user)
+    const mine = admin ? {} : { personId: user.personId }
+
+    const [people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
+      this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
+      this.prisma.team.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
+      this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
+      // Members only read the chat of the groups they belong to.
+      this.prisma.groupMessage.findMany({
+        where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
+        orderBy: { sentAt: 'asc' },
+      }),
+      this.prisma.calendarEvent.findMany({ orderBy: { start: 'asc' } }),
+      this.prisma.checkIn.findMany({ where: mine }),
+      this.prisma.donation.findMany({ where: mine, orderBy: { date: 'desc' } }),
+      admin ? this.prisma.user.findMany() : Promise.resolve(null),
+    ])
+
+    return {
+      currentUserId: user.personId,
+      people: people.map((p) => (admin || p.id === user.personId ? toPerson(p) : toPublicPerson(p))),
+      teams: teams.map(toTeam),
+      serviceTypes: serviceTypes.map(toServiceType),
+      plans: plans.map(toPlan),
+      groups: groups.map(toGroup),
+      groupMessages: groupMessages.map(toGroupMessage),
+      events: events.map(toEvent),
+      checkIns: checkIns.map(toCheckIn),
+      donations: donations.map(toDonation),
+      ...(accounts && { accounts: accounts.map(toAccount) }),
+    }
+  }
+}
+
+@Controller('bootstrap')
+export class BootstrapController {
+  constructor(private readonly service: BootstrapService) {}
+
+  @Get()
+  load(@CurrentUser() user: AuthUser) {
+    return this.service.load(user)
+  }
+}
+
+@Module({ controllers: [BootstrapController], providers: [BootstrapService] })
+export class BootstrapModule {}

@@ -1,0 +1,110 @@
+import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Card } from '../components/ui/Card'
+import { addMinutes, cn, formatLongDate, formatTime, isUpcoming } from '../lib/format'
+import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
+import { useAppStore } from '../store/useAppStore'
+import { ScheduleCard } from './ScheduleCard'
+import { useMySchedule } from './useMySchedule'
+
+export function PortalHome() {
+  const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
+  const groups = useAppStore((s) => s.groups)
+  const entries = useCalendarEntries()
+  const { upcoming } = useMySchedule()
+
+  const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
+  const pending = upcoming.filter((x) => x.assignment.status === 'pending')
+  const events = entries.filter((e) => isUpcoming(e.start)).slice(0, 4)
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <h1 className="text-3xl font-bold tracking-tight">Bonjour {me?.firstName} 👋</h1>
+        <p className="mt-1 text-ink-soft">
+          {pending.length > 0
+            ? `Vous avez ${pending.length} demande${pending.length > 1 ? 's' : ''} de service en attente de réponse.`
+            : 'Heureux de vous retrouver !'}
+        </p>
+      </div>
+
+      <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning" color="#16a34a">
+        {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <Empty>Aucun service prévu pour le moment.</Empty>}
+      </Section>
+
+      <Section title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes" color="#7c3aed">
+        {myGroups.length === 0 ? (
+          <Empty>Vous ne faites partie d’aucun groupe.</Empty>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {myGroups.slice(0, 4).map((g) => (
+              <Link key={g.id} to={`/portal/groups/${g.id}`}>
+                <Card className="p-4 transition hover:shadow-md">
+                  <div className="font-semibold">{g.name}</div>
+                  <div className="mt-0.5 text-sm text-ink-soft">{g.schedule}</div>
+                </Card>
+              </Link>
+            ))}
+          </div>
+        )}
+      </Section>
+
+      <Section title="Prochains événements" color="#0891b2">
+        <Card>
+          <ul className="divide-y divide-line">
+            {events.map((e) => (
+              <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+                <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium">{e.title}</div>
+                  <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
+                    <span className="inline-flex items-center gap-1">
+                      <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
+                    </span>
+                    {e.location && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="size-3.5" /> {e.location}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </Section>
+
+      <Link
+        to="/portal/give"
+        className="flex items-center justify-between rounded-2xl bg-linear-to-r from-orange-500 to-amber-500 p-5 text-white shadow-sm transition hover:brightness-105"
+      >
+        <div>
+          <div className="text-lg font-bold">Soutenir la communauté</div>
+          <div className="text-sm text-white/90">Faire un don en quelques secondes</div>
+        </div>
+        <ArrowRight className="size-5" />
+      </Link>
+    </div>
+  )
+}
+
+function Section({ title, link, linkLabel, color, children }: { title: string; link?: string; linkLabel?: string; color: string; children: ReactNode }) {
+  return (
+    <section style={{ '--accent': color } as CSSProperties}>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h2 className="font-semibold">{title}</h2>
+        {link && (
+          <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
+            {linkLabel}
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
+  )
+}
+
+function Empty({ children }: { children: ReactNode }) {
+  return <Card className="px-4 py-6 text-center text-sm text-ink-soft">{children}</Card>
+}

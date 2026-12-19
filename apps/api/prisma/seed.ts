@@ -1,0 +1,115 @@
+/**
+ * Remplit la base avec les données de démonstration.
+ * ATTENTION : vide toutes les tables avant d'insérer.
+ *
+ *   npm run seed -w @rassemble/api
+ *
+ * Comptes créés (mot de passe : SEED_PASSWORD, "rassemble" par défaut) :
+ *   - julien.roux@exemple.fr   → admin
+ *   - chaque personne ayant un e-mail → membre
+ */
+import 'dotenv/config'
+import { PrismaPg } from '@prisma/adapter-pg'
+import * as argon2 from 'argon2'
+import { PrismaClient } from '../src/generated/prisma/client'
+import { createDemoData } from './demo-data'
+
+const ADMIN_EMAIL = 'julien.roux@exemple.fr'
+
+async function main() {
+  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }) })
+  const data = createDemoData()
+  const date = (iso: string) => new Date(iso)
+
+  console.log('Nettoyage des tables…')
+  await prisma.$transaction([
+    prisma.donation.deleteMany(),
+    prisma.checkIn.deleteMany(),
+    prisma.calendarEvent.deleteMany(),
+    prisma.groupMessage.deleteMany(),
+    prisma.groupMember.deleteMany(),
+    prisma.group.deleteMany(),
+    prisma.assignment.deleteMany(),
+    prisma.planItem.deleteMany(),
+    prisma.plan.deleteMany(),
+    prisma.serviceType.deleteMany(),
+    prisma.team.deleteMany(),
+    prisma.user.deleteMany(),
+    prisma.person.deleteMany(),
+  ])
+
+  console.log(`Personnes (${data.people.length})…`)
+  await prisma.person.createMany({
+    data: data.people.map((p) => ({
+      ...p,
+      birthdate: p.birthdate ? date(p.birthdate) : null,
+      joinedAt: date(p.joinedAt),
+      notes: p.notes ?? null,
+    })),
+  })
+
+  console.log('Comptes…')
+  const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')
+  await prisma.user.createMany({
+    data: data.people
+      .filter((p) => p.email)
+      .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const) })),
+  })
+
+  console.log('Équipes, types de célébration, plans…')
+  await prisma.team.createMany({ data: data.teams.map((t, i) => ({ ...t, sortOrder: i })) })
+  await prisma.serviceType.createMany({ data: data.serviceTypes.map((t, i) => ({ ...t, sortOrder: i })) })
+  await prisma.plan.createMany({
+    data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
+  })
+  await prisma.planItem.createMany({
+    data: data.plans.flatMap((p) =>
+      p.items.map((it, position) => ({
+        id: `${p.id}-${it.id}`,
+        planId: p.id,
+        position,
+        kind: it.kind,
+        title: it.title,
+        durationMin: it.durationMin,
+        description: it.description ?? null,
+        personId: it.personId ?? null,
+      })),
+    ),
+  })
+  await prisma.assignment.createMany({ data: data.plans.flatMap((p) => p.assignments.map((a) => ({ ...a, planId: p.id }))) })
+
+  console.log('Groupes et messages…')
+  await prisma.group.createMany({
+    data: data.groups.map(({ memberIds: _m, ...g }) => ({ ...g, leaderId: g.leaderId ?? null })),
+  })
+  await prisma.groupMember.createMany({
+    data: data.groups.flatMap((g) => [...new Set(g.memberIds)].map((personId) => ({ groupId: g.id, personId }))),
+  })
+  await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
+
+  console.log('Agenda, présences, dons…')
+  await prisma.calendarEvent.createMany({
+    data: data.events.map((e) => ({ ...e, start: date(e.start), description: e.description ?? null })),
+  })
+  await prisma.checkIn.createMany({
+    data: data.checkIns.map((c) => ({
+      ...c,
+      eventId: c.eventId ?? null,
+      date: date(c.date),
+      checkedInAt: c.checkedInAt ? date(c.checkedInAt) : null,
+    })),
+  })
+  await prisma.donation.createMany({
+    data: data.donations.map((d) => ({ ...d, personId: d.personId ?? null, date: date(d.date) })),
+  })
+
+  const users = await prisma.user.count()
+  console.log(`✓ Seed terminé : ${data.people.length} personnes, ${users} comptes, ${data.plans.length} plans, ${data.donations.length} dons.`)
+  console.log(`  Admin : ${ADMIN_EMAIL} — membre : sophie.martin@exemple.fr`)
+  await prisma.$disconnect()
+}
+
+main().catch((e) => {
+  console.error(e)
+  process.exit(1)
+})

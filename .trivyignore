@@ -1,0 +1,9 @@
+# Exceptions du scan Trivy (workflow release.yml).
+# Chaque entrée a une date d'expiration : à la date, Trivy la signale de nouveau et il faut
+# soit mettre à jour l'image de base, soit réexaminer et prolonger l'exception.
+
+# zstd compilé dans le binaire Caddy de l'image web (rassemble-web). Le code vulnérable
+# n'est pas atteignable dans notre usage : Caddy y sert uniquement le front statique et
+# relaie /api et /socket.io vers l'API. À retirer dès qu'une version de Caddy embarque
+# un zstd corrigé.
+CVE-2026-116591 exp:2027-01-31

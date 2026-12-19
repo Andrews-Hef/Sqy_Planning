@@ -1,0 +1,8 @@
+**/node_modules
+**/dist
+**/*.tsbuildinfo
+**/.env
+apps/api/src/generated
+.git
+.github
+.playwright-mcp

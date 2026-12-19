@@ -23,3 +23,9 @@ dist-ssr
 *.sln
 *.sw?
 .playwright-mcp
+
+# Secrets et artefacts
+.env
+!.env.example
+apps/api/src/generated/
+*.tsbuildinfo

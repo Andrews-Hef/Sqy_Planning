@@ -1,0 +1,31 @@
+import { Controller, Get, Module } from '@nestjs/common'
+import { AccountsModule } from './accounts/accounts.controller'
+import { AuthModule } from './auth/auth.module'
+import { Public } from './auth/decorators'
+import { BootstrapModule } from './bootstrap/bootstrap.controller'
+import { CalendarModule } from './calendar/calendar.controller'
+import { GivingModule } from './giving/giving.controller'
+import { GroupsModule } from './groups/groups.controller'
+import { PeopleModule } from './people/people.controller'
+import { PrismaModule, PrismaService } from './prisma/prisma.service'
+import { RealtimeModule } from './realtime/realtime.gateway'
+import { ServicesModule } from './services/plans.controller'
+
+@Controller('health')
+class HealthController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Used by Docker's healthcheck: checks that the database answers. */
+  @Public()
+  @Get()
+  async check() {
+    await this.prisma.$queryRaw`SELECT 1`
+    return { status: 'ok' }
+  }
+}
+
+@Module({
+  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
+  controllers: [HealthController],
+})
+export class AppModule {}

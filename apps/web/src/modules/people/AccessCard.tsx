@@ -1,0 +1,187 @@
+import type { AccountLink, Person, Role } from '@rassemble/shared'
+import { Check, Copy, KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Field, Input, Select } from '../../components/ui/Field'
+import { formatDateYear, formatRelative } from '../../lib/format'
+import { useAppStore } from '../../store/useAppStore'
+import { useAuthStore } from '../../store/useAuthStore'
+
+const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrateur' }
+
+/** Who can sign in to the app, from a person's page (admins only). */
+export function AccessCard({ person }: { person: Person }) {
+  const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
+  const me = useAuthStore((s) => s.session?.user.id)
+  const createAccount = useAppStore((s) => s.createAccount)
+  const updateAccount = useAppStore((s) => s.updateAccount)
+  const newAccountLink = useAppStore((s) => s.newAccountLink)
+  const removeAccount = useAppStore((s) => s.removeAccount)
+
+  const [email, setEmail] = useState(person.email ?? '')
+  const [role, setRole] = useState<Role>('member')
+  const [link, setLink] = useState<{ link: AccountLink; kind: 'invite' | 'reset' } | null>(null)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  /** Run an API call with a busy flag and an inline error. */
+  const run = async (fn: () => Promise<void>) => {
+    setError('')
+    setBusy(true)
+    try {
+      await fn()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const create = (e: FormEvent) => {
+    e.preventDefault()
+    void run(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
+  }
+
+  const isMe = account?.id === me
+
+  return (
+    <Card>
+      <CardHeader title="Accès à l’application" subtitle={account ? undefined : 'Cette personne ne peut pas encore se connecter.'} />
+      <div className="space-y-4 px-5 py-4 text-sm">
+        {!account ? (
+          <form onSubmit={create} className="space-y-3">
+            <Field label="E-mail de connexion">
+              <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </Field>
+            <Field label="Rôle">
+              <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
+                <option value="member">Membre (portail)</option>
+                <option value="admin">Administrateur (tout le back-office)</option>
+              </Select>
+            </Field>
+            <Button type="submit" className="w-full" disabled={busy}>
+              <KeyRound className="size-4" /> Créer l’accès
+            </Button>
+          </form>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-2">
+              {account.status === 'active' ? <Badge tone="green">Actif</Badge> : <Badge tone="amber">Invitation en attente</Badge>}
+              {account.role === 'admin' && (
+                <Badge tone="violet">
+                  <ShieldCheck className="size-3" /> Administrateur
+                </Badge>
+              )}
+              {isMe && <Badge>Vous</Badge>}
+            </div>
+
+            <dl className="space-y-1 text-ink-soft">
+              <div>
+                <dt className="sr-only">E-mail de connexion</dt>
+                <dd className="font-medium break-all text-ink">{account.email}</dd>
+              </div>
+              <div>
+                <dt className="sr-only">Dernière connexion</dt>
+                <dd>{account.lastLoginAt ? `Dernière connexion ${formatRelative(account.lastLoginAt)}` : 'Jamais connecté(e)'}</dd>
+              </div>
+            </dl>
+
+            <Field label="Rôle">
+              <Select
+                value={account.role}
+                disabled={isMe || busy}
+                title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
+                onChange={(e) => void run(() => updateAccount(account.id, { role: e.target.value as Role }))}
+              >
+                {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
+                  <option key={r} value={r}>
+                    {ROLE_LABEL[r]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+
+            {!link && (
+              <div className="flex flex-col gap-2">
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => setLink({ link: await newAccountLink(account.id), kind: account.status === 'active' ? 'reset' : 'invite' }))
+                  }
+                >
+                  <Link2 className="size-4" />
+                  {account.status === 'active' ? 'Réinitialiser le mot de passe' : 'Nouveau lien d’invitation'}
+                </Button>
+                {!isMe && (
+                  <Button
+                    variant="ghost"
+                    className="text-red-600 hover:bg-red-50 hover:text-red-700"
+                    disabled={busy}
+                    onClick={() => {
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.`)) void run(() => removeAccount(account.id))
+                    }}
+                  >
+                    <UserMinus className="size-4" /> Retirer l’accès
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
+        )}
+
+        {link && <LinkBox person={person} email={account?.email ?? email} {...link} onDone={() => setLink(null)} />}
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}
+
+/** The one-time link, shown once: copy it or send it from the admin's own mail app. */
+function LinkBox({ person, email, link, kind, onDone }: { person: Person; email: string; link: AccountLink; kind: 'invite' | 'reset'; onDone: () => void }) {
+  const [copied, setCopied] = useState(false)
+  const url = `${window.location.origin}/invitation/${link.token}`
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(url)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const subject = kind === 'invite' ? 'Votre accès à Rassemble' : 'Réinitialisation de votre mot de passe Rassemble'
+  const body =
+    kind === 'invite'
+      ? `Bonjour ${person.firstName},\n\nVoici votre lien pour créer votre mot de passe et accéder à l’espace de notre communauté :\n${url}\n\nCe lien est valable jusqu’au ${formatDateYear(link.expiresAt)}.\n\nÀ bientôt !`
+      : `Bonjour ${person.firstName},\n\nVoici votre lien pour choisir un nouveau mot de passe :\n${url}\n\nCe lien est valable jusqu’au ${formatDateYear(link.expiresAt)}.`
+
+  return (
+    <div className="space-y-3 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
+      <p className="font-semibold">{kind === 'invite' ? 'Lien d’invitation prêt' : 'Lien de réinitialisation prêt'}</p>
+      <div className="flex gap-2">
+        <Input readOnly value={url} aria-label="Lien" onFocus={(e) => e.target.select()} className="font-mono text-xs" />
+        <Button variant="secondary" onClick={() => void copy()} aria-label="Copier le lien">
+          {copied ? <Check className="size-4 text-green-600" /> : <Copy className="size-4" />}
+        </Button>
+      </div>
+      <a
+        href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
+        className="inline-flex items-center gap-1.5 font-semibold text-(--accent) hover:underline"
+      >
+        <Mail className="size-4" /> Envoyer depuis ma messagerie
+      </a>
+      <p className="text-xs text-ink-soft">
+        Valable jusqu’au {formatDateYear(link.expiresAt)}, utilisable une seule fois. Il ne sera plus affiché ensuite : en cas de besoin, générez-en un nouveau.
+      </p>
+      <Button variant="ghost" size="sm" onClick={onDone}>
+        J’ai transmis le lien
+      </Button>
+    </div>
+  )
+}

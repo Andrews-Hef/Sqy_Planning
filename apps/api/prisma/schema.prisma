@@ -1,0 +1,283 @@
+// Schéma de la base Rassemble (PostgreSQL).
+// Les noms de tables sont en snake_case (@@map), les modèles en PascalCase.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Comptes ──────────────────────────────────────────────────────────────
+
+enum Role {
+  admin
+  member
+}
+
+model User {
+  id              String    @id @default(uuid())
+  email           String    @unique
+  /// Absent tant que l'invitation n'a pas été acceptée.
+  passwordHash    String?
+  /// Incrémenté pour invalider toutes les sessions (mot de passe changé, rôle modifié…).
+  tokenVersion    Int       @default(0)
+  /// Lien d'invitation ou de réinitialisation : seul le hash SHA-256 du jeton est stocké.
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  lastLoginAt     DateTime?
+  role            Role      @default(member)
+  /// Fiche de l'annuaire liée au compte.
+  personId        String    @unique
+  person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
+
+  @@map("users")
+}
+
+// ─── Personnes ────────────────────────────────────────────────────────────
+
+enum MembershipStatus {
+  membre
+  participant
+  visiteur
+  inactif
+}
+
+enum Gender {
+  F
+  M
+}
+
+model Person {
+  id        String           @id @default(uuid())
+  firstName String
+  lastName  String
+  gender    Gender
+  email     String           @default("")
+  phone     String           @default("")
+  address   String           @default("")
+  city      String           @default("")
+  birthdate DateTime?        @db.Date
+  status    MembershipStatus
+  tags      String[]
+  joinedAt  DateTime         @db.Date
+  notes     String?
+
+  user        User?
+  assignments Assignment[]
+  planItems   PlanItem[]
+  groupsLed   Group[]        @relation("GroupLeader")
+  memberships GroupMember[]
+  messages    GroupMessage[]
+  checkIns    CheckIn[]
+  donations   Donation[]
+
+  @@index([lastName])
+  @@map("people")
+}
+
+// ─── Célébrations ─────────────────────────────────────────────────────────
+
+model Team {
+  id          String       @id @default(uuid())
+  name        String
+  tag         String
+  positions   String[]
+  sortOrder   Int          @default(0)
+  assignments Assignment[]
+
+  @@map("teams")
+}
+
+model ServiceType {
+  id          String @id @default(uuid())
+  name        String
+  defaultTime String
+  sortOrder   Int    @default(0)
+  plans       Plan[]
+
+  @@map("service_types")
+}
+
+model Plan {
+  id            String       @id @default(uuid())
+  serviceTypeId String
+  serviceType   ServiceType  @relation(fields: [serviceTypeId], references: [id], onDelete: Restrict)
+  title         String
+  series        String?
+  date          DateTime
+  items         PlanItem[]
+  assignments   Assignment[]
+
+  @@index([date])
+  @@map("plans")
+}
+
+enum PlanItemKind {
+  header
+  song
+  item
+  media
+}
+
+model PlanItem {
+  id          String       @id @default(uuid())
+  planId      String
+  plan        Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  /// Ordre dans le déroulé (0, 1, 2…).
+  position    Int
+  kind        PlanItemKind
+  title       String
+  durationMin Int
+  description String?
+  personId    String?
+  person      Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
+
+  @@index([planId, position])
+  @@map("plan_items")
+}
+
+enum AssignmentStatus {
+  confirmed
+  pending
+  declined
+}
+
+model Assignment {
+  id       String           @id @default(uuid())
+  planId   String
+  plan     Plan             @relation(fields: [planId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person           @relation(fields: [personId], references: [id], onDelete: Cascade)
+  teamId   String
+  team     Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  position String
+  status   AssignmentStatus @default(pending)
+
+  @@unique([planId, personId])
+  @@map("assignments")
+}
+
+// ─── Groupes ──────────────────────────────────────────────────────────────
+
+enum GroupCategory {
+  maison
+  jeunes
+  etude
+  equipe
+  formation
+}
+
+model Group {
+  id          String         @id @default(uuid())
+  name        String
+  category    GroupCategory
+  description String         @default("")
+  leaderId    String?
+  leader      Person?        @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  schedule    String         @default("")
+  location    String         @default("")
+  members     GroupMember[]
+  messages    GroupMessage[]
+
+  @@map("groups")
+}
+
+model GroupMember {
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  @@id([groupId, personId])
+  @@map("group_members")
+}
+
+model GroupMessage {
+  id       String   @id @default(uuid())
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId String
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  text     String
+  sentAt   DateTime @default(now())
+
+  @@index([groupId, sentAt])
+  @@map("group_messages")
+}
+
+// ─── Agenda & présences ───────────────────────────────────────────────────
+
+enum EventCategory {
+  culte
+  jeunes
+  priere
+  formation
+  communaute
+}
+
+model CalendarEvent {
+  id             String        @id @default(uuid())
+  title          String
+  category       EventCategory
+  start          DateTime
+  durationMin    Int
+  location       String        @default("")
+  description    String?
+  checkInEnabled Boolean       @default(true)
+
+  @@index([start])
+  @@map("events")
+}
+
+model CheckIn {
+  id          String    @id @default(uuid())
+  personId    String
+  person      Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Id d'un CalendarEvent ou d'un Plan (référence polymorphe, sans clé étrangère).
+  eventId     String?
+  eventName   String
+  date        DateTime
+  checkedInAt DateTime?
+
+  @@unique([personId, eventId])
+  @@index([eventId])
+  @@map("check_ins")
+}
+
+// ─── Dons ─────────────────────────────────────────────────────────────────
+
+enum FundId {
+  offrandes
+  missions
+  batiment
+  solidarite
+  cotisation
+}
+
+enum PaymentMethod {
+  carte
+  virement
+  cheque
+  especes
+}
+
+model Donation {
+  id        String        @id @default(uuid())
+  /// Null pour un don anonyme (ou une personne supprimée).
+  personId  String?
+  person    Person?       @relation(fields: [personId], references: [id], onDelete: SetNull)
+  amount    Decimal       @db.Decimal(10, 2)
+  fund      FundId
+  method    PaymentMethod
+  date      DateTime
+  recurring Boolean       @default(false)
+
+  @@index([date])
+  @@map("donations")
+}
