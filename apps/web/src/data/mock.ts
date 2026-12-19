@@ -1,0 +1,526 @@
+import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '@rassemble/shared'
+
+/**
+ * Demo data. Dates are computed relative to "now" so the app always shows
+ * a realistic mix of past and upcoming services on first launch.
+ */
+
+// Small deterministic PRNG so the demo looks the same on every reset.
+function mulberry32(seed: number) {
+  return () => {
+    seed |= 0
+    seed = (seed + 0x6d2b79f5) | 0
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+const slug = (s: string) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z]/g, '')
+
+type PersonRow = [
+  first: string,
+  last: string,
+  gender: 'F' | 'M',
+  status: Person['status'],
+  tags: string[],
+  city: string,
+  joined: string,
+  birth: string,
+]
+
+const PEOPLE_ROWS: PersonRow[] = [
+  ['Sophie', 'Martin', 'F', 'membre', ['Louange', 'Responsable'], 'Lyon 3e', '2015-09-13', '1984-04-12'],
+  ['Thomas', 'Bernard', 'M', 'membre', ['Louange', 'Bénévole'], 'Villeurbanne', '2018-01-21', '1990-11-02'],
+  ['Camille', 'Dubois', 'F', 'membre', ['Enfants', 'Responsable'], 'Lyon 7e', '2016-03-06', '1987-07-23'],
+  ['Lucas', 'Moreau', 'M', 'membre', ['Technique', 'Responsable'], 'Bron', '2014-10-05', '1982-02-17'],
+  ['Léa', 'Laurent', 'F', 'participant', ['Louange', 'Jeunes'], 'Lyon 8e', '2022-09-18', '2003-05-30'],
+  ['Hugo', 'Simon', 'M', 'membre', ['Technique', 'Bénévole'], 'Vénissieux', '2019-06-09', '1995-12-08'],
+  ['Chloé', 'Michel', 'F', 'membre', ['Accueil', 'Bénévole'], 'Caluire-et-Cuire', '2017-11-26', '1979-09-15'],
+  ['Nathan', 'Lefebvre', 'M', 'participant', ['Louange', 'Jeunes'], 'Lyon 3e', '2023-02-12', '2004-01-19'],
+  ['Emma', 'Leroy', 'F', 'membre', ['Enfants', 'Bénévole'], 'Villeurbanne', '2020-09-20', '1992-06-04'],
+  ['Julien', 'Roux', 'M', 'membre', ['Conseil', 'Accueil'], 'Lyon 6e', '2012-05-13', '1975-03-28'],
+  ['Manon', 'David', 'F', 'visiteur', ['Nouveau'], 'Lyon 9e', '2026-11-29', '1998-10-10'],
+  ['Antoine', 'Bertrand', 'M', 'membre', ['Louange', 'Technique'], 'Oullins', '2016-08-28', '1988-08-21'],
+  ['Sarah', 'Morel', 'F', 'membre', ['Accueil', 'Responsable'], 'Lyon 3e', '2013-01-06', '1981-12-01'],
+  ['Maxime', 'Fournier', 'M', 'participant', ['Technique', 'Jeunes'], 'Décines', '2024-03-17', '2005-02-14'],
+  ['Inès', 'Girard', 'F', 'membre', ['Louange', 'Bénévole'], 'Lyon 7e', '2021-04-04', '1996-07-07'],
+  ['Paul', 'Bonnet', 'M', 'membre', ['Conseil'], 'Écully', '2010-09-12', '1968-05-19'],
+  ['Claire', 'Dupont', 'F', 'membre', ['Enfants', 'Bénévole'], 'Bron', '2019-01-13', '1985-11-25'],
+  ['Samuel', 'Lambert', 'M', 'membre', ['Louange', 'Conseil'], 'Lyon 4e', '2011-02-20', '1977-01-09'],
+  ['Élodie', 'Fontaine', 'F', 'participant', ['Accueil'], 'Villeurbanne', '2025-05-11', '1993-03-03'],
+  ['David', 'Rousseau', 'M', 'inactif', [], 'Saint-Priest', '2014-06-01', '1972-08-30'],
+  ['Aïcha', 'Diallo', 'F', 'membre', ['Accueil', 'Enfants'], 'Lyon 8e', '2018-10-07', '1991-09-27'],
+  ['Kevin', 'Nguyen', 'M', 'membre', ['Technique', 'Bénévole'], 'Lyon 3e', '2020-02-02', '1994-04-16'],
+  ['Marie', 'Mercier', 'F', 'visiteur', ['Nouveau'], 'Tassin', '2026-12-06', '1989-06-22'],
+  ['Jonathan', 'Blanc', 'M', 'visiteur', ['Nouveau', 'Jeunes'], 'Lyon 2e', '2026-12-13', '2001-12-11'],
+]
+
+const NOTES: Record<string, string> = {
+  'Sophie Martin': 'Coordonne le planning de louange. Préfère être contactée par SMS.',
+  'Manon David': 'Venue par une amie (Chloé Michel). Intéressée par un groupe de maison.',
+  'Paul Bonnet': 'Trésorier de l’association.',
+  'Jonathan Blanc': 'Étudiant, arrivé récemment à Lyon.',
+}
+
+export function createPeople(): Person[] {
+  return PEOPLE_ROWS.map(([firstName, lastName, gender, status, tags, city, joinedAt, birthdate], i) => ({
+    id: `p${i + 1}`,
+    firstName,
+    lastName,
+    gender,
+    status,
+    tags,
+    city,
+    joinedAt,
+    birthdate,
+    email: `${slug(firstName)}.${slug(lastName)}@exemple.fr`,
+    phone: `06 ${String(12 + i * 3).padStart(2, '0')} ${String((i * 37) % 100).padStart(2, '0')} ${String((i * 53 + 11) % 100).padStart(2, '0')} ${String((i * 71 + 7) % 100).padStart(2, '0')}`,
+    address: `${(i * 7) % 90 + 2} ${['rue Garibaldi', 'avenue Jean Jaurès', 'rue de la République', 'cours Gambetta', 'rue Paul Bert', 'boulevard des Belges'][i % 6]}`,
+    notes: NOTES[`${firstName} ${lastName}`],
+  }))
+}
+
+export const TEAMS: Team[] = [
+  { id: 'team-louange', name: 'Louange', tag: 'Louange', positions: ['Chant principal', 'Chœurs', 'Guitare', 'Basse', 'Batterie', 'Clavier'] },
+  { id: 'team-tech', name: 'Technique', tag: 'Technique', positions: ['Son', 'Projection', 'Diffusion en direct'] },
+  { id: 'team-accueil', name: 'Accueil', tag: 'Accueil', positions: ['Accueil entrée', 'Café', 'Nouveaux venus'] },
+  { id: 'team-enfants', name: 'Enfants', tag: 'Enfants', positions: ['Responsable', 'Moniteur 3-6 ans', 'Moniteur 7-11 ans'] },
+]
+
+export const SERVICE_TYPES: ServiceType[] = [
+  { id: 'st-dimanche', name: 'Célébration du dimanche', defaultTime: '10:30' },
+  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30' },
+  { id: 'st-special', name: 'Événements spéciaux', defaultTime: '18:00' },
+]
+
+const SONGS = ['Grâce infinie', 'Tu es fidèle', 'Plus haut que tout', 'Lumière du monde', 'Ton amour demeure', 'Je lève les yeux', 'Rien ne nous séparera', 'Saint est ton nom']
+const SERMONS = [
+  ['Marcher dans la lumière', 'Jean 8.12'],
+  ['La joie qui demeure', 'Philippiens 4.4-7'],
+  ['Une espérance vivante', '1 Pierre 1.3-9'],
+  ['Le bon berger', 'Psaume 23'],
+  ['Semer avec patience', 'Marc 4.26-29'],
+  ['L’accueil de l’autre', 'Romains 15.7'],
+  ['Le don de la paix', 'Jean 14.27'],
+]
+
+let itemSeq = 0
+const item = (kind: PlanItem['kind'], title: string, durationMin: number, extra: Partial<PlanItem> = {}): PlanItem => ({
+  id: `it${++itemSeq}`,
+  kind,
+  title,
+  durationMin,
+  ...extra,
+})
+
+/** Default order of service used for new Sunday plans. */
+export function defaultSundayItems(): PlanItem[] {
+  return [
+    item('header', 'Accueil', 0),
+    item('media', 'Compte à rebours', 5),
+    item('item', 'Mot de bienvenue', 3),
+    item('header', 'Louange', 0),
+    item('song', 'Chant d’ouverture', 5),
+    item('song', 'Chant 2', 5),
+    item('item', 'Prière', 3),
+    item('header', 'Message', 0),
+    item('item', 'Lecture biblique', 4),
+    item('item', 'Prédication', 30),
+    item('header', 'Envoi', 0),
+    item('song', 'Chant de réponse', 5),
+    item('item', 'Annonces & bénédiction', 5),
+  ]
+}
+
+function sundayItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
+  const [sermon, ref] = SERMONS[index % SERMONS.length]
+  const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
+  return [
+    item('header', 'Accueil', 0),
+    item('media', 'Compte à rebours & vidéo d’annonces', 5),
+    item('item', 'Mot de bienvenue', 3, { personId: hostId }),
+    item('header', 'Louange', 0),
+    item('song', song(0), 5, { description: 'Tonalité : Sol', personId: leaderId }),
+    item('song', song(1), 5, { description: 'Tonalité : Ré', personId: leaderId }),
+    item('song', song(2), 6, { description: 'Tonalité : La — reprise du refrain x2', personId: leaderId }),
+    item('item', 'Prière', 3, { personId: hostId }),
+    item('header', 'Message', 0),
+    item('item', `Lecture biblique — ${ref}`, 4),
+    item('item', `Prédication : « ${sermon} »`, 32, { personId: preacherId }),
+    item('header', 'Envoi', 0),
+    item('song', song(3), 5, { personId: leaderId }),
+    item('item', 'Annonces & bénédiction', 5, { personId: hostId }),
+  ]
+}
+
+function prayerItems(hostId: string): PlanItem[] {
+  return [
+    item('header', 'Ouverture', 0),
+    item('song', 'Temps de louange', 15),
+    item('item', 'Partage de sujets de prière', 15, { personId: hostId }),
+    item('header', 'Prière', 0),
+    item('item', 'Prière en petits groupes', 30),
+    item('item', 'Prière pour la ville', 15),
+    item('item', 'Clôture', 5, { personId: hostId }),
+  ]
+}
+
+/** Date at `weekOffset` weeks from this week's `weekday` (0 = Sunday), at hh:mm. */
+function weekdayAt(weekOffset: number, weekday: number, hh: number, mm: number) {
+  const d = new Date()
+  d.setHours(hh, mm, 0, 0)
+  const diff = (weekday - d.getDay() + 7) % 7
+  d.setDate(d.getDate() + diff + weekOffset * 7)
+  return d
+}
+
+export interface DemoData {
+  /** The signed-in person (used by chat and the member portal). */
+  currentUserId: string
+  people: Person[]
+  teams: Team[]
+  serviceTypes: ServiceType[]
+  plans: Plan[]
+  checkIns: CheckIn[]
+  groups: Group[]
+  groupMessages: GroupMessage[]
+  events: CalendarEvent[]
+  donations: Donation[]
+}
+
+function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
+  const id = (first: string) => people.find((p) => p.firstName === first)!.id
+  const ids = (...firsts: string[]) => firsts.map(id)
+  const withTag = (tag: string) => people.filter((p) => p.tags.includes(tag) && p.status !== 'inactif').map((p) => p.id)
+
+  const groups: Group[] = [
+    {
+      id: 'g-maison-croix-rousse',
+      name: 'Groupe de maison — Croix-Rousse',
+      category: 'maison',
+      description: 'Partage, prière et repas canadien un mardi sur deux.',
+      leaderId: id('Julien'),
+      schedule: 'Mardi · 20:00',
+      location: 'Chez Julien & Claire, Lyon 4e',
+      memberIds: ids('Julien', 'Sophie', 'Paul', 'Claire', 'Samuel', 'Manon'),
+    },
+    {
+      id: 'g-maison-villeurbanne',
+      name: 'Groupe de maison — Villeurbanne',
+      category: 'maison',
+      description: 'Un groupe de familles avec enfants, ambiance détendue.',
+      leaderId: id('Thomas'),
+      schedule: 'Jeudi · 20:00',
+      location: 'Chez Thomas, Villeurbanne',
+      memberIds: ids('Thomas', 'Emma', 'Élodie', 'Kevin', 'Aïcha'),
+    },
+    {
+      id: 'g-jeunes',
+      name: 'Jeunes adultes (18-30)',
+      category: 'jeunes',
+      description: 'Soirées, sorties et discussions autour de la foi au quotidien.',
+      leaderId: id('Antoine'),
+      schedule: 'Vendredi · 19:30',
+      location: 'Salle des jeunes',
+      memberIds: [id('Antoine'), ...withTag('Jeunes')],
+    },
+    {
+      id: 'g-romains',
+      name: 'Étude biblique — Romains',
+      category: 'etude',
+      description: 'Lecture suivie de l’épître aux Romains, chapitre par chapitre.',
+      leaderId: id('Samuel'),
+      schedule: 'Mercredi · 14:00',
+      location: 'Salle 2',
+      memberIds: ids('Samuel', 'Paul', 'Chloé', 'Sarah', 'Camille'),
+    },
+    {
+      id: 'g-louange',
+      name: 'Équipe louange',
+      category: 'equipe',
+      description: 'Coordination des répétitions et du répertoire.',
+      leaderId: id('Sophie'),
+      schedule: 'Samedi · 10:00 (répétition)',
+      location: 'Auditorium',
+      memberIds: withTag('Louange'),
+    },
+    {
+      id: 'g-decouverte',
+      name: 'Parcours découverte',
+      category: 'formation',
+      description: 'Six rencontres pour découvrir la foi chrétienne et la communauté.',
+      leaderId: id('Sarah'),
+      schedule: 'Dimanche · 12:30',
+      location: 'Cafétéria',
+      memberIds: [id('Sarah'), ...people.filter((p) => p.status === 'visiteur').map((p) => p.id)],
+    },
+  ]
+
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+  const msgs: [string, string, string, number][] = [
+    ['g-maison-croix-rousse', 'Julien', 'Bonsoir à tous ! Mardi on se retrouve chez nous, pensez à apporter un plat 🙂', 50],
+    ['g-maison-croix-rousse', 'Claire', 'Je fais une quiche lorraine.', 48],
+    ['g-maison-croix-rousse', 'Manon', 'Merci pour l’accueil la semaine dernière, j’ai vraiment apprécié !', 30],
+    ['g-maison-croix-rousse', 'Sophie', 'Je pourrai venir un peu plus tard, vers 20h30.', 5],
+    ['g-louange', 'Sophie', 'Répétition samedi à 10h. Nouveau chant au programme, les grilles sont dans le dossier partagé.', 26],
+    ['g-louange', 'Antoine', 'Ça marche, je prends la guitare acoustique.', 24],
+    ['g-louange', 'Inès', 'Je serai là 👍', 20],
+    ['g-jeunes', 'Antoine', 'Vendredi : soirée crêpes + jeux ! Ramenez vos amis.', 72],
+    ['g-jeunes', 'Léa', 'Trop bien ! Je ramène des jeux de société.', 70],
+    ['g-jeunes', 'Jonathan', 'Salut, je suis nouveau à Lyon, je peux venir ?', 9],
+    ['g-jeunes', 'Antoine', 'Bien sûr Jonathan, bienvenue !', 8],
+    ['g-romains', 'Samuel', 'Pour mercredi : lire Romains 8, versets 18 à 39.', 40],
+    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre dimanche après la célébration.', 100],
+    ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
+  ]
+  const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
+  return { groups, groupMessages }
+}
+
+export function createDemoData(): DemoData {
+  itemSeq = 0
+  const rand = mulberry32(42)
+  const people = createPeople()
+  const byName = (first: string) => people.find((p) => p.firstName === first)!.id
+
+  const buildAssignments = (planId: string, planIdx: number, upcoming: boolean, sparse: boolean): Assignment[] => {
+    const used = new Set<string>()
+    const out: Assignment[] = []
+    TEAMS.forEach((team, ti) => {
+      team.positions.forEach((position, pi) => {
+        const pool = people.filter((p) => p.tags.includes(team.tag) && p.status !== 'inactif' && !used.has(p.id))
+        if (pool.length === 0) return
+        const r = rand()
+        if (sparse && r < 0.3) return // leave a few open positions on far-away plans
+        const person = pool[(planIdx * 2 + pi + ti) % pool.length]
+        used.add(person.id)
+        const s = rand()
+        const status = !upcoming ? 'confirmed' : s < 0.6 ? 'confirmed' : s < 0.88 ? 'pending' : 'declined'
+        out.push({ id: `${planId}-a${ti}${pi}`, personId: person.id, teamId: team.id, position, status })
+      })
+    })
+    return out
+  }
+
+  const plans: Plan[] = []
+  const preachers = [byName('Samuel'), byName('Julien'), byName('Paul')]
+  const hosts = [byName('Sarah'), byName('Julien'), byName('Chloé')]
+  const leaders = [byName('Sophie'), byName('Antoine'), byName('Inès')]
+
+  // Sundays: three in the past, five ahead.
+  for (let w = -3; w <= 4; w++) {
+    const idx = w + 3
+    const id = `plan-dim-${idx}`
+    const assignments = buildAssignments(id, idx, w >= 0, w >= 3)
+    // Songs are led by whoever holds "Chant principal" on that plan.
+    const leader = assignments.find((a) => a.position === 'Chant principal')?.personId ?? leaders[idx % 3]
+    plans.push({
+      id,
+      serviceTypeId: 'st-dimanche',
+      title: 'Célébration du dimanche',
+      series: idx < 4 ? 'Série : Les Psaumes' : 'Série : Un nouveau départ',
+      date: weekdayAt(w, 0, 10, 30).toISOString(),
+      items: sundayItems(idx, preachers[idx % 3], hosts[idx % 3], leader),
+      assignments,
+    })
+  }
+
+  // Wednesday prayer evenings.
+  for (let w = -1; w <= 2; w++) {
+    const idx = w + 1
+    const id = `plan-priere-${idx}`
+    plans.push({
+      id,
+      serviceTypeId: 'st-priere',
+      title: 'Soirée de prière',
+      date: weekdayAt(w, 3, 19, 30).toISOString(),
+      items: prayerItems(hosts[idx % 3]),
+      assignments: buildAssignments(id, idx + 10, w >= 0, false).filter((a) => a.teamId !== 'team-enfants'),
+    })
+  }
+
+  // Christmas eve, next 24 December.
+  const now = new Date()
+  const xmas = new Date(now.getFullYear(), 11, 24, 18, 0)
+  if (xmas.getTime() < now.getTime()) xmas.setFullYear(xmas.getFullYear() + 1)
+  plans.push({
+    id: 'plan-noel',
+    serviceTypeId: 'st-special',
+    title: 'Veillée de Noël',
+    series: 'Fêtes de fin d’année',
+    date: xmas.toISOString(),
+    items: [
+      item('header', 'Accueil', 0),
+      item('item', 'Chocolat chaud & accueil des familles', 15, { personId: byName('Chloé') }),
+      item('header', 'Célébration', 0),
+      item('song', 'Douce nuit', 4, { personId: byName('Sophie') }),
+      item('song', 'Les anges dans nos campagnes', 4, { personId: byName('Sophie') }),
+      item('media', 'Saynète des enfants', 12, { personId: byName('Camille') }),
+      item('item', 'Lecture — Luc 2.1-20', 5),
+      item('item', 'Message de Noël', 20, { personId: byName('Samuel') }),
+      item('song', 'Il est né le divin enfant', 4),
+      item('item', 'Bougies & prière', 6),
+    ],
+    assignments: buildAssignments('plan-noel', 20, true, false),
+  })
+
+  plans.sort((a, b) => a.date.localeCompare(b.date))
+
+  // Check-ins for past Sundays (drives the participation history).
+  const checkIns: CheckIn[] = []
+  for (const plan of plans) {
+    if (plan.serviceTypeId !== 'st-dimanche' || new Date(plan.date) > now) continue
+    for (const p of people) {
+      if (p.status === 'inactif' || p.joinedAt > plan.date.slice(0, 10)) continue
+      const chance = p.status === 'visiteur' ? 0.9 : p.status === 'participant' ? 0.65 : 0.8
+      if (rand() < chance) {
+        checkIns.push({ id: `ci-${plan.id}-${p.id}`, personId: p.id, eventId: plan.id, eventName: plan.title, date: plan.date })
+      }
+    }
+  }
+
+  const events = createEvents()
+  // Past youth evenings get check-ins too.
+  const youth = people.filter((p) => p.tags.includes('Jeunes'))
+  for (const ev of events) {
+    if (ev.category !== 'jeunes' || new Date(ev.start) > now) continue
+    for (const p of youth) {
+      if (rand() < 0.75) checkIns.push({ id: `ci-${ev.id}-${p.id}`, personId: p.id, eventId: ev.id, eventName: ev.title, date: ev.start })
+    }
+  }
+
+  return {
+    currentUserId: byName('Sophie'),
+    events,
+    donations: createDonations(people, rand),
+    people,
+    teams: TEAMS,
+    serviceTypes: SERVICE_TYPES,
+    plans,
+    checkIns,
+    ...createGroups(people),
+  }
+}
+
+function createEvents(): CalendarEvent[] {
+  const at = (w: number, weekday: number, hh: number, mm = 0) => weekdayAt(w, weekday, hh, mm).toISOString()
+  const events: CalendarEvent[] = []
+  for (let w = -2; w <= 4; w++) {
+    events.push({
+      id: `ev-jeunes-${w + 2}`,
+      title: 'Soirée jeunes',
+      category: 'jeunes',
+      start: at(w, 5, 19, 30),
+      durationMin: 150,
+      location: 'Salle des jeunes',
+      checkInEnabled: true,
+    })
+  }
+  for (let w = 0; w <= 3; w++) {
+    events.push({
+      id: `ev-decouverte-${w}`,
+      title: 'Parcours découverte',
+      category: 'formation',
+      start: at(w, 0, 12, 30),
+      durationMin: 90,
+      location: 'Cafétéria',
+      description: 'Rencontre du parcours pour les nouveaux venus.',
+      checkInEnabled: true,
+    })
+  }
+  const now = new Date()
+  const nextDate = (month: number, day: number, hh: number, mm = 0) => {
+    const d = new Date(now.getFullYear(), month, day, hh, mm)
+    if (d < now) d.setFullYear(d.getFullYear() + 1)
+    return d.toISOString()
+  }
+  events.push(
+    {
+      id: 'ev-concert',
+      title: 'Concert de Noël',
+      category: 'communaute',
+      start: at(0, 6, 20),
+      durationMin: 120,
+      location: 'Auditorium',
+      description: 'Chorale et orchestre de l’église. Entrée libre.',
+      checkInEnabled: true,
+    },
+    {
+      id: 'ev-nouvel-an',
+      title: 'Veillée de prière du Nouvel An',
+      category: 'priere',
+      start: nextDate(11, 31, 21),
+      durationMin: 180,
+      location: 'Auditorium',
+      checkInEnabled: false,
+    },
+    {
+      id: 'ev-repas',
+      title: 'Repas partagé',
+      category: 'communaute',
+      start: at(2, 0, 12, 30),
+      durationMin: 120,
+      location: 'Cafétéria',
+      description: 'Chacun apporte un plat salé ou sucré.',
+      checkInEnabled: false,
+    },
+    {
+      id: 'ev-ag',
+      title: 'Assemblée générale de l’association',
+      category: 'communaute',
+      start: at(4, 6, 14),
+      durationMin: 150,
+      location: 'Salle 2',
+      description: 'Rapport moral et financier, vote du budget.',
+      checkInEnabled: true,
+    },
+  )
+  return events.sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Twelve months of giving: monthly standing orders, one-off gifts, yearly dues, a December peak. */
+function createDonations(people: Person[], rand: () => number): Donation[] {
+  const out: Donation[] = []
+  const now = new Date()
+  const givers = people.filter((p) => p.status === 'membre')
+  const regular = givers.filter((_, i) => i % 3 !== 2) // about two thirds give monthly
+  const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)]
+  let n = 0
+  const push = (d: Omit<Donation, 'id'>) => {
+    if (new Date(d.date) <= now) out.push({ ...d, id: `don${++n}` })
+  }
+
+  for (let m = 11; m >= 0; m--) {
+    const year = now.getFullYear()
+    const month = now.getMonth() - m
+    const at = (day: number, hh = 11) => new Date(year, month, day, hh, Math.floor(rand() * 60)).toISOString()
+    const december = new Date(year, month, 1).getMonth() === 11
+
+    regular.forEach((p, i) => {
+      const base = [30, 50, 80, 100, 150, 200][i % 6]
+      push({ personId: p.id, amount: base, fund: 'offrandes', method: 'virement', date: at(5, 9), recurring: true })
+    })
+
+    const oneOffs = december ? 26 : 12 + Math.floor(rand() * 6)
+    for (let k = 0; k < oneOffs; k++) {
+      const anonymous = rand() < 0.2
+      const fund: FundId = rand() < 0.65 ? 'offrandes' : pick<FundId>(['missions', 'batiment', 'solidarite'])
+      const method: PaymentMethod = anonymous ? 'especes' : pick<PaymentMethod>(['carte', 'carte', 'carte', 'cheque', 'especes'])
+      const amount = Math.round((10 + rand() * (december ? 240 : 140)) / 5) * 5
+      push({ personId: anonymous ? undefined : pick(givers).id, amount, fund, method, date: at(1 + Math.floor(rand() * 27), 10 + Math.floor(rand() * 3)), recurring: false })
+    }
+
+    // Yearly membership dues, collected in September and October.
+    const monthIndex = new Date(year, month, 1).getMonth()
+    if (monthIndex === 8 || monthIndex === 9) {
+      givers.forEach((p, i) => {
+        if ((i % 2 === 0) === (monthIndex === 8)) push({ personId: p.id, amount: 40, fund: 'cotisation', method: pick<PaymentMethod>(['virement', 'cheque']), date: at(10 + (i % 15)), recurring: false })
+      })
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']
