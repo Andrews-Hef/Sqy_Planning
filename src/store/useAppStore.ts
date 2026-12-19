@@ -48,6 +48,9 @@ interface Actions {
   // Giving
   addDonation: (input: Omit<Donation, 'id'>) => string
 
+  /** Demo only: switch the signed-in member (member portal). */
+  setCurrentUser: (personId: string) => void
+
   resetDemoData: () => void
 }
 
@@ -193,6 +196,8 @@ export const useAppStore = create<AppState>()(
           set((s) => ({ donations: [{ ...input, id }, ...s.donations].sort((a, b) => b.date.localeCompare(a.date)) }))
           return id
         },
+
+        setCurrentUser: (personId) => set({ currentUserId: personId }),
 
         resetDemoData: () => set(createDemoData()),
       }

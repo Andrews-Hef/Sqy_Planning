@@ -10,7 +10,11 @@ import { PeoplePage } from './modules/people/PeoplePage'
 import { PersonDetailPage } from './modules/people/PersonDetailPage'
 import { PlanPage } from './modules/services/PlanPage'
 import { ServicesPage } from './modules/services/ServicesPage'
-import { PortalPage } from './portal/PortalPage'
+import { PortalGive } from './portal/PortalGive'
+import { PortalGroup, PortalGroups } from './portal/PortalGroups'
+import { PortalHome } from './portal/PortalHome'
+import { PortalLayout } from './portal/PortalLayout'
+import { PortalSchedule } from './portal/PortalSchedule'
 
 export default function App() {
   return (
@@ -27,7 +31,13 @@ export default function App() {
         <Route path="calendar/check-in" element={<CheckInPage />} />
         <Route path="giving" element={<GivingPage />} />
       </Route>
-      <Route path="portal" element={<PortalPage />} />
+      <Route path="portal" element={<PortalLayout />}>
+        <Route index element={<PortalHome />} />
+        <Route path="schedule" element={<PortalSchedule />} />
+        <Route path="groups" element={<PortalGroups />} />
+        <Route path="groups/:groupId" element={<PortalGroup />} />
+        <Route path="give" element={<PortalGive />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -71,4 +71,4 @@ src/
 - [x] Groupes (liste, inscrits, discussion)
 - [x] Agenda & présences (calendrier, check-in rapide)
 - [x] Dons (tableau, graphiques, historique, simulation de don)
-- [ ] Portail membre (planning, groupes, don)
+- [x] Portail membre (planning, groupes, don)
