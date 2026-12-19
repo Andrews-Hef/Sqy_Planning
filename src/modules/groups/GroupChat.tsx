@@ -1,0 +1,83 @@
+import { MessagesSquare, SendHorizontal } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { Avatar } from '../../components/ui/Avatar'
+import { IconButton } from '../../components/ui/Button'
+import { cn, formatRelative } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
+
+/** Simple group chat; messages are posted as the current user. */
+export function GroupChat({ groupId, canPost = true, className }: { groupId: string; canPost?: boolean; className?: string }) {
+  const allMessages = useAppStore((s) => s.groupMessages)
+  const currentUserId = useAppStore((s) => s.currentUserId)
+  const send = useAppStore((s) => s.sendGroupMessage)
+  const peopleById = usePeopleById()
+  const [text, setText] = useState('')
+  const listRef = useRef<HTMLOListElement>(null)
+
+  const messages = useMemo(
+    () => allMessages.filter((m) => m.groupId === groupId).sort((a, b) => a.sentAt.localeCompare(b.sentAt)),
+    [allMessages, groupId],
+  )
+
+  // Keep the latest message in view.
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
+  }, [messages.length])
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const t = text.trim()
+    if (!t) return
+    send(groupId, t)
+    setText('')
+  }
+
+  return (
+    <div className={cn('flex min-h-0 flex-col', className)}>
+      <ol ref={listRef} className="flex-1 space-y-4 overflow-y-auto px-5 py-4" aria-live="polite">
+        {messages.length === 0 && (
+          <li className="flex flex-col items-center py-10 text-center text-sm text-ink-soft">
+            <MessagesSquare className="mb-2 size-6 text-(--accent)" />
+            Aucun message. Lancez la discussion !
+          </li>
+        )}
+        {messages.map((m) => {
+          const author = peopleById.get(m.personId)
+          const mine = m.personId === currentUserId
+          return (
+            <li key={m.id} className={cn('flex items-end gap-2', mine && 'flex-row-reverse')}>
+              {author && <Avatar person={author} size="sm" />}
+              <div className={cn('max-w-[75%]', mine && 'text-right')}>
+                <div className="mb-0.5 text-xs text-ink-soft">
+                  {mine ? 'Vous' : author ? author.firstName : 'Ancien membre'} · {formatRelative(m.sentAt)}
+                </div>
+                <div
+                  className={cn(
+                    'inline-block rounded-2xl px-3.5 py-2 text-left text-sm',
+                    mine ? 'rounded-br-md bg-(--accent) text-white' : 'rounded-bl-md bg-slate-100 text-ink',
+                  )}
+                >
+                  {m.text}
+                </div>
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+      {canPost && (
+        <form onSubmit={submit} className="flex items-center gap-2 border-t border-line p-3">
+          <input
+            aria-label="Votre message"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            placeholder="Écrire un message…"
+            className="h-10 flex-1 rounded-full border border-line bg-slate-50 px-4 text-sm focus:border-(--accent) focus:bg-white focus:outline-none"
+          />
+          <IconButton type="submit" aria-label="Envoyer" disabled={!text.trim()} className="size-10 rounded-full bg-(--accent) text-white hover:bg-(--accent) hover:text-white hover:brightness-110">
+            <SendHorizontal className="size-4" />
+          </IconButton>
+        </form>
+      )}
+    </div>
+  )
+}

@@ -4,7 +4,6 @@ import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 
 const ROADMAP: Partial<Record<ModuleId, string[]>> = {
-  groups: ['Liste des petits groupes et équipes', 'Gestion des inscrits et responsables', 'Espace de discussion par groupe'],
   calendar: ['Calendrier des événements à venir', 'Pointage rapide des arrivées (check-in)', 'Statistiques de présence'],
   giving: ['Tableau de suivi et graphiques', 'Historique des transactions', 'Formulaire de simulation de don'],
 }
