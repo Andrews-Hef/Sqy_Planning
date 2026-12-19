@@ -1,4 +1,4 @@
-import type { Assignment, CheckIn, Person, Plan, PlanItem, ServiceType, Team } from '../types'
+import type { Assignment, CheckIn, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '../types'
 
 /**
  * Demo data. Dates are computed relative to "now" so the app always shows
@@ -177,11 +177,104 @@ function weekdayAt(weekOffset: number, weekday: number, hh: number, mm: number) 
 }
 
 export interface DemoData {
+  /** The signed-in person (used by chat and the member portal). */
+  currentUserId: string
   people: Person[]
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
   checkIns: CheckIn[]
+  groups: Group[]
+  groupMessages: GroupMessage[]
+}
+
+function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
+  const id = (first: string) => people.find((p) => p.firstName === first)!.id
+  const ids = (...firsts: string[]) => firsts.map(id)
+  const withTag = (tag: string) => people.filter((p) => p.tags.includes(tag) && p.status !== 'inactif').map((p) => p.id)
+
+  const groups: Group[] = [
+    {
+      id: 'g-maison-croix-rousse',
+      name: 'Groupe de maison — Croix-Rousse',
+      category: 'maison',
+      description: 'Partage, prière et repas canadien un mardi sur deux.',
+      leaderId: id('Julien'),
+      schedule: 'Mardi · 20:00',
+      location: 'Chez Julien & Claire, Lyon 4e',
+      memberIds: ids('Julien', 'Sophie', 'Paul', 'Claire', 'Samuel', 'Manon'),
+    },
+    {
+      id: 'g-maison-villeurbanne',
+      name: 'Groupe de maison — Villeurbanne',
+      category: 'maison',
+      description: 'Un groupe de familles avec enfants, ambiance détendue.',
+      leaderId: id('Thomas'),
+      schedule: 'Jeudi · 20:00',
+      location: 'Chez Thomas, Villeurbanne',
+      memberIds: ids('Thomas', 'Emma', 'Élodie', 'Kevin', 'Aïcha'),
+    },
+    {
+      id: 'g-jeunes',
+      name: 'Jeunes adultes (18-30)',
+      category: 'jeunes',
+      description: 'Soirées, sorties et discussions autour de la foi au quotidien.',
+      leaderId: id('Antoine'),
+      schedule: 'Vendredi · 19:30',
+      location: 'Salle des jeunes',
+      memberIds: [id('Antoine'), ...withTag('Jeunes')],
+    },
+    {
+      id: 'g-romains',
+      name: 'Étude biblique — Romains',
+      category: 'etude',
+      description: 'Lecture suivie de l’épître aux Romains, chapitre par chapitre.',
+      leaderId: id('Samuel'),
+      schedule: 'Mercredi · 14:00',
+      location: 'Salle 2',
+      memberIds: ids('Samuel', 'Paul', 'Chloé', 'Sarah', 'Camille'),
+    },
+    {
+      id: 'g-louange',
+      name: 'Équipe louange',
+      category: 'equipe',
+      description: 'Coordination des répétitions et du répertoire.',
+      leaderId: id('Sophie'),
+      schedule: 'Samedi · 10:00 (répétition)',
+      location: 'Auditorium',
+      memberIds: withTag('Louange'),
+    },
+    {
+      id: 'g-decouverte',
+      name: 'Parcours découverte',
+      category: 'formation',
+      description: 'Six rencontres pour découvrir la foi chrétienne et la communauté.',
+      leaderId: id('Sarah'),
+      schedule: 'Dimanche · 12:30',
+      location: 'Cafétéria',
+      memberIds: [id('Sarah'), ...people.filter((p) => p.status === 'visiteur').map((p) => p.id)],
+    },
+  ]
+
+  const ago = (hours: number) => new Date(Date.now() - hours * 3_600_000).toISOString()
+  const msgs: [string, string, string, number][] = [
+    ['g-maison-croix-rousse', 'Julien', 'Bonsoir à tous ! Mardi on se retrouve chez nous, pensez à apporter un plat 🙂', 50],
+    ['g-maison-croix-rousse', 'Claire', 'Je fais une quiche lorraine.', 48],
+    ['g-maison-croix-rousse', 'Manon', 'Merci pour l’accueil la semaine dernière, j’ai vraiment apprécié !', 30],
+    ['g-maison-croix-rousse', 'Sophie', 'Je pourrai venir un peu plus tard, vers 20h30.', 5],
+    ['g-louange', 'Sophie', 'Répétition samedi à 10h. Nouveau chant au programme, les grilles sont dans le dossier partagé.', 26],
+    ['g-louange', 'Antoine', 'Ça marche, je prends la guitare acoustique.', 24],
+    ['g-louange', 'Inès', 'Je serai là 👍', 20],
+    ['g-jeunes', 'Antoine', 'Vendredi : soirée crêpes + jeux ! Ramenez vos amis.', 72],
+    ['g-jeunes', 'Léa', 'Trop bien ! Je ramène des jeux de société.', 70],
+    ['g-jeunes', 'Jonathan', 'Salut, je suis nouveau à Lyon, je peux venir ?', 9],
+    ['g-jeunes', 'Antoine', 'Bien sûr Jonathan, bienvenue !', 8],
+    ['g-romains', 'Samuel', 'Pour mercredi : lire Romains 8, versets 18 à 39.', 40],
+    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre dimanche après la célébration.', 100],
+    ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
+  ]
+  const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
+  return { groups, groupMessages }
 }
 
 export function createDemoData(): DemoData {
@@ -286,7 +379,15 @@ export function createDemoData(): DemoData {
     }
   }
 
-  return { people, teams: TEAMS, serviceTypes: SERVICE_TYPES, plans, checkIns }
+  return {
+    currentUserId: byName('Sophie'),
+    people,
+    teams: TEAMS,
+    serviceTypes: SERVICE_TYPES,
+    plans,
+    checkIns,
+    ...createGroups(people),
+  }
 }
 
 export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']

@@ -16,6 +16,19 @@ export const formatShortDate = (iso: string) => shortDate.format(new Date(iso))
 /** "10:00" */
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
+const relative = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
+
+/** "il y a 5 minutes", "hier", "il y a 3 jours"… then a short date past one week. */
+export function formatRelative(iso: string) {
+  const diffMin = Math.round((new Date(iso).getTime() - Date.now()) / 60_000)
+  const abs = Math.abs(diffMin)
+  if (abs < 1) return 'à l’instant'
+  if (abs < 60) return relative.format(diffMin, 'minute')
+  if (abs < 24 * 60) return relative.format(Math.round(diffMin / 60), 'hour')
+  if (abs < 7 * 24 * 60) return relative.format(Math.round(diffMin / (24 * 60)), 'day')
+  return shortDate.format(new Date(iso))
+}
+
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
 

@@ -68,7 +68,7 @@ src/
 ## État d'avancement
 
 - [x] Layout, Accueil, Personnes, Célébrations (déroulé minute par minute, équipes et statuts des bénévoles)
-- [ ] Groupes (liste, inscrits, discussion)
+- [x] Groupes (liste, inscrits, discussion)
 - [ ] Agenda & présences (calendrier, check-in rapide)
 - [ ] Dons (tableau, graphiques, historique, simulation de don)
 - [ ] Portail membre (planning, groupes, don)

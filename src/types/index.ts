@@ -64,6 +64,28 @@ export interface Plan {
   assignments: Assignment[]
 }
 
+export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
+
+export interface Group {
+  id: string
+  name: string
+  category: GroupCategory
+  description: string
+  leaderId?: string
+  /** Free text, e.g. "Mardi · 20:00". */
+  schedule: string
+  location: string
+  memberIds: string[]
+}
+
+export interface GroupMessage {
+  id: string
+  groupId: string
+  personId: string
+  text: string
+  sentAt: string // ISO datetime
+}
+
 export interface CheckIn {
   id: string
   personId: string

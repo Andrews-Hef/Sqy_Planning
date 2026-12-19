@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDemoData, defaultSundayItems, type DemoData } from '../data/mock'
-import type { Assignment, AssignmentStatus, Person, Plan, PlanItem } from '../types'
+import type { Assignment, AssignmentStatus, Group, Person, Plan, PlanItem } from '../types'
 
 const uid = () => crypto.randomUUID()
 
@@ -31,6 +31,14 @@ interface Actions {
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
 
+  // Groups
+  addGroup: (input: Omit<Group, 'id'>) => string
+  updateGroup: (id: string, patch: Partial<Omit<Group, 'id'>>) => void
+  removeGroup: (id: string) => void
+  addGroupMembers: (groupId: string, personIds: string[]) => void
+  removeGroupMember: (groupId: string, personId: string) => void
+  sendGroupMessage: (groupId: string, text: string) => void
+
   resetDemoData: () => void
 }
 
@@ -57,6 +65,12 @@ export const useAppStore = create<AppState>()(
           set((s) => ({
             people: s.people.filter((p) => p.id !== id),
             checkIns: s.checkIns.filter((c) => c.personId !== id),
+            groups: s.groups.map((g) => ({
+              ...g,
+              memberIds: g.memberIds.filter((m) => m !== id),
+              leaderId: g.leaderId === id ? undefined : g.leaderId,
+            })),
+            groupMessages: s.groupMessages.filter((m) => m.personId !== id),
             plans: s.plans.map((plan) => ({
               ...plan,
               assignments: plan.assignments.filter((a) => a.personId !== id),
@@ -113,6 +127,41 @@ export const useAppStore = create<AppState>()(
         unassign: (planId, assignmentId) =>
           patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) })),
 
+        addGroup: (input) => {
+          const id = uid()
+          const memberIds = input.leaderId && !input.memberIds.includes(input.leaderId) ? [input.leaderId, ...input.memberIds] : input.memberIds
+          set((s) => ({ groups: [...s.groups, { ...input, memberIds, id }] }))
+          return id
+        },
+        updateGroup: (id, patch) =>
+          set((s) => ({
+            groups: s.groups.map((g) => {
+              if (g.id !== id) return g
+              const next = { ...g, ...patch }
+              // The leader is always a member.
+              if (next.leaderId && !next.memberIds.includes(next.leaderId)) next.memberIds = [next.leaderId, ...next.memberIds]
+              return next
+            }),
+          })),
+        removeGroup: (id) =>
+          set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id) })),
+        addGroupMembers: (groupId, personIds) =>
+          set((s) => ({
+            groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, ...personIds])] } : g)),
+          })),
+        removeGroupMember: (groupId, personId) =>
+          set((s) => ({
+            groups: s.groups.map((g) =>
+              g.id === groupId
+                ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId }
+                : g,
+            ),
+          })),
+        sendGroupMessage: (groupId, text) =>
+          set((s) => ({
+            groupMessages: [...s.groupMessages, { id: uid(), groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }],
+          })),
+
         resetDemoData: () => set(createDemoData()),
       }
     },
@@ -120,7 +169,16 @@ export const useAppStore = create<AppState>()(
       name: 'rassemble-data',
       version: 1,
       // Only persist data, never the action functions.
-      partialize: ({ people, teams, serviceTypes, plans, checkIns }) => ({ people, teams, serviceTypes, plans, checkIns }),
+      partialize: ({ currentUserId, people, teams, serviceTypes, plans, checkIns, groups, groupMessages }) => ({
+        currentUserId,
+        people,
+        teams,
+        serviceTypes,
+        plans,
+        checkIns,
+        groups,
+        groupMessages,
+      }),
     },
   ),
 )

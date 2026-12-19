@@ -31,6 +31,7 @@ export function PersonDetailPage() {
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
+  const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const [editing, setEditing] = useState(false)
@@ -68,6 +69,7 @@ export function PersonDetailPage() {
     )
   }
 
+  const groups = allGroups.filter((g) => g.memberIds.includes(person.id))
   const upcoming = history.filter((h) => h.kind === 'serve' && isUpcoming(h.date)).reverse()
   const past = history.filter((h) => !isUpcoming(h.date))
   const servedCount = past.filter((h) => h.kind === 'serve').length
@@ -147,6 +149,22 @@ export function PersonDetailPage() {
               </Info>
             </dl>
           </Card>
+
+          {groups.length > 0 && (
+            <Card>
+              <CardHeader title="Groupes" />
+              <ul className="divide-y divide-line">
+                {groups.map((g) => (
+                  <li key={g.id}>
+                    <Link to={`/groups/${g.id}`} className="flex items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-slate-50">
+                      <span className="font-medium">{g.name}</span>
+                      {g.leaderId === person.id && <Badge tone="violet">Responsable</Badge>}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
 
           {person.notes && (
             <Card>
