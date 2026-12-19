@@ -1,4 +1,4 @@
-import type { Assignment, CalendarEvent, CheckIn, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '../types'
+import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '../types'
 
 /**
  * Demo data. Dates are computed relative to "now" so the app always shows
@@ -187,6 +187,7 @@ export interface DemoData {
   groups: Group[]
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
+  donations: Donation[]
 }
 
 function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
@@ -393,6 +394,7 @@ export function createDemoData(): DemoData {
   return {
     currentUserId: byName('Sophie'),
     events,
+    donations: createDonations(people, rand),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -476,6 +478,49 @@ function createEvents(): CalendarEvent[] {
     },
   )
   return events.sort((a, b) => a.start.localeCompare(b.start))
+}
+
+/** Twelve months of giving: monthly standing orders, one-off gifts, yearly dues, a December peak. */
+function createDonations(people: Person[], rand: () => number): Donation[] {
+  const out: Donation[] = []
+  const now = new Date()
+  const givers = people.filter((p) => p.status === 'membre')
+  const regular = givers.filter((_, i) => i % 3 !== 2) // about two thirds give monthly
+  const pick = <T,>(arr: T[]) => arr[Math.floor(rand() * arr.length)]
+  let n = 0
+  const push = (d: Omit<Donation, 'id'>) => {
+    if (new Date(d.date) <= now) out.push({ ...d, id: `don${++n}` })
+  }
+
+  for (let m = 11; m >= 0; m--) {
+    const year = now.getFullYear()
+    const month = now.getMonth() - m
+    const at = (day: number, hh = 11) => new Date(year, month, day, hh, Math.floor(rand() * 60)).toISOString()
+    const december = new Date(year, month, 1).getMonth() === 11
+
+    regular.forEach((p, i) => {
+      const base = [30, 50, 80, 100, 150, 200][i % 6]
+      push({ personId: p.id, amount: base, fund: 'offrandes', method: 'virement', date: at(5, 9), recurring: true })
+    })
+
+    const oneOffs = december ? 26 : 12 + Math.floor(rand() * 6)
+    for (let k = 0; k < oneOffs; k++) {
+      const anonymous = rand() < 0.2
+      const fund: FundId = rand() < 0.65 ? 'offrandes' : pick<FundId>(['missions', 'batiment', 'solidarite'])
+      const method: PaymentMethod = anonymous ? 'especes' : pick<PaymentMethod>(['carte', 'carte', 'carte', 'cheque', 'especes'])
+      const amount = Math.round((10 + rand() * (december ? 240 : 140)) / 5) * 5
+      push({ personId: anonymous ? undefined : pick(givers).id, amount, fund, method, date: at(1 + Math.floor(rand() * 27), 10 + Math.floor(rand() * 3)), recurring: false })
+    }
+
+    // Yearly membership dues, collected in September and October.
+    const monthIndex = new Date(year, month, 1).getMonth()
+    if (monthIndex === 8 || monthIndex === 9) {
+      givers.forEach((p, i) => {
+        if ((i % 2 === 0) === (monthIndex === 8)) push({ personId: p.id, amount: 40, fund: 'cotisation', method: pick<PaymentMethod>(['virement', 'cheque']), date: at(10 + (i % 15)), recurring: false })
+      })
+    }
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date))
 }
 
 export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']

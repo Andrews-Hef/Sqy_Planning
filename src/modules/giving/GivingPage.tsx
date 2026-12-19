@@ -1,0 +1,188 @@
+import { Repeat, Search } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Avatar } from '../../components/ui/Avatar'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Input, Select } from '../../components/ui/Field'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { formatDateYear, formatEuro, formatEuroExact, fullName, normalize } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import type { FundId } from '../../types'
+import { DonationForm } from './DonationForm'
+import { FundBreakdown } from './FundBreakdown'
+import { FUNDS, METHODS, monthKey } from './givingMeta'
+import { MonthlyChart } from './MonthlyChart'
+
+const PAGE = 15
+
+export function GivingPage() {
+  const donations = useAppStore((s) => s.donations)
+  const peopleById = usePeopleById()
+  const [query, setQuery] = useState('')
+  const [fund, setFund] = useState<FundId | ''>('')
+  const [shown, setShown] = useState(PAGE)
+
+  const stats = useMemo(() => {
+    const now = new Date()
+    const thisMonth = monthKey(now)
+    const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime()
+    let month = 0
+    let ytd = 0
+    let year = 0
+    const donors = new Set<string>()
+    for (const d of donations) {
+      const date = new Date(d.date)
+      if (monthKey(date) === thisMonth) month += d.amount
+      if (date.getFullYear() === now.getFullYear()) ytd += d.amount
+      if (date.getTime() >= yearAgo) {
+        year += d.amount
+        if (d.personId) donors.add(d.personId)
+      }
+    }
+    const lastYear = donations.filter((d) => new Date(d.date).getTime() >= yearAgo)
+    return { month, ytd, donors: donors.size, average: lastYear.length ? year / lastYear.length : 0, lastYear }
+  }, [donations])
+
+  const filtered = useMemo(() => {
+    const q = normalize(query.trim())
+    return donations.filter((d) => {
+      if (fund && d.fund !== fund) return false
+      if (!q) return true
+      const p = d.personId ? peopleById.get(d.personId) : undefined
+      return normalize(p ? fullName(p) : 'anonyme').includes(q)
+    })
+  }, [donations, fund, query, peopleById])
+
+  return (
+    <>
+      <PageHeader title="Dons & cotisations" subtitle="Suivi des dons sur les 12 derniers mois" />
+
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Stat label="Ce mois-ci" value={formatEuro(stats.month)} />
+        <Stat label={`Depuis le 1er janvier ${new Date().getFullYear()}`} value={formatEuro(stats.ytd)} />
+        <Stat label="Donateurs (12 mois)" value={String(stats.donors)} />
+        <Stat label="Don moyen" value={formatEuro(stats.average)} />
+      </div>
+
+      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <CardHeader title="Dons par mois" subtitle="Total mensuel, 12 derniers mois" />
+          <div className="px-5 py-5">
+            <MonthlyChart donations={stats.lastYear} />
+          </div>
+        </Card>
+        <Card>
+          <CardHeader title="Répartition par affectation" subtitle="12 derniers mois" />
+          <div className="px-5 py-5">
+            <FundBreakdown donations={stats.lastYear} />
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid gap-6 xl:grid-cols-3">
+        <Card className="xl:col-span-2">
+          <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
+            <h2 className="mr-auto font-semibold">Historique des transactions</h2>
+            <div className="relative w-full sm:w-52">
+              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+              <Input
+                type="search"
+                aria-label="Rechercher un donateur"
+                placeholder="Donateur…"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value)
+                  setShown(PAGE)
+                }}
+                className="pl-9"
+              />
+            </div>
+            <Select
+              aria-label="Filtrer par affectation"
+              value={fund}
+              onChange={(e) => {
+                setFund(e.target.value as FundId | '')
+                setShown(PAGE)
+              }}
+              className="w-auto"
+            >
+              <option value="">Toutes les affectations</option>
+              {Object.entries(FUNDS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </Select>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                  <th className="px-5 py-3">Date</th>
+                  <th className="px-5 py-3">Donateur</th>
+                  <th className="hidden px-5 py-3 md:table-cell">Affectation</th>
+                  <th className="hidden px-5 py-3 sm:table-cell">Moyen</th>
+                  <th className="px-5 py-3 text-right">Montant</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filtered.slice(0, shown).map((d) => {
+                  const p = d.personId ? peopleById.get(d.personId) : undefined
+                  return (
+                    <tr key={d.id}>
+                      <td className="px-5 py-2.5 whitespace-nowrap text-ink-soft">{formatDateYear(d.date)}</td>
+                      <td className="px-5 py-2.5">
+                        {p ? (
+                          <Link to={`/people/${p.id}`} className="flex items-center gap-2 font-medium hover:underline">
+                            <Avatar person={p} size="sm" /> {fullName(p)}
+                          </Link>
+                        ) : (
+                          <span className="text-ink-soft italic">Anonyme</span>
+                        )}
+                      </td>
+                      <td className="hidden px-5 py-2.5 md:table-cell">{FUNDS[d.fund]}</td>
+                      <td className="hidden px-5 py-2.5 sm:table-cell">
+                        <span className="inline-flex items-center gap-1">
+                          {METHODS[d.method]}
+                          {d.recurring && <Repeat className="size-3.5 text-ink-soft" aria-label="récurrent" />}
+                        </span>
+                      </td>
+                      <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{formatEuroExact(d.amount)}</td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+            {filtered.length === 0 && <p className="px-5 py-8 text-center text-sm text-ink-soft">Aucune transaction.</p>}
+          </div>
+          <div className="flex items-center justify-between border-t border-line px-5 py-3 text-xs text-ink-soft">
+            <span>
+              {Math.min(shown, filtered.length)} sur {filtered.length} transactions · total {formatEuro(filtered.reduce((n, d) => n + d.amount, 0))}
+            </span>
+            {shown < filtered.length && (
+              <button type="button" onClick={() => setShown((s) => s + PAGE * 2)} className="font-semibold text-(--accent) hover:underline">
+                Afficher plus
+              </button>
+            )}
+          </div>
+        </Card>
+
+        <Card className="self-start">
+          <CardHeader title="Simuler un don" subtitle="Enregistre un don sans paiement réel" />
+          <div className="px-5 py-5">
+            <DonationForm />
+          </div>
+        </Card>
+      </div>
+    </>
+  )
+}
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <Card className="px-5 py-4">
+      <div className="text-sm text-ink-soft">{label}</div>
+      <div className="mt-1 text-2xl font-bold tabular-nums">{value}</div>
+    </Card>
+  )
+}

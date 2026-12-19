@@ -110,3 +110,17 @@ export interface CheckIn {
   /** When the person actually arrived (ISO). */
   checkedInAt?: string
 }
+
+export type FundId = 'offrandes' | 'missions' | 'batiment' | 'solidarite' | 'cotisation'
+export type PaymentMethod = 'carte' | 'virement' | 'cheque' | 'especes'
+
+export interface Donation {
+  id: string
+  /** Undefined for anonymous gifts. */
+  personId?: string
+  amount: number // euros
+  fund: FundId
+  method: PaymentMethod
+  date: string // ISO datetime
+  recurring: boolean
+}

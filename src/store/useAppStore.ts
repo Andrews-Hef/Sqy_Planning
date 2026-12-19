@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDemoData, defaultSundayItems, type DemoData } from '../data/mock'
-import type { Assignment, AssignmentStatus, CalendarEvent, Group, Person, Plan, PlanItem } from '../types'
+import type { Assignment, AssignmentStatus, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '../types'
 
 const uid = () => crypto.randomUUID()
 
@@ -45,6 +45,9 @@ interface Actions {
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
 
+  // Giving
+  addDonation: (input: Omit<Donation, 'id'>) => string
+
   resetDemoData: () => void
 }
 
@@ -77,6 +80,8 @@ export const useAppStore = create<AppState>()(
               leaderId: g.leaderId === id ? undefined : g.leaderId,
             })),
             groupMessages: s.groupMessages.filter((m) => m.personId !== id),
+            // Keep the money in the books, but anonymise it.
+            donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
             plans: s.plans.map((plan) => ({
               ...plan,
               assignments: plan.assignments.filter((a) => a.personId !== id),
@@ -183,6 +188,12 @@ export const useAppStore = create<AppState>()(
           ),
         undoCheckIn: (checkInId) => set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) })),
 
+        addDonation: (input) => {
+          const id = uid()
+          set((s) => ({ donations: [{ ...input, id }, ...s.donations].sort((a, b) => b.date.localeCompare(a.date)) }))
+          return id
+        },
+
         resetDemoData: () => set(createDemoData()),
       }
     },
@@ -190,7 +201,7 @@ export const useAppStore = create<AppState>()(
       name: 'rassemble-data',
       version: 1,
       // Only persist data, never the action functions.
-      partialize: ({ currentUserId, people, teams, serviceTypes, plans, checkIns, groups, groupMessages, events }) => ({
+      partialize: ({ currentUserId, people, teams, serviceTypes, plans, checkIns, groups, groupMessages, events, donations }) => ({
         currentUserId,
         people,
         teams,
@@ -200,6 +211,7 @@ export const useAppStore = create<AppState>()(
         groups,
         groupMessages,
         events,
+        donations,
       }),
     },
   ),

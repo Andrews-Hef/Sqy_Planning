@@ -29,6 +29,13 @@ export function formatRelative(iso: string) {
   return shortDate.format(new Date(iso))
 }
 
+const euro = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
+const euroCents = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' })
+/** "1 250 €" */
+export const formatEuro = (n: number) => euro.format(n)
+/** "12,50 €" — keeps cents when there are some. */
+export const formatEuroExact = (n: number) => (Number.isInteger(n) ? euro.format(n) : euroCents.format(n))
+
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
 
