@@ -10,16 +10,16 @@
     "test": "prisma generate && vitest run",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "create-admin": "node dist/cli/create-admin.js"
   },
   "devDependencies": {
     "@nestjs/cli": "^12.0.15",
     "@nestjs/testing": "^12.7.3",
+    "@rassemble/shared": "*",
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.12",
     "@types/pg": "^8.23.1",
-    "dotenv": "^17.4.2",
-    "prisma": "^7.10.1",
     "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
@@ -38,7 +38,9 @@
     "argon2": "^0.45.3",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.15.1",
+    "dotenv": "^17.4.2",
     "pg": "^8.23.1",
+    "prisma": "^7.10.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2",
     "socket.io": "^4.8.4"

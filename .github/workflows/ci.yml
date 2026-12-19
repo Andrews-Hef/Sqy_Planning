@@ -17,4 +17,15 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
+
+  docker:
+    name: docker
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construire les images de production
+        run: |
+          docker build -f apps/api/Dockerfile -t rassemble-api .
+          docker build -f apps/web/Dockerfile -t rassemble-web .

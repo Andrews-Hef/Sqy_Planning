@@ -1,4 +1,5 @@
 import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '@rassemble/shared'
+import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
 /**
  * Demo data. Dates are computed relative to "now" so the app always shows
@@ -82,18 +83,8 @@ export function createPeople(): Person[] {
   }))
 }
 
-export const TEAMS: Team[] = [
-  { id: 'team-louange', name: 'Louange', tag: 'Louange', positions: ['Chant principal', 'Chœurs', 'Guitare', 'Basse', 'Batterie', 'Clavier'] },
-  { id: 'team-tech', name: 'Technique', tag: 'Technique', positions: ['Son', 'Projection', 'Diffusion en direct'] },
-  { id: 'team-accueil', name: 'Accueil', tag: 'Accueil', positions: ['Accueil entrée', 'Café', 'Nouveaux venus'] },
-  { id: 'team-enfants', name: 'Enfants', tag: 'Enfants', positions: ['Responsable', 'Moniteur 3-6 ans', 'Moniteur 7-11 ans'] },
-]
-
-export const SERVICE_TYPES: ServiceType[] = [
-  { id: 'st-dimanche', name: 'Célébration du dimanche', defaultTime: '10:30' },
-  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30' },
-  { id: 'st-special', name: 'Événements spéciaux', defaultTime: '18:00' },
-]
+export const TEAMS: Team[] = DEFAULT_TEAMS
+export const SERVICE_TYPES: ServiceType[] = DEFAULT_SERVICE_TYPES
 
 const SONGS = ['Grâce infinie', 'Tu es fidèle', 'Plus haut que tout', 'Lumière du monde', 'Ton amour demeure', 'Je lève les yeux', 'Rien ne nous séparera', 'Saint est ton nom']
 const SERMONS = [

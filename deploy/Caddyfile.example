@@ -1,0 +1,7 @@
+# À ajouter au Caddyfile du serveur (Caddy de l'hôte), puis : sudo systemctl reload caddy
+# Caddy obtient et renouvelle le certificat HTTPS automatiquement.
+# Le WebSocket (/socket.io) passe sans configuration supplémentaire.
+
+rassemble.example.fr {
+	reverse_proxy 127.0.0.1:8080
+}

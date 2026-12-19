@@ -21,49 +21,74 @@ Modules : Accueil, Personnes (`people`), Célébrations (`services`), Groupes (`
   ```
 - **Autres contributeurs** : créer une branche depuis `dev` (`feat/…`, `fix/…`, `chore/…`, `docs/…`) et ouvrir une PR vers `dev`.
 - Messages de commit au format Conventional Commits : `feat(groups): liste des groupes`, `fix(people): …`.
-- Avant de pousser : `npm run build` et `npm run lint` doivent passer (la CI les relance sur chaque PR et sur `main`).
+- Avant de pousser : `npm run lint`, `npm test` et `npm run build` doivent passer (la CI les relance, et construit aussi les images Docker).
 - **Pas d'attribution à Claude** : ne pas ajouter de ligne `Co-Authored-By: Claude …` dans les commits, ni de mention « Generated with Claude Code » dans les PR.
 
 ## Commandes
 
+Monorepo npm (workspaces) : `apps/web` (@rassemble/web), `apps/api` (@rassemble/api), `packages/shared` (@rassemble/shared).
+
 ```sh
 npm install
-npm run dev      # serveur de dev Vite
-npm run build    # type-check (tsc -b) + build de production
-npm run lint     # oxlint
+npm run db:up                              # PostgreSQL de dev (docker-compose.dev.yml)
+npm run dev:api                            # API NestJS (watch), http://localhost:3000/api
+npm run dev:web                            # front Vite, proxy /api et /socket.io vers l'API
+npm run prisma:migrate -w @rassemble/api   # nouvelle migration après un changement de schéma
+npm run seed -w @rassemble/api             # remet les données de démo (mot de passe : rassemble)
+npm run lint                               # oxlint (web) + tsc (api)
+npm test                                   # vitest (api)
+npm run build                              # build de tous les workspaces
 ```
+
+Comptes de démo : `julien.roux@exemple.fr` (admin), `sophie.martin@exemple.fr` (membre).
 
 ## Stack
 
-- Vite 8, React 19, TypeScript (strict, `verbatimModuleSyntax` : utiliser `import type`, et pas d'`enum` à cause de `erasableSyntaxOnly`)
-- Tailwind CSS v4 (plugin `@tailwindcss/vite`, thème dans `src/index.css`, pas de `tailwind.config`)
-- Zustand pour l'état global, enregistré dans localStorage (clé `rassemble-data`)
-- React Router 7, icônes Lucide React, police Figtree (`@fontsource-variable/figtree`)
+- **Front** : Vite 8, React 19, TypeScript (strict, `verbatimModuleSyntax` : utiliser `import type`, et pas d'`enum` à cause de `erasableSyntaxOnly`), Tailwind CSS v4 (thème dans `apps/web/src/index.css`, pas de `tailwind.config`), Zustand, React Router 7, Lucide React, police Figtree, socket.io-client.
+- **API** : NestJS 12, Prisma 7 (générateur `prisma-client`, sortie `src/generated/prisma`, adaptateur `@prisma/adapter-pg`), PostgreSQL 17, JWT (accès + rafraîchissement), argon2, class-validator, Socket.IO. TypeScript 5.9 (décorateurs).
+- **shared** : uniquement des types (`import type`), aucun code exécuté : l'API ne peut pas charger de TypeScript depuis `node_modules`.
 
 ## Architecture
 
 ```
-src/
+apps/web/src/
   app/modules.ts        # registre des modules : libellé, route, icône, couleur d'accent, ready
+  auth/                 # LoginPage, DataGate (chargement, temps réel, toast d'erreur)
   components/layout/    # AppLayout (barre du haut + Outlet), Sidebar
   components/ui/        # Button, Card, Badge, Avatar, Modal, Field, PageHeader…
-  data/mock.ts          # données de démo, dates calculées par rapport à aujourd'hui
+  lib/api.ts            # client REST typé (token, rafraîchissement sur 401, x-socket-id)
+  lib/realtime.ts       # Socket.IO : recharge les données sur « invalidate »
   lib/format.ts         # dates fr-FR, cn() (avec tailwind-merge), normalize()…
-  store/useAppStore.ts  # store Zustand : données + actions
-  types/index.ts        # modèle de domaine partagé
+  store/useAppStore.ts  # données (/api/bootstrap) + actions optimistes qui appellent l'API
+  store/useAuthStore.ts # session JWT (localStorage, clé rassemble-auth)
   modules/<module>/     # pages et composants propres à chaque module
   portal/               # portail membre (layout séparé, sans sidebar)
+apps/api/
+  prisma/schema.prisma  # modèle de données ; migrations dans prisma/migrations
+  prisma/seed.ts        # données de démo (prisma/demo-data.ts)
+  src/auth/             # login/refresh/me, guards globaux (JWT puis rôles), @Public, @Roles, @CurrentUser
+  src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
+  src/<module>/         # people, services (plans), groups, calendar, giving : contrôleur + service + DTO
+  src/common/mappers.ts # lignes Prisma → types partagés
+  src/realtime/         # passerelle Socket.IO + intercepteur qui émet « invalidate » après chaque écriture
+  src/cli/create-admin.ts
 ```
 
 ### Conventions
 
 - **Couleur d'accent par module** : `AppLayout` définit la variable CSS `--accent` à partir de `MODULES`. Dans les composants, utiliser `bg-(--accent)`, `text-(--accent)`, `bg-(--accent)/10`, etc., plutôt que des couleurs en dur.
-- **Toute modification de données passe par une action du store.** Les composants lisent avec des sélecteurs fins : `useAppStore((s) => s.people)`.
-- Un nouveau type de données s'ajoute à 4 endroits : `types/index.ts`, `createDemoData()` dans `data/mock.ts`, `DemoData`, et `partialize` dans le store. Si le format enregistré change de façon incompatible, augmenter `version` dans `persist`.
+- **Toute modification de données passe par une action du store**, qui met à jour l'état tout de suite puis appelle l'API (`sync()`) ; en cas d'erreur, un toast s'affiche et les données sont rechargées. Les ids des créations sont générés côté client (UUID). Les composants lisent avec des sélecteurs fins : `useAppStore((s) => s.people)`.
+- **Permissions** : tout endpoint demande un JWT (sauf `@Public`). Écritures réservées aux admins (`@Roles('admin')`), sauf ce qu'un membre fait pour lui-même (répondre à ses affectations, rejoindre/quitter un groupe, écrire dans ses groupes, donner) : vérifier dans le service. Pour un membre, `/bootstrap` masque les coordonnées des autres (`toPublicPerson`) et ne renvoie que ses propres dons et check-ins.
+- Le temps réel ne transporte **aucune donnée** : seulement « invalidate », puis le client recharge `/api/bootstrap`.
+- Un nouveau type de données : type dans `packages/shared`, modèle Prisma + migration, mapper, endpoint(s), ajout dans `BootstrapData` / `bootstrap.controller.ts`, action du store, et le seed.
 - Classes conditionnelles : `cn()` (fusionne les classes Tailwind en conflit).
-- Textes visibles en français, dates via les helpers de `lib/format.ts` (`fr-FR`).
+- Textes visibles en français (y compris les messages d'erreur de l'API), dates via les helpers de `lib/format.ts` (`fr-FR`).
 - Accessibilité : `aria-label` sur les boutons icône, rôles `tab` / `tablist` pour les onglets, fermeture des modales avec Échap.
-- Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `App.tsx`, et mettre son code dans `src/modules/<module>/`.
+- Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `App.tsx` (sous `RequireAdmin` pour le back-office), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
+
+## Déploiement
+
+`docker-compose.prod.yml` (db + api + web) derrière le Caddy de l'hôte ; voir le README. Les secrets viennent du `.env` (jamais commité ; modèle : `.env.production.example`).
 
 ## État d'avancement
 
@@ -72,3 +97,5 @@ src/
 - [x] Agenda & présences (calendrier, check-in rapide)
 - [x] Dons (tableau, graphiques, historique, simulation de don)
 - [x] Portail membre (planning, groupes, don)
+- [x] Backend NestJS + PostgreSQL, authentification et rôles, temps réel
+- [x] Déploiement Docker (compose de prod, Caddy)

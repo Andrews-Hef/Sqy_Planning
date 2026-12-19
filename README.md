@@ -2,18 +2,72 @@
 
 Plateforme modulaire de gestion de communauté (église / association) : annuaire des membres, planification des célébrations et des bénévoles, groupes, agenda et présences, dons, et un portail membre.
 
-## Démarrer
+## Structure
+
+```
+apps/web         front React (Vite)
+apps/api         API NestJS + PostgreSQL (Prisma)
+packages/shared  types partagés entre le front et l'API
+```
+
+## Démarrer en local
+
+Prérequis : Node 24, Docker.
 
 ```sh
 npm install
-npm run dev
+npm run db:up                                  # PostgreSQL dans Docker (port 5432)
+cp apps/api/.env.example apps/api/.env
+npm run prisma:migrate -w @rassemble/api       # crée les tables
+npm run seed -w @rassemble/api                 # données de démonstration
+npm run dev:api                                # API sur http://localhost:3000/api
+npm run dev:web                                # front sur http://localhost:5173
 ```
 
-Puis ouvrir l'URL affichée par Vite. L'app démarre avec des données de démonstration ; le bouton « Réinitialiser les données démo » de la barre latérale les remet à zéro.
+Comptes de démo (mot de passe `rassemble`) : `julien.roux@exemple.fr` (administrateur) et `sophie.martin@exemple.fr` (membre). La documentation de l'API (Swagger) est sur http://localhost:3000/api/docs.
+
+Relancer `npm run seed -w @rassemble/api` remet les données de démo à zéro.
+
+## Déployer sur un serveur (Docker + Caddy)
+
+Sur le serveur, dans un clone du dépôt :
+
+```sh
+cp .env.production.example .env     # puis remplir les mots de passe et secrets (openssl rand -hex 32)
+docker compose -f docker-compose.prod.yml up -d --build
+```
+
+Trois conteneurs démarrent : `db` (PostgreSQL, volume `db-data`), `api` (applique les migrations au démarrage) et `web` (sert le front et relaie `/api` et `/socket.io` vers l'API). Seul `web` est exposé, sur `127.0.0.1:8080`.
+
+Ajouter le site au Caddy de l'hôte (voir [deploy/Caddyfile.example](deploy/Caddyfile.example)) :
+
+```
+rassemble.mon-domaine.fr {
+	reverse_proxy 127.0.0.1:8080
+}
+```
+
+Créer le premier administrateur (il crée aussi les équipes et types de célébration par défaut) :
+
+```sh
+docker compose -f docker-compose.prod.yml exec api node dist/cli/create-admin.js prenom.nom@mail.fr Prénom Nom
+```
+
+Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`).
+
+**Mettre à jour** : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
+
+**Sauvegarder** la base :
+
+```sh
+docker compose -f docker-compose.prod.yml exec -T db pg_dump -U rassemble -Fc rassemble > sauvegarde-$(date +%F).dump
+# restaurer :
+docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --clean < sauvegarde.dump
+```
 
 ## Stack
 
-React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · Lucide
+React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · Lucide · NestJS · Prisma · PostgreSQL · Socket.IO
 
 ## Contribuer
 
