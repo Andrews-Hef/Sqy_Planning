@@ -21,5 +21,8 @@
     "esbuild@0.28.2": true,
     "@parcel/watcher@2.6.0": true,
     "@scarf/scarf": false
+  },
+  "overrides": {
+    "effect": "^3.22.1"
   }
 }
