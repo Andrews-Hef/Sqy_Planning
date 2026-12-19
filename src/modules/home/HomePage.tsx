@@ -1,0 +1,145 @@
+import { ArrowRight, CalendarClock, Hourglass, UserPlus, Users } from 'lucide-react'
+import type { CSSProperties, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { MODULES } from '../../app/modules'
+import { Avatar } from '../../components/ui/Avatar'
+import { AssignmentBadge } from '../../components/ui/Badge'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { staffing } from '../services/planUtils'
+
+export function HomePage() {
+  const people = useAppStore((s) => s.people)
+  const plans = useAppStore((s) => s.plans)
+  const teams = useAppStore((s) => s.teams)
+  const peopleById = usePeopleById()
+
+  const upcoming = plans.filter((p) => isUpcoming(p.date))
+  const next = upcoming[0]
+  const pendingTotal = upcoming.reduce((n, p) => n + p.assignments.filter((a) => a.status === 'pending').length, 0)
+  const visitors = people
+    .filter((p) => p.status === 'visiteur')
+    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+  const active = people.filter((p) => p.status !== 'inactif').length
+
+  const hour = new Date().getHours()
+  const greeting = hour < 18 ? 'Bonjour' : 'Bonsoir'
+
+  return (
+    <>
+      <div className="mb-8">
+        <p className="text-sm font-semibold text-ink-soft">{formatLongDate(new Date().toISOString())}</p>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{greeting} 👋</h1>
+        <p className="mt-1 text-ink-soft">Voici ce qui se passe dans votre communauté cette semaine.</p>
+      </div>
+
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <Kpi color="#2563eb" icon={<Users />} label="Personnes actives" value={active} to="/people" />
+        <Kpi color="#d97706" icon={<UserPlus />} label="Nouveaux visiteurs" value={visitors.length} to="/people" />
+        <Kpi color="#16a34a" icon={<CalendarClock />} label="Célébrations à venir" value={upcoming.length} to="/services" />
+        <Kpi color="#dc2626" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {next && (
+          <Card className="lg:col-span-2" style={{ '--accent': '#16a34a' } as CSSProperties}>
+            <CardHeader
+              title="Prochaine célébration"
+              subtitle={`${formatLongDate(next.date)} · ${formatTime(next.date)}`}
+              action={
+                <Link to={`/services/plans/${next.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-(--accent) hover:underline">
+                  Ouvrir le plan <ArrowRight className="size-4" />
+                </Link>
+              }
+            />
+            <div className="px-5 py-4">
+              <div className="text-lg font-semibold">{next.title}</div>
+              {next.series && <div className="text-sm text-ink-soft">{next.series}</div>}
+              {(() => {
+                const { needed, confirmed, pending } = staffing(next, teams)
+                return (
+                  <p className="mt-3 text-sm text-ink-soft">
+                    <b className="text-green-700">{confirmed}</b> confirmés · <b className="text-amber-700">{pending}</b> en attente ·{' '}
+                    {Math.max(0, needed - confirmed - pending)} postes à pourvoir
+                  </p>
+                )
+              })()}
+              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+                {next.assignments.slice(0, 8).map((a) => {
+                  const p = peopleById.get(a.personId)
+                  if (!p) return null
+                  return (
+                    <li key={a.id} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2">
+                      <Avatar person={p} size="sm" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-sm font-medium">{fullName(p)}</div>
+                        <div className="truncate text-xs text-ink-soft">{a.position}</div>
+                      </div>
+                      <AssignmentBadge status={a.status} />
+                    </li>
+                  )
+                })}
+              </ul>
+              {next.assignments.length > 8 && (
+                <p className="mt-2 text-xs text-ink-soft">+ {next.assignments.length - 8} autres bénévoles</p>
+              )}
+            </div>
+          </Card>
+        )}
+
+        <Card style={{ '--accent': '#2563eb' } as CSSProperties}>
+          <CardHeader title="Nouveaux visiteurs" subtitle="À accueillir et à recontacter" />
+          <ul className="divide-y divide-line">
+            {visitors.map((p) => (
+              <li key={p.id}>
+                <Link to={`/people/${p.id}`} className="flex items-center gap-3 px-5 py-3 transition hover:bg-(--accent)/4">
+                  <Avatar person={p} />
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate font-medium">{fullName(p)}</div>
+                    <div className="text-xs text-ink-soft">Première visite le {formatDateYear(p.joinedAt)}</div>
+                  </div>
+                </Link>
+              </li>
+            ))}
+            {visitors.length === 0 && <li className="px-5 py-6 text-center text-sm text-ink-soft">Aucun visiteur récent</li>}
+          </ul>
+        </Card>
+      </div>
+
+      <h2 className="mt-10 mb-3 font-semibold">Modules</h2>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+        {MODULES.filter((m) => m.id !== 'home').map((m) => (
+          <Link
+            key={m.id}
+            to={m.path}
+            style={{ '--mod': m.color } as CSSProperties}
+            className="group rounded-2xl border border-line bg-white p-4 transition hover:border-(--mod)/40 hover:shadow-md"
+          >
+            <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) transition group-hover:bg-(--mod) group-hover:text-white">
+              <m.icon className="size-5" />
+            </span>
+            <div className="font-semibold">{m.label}</div>
+            <div className="mt-0.5 text-xs text-ink-soft">{m.description}</div>
+            {!m.ready && <div className="mt-2 text-[11px] font-semibold text-slate-400">Bientôt disponible</div>}
+          </Link>
+        ))}
+      </div>
+    </>
+  )
+
+}
+
+function Kpi({ color, icon, label, value, to }: { color: string; icon: ReactNode; label: string; value: number; to: string }) {
+  return (
+    <Link to={to} style={{ '--mod': color } as CSSProperties} className="group">
+      <Card className="flex items-center gap-4 px-5 py-4 transition group-hover:shadow-md">
+        <span className="flex size-11 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) [&>svg]:size-5">{icon}</span>
+        <div>
+          <div className="text-2xl font-bold">{value}</div>
+          <div className="text-sm text-ink-soft">{label}</div>
+        </div>
+      </Card>
+    </Link>
+  )
+}

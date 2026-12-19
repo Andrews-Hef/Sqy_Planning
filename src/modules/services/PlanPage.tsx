@@ -1,0 +1,118 @@
+import { ArrowLeft, CalendarX, Clock, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { EmptyState } from '../../components/ui/PageHeader'
+import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
+import { useAppStore } from '../../store/useAppStore'
+import { OrderOfService } from './OrderOfService'
+import { PlanFormModal } from './PlanFormModal'
+import { staffing, totalDuration } from './planUtils'
+import { TeamsPanel } from './TeamsPanel'
+
+export function PlanPage() {
+  const { planId } = useParams()
+  const navigate = useNavigate()
+  const plan = useAppStore((s) => s.plans.find((p) => p.id === planId))
+  const teams = useAppStore((s) => s.teams)
+  const serviceType = useAppStore((s) => s.serviceTypes.find((t) => t.id === plan?.serviceTypeId))
+  const removePlan = useAppStore((s) => s.removePlan)
+  const [tab, setTab] = useState<'order' | 'teams'>('order')
+  const [editing, setEditing] = useState(false)
+
+  if (!plan) {
+    return (
+      <Card>
+        <EmptyState icon={<CalendarX className="size-6" />} title="Plan introuvable">
+          <Link to="/services" className="font-semibold text-(--accent) hover:underline">
+            Retour aux célébrations
+          </Link>
+        </EmptyState>
+      </Card>
+    )
+  }
+
+  const { needed, confirmed, pending, declined } = staffing(plan, teams)
+
+  const remove = () => {
+    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?`)) {
+      removePlan(plan.id)
+      navigate('/services')
+    }
+  }
+
+  return (
+    <>
+      <Link to="/services" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
+        <ArrowLeft className="size-4" /> Célébrations
+      </Link>
+
+      <Card className="mb-6 p-5">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <div className="text-xs font-semibold tracking-wide text-(--accent) uppercase">{serviceType?.name}</div>
+            <h1 className="mt-1 text-2xl font-bold tracking-tight">{plan.title}</h1>
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 text-ink-soft">
+              <span>{formatLongDate(plan.date)}</span>
+              <span className="inline-flex items-center gap-1">
+                <Clock className="size-4" /> {formatTime(plan.date)} · {formatDuration(totalDuration(plan))}
+              </span>
+              {plan.series && <span>{plan.series}</span>}
+            </div>
+          </div>
+          <div className="flex gap-2">
+            <Button variant="secondary" onClick={() => setEditing(true)}>
+              <Pencil className="size-4" /> Modifier
+            </Button>
+            <Button variant="danger" onClick={remove} aria-label="Supprimer le plan">
+              <Trash2 className="size-4" />
+            </Button>
+          </div>
+        </div>
+
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Kpi label="Postes" value={needed} />
+          <Kpi label="Confirmés" value={confirmed} className="text-green-600" />
+          <Kpi label="En attente" value={pending} className="text-amber-600" />
+          <Kpi label="Refusés" value={declined} className="text-red-600" />
+        </div>
+      </Card>
+
+      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist">
+        {(
+          [
+            ['order', 'Déroulé', ListOrdered],
+            ['teams', 'Équipes', Users],
+          ] as const
+        ).map(([key, label, Icon]) => (
+          <button
+            key={key}
+            role="tab"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition',
+              tab === key ? 'bg-(--accent) text-white shadow-sm' : 'text-ink-soft hover:text-ink',
+            )}
+          >
+            <Icon className="size-4" /> {label}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'order' ? <OrderOfService plan={plan} /> : <TeamsPanel plan={plan} />}
+
+      <PlanFormModal open={editing} onClose={() => setEditing(false)} plan={plan} />
+    </>
+  )
+}
+
+function Kpi({ label, value, className }: { label: string; value: number; className?: string }) {
+  return (
+    <div className="rounded-xl bg-slate-50 px-4 py-3">
+      <div className={cn('text-xl font-bold', className)}>{value}</div>
+      <div className="text-xs text-ink-soft">{label}</div>
+    </div>
+  )
+}

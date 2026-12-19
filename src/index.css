@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-ink: #1b2440;
+  --color-ink-soft: #4b5570;
+  --color-canvas: #f6f7fb;
+  --color-line: #e5e8f0;
+}
+
+/* --accent is set per module by the layout (see src/app/modules.ts). */
+:root {
+  --accent: #2563eb;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-canvas text-ink font-sans antialiased;
+}
+
