@@ -1,4 +1,5 @@
 import { Controller, Get, Module } from '@nestjs/common'
+import { AccountsModule } from './accounts/accounts.controller'
 import { AuthModule } from './auth/auth.module'
 import { Public } from './auth/decorators'
 import { BootstrapModule } from './bootstrap/bootstrap.controller'
@@ -24,7 +25,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, RealtimeModule, BootstrapModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -10,6 +10,7 @@ import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
+import { AccessCard } from './AccessCard'
 import { PersonForm } from './PersonForm'
 
 type HistoryEntry =
@@ -149,6 +150,8 @@ export function PersonDetailPage() {
               </Info>
             </dl>
           </Card>
+
+          <AccessCard key={person.id} person={person} />
 
           {groups.length > 0 && (
             <Card>

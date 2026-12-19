@@ -143,6 +143,33 @@ export interface AuthResponse {
   user: AuthUser
 }
 
+/** Access to the app for one person of the directory (admin view). */
+export interface Account {
+  id: string
+  personId: string
+  email: string
+  role: Role
+  /** invited: the invitation link has not been used yet. */
+  status: 'active' | 'invited'
+  lastLoginAt?: string
+  /** Expiry of the pending invitation or reset link, if any. */
+  linkExpiresAt?: string
+}
+
+/** One-time link (invitation or password reset), shown once to the admin. */
+export interface AccountLink {
+  token: string
+  expiresAt: string
+}
+
+/** What the invitation page shows before the password is chosen. */
+export interface InvitationInfo {
+  email: string
+  firstName: string
+  /** reset: the account already had a password. */
+  kind: 'invite' | 'reset'
+}
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
@@ -155,6 +182,8 @@ export interface BootstrapData {
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
   donations: Donation[]
+  /** Admins only: who can sign in. */
+  accounts?: Account[]
 }
 
 /** Socket.IO event name sent after any change: clients reload their data. */

@@ -1,4 +1,9 @@
 import type {
+  Account,
+  AccountLink,
+  AuthResponse,
+  InvitationInfo,
+  Role,
   Assignment,
   AssignmentStatus,
   BootstrapData,
@@ -60,6 +65,19 @@ type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string }
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
+
+  auth: {
+    changePassword: (currentPassword: string, password: string) => post<AuthResponse>('/auth/password', { currentPassword, password }),
+    linkInfo: (token: string) => get<InvitationInfo>(`/auth/links/${encodeURIComponent(token)}`),
+    acceptLink: (token: string, password: string) => post<AuthResponse>(`/auth/links/${encodeURIComponent(token)}`, { password }),
+  },
+
+  accounts: {
+    create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),
+    update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
+    newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
+    remove: (id: string) => del(`/accounts/${id}`),
+  },
 
   people: {
     create: (p: New<Person>) => post<Person>('/people', p),

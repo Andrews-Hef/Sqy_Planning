@@ -1,14 +1,20 @@
-import { Injectable, UnauthorizedException } from '@nestjs/common'
+import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
-import type { AuthResponse, AuthUser } from '@rassemble/shared'
+import type { AuthResponse, InvitationInfo } from '@rassemble/shared'
 import * as argon2 from 'argon2'
+import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import type { AccessPayload } from './guards'
+import type { TokenPayload } from './guards'
+import { hashToken } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
+const LINK_INVALID = 'Ce lien n’est plus valide. Demandez-en un nouveau à un administrateur.'
 
 @Injectable()
 export class AuthService {
+  /** Verified against when the e-mail is unknown, so both cases take the same time. */
+  private readonly dummyHash = argon2.hash('rassemble-dummy-password')
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
@@ -16,30 +22,73 @@ export class AuthService {
 
   async login(email: string, password: string): Promise<AuthResponse> {
     const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } })
-    // Same error whether the e-mail exists or not.
-    if (!user || !(await argon2.verify(user.passwordHash, password))) throw new UnauthorizedException(INVALID)
-    return this.issue({ id: user.id, email: user.email, role: user.role, personId: user.personId })
+    const ok = await argon2.verify(user?.passwordHash ?? (await this.dummyHash), password)
+    // Same error whether the e-mail exists, the invitation is pending or the password is wrong.
+    if (!user?.passwordHash || !ok) throw new UnauthorizedException(INVALID)
+    await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
+    return this.issue(user)
   }
 
   async refresh(refreshToken: string): Promise<AuthResponse> {
-    let sub: string
+    let payload: TokenPayload
     try {
-      ;({ sub } = await this.jwt.verifyAsync<{ sub: string }>(refreshToken, { secret: process.env.JWT_REFRESH_SECRET }))
+      payload = await this.jwt.verifyAsync<TokenPayload>(refreshToken, { secret: process.env.JWT_REFRESH_SECRET })
     } catch {
       throw new UnauthorizedException('Session expirée, reconnectez-vous')
     }
-    // Reload the user so role changes or deletions take effect.
-    const user = await this.prisma.user.findUnique({ where: { id: sub } })
-    if (!user) throw new UnauthorizedException('Compte introuvable')
-    return this.issue({ id: user.id, email: user.email, role: user.role, personId: user.personId })
+    // Reload the user so role changes, removals and password changes take effect.
+    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } })
+    if (!user || user.tokenVersion !== payload.ver) throw new UnauthorizedException('Session expirée, reconnectez-vous')
+    return this.issue(user)
   }
 
-  private async issue(user: AuthUser): Promise<AuthResponse> {
-    const payload: AccessPayload = { sub: user.id, email: user.email, role: user.role, personId: user.personId }
+  /** Change one's own password; other sessions are signed out. */
+  async changePassword(userId: string, current: string, next: string): Promise<AuthResponse> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } })
+    if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, current))) throw new BadRequestException('Mot de passe actuel incorrect')
+    if (current === next) throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel')
+    const updated = await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash: await argon2.hash(next), tokenVersion: { increment: 1 } },
+    })
+    return this.issue(updated)
+  }
+
+  // ── Invitation / reset links ──
+
+  private async findByLink(token: string) {
+    const user = await this.prisma.user.findUnique({ where: { inviteTokenHash: hashToken(token) }, include: { person: true } })
+    if (!user || !user.inviteExpiresAt || user.inviteExpiresAt < new Date()) throw new NotFoundException(LINK_INVALID)
+    return user
+  }
+
+  async linkInfo(token: string): Promise<InvitationInfo> {
+    const user = await this.findByLink(token)
+    return { email: user.email, firstName: user.person.firstName, kind: user.passwordHash ? 'reset' : 'invite' }
+  }
+
+  /** Set the password from a link; the link is consumed and other sessions are signed out. */
+  async acceptLink(token: string, password: string): Promise<AuthResponse> {
+    const user = await this.findByLink(token)
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: await argon2.hash(password),
+        inviteTokenHash: null,
+        inviteExpiresAt: null,
+        tokenVersion: { increment: 1 },
+        lastLoginAt: new Date(),
+      },
+    })
+    return this.issue(updated)
+  }
+
+  private async issue(user: db.User): Promise<AuthResponse> {
+    const payload: TokenPayload = { sub: user.id, ver: user.tokenVersion }
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(payload, { secret: process.env.JWT_ACCESS_SECRET, expiresIn: (process.env.JWT_ACCESS_TTL ?? '15m') as never }),
-      this.jwt.signAsync({ sub: user.id }, { secret: process.env.JWT_REFRESH_SECRET, expiresIn: (process.env.JWT_REFRESH_TTL ?? '30d') as never }),
+      this.jwt.signAsync(payload, { secret: process.env.JWT_REFRESH_SECRET, expiresIn: (process.env.JWT_REFRESH_TTL ?? '30d') as never }),
     ])
-    return { accessToken, refreshToken, user }
+    return { accessToken, refreshToken, user: { id: user.id, email: user.email, role: user.role, personId: user.personId } }
   }
 }

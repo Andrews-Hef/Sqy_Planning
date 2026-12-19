@@ -15,6 +15,7 @@ import {
   toServiceType,
   toTeam,
 } from '../common/mappers'
+import { toAccount } from '../accounts/accounts.controller'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
@@ -29,7 +30,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations] = await Promise.all([
+    const [people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
@@ -43,6 +44,7 @@ export class BootstrapService {
       this.prisma.calendarEvent.findMany({ orderBy: { start: 'asc' } }),
       this.prisma.checkIn.findMany({ where: mine }),
       this.prisma.donation.findMany({ where: mine, orderBy: { date: 'desc' } }),
+      admin ? this.prisma.user.findMany() : Promise.resolve(null),
     ])
 
     return {
@@ -56,6 +58,7 @@ export class BootstrapService {
       events: events.map(toEvent),
       checkIns: checkIns.map(toCheckIn),
       donations: donations.map(toDonation),
+      ...(accounts && { accounts: accounts.map(toAccount) }),
     }
   }
 }

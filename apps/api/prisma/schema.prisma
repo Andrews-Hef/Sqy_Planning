@@ -19,14 +19,21 @@ enum Role {
 }
 
 model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String
-  role         Role     @default(member)
+  id              String    @id @default(uuid())
+  email           String    @unique
+  /// Absent tant que l'invitation n'a pas été acceptée.
+  passwordHash    String?
+  /// Incrémenté pour invalider toutes les sessions (mot de passe changé, rôle modifié…).
+  tokenVersion    Int       @default(0)
+  /// Lien d'invitation ou de réinitialisation : seul le hash SHA-256 du jeton est stocké.
+  inviteTokenHash String?   @unique
+  inviteExpiresAt DateTime?
+  lastLoginAt     DateTime?
+  role            Role      @default(member)
   /// Fiche de l'annuaire liée au compte.
-  personId     String   @unique
-  person       Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
-  createdAt    DateTime @default(now())
+  personId        String    @unique
+  person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
 
   @@map("users")
 }
@@ -60,14 +67,14 @@ model Person {
   joinedAt  DateTime         @db.Date
   notes     String?
 
-  user            User?
-  assignments     Assignment[]
-  planItems       PlanItem[]
-  groupsLed       Group[]        @relation("GroupLeader")
-  memberships     GroupMember[]
-  messages        GroupMessage[]
-  checkIns        CheckIn[]
-  donations       Donation[]
+  user        User?
+  assignments Assignment[]
+  planItems   PlanItem[]
+  groupsLed   Group[]        @relation("GroupLeader")
+  memberships GroupMember[]
+  messages    GroupMessage[]
+  checkIns    CheckIn[]
+  donations   Donation[]
 
   @@index([lastName])
   @@map("people")

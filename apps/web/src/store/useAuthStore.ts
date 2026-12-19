@@ -12,6 +12,8 @@ interface AuthState {
   session: Session | null
   login: (email: string, password: string) => Promise<AuthUser>
   logout: () => void
+  /** Adopt tokens returned by the API (password change, invitation accepted). */
+  setSession: (res: AuthResponse) => void
   /** Exchange the refresh token for new tokens. Returns false when the session is over. */
   refresh: () => Promise<boolean>
 }
@@ -38,6 +40,7 @@ export const useAuthStore = create<AuthState>()(
       },
 
       logout: () => set({ session: null }),
+      setSession: ({ accessToken, refreshToken, user }) => set({ session: { accessToken, refreshToken, user } }),
 
       refresh: () => {
         // Several requests may hit a 401 at once: refresh only once.

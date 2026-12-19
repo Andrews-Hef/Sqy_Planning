@@ -55,6 +55,8 @@ docker compose -f docker-compose.prod.yml exec api node dist/cli/create-admin.js
 
 Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`).
 
+**Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
+
 **Mettre à jour** : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
 
 **Sauvegarder** la base :

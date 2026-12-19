@@ -2,6 +2,10 @@
 {
 	admin off
 	auto_https off
+	# The host's Caddy reaches us through the Docker network: keep its X-Forwarded-For.
+	servers {
+		trusted_proxies static private_ranges
+	}
 }
 
 :80 {

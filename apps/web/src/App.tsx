@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { DataGate } from './auth/DataGate'
+import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
 import { AppLayout } from './components/layout/AppLayout'
 import { CalendarPage } from './modules/calendar/CalendarPage'
@@ -30,11 +31,21 @@ function RequireAdmin() {
 export default function App() {
   const session = useAuthStore((s) => s.session)
   const clear = useAppStore((s) => s.clear)
+  const { pathname } = useLocation()
 
   // Never show one user's data to the next one on the same browser.
   useEffect(() => {
     if (!session) clear()
   }, [session, clear])
+
+  // Invitation / reset links work whether someone is signed in on this browser or not.
+  if (pathname.startsWith('/invitation/')) {
+    return (
+      <Routes>
+        <Route path="invitation/:token" element={<InvitationPage />} />
+      </Routes>
+    )
+  }
 
   if (!session) {
     return (

@@ -2,6 +2,7 @@ import 'dotenv/config'
 import 'reflect-metadata'
 import { Logger, ValidationPipe } from '@nestjs/common'
 import { NestFactory } from '@nestjs/core'
+import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module'
 
@@ -19,7 +20,9 @@ function checkEnv() {
 
 async function bootstrap() {
   checkEnv()
-  const app = await NestFactory.create(AppModule)
+  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  // Behind Caddy (private Docker network): read the client IP from X-Forwarded-For.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal')
   app.setGlobalPrefix('api')
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
   app.enableShutdownHooks()

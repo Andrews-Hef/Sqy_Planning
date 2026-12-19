@@ -1,10 +1,11 @@
-import { LogOut } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { KeyRound, LogOut } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import { NavLink } from 'react-router-dom'
 import { MODULES } from '../../app/modules'
 import { cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { ChangePasswordModal } from '../../auth/ChangePasswordModal'
 import { Avatar } from '../ui/Avatar'
 
 export function Logo() {
@@ -22,6 +23,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
   const email = useAuthStore((s) => s.session?.user.email)
   const logout = useAuthStore((s) => s.logout)
+  const [changingPassword, setChangingPassword] = useState(false)
 
   return (
     <aside className="flex h-full w-64 flex-col border-r border-line bg-white/70 backdrop-blur">
@@ -71,6 +73,15 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
         <button
           type="button"
+          onClick={() => setChangingPassword(true)}
+          aria-label="Changer mon mot de passe"
+          title="Changer mon mot de passe"
+          className="rounded-lg p-2 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+        >
+          <KeyRound className="size-4" />
+        </button>
+        <button
+          type="button"
           onClick={logout}
           aria-label="Se déconnecter"
           title="Se déconnecter"
@@ -78,6 +89,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         >
           <LogOut className="size-4" />
         </button>
+        <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
       </div>
     </aside>
   )

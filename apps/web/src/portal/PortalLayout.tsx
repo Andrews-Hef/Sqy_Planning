@@ -1,6 +1,7 @@
-import { ArrowLeft, CalendarCheck, HandCoins, House, LogOut, MessagesSquare } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare } from 'lucide-react'
+import { useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { Logo } from '../components/layout/Sidebar'
 import { Avatar } from '../components/ui/Avatar'
 import { cn, fullName } from '../lib/format'
@@ -21,6 +22,7 @@ export function PortalLayout() {
   const currentUserId = useAppStore((s) => s.currentUserId)
   const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
   const logout = useAuthStore((s) => s.logout)
+  const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)
   const tab = [...PORTAL_TABS].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? PORTAL_TABS[0]
 
@@ -40,6 +42,16 @@ export function PortalLayout() {
               <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => setChangingPassword(true)}
+            aria-label="Changer mon mot de passe"
+            title="Changer mon mot de passe"
+            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+          >
+            <KeyRound className="size-4" />
+          </button>
+          <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
           <button
             type="button"
             onClick={logout}

@@ -1,4 +1,4 @@
-import type { Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
+import type { Account, AccountLink, Role, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api } from '../lib/api'
@@ -63,11 +63,17 @@ interface Actions {
 
   // Giving
   addDonation: (input: Omit<Donation, 'id'>) => string
+
+  // Accounts (admin). Not optimistic: the server creates the one-time link.
+  createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
+  updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
+  newAccountLink: (id: string) => Promise<AccountLink>
+  removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = BootstrapData & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] } & Status & Actions
 
-const EMPTY: BootstrapData = {
+const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   currentUserId: '',
   people: [],
   teams: [],
@@ -78,6 +84,7 @@ const EMPTY: BootstrapData = {
   groupMessages: [],
   events: [],
   donations: [],
+  accounts: [],
 }
 
 const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
@@ -111,7 +118,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (get().status !== 'ready') set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
-        set({ ...data, status: 'ready' })
+        set({ ...data, accounts: data.accounts ?? [], status: 'ready' })
       } catch (err) {
         set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
       }
@@ -137,6 +144,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
+        accounts: s.accounts.filter((a) => a.personId !== id),
         plans: s.plans.map((plan) => ({
           ...plan,
           assignments: plan.assignments.filter((a) => a.personId !== id),
@@ -280,6 +288,26 @@ export const useAppStore = create<AppState>()((set, get) => {
       const { date: _d, ...rest } = input
       sync(api.donations.create({ ...rest, id }), (d) => set((s) => ({ donations: s.donations.map((x) => (x.id === id ? d : x)) })))
       return id
+    },
+
+    // ── Accounts ──
+    createAccount: async (input) => {
+      const { account, link } = await api.accounts.create(input)
+      set((s) => ({ accounts: [...s.accounts, account] }))
+      return link
+    },
+    updateAccount: async (id, patch) => {
+      const account = await api.accounts.update(id, patch)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+    },
+    newAccountLink: async (id) => {
+      const { account, link } = await api.accounts.newLink(id)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+      return link
+    },
+    removeAccount: async (id) => {
+      await api.accounts.remove(id)
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }))
     },
   }
 })
