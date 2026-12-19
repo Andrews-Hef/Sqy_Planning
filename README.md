@@ -17,4 +17,4 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · 
 
 ## Contribuer
 
-On travaille sur des branches (`feat/…`, `fix/…`) et on passe par une pull request vers `main`, qui est protégée. Voir [CLAUDE.md](CLAUDE.md) pour les conventions.
+Le développement se fait sur la branche `dev` ; `main` est protégée et ne reçoit que des pull requests depuis `dev`. Les contributeurs externes ouvrent une PR vers `dev` depuis une branche `feat/…` ou `fix/…`. Voir [CLAUDE.md](CLAUDE.md) pour les conventions.

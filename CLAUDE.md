@@ -12,17 +12,17 @@ Modules : Accueil, Personnes (`people`), Célébrations (`services`), Groupes (`
 
 ## Workflow git (obligatoire)
 
-- **Ne jamais coder ni commiter directement sur `main`.** `main` est protégée : on y arrive seulement par une pull request.
-- Avant toute modification, créer une branche depuis un `main` à jour :
+- **`main` est protégée** : jamais de commit direct ni de force push. On y arrive seulement par une pull request `dev` → `main`, ouverte quand l'utilisateur le demande (pour une livraison).
+- **Claude (et le propriétaire du dépôt) travaillent sur `dev`** : commiter et pousser sur `dev`, sans ouvrir de PR à chaque changement.
   ```sh
-  git switch main && git pull
-  git switch -c feat/groups   # feat/…, fix/…, chore/…, docs/…
+  git switch dev && git pull
+  # … modifications …
+  git commit -m "feat(giving): …" && git push
   ```
-- Une branche par module ou par sujet. Garder les PR petites et ciblées.
+- **Autres contributeurs** : créer une branche depuis `dev` (`feat/…`, `fix/…`, `chore/…`, `docs/…`) et ouvrir une PR vers `dev`.
 - Messages de commit au format Conventional Commits : `feat(groups): liste des groupes`, `fix(people): …`.
-- Avant d'ouvrir une PR : `npm run build` et `npm run lint` doivent passer.
-- Ne pas merger soi-même une PR sans l'accord de l'utilisateur.
-- Ne jamais forcer un push (`--force`) sur `main`.
+- Avant de pousser : `npm run build` et `npm run lint` doivent passer (la CI les relance sur chaque PR et sur `main`).
+- **Pas d'attribution à Claude** : ne pas ajouter de ligne `Co-Authored-By: Claude …` dans les commits, ni de mention « Generated with Claude Code » dans les PR.
 
 ## Commandes
 
