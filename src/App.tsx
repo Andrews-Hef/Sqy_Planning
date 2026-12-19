@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { AppLayout } from './components/layout/AppLayout'
+import { CalendarPage } from './modules/calendar/CalendarPage'
+import { CheckInPage } from './modules/calendar/CheckInPage'
 import { GroupDetailPage } from './modules/groups/GroupDetailPage'
 import { GroupsPage } from './modules/groups/GroupsPage'
 import { HomePage } from './modules/home/HomePage'
@@ -21,7 +23,8 @@ export default function App() {
         <Route path="services/plans/:planId" element={<PlanPage />} />
         <Route path="groups" element={<GroupsPage />} />
         <Route path="groups/:groupId" element={<GroupDetailPage />} />
-        <Route path="calendar" element={<ModulePlaceholder id="calendar" />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/check-in" element={<CheckInPage />} />
         <Route path="giving" element={<ModulePlaceholder id="giving" />} />
       </Route>
       <Route path="portal" element={<PortalPage />} />

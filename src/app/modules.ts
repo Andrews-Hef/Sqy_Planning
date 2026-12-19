@@ -19,7 +19,7 @@ export const MODULES: ModuleDef[] = [
   { id: 'people', label: 'Personnes', description: 'Annuaire, profils et suivi des membres', path: '/people', icon: Users, color: '#2563eb', ready: true },
   { id: 'services', label: 'Célébrations', description: 'Déroulés, équipes et bénévoles', path: '/services', icon: ListMusic, color: '#16a34a', ready: true },
   { id: 'groups', label: 'Groupes', description: 'Petits groupes, inscrits et discussions', path: '/groups', icon: MessagesSquare, color: '#7c3aed', ready: true },
-  { id: 'calendar', label: 'Agenda', description: 'Événements à venir et pointage des arrivées', path: '/calendar', icon: CalendarDays, color: '#0891b2', ready: false },
+  { id: 'calendar', label: 'Agenda', description: 'Événements à venir et pointage des arrivées', path: '/calendar', icon: CalendarDays, color: '#0891b2', ready: true },
   { id: 'giving', label: 'Dons', description: 'Suivi des dons et cotisations', path: '/giving', icon: HandCoins, color: '#ea580c', ready: false },
 ]
 

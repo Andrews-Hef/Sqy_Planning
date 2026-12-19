@@ -1,4 +1,4 @@
-import type { Assignment, CheckIn, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '../types'
+import type { Assignment, CalendarEvent, CheckIn, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '../types'
 
 /**
  * Demo data. Dates are computed relative to "now" so the app always shows
@@ -186,6 +186,7 @@ export interface DemoData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  events: CalendarEvent[]
 }
 
 function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
@@ -374,13 +375,24 @@ export function createDemoData(): DemoData {
       if (p.status === 'inactif' || p.joinedAt > plan.date.slice(0, 10)) continue
       const chance = p.status === 'visiteur' ? 0.9 : p.status === 'participant' ? 0.65 : 0.8
       if (rand() < chance) {
-        checkIns.push({ id: `ci-${plan.id}-${p.id}`, personId: p.id, eventName: plan.title, date: plan.date })
+        checkIns.push({ id: `ci-${plan.id}-${p.id}`, personId: p.id, eventId: plan.id, eventName: plan.title, date: plan.date })
       }
+    }
+  }
+
+  const events = createEvents()
+  // Past youth evenings get check-ins too.
+  const youth = people.filter((p) => p.tags.includes('Jeunes'))
+  for (const ev of events) {
+    if (ev.category !== 'jeunes' || new Date(ev.start) > now) continue
+    for (const p of youth) {
+      if (rand() < 0.75) checkIns.push({ id: `ci-${ev.id}-${p.id}`, personId: p.id, eventId: ev.id, eventName: ev.title, date: ev.start })
     }
   }
 
   return {
     currentUserId: byName('Sophie'),
+    events,
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -388,6 +400,82 @@ export function createDemoData(): DemoData {
     checkIns,
     ...createGroups(people),
   }
+}
+
+function createEvents(): CalendarEvent[] {
+  const at = (w: number, weekday: number, hh: number, mm = 0) => weekdayAt(w, weekday, hh, mm).toISOString()
+  const events: CalendarEvent[] = []
+  for (let w = -2; w <= 4; w++) {
+    events.push({
+      id: `ev-jeunes-${w + 2}`,
+      title: 'Soirée jeunes',
+      category: 'jeunes',
+      start: at(w, 5, 19, 30),
+      durationMin: 150,
+      location: 'Salle des jeunes',
+      checkInEnabled: true,
+    })
+  }
+  for (let w = 0; w <= 3; w++) {
+    events.push({
+      id: `ev-decouverte-${w}`,
+      title: 'Parcours découverte',
+      category: 'formation',
+      start: at(w, 0, 12, 30),
+      durationMin: 90,
+      location: 'Cafétéria',
+      description: 'Rencontre du parcours pour les nouveaux venus.',
+      checkInEnabled: true,
+    })
+  }
+  const now = new Date()
+  const nextDate = (month: number, day: number, hh: number, mm = 0) => {
+    const d = new Date(now.getFullYear(), month, day, hh, mm)
+    if (d < now) d.setFullYear(d.getFullYear() + 1)
+    return d.toISOString()
+  }
+  events.push(
+    {
+      id: 'ev-concert',
+      title: 'Concert de Noël',
+      category: 'communaute',
+      start: at(0, 6, 20),
+      durationMin: 120,
+      location: 'Auditorium',
+      description: 'Chorale et orchestre de l’église. Entrée libre.',
+      checkInEnabled: true,
+    },
+    {
+      id: 'ev-nouvel-an',
+      title: 'Veillée de prière du Nouvel An',
+      category: 'priere',
+      start: nextDate(11, 31, 21),
+      durationMin: 180,
+      location: 'Auditorium',
+      checkInEnabled: false,
+    },
+    {
+      id: 'ev-repas',
+      title: 'Repas partagé',
+      category: 'communaute',
+      start: at(2, 0, 12, 30),
+      durationMin: 120,
+      location: 'Cafétéria',
+      description: 'Chacun apporte un plat salé ou sucré.',
+      checkInEnabled: false,
+    },
+    {
+      id: 'ev-ag',
+      title: 'Assemblée générale de l’association',
+      category: 'communaute',
+      start: at(4, 6, 14),
+      durationMin: 150,
+      location: 'Salle 2',
+      description: 'Rapport moral et financier, vote du budget.',
+      checkInEnabled: true,
+    },
+  )
+  return events.sort((a, b) => a.start.localeCompare(b.start))
 }
 
 export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { createDemoData, defaultSundayItems, type DemoData } from '../data/mock'
-import type { Assignment, AssignmentStatus, Group, Person, Plan, PlanItem } from '../types'
+import type { Assignment, AssignmentStatus, CalendarEvent, Group, Person, Plan, PlanItem } from '../types'
 
 const uid = () => crypto.randomUUID()
 
@@ -38,6 +38,12 @@ interface Actions {
   addGroupMembers: (groupId: string, personIds: string[]) => void
   removeGroupMember: (groupId: string, personId: string) => void
   sendGroupMessage: (groupId: string, text: string) => void
+
+  // Calendar & check-ins
+  addEvent: (input: Omit<CalendarEvent, 'id'>) => string
+  removeEvent: (id: string) => void
+  checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
+  undoCheckIn: (checkInId: string) => void
 
   resetDemoData: () => void
 }
@@ -162,6 +168,21 @@ export const useAppStore = create<AppState>()(
             groupMessages: [...s.groupMessages, { id: uid(), groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }],
           })),
 
+        addEvent: (input) => {
+          const id = uid()
+          set((s) => ({ events: [...s.events, { ...input, id }].sort((a, b) => a.start.localeCompare(b.start)) }))
+          return id
+        },
+        removeEvent: (id) => set((s) => ({ events: s.events.filter((e) => e.id !== id) })),
+        checkIn: (input) =>
+          set((s) =>
+            // Ignore double check-ins for the same event.
+            s.checkIns.some((c) => c.personId === input.personId && c.eventId === input.eventId)
+              ? s
+              : { checkIns: [...s.checkIns, { ...input, id: uid(), checkedInAt: new Date().toISOString() }] },
+          ),
+        undoCheckIn: (checkInId) => set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) })),
+
         resetDemoData: () => set(createDemoData()),
       }
     },
@@ -169,7 +190,7 @@ export const useAppStore = create<AppState>()(
       name: 'rassemble-data',
       version: 1,
       // Only persist data, never the action functions.
-      partialize: ({ currentUserId, people, teams, serviceTypes, plans, checkIns, groups, groupMessages }) => ({
+      partialize: ({ currentUserId, people, teams, serviceTypes, plans, checkIns, groups, groupMessages, events }) => ({
         currentUserId,
         people,
         teams,
@@ -178,6 +199,7 @@ export const useAppStore = create<AppState>()(
         checkIns,
         groups,
         groupMessages,
+        events,
       }),
     },
   ),

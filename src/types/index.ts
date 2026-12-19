@@ -86,9 +86,27 @@ export interface GroupMessage {
   sentAt: string // ISO datetime
 }
 
+export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
+
+export interface CalendarEvent {
+  id: string
+  title: string
+  category: EventCategory
+  start: string // ISO datetime
+  durationMin: number
+  location: string
+  description?: string
+  checkInEnabled: boolean
+}
+
 export interface CheckIn {
   id: string
   personId: string
+  /** Id of the CalendarEvent or Plan the person checked in to. */
+  eventId?: string
   eventName: string
-  date: string // ISO datetime
+  /** Event start (ISO). */
+  date: string
+  /** When the person actually arrived (ISO). */
+  checkedInAt?: string
 }

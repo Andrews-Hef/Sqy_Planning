@@ -69,6 +69,6 @@ src/
 
 - [x] Layout, Accueil, Personnes, Célébrations (déroulé minute par minute, équipes et statuts des bénévoles)
 - [x] Groupes (liste, inscrits, discussion)
-- [ ] Agenda & présences (calendrier, check-in rapide)
+- [x] Agenda & présences (calendrier, check-in rapide)
 - [ ] Dons (tableau, graphiques, historique, simulation de don)
 - [ ] Portail membre (planning, groupes, don)
