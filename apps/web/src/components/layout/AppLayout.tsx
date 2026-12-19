@@ -2,6 +2,7 @@ import { Menu, Smartphone } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { moduleForPath } from '../../app/modules'
+import { useAppStore } from '../../store/useAppStore'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/Button'
 import { Logo, Sidebar } from './Sidebar'
@@ -11,6 +12,7 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const mod = moduleForPath(pathname)
   const [mobileNav, setMobileNav] = useState(false)
+  const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
     <div className="flex h-full" style={{ '--accent': mod.color } as CSSProperties}>
@@ -53,7 +55,7 @@ export function AppLayout() {
               <Smartphone className="size-4 text-(--accent)" />
               <span className="hidden sm:inline">Portail membre</span>
             </Link>
-            <Avatar person={{ id: 'admin', firstName: 'Admin', lastName: 'Église' }} size="sm" />
+            {me && <Avatar person={me} size="sm" />}
           </div>
         </header>
 

@@ -21,6 +21,8 @@ export function Badge({ tone = 'slate', children, className }: { tone?: Tone; ch
   )
 }
 
+export const ALL_STATUSES: MembershipStatus[] = ['membre', 'participant', 'visiteur', 'inactif']
+
 export const MEMBERSHIP_LABEL: Record<MembershipStatus, string> = {
   membre: 'Membre',
   participant: 'Participant régulier',

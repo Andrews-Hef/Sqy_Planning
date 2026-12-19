@@ -1,0 +1,106 @@
+import type {
+  Assignment,
+  AssignmentStatus,
+  BootstrapData,
+  CalendarEvent,
+  CheckIn,
+  Donation,
+  Group,
+  GroupMessage,
+  Person,
+  Plan,
+  PlanItem,
+} from '@rassemble/shared'
+import { useAuthStore } from '../store/useAuthStore'
+
+export class ApiError extends Error {
+  readonly status: number
+  constructor(message: string, status: number) {
+    super(message)
+    this.status = status
+  }
+}
+
+/** Socket.IO id of this tab: the API skips it when broadcasting changes. */
+let socketId: string | undefined
+export const setSocketId = (id: string | undefined) => {
+  socketId = id
+}
+
+async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
+  const token = useAuthStore.getState().session?.accessToken
+  const res = await fetch(`/api${path}`, {
+    method,
+    headers: {
+      ...(body !== undefined && { 'content-type': 'application/json' }),
+      ...(token && { authorization: `Bearer ${token}` }),
+      ...(socketId && { 'x-socket-id': socketId }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+
+  // Expired access token: refresh once, then replay.
+  if (res.status === 401 && retry && (await useAuthStore.getState().refresh())) return request<T>(method, path, body, false)
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}))
+    const message = Array.isArray(data.message) ? data.message.join(' · ') : data.message
+    throw new ApiError(message ?? `Erreur ${res.status}`, res.status)
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+const get = <T>(path: string) => request<T>('GET', path)
+const post = <T>(path: string, body?: unknown) => request<T>('POST', path, body ?? {})
+const patch = <T>(path: string, body: unknown) => request<T>('PATCH', path, body)
+const del = <T = void>(path: string) => request<T>('DELETE', path)
+
+type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string }
+
+/** Typed client for the REST API. */
+export const api = {
+  bootstrap: () => get<BootstrapData>('/bootstrap'),
+
+  people: {
+    create: (p: New<Person>) => post<Person>('/people', p),
+    update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
+    remove: (id: string) => del(`/people/${id}`),
+  },
+
+  plans: {
+    create: (p: Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'> & { id?: string }) => post<Plan>('/plans', p),
+    update: (id: string, p: Partial<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
+    remove: (id: string) => del(`/plans/${id}`),
+    addItem: (planId: string, it: New<PlanItem>) => post<Plan>(`/plans/${planId}/items`, it),
+    updateItem: (planId: string, itemId: string, it: Partial<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
+    moveItem: (planId: string, itemId: string, direction: -1 | 1) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction }),
+    removeItem: (planId: string, itemId: string) => del<Plan>(`/plans/${planId}/items/${itemId}`),
+    assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
+    setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
+    unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+  },
+
+  groups: {
+    create: (g: Omit<New<Group>, 'memberIds'>) => post<Group>('/groups', g),
+    update: (id: string, g: Partial<Omit<Group, 'id' | 'memberIds'>>) => patch<Group>(`/groups/${id}`, g),
+    remove: (id: string) => del(`/groups/${id}`),
+    addMembers: (id: string, personIds: string[]) => post<Group>(`/groups/${id}/members`, { personIds }),
+    join: (id: string) => post<Group>(`/groups/${id}/join`),
+    removeMember: (id: string, personId: string) => del<Group>(`/groups/${id}/members/${personId}`),
+    send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
+  },
+
+  events: {
+    create: (e: New<CalendarEvent>) => post<CalendarEvent>('/events', e),
+    remove: (id: string) => del(`/events/${id}`),
+  },
+
+  checkIns: {
+    create: (c: Omit<New<CheckIn>, 'checkedInAt'>) => post<CheckIn>('/check-ins', c),
+    remove: (id: string) => del(`/check-ins/${id}`),
+  },
+
+  donations: {
+    create: (d: Omit<New<Donation>, 'date'>) => post<Donation>('/donations', d),
+  },
+}

@@ -1,10 +1,11 @@
-import { ArrowLeft, CalendarCheck, HandCoins, House, MessagesSquare } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, HandCoins, House, LogOut, MessagesSquare } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Avatar } from '../components/ui/Avatar'
 import { cn, fullName } from '../lib/format'
 import { useAppStore } from '../store/useAppStore'
+import { useAuthStore } from '../store/useAuthStore'
 
 export const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
@@ -18,8 +19,9 @@ export function PortalLayout() {
   const { pathname } = useLocation()
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
-  const setCurrentUser = useAppStore((s) => s.setCurrentUser)
-  const me = people.find((p) => p.id === currentUserId) ?? people[0]
+  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  const logout = useAuthStore((s) => s.logout)
+  const me = people.find((p) => p.id === currentUserId)
   const tab = [...PORTAL_TABS].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? PORTAL_TABS[0]
 
   return (
@@ -27,30 +29,26 @@ export function PortalLayout() {
       <header className="sticky top-0 z-30 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Logo />
-          <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
-            <ArrowLeft className="size-3.5" /> Admin
-          </Link>
-          {me && (
-            <label className="flex items-center gap-2">
-              <Avatar person={me} size="sm" />
-              <span className="sr-only">Connecté en tant que</span>
-              <select
-                value={me.id}
-                onChange={(e) => setCurrentUser(e.target.value)}
-                className="max-w-32 truncate rounded-lg border-none bg-transparent text-sm font-semibold focus:outline-none"
-                title="Démo : changer de membre"
-              >
-                {[...people]
-                  .filter((p) => p.status !== 'inactif')
-                  .sort((a, b) => a.firstName.localeCompare(b.firstName, 'fr'))
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {fullName(p)}
-                    </option>
-                  ))}
-              </select>
-            </label>
+          {isAdmin && (
+            <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
+              <ArrowLeft className="size-3.5" /> Admin
+            </Link>
           )}
+          {me && (
+            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
+              <Avatar person={me} size="sm" />
+              <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={logout}
+            aria-label="Se déconnecter"
+            title="Se déconnecter"
+            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+          >
+            <LogOut className="size-4" />
+          </button>
         </div>
         {/* Desktop tabs */}
         <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">

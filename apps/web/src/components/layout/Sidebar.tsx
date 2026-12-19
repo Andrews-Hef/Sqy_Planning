@@ -1,9 +1,11 @@
-import { RotateCcw } from 'lucide-react'
+import { LogOut } from 'lucide-react'
 import type { CSSProperties } from 'react'
 import { NavLink } from 'react-router-dom'
 import { MODULES } from '../../app/modules'
 import { cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
+import { useAuthStore } from '../../store/useAuthStore'
+import { Avatar } from '../ui/Avatar'
 
 export function Logo() {
   return (
@@ -17,11 +19,9 @@ export function Logo() {
 }
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
-  const resetDemoData = useAppStore((s) => s.resetDemoData)
-
-  const reset = () => {
-    if (confirm('Réinitialiser toutes les données de démonstration ? Vos modifications seront perdues.')) resetDemoData()
-  }
+  const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
+  const email = useAuthStore((s) => s.session?.user.email)
+  const logout = useAuthStore((s) => s.logout)
 
   return (
     <aside className="flex h-full w-64 flex-col border-r border-line bg-white/70 backdrop-blur">
@@ -63,14 +63,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         ))}
       </nav>
 
-      <div className="border-t border-line p-3">
+      <div className="flex items-center gap-2.5 border-t border-line p-3">
+        {me && <Avatar person={me} size="sm" />}
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold">{me ? `${me.firstName} ${me.lastName}` : email}</p>
+          <p className="text-xs text-ink-soft">Administrateur</p>
+        </div>
         <button
           type="button"
-          onClick={reset}
-          className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs whitespace-nowrap font-medium text-ink-soft transition hover:bg-slate-100 hover:text-ink"
+          onClick={logout}
+          aria-label="Se déconnecter"
+          title="Se déconnecter"
+          className="rounded-lg p-2 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
         >
-          <RotateCcw className="size-3.5" />
-          Réinitialiser les données démo
+          <LogOut className="size-4" />
         </button>
       </div>
     </aside>

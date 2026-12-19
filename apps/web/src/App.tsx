@@ -1,4 +1,7 @@
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Navigate, Outlet, Route, Routes } from 'react-router-dom'
+import { DataGate } from './auth/DataGate'
+import { LoginPage } from './auth/LoginPage'
 import { AppLayout } from './components/layout/AppLayout'
 import { CalendarPage } from './modules/calendar/CalendarPage'
 import { CheckInPage } from './modules/calendar/CheckInPage'
@@ -15,30 +18,58 @@ import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
 import { PortalLayout } from './portal/PortalLayout'
 import { PortalSchedule } from './portal/PortalSchedule'
+import { useAppStore } from './store/useAppStore'
+import { useAuthStore } from './store/useAuthStore'
+
+/** Back-office routes are for admins; members are sent to their portal. */
+function RequireAdmin() {
+  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  return isAdmin ? <Outlet /> : <Navigate to="/portal" replace />
+}
 
 export default function App() {
+  const session = useAuthStore((s) => s.session)
+  const clear = useAppStore((s) => s.clear)
+
+  // Never show one user's data to the next one on the same browser.
+  useEffect(() => {
+    if (!session) clear()
+  }, [session, clear])
+
+  if (!session) {
+    return (
+      <Routes>
+        <Route path="*" element={<LoginPage />} />
+      </Routes>
+    )
+  }
+
   return (
-    <Routes>
-      <Route element={<AppLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="people" element={<PeoplePage />} />
-        <Route path="people/:personId" element={<PersonDetailPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="services/plans/:planId" element={<PlanPage />} />
-        <Route path="groups" element={<GroupsPage />} />
-        <Route path="groups/:groupId" element={<GroupDetailPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="calendar/check-in" element={<CheckInPage />} />
-        <Route path="giving" element={<GivingPage />} />
-      </Route>
-      <Route path="portal" element={<PortalLayout />}>
-        <Route index element={<PortalHome />} />
-        <Route path="schedule" element={<PortalSchedule />} />
-        <Route path="groups" element={<PortalGroups />} />
-        <Route path="groups/:groupId" element={<PortalGroup />} />
-        <Route path="give" element={<PortalGive />} />
-      </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
-    </Routes>
+    <DataGate key={session.user.id}>
+      <Routes>
+        <Route element={<RequireAdmin />}>
+          <Route element={<AppLayout />}>
+            <Route index element={<HomePage />} />
+            <Route path="people" element={<PeoplePage />} />
+            <Route path="people/:personId" element={<PersonDetailPage />} />
+            <Route path="services" element={<ServicesPage />} />
+            <Route path="services/plans/:planId" element={<PlanPage />} />
+            <Route path="groups" element={<GroupsPage />} />
+            <Route path="groups/:groupId" element={<GroupDetailPage />} />
+            <Route path="calendar" element={<CalendarPage />} />
+            <Route path="calendar/check-in" element={<CheckInPage />} />
+            <Route path="giving" element={<GivingPage />} />
+          </Route>
+        </Route>
+        <Route path="portal" element={<PortalLayout />}>
+          <Route index element={<PortalHome />} />
+          <Route path="schedule" element={<PortalSchedule />} />
+          <Route path="groups" element={<PortalGroups />} />
+          <Route path="groups/:groupId" element={<PortalGroup />} />
+          <Route path="give" element={<PortalGive />} />
+        </Route>
+        <Route path="*" element={<Navigate to={session.user.role === 'admin' ? '/' : '/portal'} replace />} />
+      </Routes>
+    </DataGate>
   )
 }

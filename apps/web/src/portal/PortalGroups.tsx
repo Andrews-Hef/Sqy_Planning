@@ -59,10 +59,9 @@ export function PortalGroups() {
 }
 
 function JoinButton({ groupId }: { groupId: string }) {
-  const me = useAppStore((s) => s.currentUserId)
-  const addGroupMembers = useAppStore((s) => s.addGroupMembers)
+  const joinGroup = useAppStore((s) => s.joinGroup)
   return (
-    <button type="button" onClick={() => addGroupMembers(groupId, [me])} className="mt-3 text-sm font-semibold text-(--accent) hover:underline">
+    <button type="button" onClick={() => joinGroup(groupId)} className="mt-3 text-sm font-semibold text-(--accent) hover:underline">
       Rejoindre ce groupe
     </button>
   )
