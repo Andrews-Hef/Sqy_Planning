@@ -12,7 +12,9 @@ import type {
   Donation,
   Group,
   GroupMessage,
+  Organization,
   Person,
+  PublicOrganization,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
@@ -70,6 +72,12 @@ export const api = {
     changePassword: (currentPassword: string, password: string) => post<AuthResponse>('/auth/password', { currentPassword, password }),
     linkInfo: (token: string) => get<InvitationInfo>(`/auth/links/${encodeURIComponent(token)}`),
     acceptLink: (token: string, password: string) => post<AuthResponse>(`/auth/links/${encodeURIComponent(token)}`, { password }),
+  },
+
+  organization: {
+    /** Public: name and city, for the login page. */
+    getPublic: () => get<PublicOrganization>('/organization'),
+    update: (o: Partial<Organization>) => patch<Organization>('/organization', o),
   },
 
   accounts: {

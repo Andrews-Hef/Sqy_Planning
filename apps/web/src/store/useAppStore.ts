@@ -1,4 +1,4 @@
-import type { Account, AccountLink, Role, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
+import type { Account, AccountLink, Organization, Role, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api } from '../lib/api'
@@ -23,6 +23,9 @@ interface Actions {
   load: () => Promise<void>
   clear: () => void
   dismissError: () => void
+
+  // Church information (admin)
+  updateOrganization: (patch: Partial<Organization>) => void
 
   // People
   addPerson: (input: Omit<Person, 'id'>) => string
@@ -75,6 +78,7 @@ export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] }
 
 const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   currentUserId: '',
+  organization: { name: '', city: '', email: '', phone: '', website: '', address: '' },
   people: [],
   teams: [],
   serviceTypes: [],
@@ -125,6 +129,12 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     clear: () => set({ ...EMPTY, status: 'idle', error: null }),
     dismissError: () => set({ error: null }),
+
+    // ── Church information ──
+    updateOrganization: (patch) => {
+      set((s) => ({ organization: { ...s.organization, ...patch } }))
+      sync(api.organization.update(patch), (organization) => set({ organization }))
+    },
 
     // ── People ──
     addPerson: (input) => {

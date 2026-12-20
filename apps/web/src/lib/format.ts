@@ -59,3 +59,6 @@ export const isUpcoming = (iso: string) => new Date(iso).getTime() >= Date.now()
 
 /** Join class names, letting later Tailwind classes override earlier conflicting ones. */
 export const cn = (...classes: (string | false | null | undefined)[]) => twMerge(classes.filter(Boolean).join(' '))
+
+/** "Église Saint-Jean · Lyon": the church's name and city, as set in Settings. */
+export const churchLabel = (o: { name: string; city: string }) => [o.name, o.city].filter(Boolean).join(' · ')

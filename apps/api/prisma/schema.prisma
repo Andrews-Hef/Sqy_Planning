@@ -281,3 +281,20 @@ model Donation {
   @@index([date])
   @@map("donations")
 }
+
+// ─── Organisation ─────────────────────────────────────────────────────────
+
+/// Informations de l'église (une seule ligne, id = 1).
+model Organization {
+  id        Int      @id @default(1)
+  name      String   @default("Mon église")
+  /// Ville ou campus, affiché sous le nom.
+  city      String   @default("")
+  email     String   @default("")
+  phone     String   @default("")
+  website   String   @default("")
+  address   String   @default("")
+  updatedAt DateTime @updatedAt
+
+  @@map("organization")
+}

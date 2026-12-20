@@ -16,11 +16,15 @@ import {
   toTeam,
 } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
+import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
 export class BootstrapService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly organization: OrganizationService,
+  ) {}
 
   /**
    * Admins get everything. Members get the shared data (plans, groups, events…),
@@ -30,7 +34,8 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
+      this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
@@ -49,6 +54,7 @@ export class BootstrapService {
 
     return {
       currentUserId: user.personId,
+      organization,
       people: people.map((p) => (admin || p.id === user.personId ? toPerson(p) : toPublicPerson(p))),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
@@ -73,5 +79,5 @@ export class BootstrapController {
   }
 }
 
-@Module({ controllers: [BootstrapController], providers: [BootstrapService] })
+@Module({ imports: [OrganizationModule], controllers: [BootstrapController], providers: [BootstrapService] })
 export class BootstrapModule {}

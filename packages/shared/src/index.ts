@@ -170,9 +170,24 @@ export interface InvitationInfo {
   kind: 'invite' | 'reset'
 }
 
+/** Church information, edited by admins in Settings. */
+export interface Organization {
+  name: string
+  /** City or campus, shown under the name. */
+  city: string
+  email: string
+  phone: string
+  website: string
+  address: string
+}
+
+/** What the login page may show before anyone signs in. */
+export type PublicOrganization = Pick<Organization, 'name' | 'city'>
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
+  organization: Organization
   people: Person[]
   teams: Team[]
   serviceTypes: ServiceType[]

@@ -1,8 +1,8 @@
 import { KeyRound, LogOut } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { NavLink } from 'react-router-dom'
-import { MODULES } from '../../app/modules'
-import { cn } from '../../lib/format'
+import { MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
+import { churchLabel, cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { ChangePasswordModal } from '../../auth/ChangePasswordModal'
@@ -21,6 +21,7 @@ export function Logo() {
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
+  const organization = useAppStore((s) => s.organization)
   const email = useAuthStore((s) => s.session?.user.email)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -29,40 +30,18 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
     <aside className="flex h-full w-64 flex-col border-r border-line bg-white/70 backdrop-blur">
       <div className="px-5 py-5">
         <Logo />
-        <p className="mt-1 pl-[42px] text-xs text-ink-soft">Église Saint-Jean · Lyon</p>
+        <p className="mt-1 truncate pl-[42px] text-xs text-ink-soft" title={churchLabel(organization)}>
+          {churchLabel(organization)}
+        </p>
       </div>
 
       <nav aria-label="Modules" className="flex-1 space-y-0.5 px-3">
         {MODULES.map((m) => (
-          <NavLink
-            key={m.id}
-            to={m.path}
-            end={m.path === '/'}
-            onClick={onNavigate}
-            style={{ '--mod': m.color } as CSSProperties}
-            className={({ isActive }) =>
-              cn(
-                'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
-                isActive ? 'bg-(--mod)/10 text-ink' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
-              )
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <span
-                  className={cn(
-                    'flex size-7 items-center justify-center rounded-lg transition',
-                    isActive ? 'bg-(--mod) text-white' : 'bg-(--mod)/10 text-(--mod)',
-                  )}
-                >
-                  <m.icon className="size-4" />
-                </span>
-                <span className="flex-1">{m.label}</span>
-                {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
-              </>
-            )}
-          </NavLink>
+          <ModuleLink key={m.id} m={m} onNavigate={onNavigate} />
         ))}
+        <div className="mt-3 border-t border-line pt-3">
+          <ModuleLink m={SETTINGS} onNavigate={onNavigate} />
+        </div>
       </nav>
 
       <div className="flex items-center gap-2.5 border-t border-line p-3">
@@ -92,5 +71,37 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
       </div>
     </aside>
+  )
+}
+
+function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }) {
+  return (
+    <NavLink
+      to={m.path}
+      end={m.path === '/'}
+      onClick={onNavigate}
+      style={{ '--mod': m.color } as CSSProperties}
+      className={({ isActive }) =>
+        cn(
+          'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+          isActive ? 'bg-(--mod)/10 text-ink' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+        )
+      }
+    >
+      {({ isActive }) => (
+        <>
+          <span
+            className={cn(
+              'flex size-7 items-center justify-center rounded-lg transition',
+              isActive ? 'bg-(--mod) text-white' : 'bg-(--mod)/10 text-(--mod)',
+            )}
+          >
+            <m.icon className="size-4" />
+          </span>
+          <span className="flex-1">{m.label}</span>
+          {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
+        </>
+      )}
+    </NavLink>
   )
 }

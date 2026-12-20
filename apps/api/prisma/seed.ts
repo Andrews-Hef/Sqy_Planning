@@ -38,6 +38,17 @@ async function main() {
     prisma.person.deleteMany(),
   ])
 
+  console.log('Église…')
+  const organization = {
+    name: 'Église Saint-Jean',
+    city: 'Lyon',
+    email: 'contact@exemple.fr',
+    phone: '04 78 00 00 00',
+    website: 'https://exemple.fr',
+    address: '12 rue de la Paix, 69002 Lyon',
+  }
+  await prisma.organization.upsert({ where: { id: 1 }, create: { id: 1, ...organization }, update: organization })
+
   console.log(`Personnes (${data.people.length})…`)
   await prisma.person.createMany({
     data: data.people.map((p) => ({

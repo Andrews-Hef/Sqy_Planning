@@ -1,8 +1,10 @@
 import { LogIn } from 'lucide-react'
-import { useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
 import { Field, Input } from '../components/ui/Field'
+import { api } from '../lib/api'
+import { churchLabel } from '../lib/format'
 import { useAuthStore } from '../store/useAuthStore'
 
 export function LoginPage() {
@@ -11,6 +13,12 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [church, setChurch] = useState('')
+
+  // Public endpoint: the church's name, before anyone signs in. Purely cosmetic, so errors are ignored.
+  useEffect(() => {
+    api.organization.getPublic().then((o) => setChurch(churchLabel(o)), () => {})
+  }, [])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -32,8 +40,9 @@ export function LoginPage() {
       style={{ '--accent': '#2563eb' } as CSSProperties}
     >
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex justify-center">
+        <div className="mb-8 flex flex-col items-center gap-1">
           <Logo />
+          {church && <p className="text-sm text-ink-soft">{church}</p>}
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
           <div>

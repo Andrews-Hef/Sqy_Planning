@@ -14,6 +14,7 @@ import { PeoplePage } from './modules/people/PeoplePage'
 import { PersonDetailPage } from './modules/people/PersonDetailPage'
 import { PlanPage } from './modules/services/PlanPage'
 import { ServicesPage } from './modules/services/ServicesPage'
+import { SettingsPage } from './modules/settings/SettingsPage'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
@@ -70,6 +71,7 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="calendar/check-in" element={<CheckInPage />} />
             <Route path="giving" element={<GivingPage />} />
+            <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>
         <Route path="portal" element={<PortalLayout />}>

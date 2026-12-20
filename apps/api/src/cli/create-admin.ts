@@ -45,6 +45,7 @@ async function main() {
       await prisma.serviceType.createMany({ data: DEFAULT_SERVICE_TYPES.map((t, i) => ({ ...t, sortOrder: i })) })
       console.log('Types de célébration par défaut créés')
     }
+    console.log('Le nom de l’église se règle dans Rassemble, menu Réglages.')
     if (!process.env.ADMIN_PASSWORD) console.log(`Mot de passe généré : ${password}`)
   } finally {
     await prisma.$disconnect()

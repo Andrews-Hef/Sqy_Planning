@@ -62,12 +62,14 @@ apps/web/src/
   store/useAppStore.ts  # données (/api/bootstrap) + actions optimistes qui appellent l'API
   store/useAuthStore.ts # session JWT (localStorage, clé rassemble-auth)
   modules/<module>/     # pages et composants propres à chaque module
+  modules/settings/     # Réglages (admin) : informations de l'église, administrateurs
   portal/               # portail membre (layout séparé, sans sidebar)
 apps/api/
   prisma/schema.prisma  # modèle de données ; migrations dans prisma/migrations
   prisma/seed.ts        # données de démo (prisma/demo-data.ts)
   src/auth/             # login/refresh/me, mot de passe, liens d'invitation ; guards globaux (JWT puis rôles), @Public, @Roles, @CurrentUser
   src/accounts/         # gestion des accès (admin) : créer, rôle, lien d'invitation/réinitialisation, retirer
+  src/organization/     # informations de l'église (une seule ligne, id = 1) : GET public (nom, ville), PATCH admin
   src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
   src/<module>/         # people, services (plans), groups, calendar, giving : contrôleur + service + DTO
   src/common/mappers.ts # lignes Prisma → types partagés
@@ -102,3 +104,4 @@ apps/api/
 - [x] Backend NestJS + PostgreSQL, authentification et rôles, temps réel
 - [x] Déploiement Docker (compose de prod, Caddy)
 - [x] Gestion des comptes (invitations, rôles, réinitialisation et changement de mot de passe)
+- [x] Réglages : informations de l'église, liste des administrateurs
