@@ -1,4 +1,5 @@
-import { CalendarPlus, ChevronLeft, ChevronRight, Clock, ExternalLink, MapPin, Trash2, UserCheck } from 'lucide-react'
+import type { CalendarEvent } from '@rassemble/shared'
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -8,7 +9,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { addMinutes, cn, formatLongDate, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, monthGrid, sameDay, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { EVENT_CATEGORIES, monthGrid, sameDay, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 
 const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
@@ -20,6 +21,7 @@ export function CalendarPage() {
   const [selectedDay, setSelectedDay] = useState(() => new Date())
   const [creating, setCreating] = useState(false)
   const [opened, setOpened] = useState<CalendarEntry | null>(null)
+  const [editing, setEditing] = useState<CalendarEvent | null>(null)
 
   const today = new Date()
   const days = useMemo(() => monthGrid(month), [month])
@@ -141,7 +143,15 @@ export function CalendarPage() {
       </div>
 
       <EventFormModal open={creating} onClose={() => setCreating(false)} defaultDate={selectedDay} />
-      <EntryModal entry={opened} onClose={() => setOpened(null)} />
+      <EntryModal
+        entry={opened}
+        onClose={() => setOpened(null)}
+        onEdit={(event) => {
+          setOpened(null)
+          setEditing(event)
+        }}
+      />
+      <EventFormModal open={editing !== null} onClose={() => setEditing(null)} event={editing ?? undefined} />
     </>
   )
 }
@@ -169,10 +179,18 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
   )
 }
 
-function EntryModal({ entry, onClose }: { entry: CalendarEntry | null; onClose: () => void }) {
+function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void }) {
   const removeEvent = useAppStore((s) => s.removeEvent)
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
+  const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
+  const resources = useAppStore((s) => s.resources)
   if (!entry) return null
+  const booked = (event?.bookings ?? [])
+    .map((b) => {
+      const r = resources.find((x) => x.id === b.resourceId)
+      return r ? (r.kind === 'equipment' ? `${r.name} × ${b.quantity}` : r.name) : null
+    })
+    .filter(Boolean)
   const cat = EVENT_CATEGORIES[entry.category]
 
   return (
@@ -194,6 +212,11 @@ function EntryModal({ entry, onClose }: { entry: CalendarEntry | null; onClose: 
               }}
             >
               <Trash2 className="size-4" /> Supprimer
+            </Button>
+          )}
+          {event && (
+            <Button variant="secondary" onClick={() => onEdit(event)}>
+              <Pencil className="size-4" /> Modifier
             </Button>
           )}
           {entry.kind === 'plan' && (
@@ -223,9 +246,22 @@ function EntryModal({ entry, onClose }: { entry: CalendarEntry | null; onClose: 
             <MapPin className="size-4" /> {entry.location}
           </div>
         )}
+        {booked.length > 0 && (
+          <div className="flex items-center gap-2">
+            <DoorOpen className="size-4" /> {booked.join(', ')}
+          </div>
+        )}
         {entry.checkInEnabled && (
           <div className="flex items-center gap-2">
             <UserCheck className="size-4" /> {attendance} présence(s) enregistrée(s)
+          </div>
+        )}
+        {event?.registration && (
+          <div className="flex items-center gap-2">
+            <Ticket className="size-4" /> {seatsLabel(event.registration)}
+            <Link to={`/calendar/events/${event.id}`} className="font-semibold text-(--accent) hover:underline">
+              Voir les inscriptions
+            </Link>
           </div>
         )}
       </div>

@@ -27,6 +27,9 @@ async function main() {
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
+    prisma.registration.deleteMany(),
+    prisma.resourceBooking.deleteMany(),
+    prisma.resource.deleteMany(),
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
     prisma.groupMember.deleteMany(),
@@ -107,9 +110,23 @@ async function main() {
   await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
 
   console.log('Agenda, présences, dons…')
+  await prisma.resource.createMany({ data: data.resources.map((r) => ({ ...r, capacity: r.capacity ?? null })) })
   await prisma.calendarEvent.createMany({
-    data: data.events.map((e) => ({ ...e, start: date(e.start), description: e.description ?? null })),
+    data: data.events.map(({ bookings: _b, registration: reg, ...e }) => ({
+      ...e,
+      start: date(e.start),
+      description: e.description ?? null,
+      ...(reg && {
+        registrationEnabled: true,
+        capacity: reg.capacity ?? null,
+        registrationDeadline: reg.deadline ? new Date(reg.deadline) : null,
+        maxPerSignup: reg.maxPerSignup,
+        registrationQuestion: reg.question,
+      }),
+    })),
   })
+  await prisma.resourceBooking.createMany({ data: data.events.flatMap((e) => e.bookings.map((b) => ({ ...b, eventId: e.id }))) })
+  await prisma.registration.createMany({ data: data.registrations.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.checkIn.createMany({
     data: data.checkIns.map((c) => ({
       ...c,

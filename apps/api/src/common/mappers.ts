@@ -12,6 +12,8 @@ import type {
   Person,
   Plan,
   PlanItem,
+  Registration,
+  Resource,
   ServiceType,
   Song,
   Team,
@@ -147,7 +149,23 @@ export const toGroupMessage = (m: db.GroupMessage): GroupMessage => ({
   sentAt: m.sentAt.toISOString(),
 })
 
-export const toEvent = (e: db.CalendarEvent): CalendarEvent => ({
+export const EVENT_INCLUDE = { bookings: { select: { resourceId: true, quantity: true } } } as const
+type EventRow = db.CalendarEvent & { bookings: { resourceId: string; quantity: number }[] }
+
+/** Seats taken per event, from a groupBy of registrations on (eventId, status). */
+export type SeatCounts = Map<string, { confirmed: number; waitlist: number }>
+
+export function seatCounts(rows: { eventId: string; status: db.RegistrationStatus; _sum: { seats: number | null } }[]): SeatCounts {
+  const counts: SeatCounts = new Map()
+  for (const r of rows) {
+    const c = counts.get(r.eventId) ?? { confirmed: 0, waitlist: 0 }
+    c[r.status] += r._sum.seats ?? 0
+    counts.set(r.eventId, c)
+  }
+  return counts
+}
+
+export const toEvent = (e: EventRow, counts?: SeatCounts): CalendarEvent => ({
   id: e.id,
   title: e.title,
   category: e.category,
@@ -156,6 +174,36 @@ export const toEvent = (e: db.CalendarEvent): CalendarEvent => ({
   location: e.location,
   description: opt(e.description),
   checkInEnabled: e.checkInEnabled,
+  bookings: e.bookings.map((b) => ({ resourceId: b.resourceId, quantity: b.quantity })),
+  ...(e.registrationEnabled && {
+    registration: {
+      capacity: opt(e.capacity),
+      deadline: e.registrationDeadline ? day(e.registrationDeadline) : undefined,
+      maxPerSignup: e.maxPerSignup,
+      question: e.registrationQuestion,
+      confirmedSeats: counts?.get(e.id)?.confirmed ?? 0,
+      waitlistSeats: counts?.get(e.id)?.waitlist ?? 0,
+    },
+  }),
+})
+
+export const toResource = (r: db.Resource): Resource => ({
+  id: r.id,
+  name: r.name,
+  kind: r.kind,
+  description: r.description,
+  capacity: opt(r.capacity),
+  quantity: r.quantity,
+})
+
+export const toRegistration = (r: db.Registration): Registration => ({
+  id: r.id,
+  eventId: r.eventId,
+  personId: r.personId,
+  seats: r.seats,
+  answer: r.answer,
+  status: r.status,
+  createdAt: r.createdAt.toISOString(),
 })
 
 export const toCheckIn = (c: db.CheckIn): CheckIn => ({

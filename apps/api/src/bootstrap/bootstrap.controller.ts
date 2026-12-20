@@ -2,6 +2,7 @@ import { Controller, Get, Injectable, Module } from '@nestjs/common'
 import type { AuthUser, BootstrapData } from '@rassemble/shared'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
+  EVENT_INCLUDE,
   GROUP_INCLUDE,
   PLAN_INCLUDE,
   TEAM_INCLUDE,
@@ -13,6 +14,9 @@ import {
   toPerson,
   toPlan,
   toPublicPerson,
+  toRegistration,
+  toResource,
+  seatCounts,
   toServiceType,
   toSong,
   toTeam,
@@ -37,7 +41,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -51,12 +55,16 @@ export class BootstrapService {
         where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
         orderBy: { sentAt: 'asc' },
       }),
-      this.prisma.calendarEvent.findMany({ orderBy: { start: 'asc' } }),
+      this.prisma.calendarEvent.findMany({ include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
+      this.prisma.registration.groupBy({ by: ['eventId', 'status'], _sum: { seats: true } }),
+      this.prisma.resource.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),
+      this.prisma.registration.findMany({ where: mine, orderBy: { createdAt: 'asc' } }),
       this.prisma.checkIn.findMany({ where: mine }),
       this.prisma.donation.findMany({ where: mine, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
     ])
 
+    const counts = seatCounts(seats)
     return {
       currentUserId: user.personId,
       organization,
@@ -68,7 +76,9 @@ export class BootstrapService {
       unavailabilities: unavailabilities.map(toUnavailability),
       groups: groups.map(toGroup),
       groupMessages: groupMessages.map(toGroupMessage),
-      events: events.map(toEvent),
+      events: events.map((e) => toEvent(e, counts)),
+      resources: resources.map(toResource),
+      registrations: registrations.map(toRegistration),
       checkIns: checkIns.map(toCheckIn),
       donations: donations.map(toDonation),
       ...(accounts && { accounts: accounts.map(toAccount) }),

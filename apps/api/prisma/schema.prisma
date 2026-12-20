@@ -77,6 +77,7 @@ model Person {
   donations        Donation[]
   teamsLed         Team[]           @relation("TeamLeader")
   unavailabilities Unavailability[]
+  registrations    Registration[]
 
   @@index([lastName])
   @@map("people")
@@ -243,8 +244,78 @@ model CalendarEvent {
   description    String?
   checkInEnabled Boolean       @default(true)
 
+  /// Inscriptions : désactivées par défaut.
+  registrationEnabled  Boolean   @default(false)
+  /// Places disponibles (null = illimité). Au-delà, liste d'attente.
+  capacity             Int?
+  /// Dernier jour pour s'inscrire (inclus), null = jusqu'au début.
+  registrationDeadline DateTime? @db.Date
+  /// Nombre de places qu'une personne peut prendre en une inscription (elle + accompagnants).
+  maxPerSignup         Int       @default(1)
+  /// Question facultative posée à l'inscription (allergies, taille de t-shirt…).
+  registrationQuestion String    @default("")
+
+  bookings      ResourceBooking[]
+  registrations Registration[]
+
   @@index([start])
   @@map("events")
+}
+
+enum ResourceKind {
+  room
+  equipment
+}
+
+/// Salle ou matériel réservable pour un événement.
+model Resource {
+  id          String            @id @default(uuid())
+  name        String
+  kind        ResourceKind
+  description String            @default("")
+  /// Salles : nombre de personnes accueillies (facultatif).
+  capacity    Int?
+  /// Matériel : nombre d'exemplaires. Toujours 1 pour une salle.
+  quantity    Int               @default(1)
+  createdAt   DateTime          @default(now())
+  bookings    ResourceBooking[]
+
+  @@map("resources")
+}
+
+model ResourceBooking {
+  id         String        @id @default(uuid())
+  eventId    String
+  event      CalendarEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  resourceId String
+  resource   Resource      @relation(fields: [resourceId], references: [id], onDelete: Cascade)
+  quantity   Int           @default(1)
+
+  @@unique([eventId, resourceId])
+  @@index([resourceId])
+  @@map("resource_bookings")
+}
+
+enum RegistrationStatus {
+  confirmed
+  waitlist
+}
+
+model Registration {
+  id        String             @id @default(uuid())
+  eventId   String
+  event     CalendarEvent      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Places prises (la personne et ses accompagnants).
+  seats     Int                @default(1)
+  answer    String             @default("")
+  status    RegistrationStatus @default(confirmed)
+  createdAt DateTime           @default(now())
+
+  @@unique([eventId, personId])
+  @@index([eventId, status, createdAt])
+  @@map("registrations")
 }
 
 model CheckIn {

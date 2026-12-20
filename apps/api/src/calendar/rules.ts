@@ -1,0 +1,97 @@
+import type { RegistrationStatus } from '@rassemble/shared'
+
+/** Time zone used for "today" and for times shown in error messages. */
+export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
+
+/** Today as YYYY-MM-DD in the church's time zone. */
+export function today(now = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+}
+
+/** "sam. 21 déc., 19:30–22:00" in the church's time zone. */
+export function formatSlot(start: Date, durationMin: number): string {
+  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' }).format(start)
+  const time = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(d)
+  return `${day}, ${time(start)}–${time(new Date(start.getTime() + durationMin * 60_000))}`
+}
+
+export interface Slot {
+  start: Date
+  durationMin: number
+}
+
+/** True when the two time slots share at least one minute. A zero-length event still occupies its start minute. */
+export function overlaps(a: Slot, b: Slot): boolean {
+  const end = (s: Slot) => s.start.getTime() + Math.max(1, s.durationMin) * 60_000
+  return a.start.getTime() < end(b) && b.start.getTime() < end(a)
+}
+
+export interface ResourceInfo {
+  id: string
+  name: string
+  kind: 'room' | 'equipment'
+  quantity: number
+}
+
+export interface OtherBooking extends Slot {
+  title: string
+  resourceId: string
+  quantity: number
+}
+
+/**
+ * Why the requested bookings cannot be made on this slot (empty when they can).
+ * A room holds one event at a time. Equipment: the units booked by overlapping
+ * events plus the requested ones must not exceed the stock (counted conservatively,
+ * as if all overlapping events happened at once).
+ */
+export function bookingConflicts(slot: Slot, requested: { resourceId: string; quantity: number }[], resources: ResourceInfo[], others: OtherBooking[]): string[] {
+  const byId = new Map(resources.map((r) => [r.id, r]))
+  const problems: string[] = []
+  for (const want of requested) {
+    const resource = byId.get(want.resourceId)
+    if (!resource) continue
+    const clashing = others.filter((o) => o.resourceId === want.resourceId && overlaps(slot, o))
+    if (resource.kind === 'room') {
+      const first = clashing[0]
+      if (first) problems.push(`« ${resource.name} » est déjà réservée pour « ${first.title} » (${formatSlot(first.start, first.durationMin)}).`)
+      continue
+    }
+    if (want.quantity > resource.quantity) {
+      problems.push(`Il n’y a que ${resource.quantity} « ${resource.name} » en tout.`)
+      continue
+    }
+    const used = clashing.reduce((n, o) => n + o.quantity, 0)
+    const left = resource.quantity - used
+    if (want.quantity > left) {
+      const names = [...new Set(clashing.map((o) => `« ${o.title} »`))].join(', ')
+      problems.push(`Il ne reste que ${Math.max(0, left)} « ${resource.name} » sur ce créneau (déjà pris par ${names}).`)
+    }
+  }
+  return problems
+}
+
+/**
+ * Status of a new sign-up. Without a capacity everyone is confirmed. Otherwise it is
+ * confirmed only if its seats fit and nobody is already waiting (first come, first served).
+ */
+export function initialStatus(capacity: number | null, confirmedSeats: number, waitingCount: number, seats: number): RegistrationStatus {
+  if (capacity == null) return 'confirmed'
+  return waitingCount === 0 && confirmedSeats + seats <= capacity ? 'confirmed' : 'waitlist'
+}
+
+/**
+ * Sign-ups to move from the waiting list to confirmed, in order of arrival.
+ * Stops at the first one that does not fit, so nobody overtakes an earlier request.
+ */
+export function toPromote(capacity: number | null, confirmedSeats: number, waiting: { id: string; seats: number }[]): string[] {
+  if (capacity == null) return waiting.map((w) => w.id)
+  const ids: string[] = []
+  let taken = confirmedSeats
+  for (const w of waiting) {
+    if (taken + w.seats > capacity) break
+    taken += w.seats
+    ids.push(w.id)
+  }
+  return ids
+}

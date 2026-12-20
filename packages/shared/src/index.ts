@@ -129,6 +129,56 @@ export interface CalendarEvent {
   location: string
   description?: string
   checkInEnabled: boolean
+  /** Rooms and equipment booked for the event. */
+  bookings: ResourceBooking[]
+  /** Present when people can sign up for the event. */
+  registration?: RegistrationSettings
+}
+
+/** Sign-up settings of an event, with live counts computed by the server. */
+export interface RegistrationSettings {
+  /** Seats available; undefined = unlimited. Beyond it, people go on the waiting list. */
+  capacity?: number
+  /** Last day to sign up (YYYY-MM-DD, inclusive); undefined = until the event starts. */
+  deadline?: string
+  /** Seats one person may take in a single sign-up (themselves + guests). */
+  maxPerSignup: number
+  /** Optional question asked at sign-up; empty = none. */
+  question: string
+  /** Seats taken by confirmed sign-ups. Read-only. */
+  confirmedSeats: number
+  /** Seats requested by people on the waiting list. Read-only. */
+  waitlistSeats: number
+}
+
+export type ResourceKind = 'room' | 'equipment'
+
+export interface Resource {
+  id: string
+  name: string
+  kind: ResourceKind
+  description: string
+  /** Rooms: how many people fit (optional). */
+  capacity?: number
+  /** Equipment: how many units exist. Always 1 for a room. */
+  quantity: number
+}
+
+export interface ResourceBooking {
+  resourceId: string
+  quantity: number
+}
+
+export type RegistrationStatus = 'confirmed' | 'waitlist'
+
+export interface Registration {
+  id: string
+  eventId: string
+  personId: string
+  seats: number
+  answer: string
+  status: RegistrationStatus
+  createdAt: string // ISO datetime
 }
 
 export interface CheckIn {
@@ -231,6 +281,9 @@ export interface BootstrapData {
   groups: Group[]
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
+  resources: Resource[]
+  /** Admins: every sign-up. Members: their own only (events carry the counts). */
+  registrations: Registration[]
   donations: Donation[]
   /** Admins only: who can sign in. */
   accounts?: Account[]

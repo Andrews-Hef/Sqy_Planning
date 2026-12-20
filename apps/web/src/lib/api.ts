@@ -17,12 +17,22 @@ import type {
   PublicOrganization,
   Plan,
   PlanItem,
+  Registration,
+  RegistrationSettings,
+  Resource,
   ServiceType,
   Song,
   Team,
   Unavailability,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
+
+/** Sign-up settings as the admin edits them (the counts are computed by the server). */
+export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
+
+/** What the API accepts for an event. */
+export type EventPayload = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationPayload | null }
+type RegistrationPayload = Omit<RegistrationInput, 'capacity' | 'deadline'> & { capacity?: number | null; deadline?: string | null }
 
 export class ApiError extends Error {
   readonly status: number
@@ -144,8 +154,21 @@ export const api = {
   },
 
   events: {
-    create: (e: New<CalendarEvent>) => post<CalendarEvent>('/events', e),
+    create: (e: EventPayload & { id: string }) => post<CalendarEvent>('/events', e),
+    /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
+    update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
+    register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
+  },
+
+  registrations: {
+    remove: (id: string) => del(`/registrations/${id}`),
+  },
+
+  resources: {
+    create: (r: New<Resource>) => post<Resource>('/resources', r),
+    update: (id: string, r: Partial<Omit<Resource, 'id'>>) => patch<Resource>(`/resources/${id}`, r),
+    remove: (id: string) => del(`/resources/${id}`),
   },
 
   checkIns: {

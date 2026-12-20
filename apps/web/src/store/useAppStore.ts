@@ -1,12 +1,50 @@
-import type { Account, AccountLink, Organization, Role, ServiceType, Song, Team, TemplateItem, Unavailability, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
+import type {
+  Account,
+  AccountLink,
+  Organization,
+  Registration,
+  Resource,
+  Role,
+  ServiceType,
+  Song,
+  Team,
+  TemplateItem,
+  Unavailability,
+  Assignment,
+  AssignmentStatus,
+  BootstrapData,
+  CalendarEvent,
+  Donation,
+  Group,
+  Person,
+  Plan,
+  PlanItem,
+} from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api } from '../lib/api'
+import { api, type EventPayload, type RegistrationInput } from '../lib/api'
 
 const uid = () => crypto.randomUUID()
 
 type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
 type AssignmentInput = Pick<Assignment, 'personId' | 'teamId' | 'position'>
+/** An event as the admin edits it: sign-up settings without the server's counts. */
+export type EventInput = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationInput }
+
+/** Event with sign-up settings, keeping the current counts (or zero for a new event). */
+function withSettings(input: EventInput, id: string, previous?: CalendarEvent): CalendarEvent {
+  const { registration, ...rest } = input
+  if (!registration) return { ...rest, id }
+  const counts = previous?.registration ?? { confirmedSeats: 0, waitlistSeats: 0 }
+  return { ...rest, id, registration: { ...registration, confirmedSeats: counts.confirmedSeats, waitlistSeats: counts.waitlistSeats } }
+}
+
+/** API body for an event: null clears the settings or their optional fields. */
+function eventPayload(input: Partial<EventInput>): Partial<EventPayload> {
+  const { registration, ...rest } = input
+  if (!('registration' in input)) return rest
+  return { ...rest, registration: registration ? { ...registration, capacity: registration.capacity ?? null, deadline: registration.deadline ?? null } : null }
+}
 
 /** JSON drops `undefined`: send `null` for keys explicitly cleared in a patch. */
 const nullify = <T extends object>(patch: T) =>
@@ -79,8 +117,19 @@ interface Actions {
   sendGroupMessage: (groupId: string, text: string) => void
 
   // Calendar & check-ins
-  addEvent: (input: Omit<CalendarEvent, 'id'>) => string
+  addEvent: (input: EventInput) => string
+  /** Pass `registration: undefined` explicitly to close sign-ups. */
+  updateEvent: (id: string, patch: Partial<EventInput>) => void
   removeEvent: (id: string) => void
+
+  // Rooms and equipment (admin)
+  addResource: (input: Omit<Resource, 'id'>) => string
+  updateResource: (id: string, patch: Partial<Omit<Resource, 'id'>>) => void
+  removeResource: (id: string) => void
+
+  // Event sign-ups: members for themselves, admins for anyone
+  register: (eventId: string, input: { seats: number; answer: string; personId?: string }) => void
+  cancelRegistration: (id: string) => void
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
 
@@ -109,6 +158,8 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   groups: [],
   groupMessages: [],
   events: [],
+  resources: [],
+  registrations: [],
   donations: [],
   accounts: [],
 }
@@ -173,6 +224,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({
         people: s.people.filter((p) => p.id !== id),
         checkIns: s.checkIns.filter((c) => c.personId !== id),
+        registrations: s.registrations.filter((r) => r.personId !== id),
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
@@ -373,13 +425,99 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ── Calendar & check-ins ──
     addEvent: (input) => {
       const id = uid()
-      set((s) => ({ events: [...s.events, { ...input, id }].sort((a, b) => a.start.localeCompare(b.start)) }))
-      sync(api.events.create({ ...input, id }))
+      set((s) => ({ events: [...s.events, withSettings(input, id)].sort((a, b) => a.start.localeCompare(b.start)) }))
+      sync(api.events.create({ ...(eventPayload(input) as EventPayload), id }), (event) =>
+        set((s) => ({ events: s.events.map((e) => (e.id === id ? event : e)) })),
+      )
       return id
     },
+    updateEvent: (id, patch) => {
+      const current = get().events.find((e) => e.id === id)
+      if (!current) return
+      const { registration: _r, ...base } = current
+      const merged: EventInput = { ...base, ...(current.registration && { registration: current.registration }), ...patch }
+      set((s) => ({ events: s.events.map((e) => (e.id === id ? withSettings(merged, id, current) : e)).sort((a, b) => a.start.localeCompare(b.start)) }))
+      // More seats may confirm people on the waiting list: reload to see it.
+      sync(api.events.update(id, eventPayload(patch)), () => void get().load())
+    },
     removeEvent: (id) => {
-      set((s) => ({ events: s.events.filter((e) => e.id !== id) }))
+      set((s) => ({ events: s.events.filter((e) => e.id !== id), registrations: s.registrations.filter((r) => r.eventId !== id) }))
       sync(api.events.remove(id))
+    },
+
+    // ── Rooms and equipment ──
+    addResource: (input) => {
+      const id = uid()
+      set((s) => ({ resources: [...s.resources, { ...input, id }] }))
+      sync(api.resources.create({ ...input, id }), (resource) => set((s) => ({ resources: s.resources.map((r) => (r.id === id ? resource : r)) })))
+      return id
+    },
+    updateResource: (id, patch) => {
+      set((s) => ({ resources: s.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)) }))
+      sync(api.resources.update(id, 'capacity' in patch ? nullify(patch) : patch), (resource) =>
+        set((s) => ({ resources: s.resources.map((r) => (r.id === id ? resource : r)) })),
+      )
+    },
+    removeResource: (id) => {
+      set((s) => ({
+        resources: s.resources.filter((r) => r.id !== id),
+        events: s.events.map((e) => ({ ...e, bookings: e.bookings.filter((b) => b.resourceId !== id) })),
+      }))
+      sync(api.resources.remove(id))
+    },
+
+    // ── Event sign-ups ── (the server decides confirmed / waiting list; we guess the same way)
+    register: (eventId, input) => {
+      const s = get()
+      const event = s.events.find((e) => e.id === eventId)
+      if (!event?.registration) return
+      const personId = input.personId ?? s.currentUserId
+      if (s.registrations.some((r) => r.eventId === eventId && r.personId === personId)) return
+      const { capacity, confirmedSeats, waitlistSeats } = event.registration
+      const status: Registration['status'] = capacity == null || (waitlistSeats === 0 && confirmedSeats + input.seats <= capacity) ? 'confirmed' : 'waitlist'
+      const id = uid()
+      const registration: Registration = { id, eventId, personId, seats: input.seats, answer: input.answer, status, createdAt: new Date().toISOString() }
+      const count = (e: CalendarEvent, r: Registration, sign: 1 | -1): CalendarEvent =>
+        e.registration
+          ? {
+              ...e,
+              registration: {
+                ...e.registration,
+                confirmedSeats: e.registration.confirmedSeats + (r.status === 'confirmed' ? sign * r.seats : 0),
+                waitlistSeats: e.registration.waitlistSeats + (r.status === 'waitlist' ? sign * r.seats : 0),
+              },
+            }
+          : e
+      set((st) => ({ registrations: [...st.registrations, registration], events: st.events.map((e) => (e.id === eventId ? count(e, registration, 1) : e)) }))
+      sync(api.events.register(eventId, { id, seats: input.seats, answer: input.answer, ...(input.personId && { personId: input.personId }) }), (saved) => {
+        if (saved.status === status) return
+        // The server saw other sign-ups first: adopt its status and fix the counts.
+        set((st) => ({
+          registrations: st.registrations.map((r) => (r.id === id ? saved : r)),
+          events: st.events.map((e) => (e.id === eventId ? count(count(e, registration, -1), saved, 1) : e)),
+        }))
+      })
+    },
+    cancelRegistration: (id) => {
+      const registration = get().registrations.find((r) => r.id === id)
+      if (!registration) return
+      set((s) => ({
+        registrations: s.registrations.filter((r) => r.id !== id),
+        events: s.events.map((e) =>
+          e.id === registration.eventId && e.registration
+            ? {
+                ...e,
+                registration: {
+                  ...e.registration,
+                  confirmedSeats: e.registration.confirmedSeats - (registration.status === 'confirmed' ? registration.seats : 0),
+                  waitlistSeats: e.registration.waitlistSeats - (registration.status === 'waitlist' ? registration.seats : 0),
+                },
+              }
+            : e,
+        ),
+      }))
+      // Freed seats may confirm people on the waiting list: reload to see it.
+      sync(api.registrations.remove(id), () => void get().load())
     },
     checkIn: (input) => {
       if (get().checkIns.some((c) => c.personId === input.personId && c.eventId === input.eventId)) return

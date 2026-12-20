@@ -73,6 +73,7 @@ apps/api/
   src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
   src/<module>/         # people, services, groups, calendar, giving : contrôleur + service + DTO
   src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, unavailabilities (un membre gère les siennes)
+  src/calendar/         # événements (+ réservations et réglages d'inscription), check-ins, salles et matériel (resources), inscriptions (registrations, un membre gère les siennes) ; règles pures dans rules.ts (chevauchements, liste d'attente)
   src/common/mappers.ts # lignes Prisma → types partagés
   src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
   src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
@@ -108,4 +109,6 @@ apps/api/
 - [x] Déploiement Docker (compose de prod, Caddy)
 - [x] Gestion des comptes (invitations, rôles, réinitialisation et changement de mot de passe)
 - [x] Réglages : informations de l'église, liste des administrateurs
+- [x] Salles et matériel : réservation depuis un événement, conflits refusés, planning de la semaine
+- [x] Inscriptions aux événements : places, date limite, accompagnants, question, liste d'attente automatique, export CSV, page « Événements » du portail
 - [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants, indisponibilités des bénévoles et avertissements de conflit

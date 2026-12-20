@@ -1,62 +1,111 @@
+import type { CalendarEvent, EventCategory, ResourceBooking } from '@rassemble/shared'
+import { DoorOpen, Package } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { useAppStore } from '../../store/useAppStore'
-import type { EventCategory } from '@rassemble/shared'
-import { EVENT_CATEGORIES } from './calendarUtils'
+import { addMinutes, cn, formatTime } from '../../lib/format'
+import type { RegistrationInput } from '../../lib/api'
+import { useAppStore, type EventInput } from '../../store/useAppStore'
+import { availability, EVENT_CATEGORIES } from './calendarUtils'
 
 const pad = (n: number) => String(n).padStart(2, '0')
 const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
-export function EventFormModal({ open, onClose, defaultDate }: { open: boolean; onClose: () => void; defaultDate?: Date }) {
+interface Props {
+  open: boolean
+  onClose: () => void
+  /** Day preselected for a new event. */
+  defaultDate?: Date
+  /** Event to edit; omitted to create one. */
+  event?: CalendarEvent
+}
+
+export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
   return (
-    <Modal open={open} onClose={onClose} title="Nouvel événement">
-      {open && <EventForm onClose={onClose} defaultDate={defaultDate ?? new Date()} />}
+    <Modal open={open} onClose={onClose} title={event ? 'Modifier l’événement' : 'Nouvel événement'} size="lg">
+      {open && <EventForm onClose={onClose} defaultDate={defaultDate ?? new Date()} event={event} />}
     </Modal>
   )
 }
 
-function EventForm({ onClose, defaultDate }: { onClose: () => void; defaultDate: Date }) {
+function EventForm({ onClose, defaultDate, event }: { onClose: () => void; defaultDate: Date; event?: CalendarEvent }) {
   const addEvent = useAppStore((s) => s.addEvent)
-  const [title, setTitle] = useState('')
-  const [category, setCategory] = useState<EventCategory>('communaute')
-  const [date, setDate] = useState(toDateInput(defaultDate))
-  const [time, setTime] = useState('19:00')
-  const [duration, setDuration] = useState(90)
-  const [location, setLocation] = useState('')
-  const [description, setDescription] = useState('')
-  const [checkInEnabled, setCheckInEnabled] = useState(true)
+  const updateEvent = useAppStore((s) => s.updateEvent)
+  const events = useAppStore((s) => s.events)
+  const resources = useAppStore((s) => s.resources)
+  const start0 = event ? new Date(event.start) : undefined
+
+  const [title, setTitle] = useState(event?.title ?? '')
+  const [category, setCategory] = useState<EventCategory>(event?.category ?? 'communaute')
+  const [date, setDate] = useState(toDateInput(start0 ?? defaultDate))
+  const [time, setTime] = useState(start0 ? toTimeInput(start0) : '19:00')
+  const [duration, setDuration] = useState(event?.durationMin ?? 90)
+  const [location, setLocation] = useState(event?.location ?? '')
+  const [description, setDescription] = useState(event?.description ?? '')
+  const [checkInEnabled, setCheckInEnabled] = useState(event?.checkInEnabled ?? true)
+  const [bookings, setBookings] = useState<ResourceBooking[]>(event?.bookings ?? [])
+  const [registrationOn, setRegistrationOn] = useState(!!event?.registration)
+  const [registration, setRegistration] = useState<RegistrationInput>(() => {
+    const r = event?.registration
+    return { capacity: r?.capacity, deadline: r?.deadline, maxPerSignup: r?.maxPerSignup ?? 1, question: r?.question ?? '' }
+  })
   const [error, setError] = useState('')
+
+  const startIso = date && time ? new Date(`${date}T${time}`).toISOString() : ''
+  const slot = { start: startIso, durationMin: Math.max(0, duration) }
+  const rooms = resources.filter((r) => r.kind === 'room')
+  const equipment = resources.filter((r) => r.kind === 'equipment')
+  const booked = (id: string) => bookings.find((b) => b.resourceId === id)?.quantity ?? 0
+  const setBooked = (id: string, quantity: number) =>
+    setBookings((list) => [...list.filter((b) => b.resourceId !== id), ...(quantity > 0 ? [{ resourceId: id, quantity }] : [])])
+
+  // Availability of every resource on the chosen slot, ignoring this event.
+  const free = new Map(startIso ? resources.map((r) => [r.id, availability(r, slot, events, event?.id)]) : [])
+  const conflicts = bookings.filter((b) => {
+    const a = free.get(b.resourceId)
+    return a && b.quantity > a.free
+  })
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !date || !time) {
-      setError('Le titre, la date et l’heure sont requis.')
-      return
-    }
-    addEvent({
+    if (!title.trim() || !date || !time) return setError('Le titre, la date et l’heure sont requis.')
+    if (conflicts.length) return setError('Certaines salles ou certains matériels ne sont plus disponibles sur ce créneau.')
+    if (registrationOn && registration.capacity != null && registration.capacity < 1) return setError('Le nombre de places doit être d’au moins 1.')
+    if (registrationOn && registration.deadline && registration.deadline > date) return setError('La date limite d’inscription doit être avant l’événement.')
+    const roomNames = rooms.filter((r) => booked(r.id)).map((r) => r.name)
+    const input: EventInput = {
       title: title.trim(),
       category,
-      start: new Date(`${date}T${time}`).toISOString(),
+      start: startIso,
       durationMin: Math.max(0, duration),
-      location: location.trim(),
+      // Without a place typed in, the booked rooms say where it happens.
+      location: location.trim() || roomNames.join(', '),
       description: description.trim() || undefined,
       checkInEnabled,
-    })
+      bookings,
+      registration: registrationOn ? { ...registration, question: registration.question.trim() } : undefined,
+    }
+    if (event) updateEvent(event.id, input)
+    else addEvent(input)
     onClose()
   }
 
+  const busyLabel = (takenBy: CalendarEvent[]) =>
+    takenBy.length ? `Pris par « ${takenBy[0].title} » (${formatTime(takenBy[0].start)}–${formatTime(addMinutes(takenBy[0].start, takenBy[0].durationMin))})` : ''
+
   return (
-    <form onSubmit={submit} className="space-y-4" noValidate>
+    <form onSubmit={submit} className="space-y-5" noValidate>
       <Field label="Titre *">
-        <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Soirée louange" />
+        <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Soirée louange" maxLength={120} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Catégorie">
           <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
             {Object.entries(EVENT_CATEGORIES)
-              .filter(([k]) => k !== 'culte')
+              .filter(([k]) => k !== 'culte' || category === 'culte')
               .map(([k, v]) => (
                 <option key={k} value={k}>
                   {v.label}
@@ -65,7 +114,7 @@ function EventForm({ onClose, defaultDate }: { onClose: () => void; defaultDate:
           </Select>
         </Field>
         <Field label="Lieu">
-          <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Salle 2" />
+          <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder={rooms.length ? 'Par défaut : les salles réservées' : 'Salle 2'} maxLength={200} />
         </Field>
         <Field label="Date">
           <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} />
@@ -75,23 +124,143 @@ function EventForm({ onClose, defaultDate }: { onClose: () => void; defaultDate:
             <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
           </Field>
           <Field label="Durée (min)">
-            <Input type="number" min={0} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
+            <Input type="number" min={0} max={1440} value={duration} onChange={(e) => setDuration(Number(e.target.value))} />
           </Field>
         </div>
       </div>
       <Field label="Description">
-        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
+        <Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={1000} />
       </Field>
       <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" checked={checkInEnabled} onChange={(e) => setCheckInEnabled(e.target.checked)} className="size-4 accent-(--accent)" />
         Activer le pointage des présences (check-in)
       </label>
+
+      <fieldset className="rounded-xl border border-line p-4">
+        <legend className="px-1 text-sm font-semibold">Salles et matériel</legend>
+        {resources.length === 0 ? (
+          <p className="text-sm text-ink-soft">
+            Aucune salle enregistrée.{' '}
+            <Link to="/calendar/resources" onClick={onClose} className="font-semibold text-(--accent) hover:underline">
+              Ajouter les salles et le matériel
+            </Link>
+          </p>
+        ) : (
+          <div className="space-y-4">
+            {rooms.length > 0 && (
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {rooms.map((r) => {
+                  const a = free.get(r.id)
+                  const checked = booked(r.id) > 0
+                  const taken = !!a && a.free === 0
+                  return (
+                    <li key={r.id}>
+                      <label
+                        className={cn(
+                          'flex cursor-pointer items-start gap-2 rounded-lg border border-line px-3 py-2 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8',
+                          taken && !checked && 'cursor-not-allowed opacity-60',
+                          taken && checked && 'border-red-300 bg-red-50',
+                        )}
+                      >
+                        <input type="checkbox" checked={checked} disabled={taken && !checked} onChange={(e) => setBooked(r.id, e.target.checked ? 1 : 0)} className="mt-0.5 accent-(--accent)" />
+                        <span className="min-w-0">
+                          <span className="flex items-center gap-1.5 font-medium">
+                            <DoorOpen className="size-3.5 text-ink-soft" /> {r.name}
+                            {r.capacity && <span className="font-normal text-ink-soft">· {r.capacity} pers.</span>}
+                          </span>
+                          {taken && <span className={cn('block text-xs', checked ? 'text-red-700' : 'text-ink-soft')}>{busyLabel(a.takenBy)}</span>}
+                        </span>
+                      </label>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            {equipment.length > 0 && (
+              <ul className="divide-y divide-line rounded-lg border border-line">
+                {equipment.map((r) => {
+                  const a = free.get(r.id)
+                  const qty = booked(r.id)
+                  const over = !!a && qty > a.free
+                  return (
+                    <li key={r.id} className="flex items-center gap-3 px-3 py-2 text-sm">
+                      <Package className="size-4 shrink-0 text-ink-soft" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-medium">{r.name}</p>
+                        <p className={cn('text-xs', over ? 'text-red-700' : 'text-ink-soft')}>
+                          {a ? `${a.free} disponible${a.free > 1 ? 's' : ''} sur ${r.quantity}` : `${r.quantity} en tout`}
+                          {a && a.takenBy.length > 0 && ` · aussi pour ${a.takenBy.map((e) => `« ${e.title} »`).join(', ')}`}
+                        </p>
+                      </div>
+                      <Input
+                        type="number"
+                        aria-label={`Quantité de ${r.name}`}
+                        min={0}
+                        max={r.quantity}
+                        value={qty}
+                        onChange={(e) => setBooked(r.id, Math.max(0, Math.min(r.quantity, Number(e.target.value) || 0)))}
+                        className={cn('w-20', over && 'border-red-400')}
+                      />
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+      </fieldset>
+
+      <fieldset className="rounded-xl border border-line p-4">
+        <legend className="px-1 text-sm font-semibold">Inscriptions</legend>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" checked={registrationOn} onChange={(e) => setRegistrationOn(e.target.checked)} className="size-4 accent-(--accent)" />
+          Les membres s’inscrivent depuis le portail
+        </label>
+        {registrationOn && (
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+            <Field label="Places">
+              <Input
+                type="number"
+                min={1}
+                placeholder="Illimité"
+                value={registration.capacity ?? ''}
+                onChange={(e) => setRegistration((r) => ({ ...r, capacity: e.target.value ? Number(e.target.value) : undefined }))}
+              />
+            </Field>
+            <Field label="Places par inscription">
+              <Input
+                type="number"
+                min={1}
+                max={20}
+                value={registration.maxPerSignup}
+                onChange={(e) => setRegistration((r) => ({ ...r, maxPerSignup: Math.max(1, Math.min(20, Number(e.target.value) || 1)) }))}
+              />
+            </Field>
+            <Field label="Date limite (incluse)">
+              <Input type="date" max={date} value={registration.deadline ?? ''} onChange={(e) => setRegistration((r) => ({ ...r, deadline: e.target.value || undefined }))} />
+            </Field>
+            <Field label="Question posée (facultatif)" className="sm:col-span-3">
+              <Input
+                value={registration.question}
+                maxLength={200}
+                placeholder="Ex. Allergies ou régime alimentaire ?"
+                onChange={(e) => setRegistration((r) => ({ ...r, question: e.target.value }))}
+              />
+            </Field>
+            <p className="text-xs text-ink-soft sm:col-span-3">
+              Une fois les places prises, les suivants passent en liste d’attente. Ils sont confirmés dans l’ordre d’arrivée quand une place se libère.
+              {event?.registration && ` ${event.registration.confirmedSeats} place(s) déjà prise(s).`}
+            </p>
+          </div>
+        )}
+      </fieldset>
+
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">Créer l’événement</Button>
+        <Button type="submit">{event ? 'Enregistrer' : 'Créer l’événement'}</Button>
       </div>
     </form>
   )

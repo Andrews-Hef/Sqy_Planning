@@ -1,4 +1,23 @@
-import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Song, Team, Unavailability } from '@rassemble/shared'
+import type {
+  Assignment,
+  CalendarEvent,
+  CheckIn,
+  Donation,
+  FundId,
+  PaymentMethod,
+  Group,
+  GroupMessage,
+  Person,
+  Plan,
+  PlanItem,
+  Registration,
+  Resource,
+  ServiceType,
+  Song,
+  Team,
+  Unavailability,
+} from '@rassemble/shared'
+import { initialStatus } from '../src/calendar/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
 /**
@@ -208,7 +227,47 @@ export interface DemoData {
   groups: Group[]
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
+  resources: Resource[]
+  registrations: Registration[]
   donations: Donation[]
+}
+
+export const RESOURCES: Resource[] = [
+  { id: 'res-auditorium', name: 'Auditorium', kind: 'room', description: 'Salle principale, scène et régie.', capacity: 250, quantity: 1 },
+  { id: 'res-salle-1', name: 'Salle 1', kind: 'room', description: '', capacity: 30, quantity: 1 },
+  { id: 'res-salle-2', name: 'Salle 2', kind: 'room', description: 'Écran au mur.', capacity: 40, quantity: 1 },
+  { id: 'res-jeunes', name: 'Salle des jeunes', kind: 'room', description: 'Sous-sol, baby-foot.', capacity: 50, quantity: 1 },
+  { id: 'res-cafeteria', name: 'Cafétéria', kind: 'room', description: 'Cuisine équipée attenante.', capacity: 80, quantity: 1 },
+  { id: 'res-video', name: 'Vidéoprojecteur portable', kind: 'equipment', description: 'Avec câble HDMI et rallonge.', quantity: 2 },
+  { id: 'res-tables', name: 'Tables pliantes', kind: 'equipment', description: '180 × 75 cm, 8 personnes.', quantity: 20 },
+  { id: 'res-sono', name: 'Sono portable', kind: 'equipment', description: 'Enceinte, table de mixage et deux micros.', quantity: 1 },
+]
+
+/** Sign-ups for the events that take them; the order of arrival decides who waits. */
+function createRegistrations(events: CalendarEvent[], people: Person[], byName: (first: string) => string, rand: () => number): Registration[] {
+  const out: Registration[] = []
+  const active = people.filter((p) => p.status !== 'inactif')
+  const signUp = (eventId: string, personIds: string[], seatsFor: (i: number) => number, answers: string[]) => {
+    const event = events.find((e) => e.id === eventId)!
+    const settings = event.registration!
+    let confirmed = 0
+    let waiting = 0
+    personIds.forEach((personId, i) => {
+      const seats = Math.min(settings.maxPerSignup, seatsFor(i))
+      const status = initialStatus(settings.capacity ?? null, confirmed, waiting, seats)
+      if (status === 'confirmed') confirmed += seats
+      else waiting += 1
+      const createdAt = new Date(Date.now() - (personIds.length - i) * 5 * 3_600_000).toISOString()
+      out.push({ id: `reg-${eventId}-${i}`, eventId, personId, seats, answer: answers[i % answers.length] ?? '', status, createdAt })
+    })
+  }
+  const sophie = byName('Sophie')
+  const others = active.filter((p) => p.id !== sophie).map((p) => p.id)
+  signUp('ev-repas', [sophie, ...others.slice(0, 11)], () => 1 + Math.floor(rand() * 4), ['Salé', 'Sucré', 'Boissons', 'Une quiche', 'Salade composée', ''])
+  // Full, with two people waiting, and Sophie not signed up: she can try from the portal.
+  signUp('ev-retraite', others.slice(0, 21), () => 1, ['', 'Végétarien', 'Sans gluten', '', 'Allergie aux fruits à coque', ''])
+  signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
+  return out
 }
 
 function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
@@ -416,6 +475,8 @@ export function createDemoData(): DemoData {
   return {
     currentUserId: byName('Sophie'),
     events,
+    resources: RESOURCES,
+    registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
     people,
     teams: TEAMS,
@@ -430,7 +491,7 @@ export function createDemoData(): DemoData {
 
 function createEvents(): CalendarEvent[] {
   const at = (w: number, weekday: number, hh: number, mm = 0) => weekdayAt(w, weekday, hh, mm).toISOString()
-  const events: CalendarEvent[] = []
+  const events: (Omit<CalendarEvent, 'bookings'> & { bookings?: CalendarEvent['bookings'] })[] = []
   for (let w = -2; w <= 4; w++) {
     events.push({
       id: `ev-jeunes-${w + 2}`,
@@ -440,6 +501,7 @@ function createEvents(): CalendarEvent[] {
       durationMin: 150,
       location: 'Salle des jeunes',
       checkInEnabled: true,
+      bookings: [{ resourceId: 'res-jeunes', quantity: 1 }],
     })
   }
   for (let w = 0; w <= 3; w++) {
@@ -449,9 +511,10 @@ function createEvents(): CalendarEvent[] {
       category: 'formation',
       start: at(w, 0, 12, 30),
       durationMin: 90,
-      location: 'Cafétéria',
+      location: 'Salle 1',
       description: 'Rencontre du parcours pour les nouveaux venus.',
       checkInEnabled: true,
+      bookings: [{ resourceId: 'res-salle-1', quantity: 1 }],
     })
   }
   const now = new Date()
@@ -470,6 +533,10 @@ function createEvents(): CalendarEvent[] {
       location: 'Auditorium',
       description: 'Chorale et orchestre de l’église. Entrée libre.',
       checkInEnabled: true,
+      bookings: [
+        { resourceId: 'res-auditorium', quantity: 1 },
+        { resourceId: 'res-sono', quantity: 1 },
+      ],
     },
     {
       id: 'ev-nouvel-an',
@@ -479,6 +546,7 @@ function createEvents(): CalendarEvent[] {
       durationMin: 180,
       location: 'Auditorium',
       checkInEnabled: false,
+      bookings: [{ resourceId: 'res-auditorium', quantity: 1 }],
     },
     {
       id: 'ev-repas',
@@ -489,6 +557,11 @@ function createEvents(): CalendarEvent[] {
       location: 'Cafétéria',
       description: 'Chacun apporte un plat salé ou sucré.',
       checkInEnabled: false,
+      bookings: [
+        { resourceId: 'res-cafeteria', quantity: 1 },
+        { resourceId: 'res-tables', quantity: 10 },
+      ],
+      registration: { capacity: 60, maxPerSignup: 6, question: 'Qu’apportez-vous ? (salé, sucré, boissons)', confirmedSeats: 0, waitlistSeats: 0 },
     },
     {
       id: 'ev-ag',
@@ -499,10 +572,36 @@ function createEvents(): CalendarEvent[] {
       location: 'Salle 2',
       description: 'Rapport moral et financier, vote du budget.',
       checkInEnabled: true,
+      bookings: [
+        { resourceId: 'res-salle-2', quantity: 1 },
+        { resourceId: 'res-video', quantity: 1 },
+      ],
+      registration: { maxPerSignup: 1, question: '', confirmedSeats: 0, waitlistSeats: 0 },
+    },
+    {
+      id: 'ev-retraite',
+      title: 'Journée de retraite',
+      category: 'formation',
+      start: at(5, 6, 9),
+      durationMin: 480,
+      location: 'Domaine de la Source, Saint-Genis',
+      description: 'Une journée au vert : enseignements, temps personnels, repas compris.',
+      checkInEnabled: true,
+      bookings: [{ resourceId: 'res-sono', quantity: 1 }],
+      registration: {
+        capacity: 18,
+        deadline: localDay(weekdayAt(4, 0, 12, 0)),
+        maxPerSignup: 1,
+        question: 'Allergies ou régime alimentaire ?',
+        confirmedSeats: 0,
+        waitlistSeats: 0,
+      },
     },
   )
-  return events.sort((a, b) => a.start.localeCompare(b.start))
+  return events.map((e) => ({ ...e, bookings: e.bookings ?? [] })).sort((a, b) => a.start.localeCompare(b.start))
 }
+
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Twelve months of giving: monthly standing orders, one-off gifts, yearly dues, a December peak. */
 function createDonations(people: Person[], rand: () => number): Donation[] {
