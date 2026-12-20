@@ -1,4 +1,23 @@
-import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '@rassemble/shared'
+import type {
+  Assignment,
+  CalendarEvent,
+  CheckIn,
+  Donation,
+  FundId,
+  PaymentMethod,
+  Group,
+  GroupMessage,
+  Person,
+  Plan,
+  PlanItem,
+  Registration,
+  Resource,
+  ServiceType,
+  Song,
+  Team,
+  Unavailability,
+} from '@rassemble/shared'
+import { initialStatus } from '../src/calendar/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
 /**
@@ -86,7 +105,19 @@ export function createPeople(): Person[] {
 export const TEAMS: Team[] = DEFAULT_TEAMS
 export const SERVICE_TYPES: ServiceType[] = DEFAULT_SERVICE_TYPES
 
-const SONGS = ['Grâce infinie', 'Tu es fidèle', 'Plus haut que tout', 'Lumière du monde', 'Ton amour demeure', 'Je lève les yeux', 'Rien ne nous séparera', 'Saint est ton nom']
+/** Fictional songs (the demo must not reproduce real songs' lyrics). */
+export const SONGS: Song[] = (
+  [
+    ['Grâce infinie', 'Collectif Rassemble', 'Sol'],
+    ['Tu es fidèle', 'Élise Garnier', 'Ré'],
+    ['Plus haut que tout', 'Collectif Rassemble', 'La'],
+    ['Lumière du monde', 'Marc Duval', 'Mi'],
+    ['Ton amour demeure', 'Élise Garnier', 'Do'],
+    ['Je lève les yeux', 'Marc Duval', 'Sol'],
+    ['Rien ne nous séparera', 'Collectif Rassemble', 'Ré'],
+    ['Saint est ton nom', 'Élise Garnier', 'Fa'],
+  ] as const
+).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', lyrics: '' }))
 const SERMONS = [
   ['Marcher dans la lumière', 'Jean 8.12'],
   ['La joie qui demeure', 'Philippiens 4.4-7'],
@@ -128,20 +159,24 @@ export function defaultSundayItems(): PlanItem[] {
 function sundayItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
   const [sermon, ref] = SERMONS[index % SERMONS.length]
   const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
+  const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
+    const s = song(k)
+    return item('song', s.title, durationMin, { songId: s.id, description: `Tonalité : ${s.key}`, personId: leaderId, ...extra })
+  }
   return [
     item('header', 'Accueil', 0),
     item('media', 'Compte à rebours & vidéo d’annonces', 5),
     item('item', 'Mot de bienvenue', 3, { personId: hostId }),
     item('header', 'Louange', 0),
-    item('song', song(0), 5, { description: 'Tonalité : Sol', personId: leaderId }),
-    item('song', song(1), 5, { description: 'Tonalité : Ré', personId: leaderId }),
-    item('song', song(2), 6, { description: 'Tonalité : La — reprise du refrain x2', personId: leaderId }),
+    songItem(0, 5),
+    songItem(1, 5),
+    songItem(2, 6, { description: `Tonalité : ${song(2).key} — reprise du refrain x2` }),
     item('item', 'Prière', 3, { personId: hostId }),
     item('header', 'Message', 0),
     item('item', `Lecture biblique — ${ref}`, 4),
     item('item', `Prédication : « ${sermon} »`, 32, { personId: preacherId }),
     item('header', 'Envoi', 0),
-    item('song', song(3), 5, { personId: leaderId }),
+    songItem(3, 5),
     item('item', 'Annonces & bénédiction', 5, { personId: hostId }),
   ]
 }
@@ -167,6 +202,18 @@ function weekdayAt(weekOffset: number, weekday: number, hh: number, mm: number) 
   return d
 }
 
+/** A few upcoming absences, so conflicts show up when scheduling. */
+function createUnavailabilities(byName: (first: string) => string): Unavailability[] {
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const sunday = (w: number) => weekdayAt(w, 0, 12, 0)
+  const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12)
+  return [
+    { id: 'un-1', personId: byName('Inès'), startDate: day(plusDays(sunday(2), -2)), endDate: day(plusDays(sunday(2), 5)), reason: 'Vacances' },
+    { id: 'un-2', personId: byName('Kevin'), startDate: day(sunday(1)), endDate: day(sunday(1)), reason: 'Mariage familial' },
+    { id: 'un-3', personId: byName('Sophie'), startDate: day(sunday(3)), endDate: day(sunday(3)), reason: '' },
+  ]
+}
+
 export interface DemoData {
   /** The signed-in person (used by chat and the member portal). */
   currentUserId: string
@@ -174,11 +221,53 @@ export interface DemoData {
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
+  songs: Song[]
+  unavailabilities: Unavailability[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
+  resources: Resource[]
+  registrations: Registration[]
   donations: Donation[]
+}
+
+export const RESOURCES: Resource[] = [
+  { id: 'res-auditorium', name: 'Auditorium', kind: 'room', description: 'Salle principale, scène et régie.', capacity: 250, quantity: 1 },
+  { id: 'res-salle-1', name: 'Salle 1', kind: 'room', description: '', capacity: 30, quantity: 1 },
+  { id: 'res-salle-2', name: 'Salle 2', kind: 'room', description: 'Écran au mur.', capacity: 40, quantity: 1 },
+  { id: 'res-jeunes', name: 'Salle des jeunes', kind: 'room', description: 'Sous-sol, baby-foot.', capacity: 50, quantity: 1 },
+  { id: 'res-cafeteria', name: 'Cafétéria', kind: 'room', description: 'Cuisine équipée attenante.', capacity: 80, quantity: 1 },
+  { id: 'res-video', name: 'Vidéoprojecteur portable', kind: 'equipment', description: 'Avec câble HDMI et rallonge.', quantity: 2 },
+  { id: 'res-tables', name: 'Tables pliantes', kind: 'equipment', description: '180 × 75 cm, 8 personnes.', quantity: 20 },
+  { id: 'res-sono', name: 'Sono portable', kind: 'equipment', description: 'Enceinte, table de mixage et deux micros.', quantity: 1 },
+]
+
+/** Sign-ups for the events that take them; the order of arrival decides who waits. */
+function createRegistrations(events: CalendarEvent[], people: Person[], byName: (first: string) => string, rand: () => number): Registration[] {
+  const out: Registration[] = []
+  const active = people.filter((p) => p.status !== 'inactif')
+  const signUp = (eventId: string, personIds: string[], seatsFor: (i: number) => number, answers: string[]) => {
+    const event = events.find((e) => e.id === eventId)!
+    const settings = event.registration!
+    let confirmed = 0
+    let waiting = 0
+    personIds.forEach((personId, i) => {
+      const seats = Math.min(settings.maxPerSignup, seatsFor(i))
+      const status = initialStatus(settings.capacity ?? null, confirmed, waiting, seats)
+      if (status === 'confirmed') confirmed += seats
+      else waiting += 1
+      const createdAt = new Date(Date.now() - (personIds.length - i) * 5 * 3_600_000).toISOString()
+      out.push({ id: `reg-${eventId}-${i}`, eventId, personId, seats, answer: answers[i % answers.length] ?? '', status, createdAt })
+    })
+  }
+  const sophie = byName('Sophie')
+  const others = active.filter((p) => p.id !== sophie).map((p) => p.id)
+  signUp('ev-repas', [sophie, ...others.slice(0, 11)], () => 1 + Math.floor(rand() * 4), ['Salé', 'Sucré', 'Boissons', 'Une quiche', 'Salade composée', ''])
+  // Full, with two people waiting, and Sophie not signed up: she can try from the portal.
+  signUp('ev-retraite', others.slice(0, 21), () => 1, ['', 'Végétarien', 'Sans gluten', '', 'Allergie aux fruits à coque', ''])
+  signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
+  return out
 }
 
 function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
@@ -276,10 +365,11 @@ export function createDemoData(): DemoData {
   const people = createPeople()
   const byName = (first: string) => people.find((p) => p.firstName === first)!.id
 
-  const buildAssignments = (planId: string, planIdx: number, upcoming: boolean, sparse: boolean): Assignment[] => {
+  const buildAssignments = (planId: string, serviceTypeId: string, planIdx: number, upcoming: boolean, sparse: boolean): Assignment[] => {
     const used = new Set<string>()
     const out: Assignment[] = []
     TEAMS.forEach((team, ti) => {
+      if (!team.serviceTypeIds.includes(serviceTypeId)) return
       team.positions.forEach((position, pi) => {
         const pool = people.filter((p) => p.tags.includes(team.tag) && p.status !== 'inactif' && !used.has(p.id))
         if (pool.length === 0) return
@@ -304,7 +394,7 @@ export function createDemoData(): DemoData {
   for (let w = -3; w <= 4; w++) {
     const idx = w + 3
     const id = `plan-dim-${idx}`
-    const assignments = buildAssignments(id, idx, w >= 0, w >= 3)
+    const assignments = buildAssignments(id, 'st-dimanche', idx, w >= 0, w >= 3)
     // Songs are led by whoever holds "Chant principal" on that plan.
     const leader = assignments.find((a) => a.position === 'Chant principal')?.personId ?? leaders[idx % 3]
     plans.push({
@@ -328,7 +418,7 @@ export function createDemoData(): DemoData {
       title: 'Soirée de prière',
       date: weekdayAt(w, 3, 19, 30).toISOString(),
       items: prayerItems(hosts[idx % 3]),
-      assignments: buildAssignments(id, idx + 10, w >= 0, false).filter((a) => a.teamId !== 'team-enfants'),
+      assignments: buildAssignments(id, 'st-priere', idx + 10, w >= 0, false),
     })
   }
 
@@ -354,7 +444,7 @@ export function createDemoData(): DemoData {
       item('song', 'Il est né le divin enfant', 4),
       item('item', 'Bougies & prière', 6),
     ],
-    assignments: buildAssignments('plan-noel', 20, true, false),
+    assignments: buildAssignments('plan-noel', 'st-special', 20, true, false),
   })
 
   plans.sort((a, b) => a.date.localeCompare(b.date))
@@ -385,11 +475,15 @@ export function createDemoData(): DemoData {
   return {
     currentUserId: byName('Sophie'),
     events,
+    resources: RESOURCES,
+    registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
     plans,
+    songs: SONGS,
+    unavailabilities: createUnavailabilities(byName),
     checkIns,
     ...createGroups(people),
   }
@@ -397,7 +491,7 @@ export function createDemoData(): DemoData {
 
 function createEvents(): CalendarEvent[] {
   const at = (w: number, weekday: number, hh: number, mm = 0) => weekdayAt(w, weekday, hh, mm).toISOString()
-  const events: CalendarEvent[] = []
+  const events: (Omit<CalendarEvent, 'bookings'> & { bookings?: CalendarEvent['bookings'] })[] = []
   for (let w = -2; w <= 4; w++) {
     events.push({
       id: `ev-jeunes-${w + 2}`,
@@ -407,6 +501,7 @@ function createEvents(): CalendarEvent[] {
       durationMin: 150,
       location: 'Salle des jeunes',
       checkInEnabled: true,
+      bookings: [{ resourceId: 'res-jeunes', quantity: 1 }],
     })
   }
   for (let w = 0; w <= 3; w++) {
@@ -416,9 +511,10 @@ function createEvents(): CalendarEvent[] {
       category: 'formation',
       start: at(w, 0, 12, 30),
       durationMin: 90,
-      location: 'Cafétéria',
+      location: 'Salle 1',
       description: 'Rencontre du parcours pour les nouveaux venus.',
       checkInEnabled: true,
+      bookings: [{ resourceId: 'res-salle-1', quantity: 1 }],
     })
   }
   const now = new Date()
@@ -437,6 +533,10 @@ function createEvents(): CalendarEvent[] {
       location: 'Auditorium',
       description: 'Chorale et orchestre de l’église. Entrée libre.',
       checkInEnabled: true,
+      bookings: [
+        { resourceId: 'res-auditorium', quantity: 1 },
+        { resourceId: 'res-sono', quantity: 1 },
+      ],
     },
     {
       id: 'ev-nouvel-an',
@@ -446,6 +546,7 @@ function createEvents(): CalendarEvent[] {
       durationMin: 180,
       location: 'Auditorium',
       checkInEnabled: false,
+      bookings: [{ resourceId: 'res-auditorium', quantity: 1 }],
     },
     {
       id: 'ev-repas',
@@ -456,6 +557,11 @@ function createEvents(): CalendarEvent[] {
       location: 'Cafétéria',
       description: 'Chacun apporte un plat salé ou sucré.',
       checkInEnabled: false,
+      bookings: [
+        { resourceId: 'res-cafeteria', quantity: 1 },
+        { resourceId: 'res-tables', quantity: 10 },
+      ],
+      registration: { capacity: 60, maxPerSignup: 6, question: 'Qu’apportez-vous ? (salé, sucré, boissons)', confirmedSeats: 0, waitlistSeats: 0 },
     },
     {
       id: 'ev-ag',
@@ -466,10 +572,36 @@ function createEvents(): CalendarEvent[] {
       location: 'Salle 2',
       description: 'Rapport moral et financier, vote du budget.',
       checkInEnabled: true,
+      bookings: [
+        { resourceId: 'res-salle-2', quantity: 1 },
+        { resourceId: 'res-video', quantity: 1 },
+      ],
+      registration: { maxPerSignup: 1, question: '', confirmedSeats: 0, waitlistSeats: 0 },
+    },
+    {
+      id: 'ev-retraite',
+      title: 'Journée de retraite',
+      category: 'formation',
+      start: at(5, 6, 9),
+      durationMin: 480,
+      location: 'Domaine de la Source, Saint-Genis',
+      description: 'Une journée au vert : enseignements, temps personnels, repas compris.',
+      checkInEnabled: true,
+      bookings: [{ resourceId: 'res-sono', quantity: 1 }],
+      registration: {
+        capacity: 18,
+        deadline: localDay(weekdayAt(4, 0, 12, 0)),
+        maxPerSignup: 1,
+        question: 'Allergies ou régime alimentaire ?',
+        confirmedSeats: 0,
+        waitlistSeats: 0,
+      },
     },
   )
-  return events.sort((a, b) => a.start.localeCompare(b.start))
+  return events.map((e) => ({ ...e, bookings: e.bookings ?? [] })).sort((a, b) => a.start.localeCompare(b.start))
 }
+
+const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Twelve months of giving: monthly standing orders, one-off gifts, yearly dues, a December peak. */
 function createDonations(people: Person[], rand: () => number): Donation[] {

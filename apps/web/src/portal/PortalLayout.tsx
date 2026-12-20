@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare, Ticket } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
@@ -11,6 +11,7 @@ import { useAuthStore } from '../store/useAuthStore'
 export const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
   { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
+  { to: '/portal/events', label: 'Événements', icon: Ticket, color: '#0891b2', end: false },
   { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, color: '#7c3aed', end: false },
   { to: '/portal/give', label: 'Don', icon: HandCoins, color: '#ea580c', end: false },
 ]

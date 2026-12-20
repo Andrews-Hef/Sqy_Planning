@@ -1,0 +1,202 @@
+import type { Organization } from '@rassemble/shared'
+import { Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { Avatar } from '../../components/ui/Avatar'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { PageHeader } from '../../components/ui/PageHeader'
+import { fullName } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { useAuthStore } from '../../store/useAuthStore'
+
+export function SettingsPage() {
+  return (
+    <div className="mx-auto max-w-3xl space-y-6">
+      <PageHeader title="Réglages" subtitle="Informations de l’église et administrateurs" />
+      <ChurchCard />
+      <AdminsCard />
+    </div>
+  )
+}
+
+function ChurchCard() {
+  const organization = useAppStore((s) => s.organization)
+  const updateOrganization = useAppStore((s) => s.updateOrganization)
+  const [draft, setDraft] = useState<Organization>(organization)
+  const [saved, setSaved] = useState(false)
+
+  const set = (key: keyof Organization, value: string) => {
+    setDraft((d) => ({ ...d, [key]: value }))
+    setSaved(false)
+  }
+  const dirty = (Object.keys(draft) as (keyof Organization)[]).some((k) => draft[k].trim() !== organization[k])
+  const nameMissing = !draft.name.trim()
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (nameMissing || !dirty) return
+    const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
+    updateOrganization(trimmed)
+    setDraft(trimmed)
+    setSaved(true)
+  }
+
+  return (
+    <Card>
+      <CardHeader title="Informations de l’église" subtitle="Le nom et la ville s’affichent dans la barre latérale et sur la page de connexion." />
+      <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2">
+        <Field label="Nom de l’église" error={nameMissing ? 'Le nom est obligatoire.' : undefined}>
+          <Input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={120} required placeholder="Église Saint-Jean" />
+        </Field>
+        <Field label="Ville ou campus">
+          <Input value={draft.city} onChange={(e) => set('city', e.target.value)} maxLength={120} placeholder="Lyon" />
+        </Field>
+        <Field label="E-mail de contact">
+          <Input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} placeholder="contact@mon-eglise.fr" />
+        </Field>
+        <Field label="Téléphone">
+          <Input type="tel" value={draft.phone} onChange={(e) => set('phone', e.target.value)} maxLength={40} />
+        </Field>
+        <Field label="Site web" className="sm:col-span-2">
+          <Input type="url" value={draft.website} onChange={(e) => set('website', e.target.value)} maxLength={200} placeholder="https://mon-eglise.fr" />
+        </Field>
+        <Field label="Adresse postale" className="sm:col-span-2">
+          <Textarea rows={2} value={draft.address} onChange={(e) => set('address', e.target.value)} maxLength={300} />
+        </Field>
+        <div className="flex items-center justify-end gap-3 sm:col-span-2">
+          {saved && !dirty && (
+            <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
+              <Check className="size-4" /> Enregistré
+            </span>
+          )}
+          <Button type="submit" disabled={!dirty || nameMissing}>
+            Enregistrer
+          </Button>
+        </div>
+      </form>
+    </Card>
+  )
+}
+
+function AdminsCard() {
+  const accounts = useAppStore((s) => s.accounts)
+  const updateAccount = useAppStore((s) => s.updateAccount)
+  const peopleById = usePeopleById()
+  const me = useAuthStore((s) => s.session?.user.id)
+  const [candidate, setCandidate] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const label = (personId: string) => {
+    const p = peopleById.get(personId)
+    return p ? fullName(p) : 'Fiche supprimée'
+  }
+  const byName = (a: { personId: string }, b: { personId: string }) => label(a.personId).localeCompare(label(b.personId), 'fr')
+  const admins = accounts.filter((a) => a.role === 'admin').sort(byName)
+  const members = accounts.filter((a) => a.role === 'member').sort(byName)
+
+  const run = async (fn: () => Promise<void>) => {
+    setError('')
+    setBusy(true)
+    try {
+      await fn()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const promote = (e: FormEvent) => {
+    e.preventDefault()
+    const account = accounts.find((a) => a.id === candidate)
+    if (!account) return
+    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages.`)) return
+    void run(async () => {
+      await updateAccount(account.id, { role: 'admin' })
+      setCandidate('')
+    })
+  }
+
+  const demote = (id: string, personId: string) => {
+    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.`)) return
+    void run(() => updateAccount(id, { role: 'member' }))
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Administrateurs"
+        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les autres comptes n’ont accès qu’au portail membre."
+      />
+      <div className="space-y-4 p-5">
+        {admins.length < 2 && (
+          <p className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" />
+            Gardez au moins deux administrateurs : si le seul admin perd son accès, plus personne ne peut gérer l’application.
+          </p>
+        )}
+
+        <ul className="divide-y divide-line rounded-xl border border-line">
+          {admins.map((a) => {
+            const person = peopleById.get(a.personId)
+            const isMe = a.id === me
+            return (
+              <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
+                {person && <Avatar person={person} size="sm" />}
+                <div className="min-w-0 flex-1">
+                  <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
+                    {label(a.personId)}
+                  </Link>
+                  <p className="truncate text-xs text-ink-soft">{a.email}</p>
+                </div>
+                {a.status === 'invited' && <Badge tone="amber">Invitation en attente</Badge>}
+                {isMe ? (
+                  <Badge tone="blue">
+                    <ShieldCheck className="size-3" /> Vous
+                  </Badge>
+                ) : (
+                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => demote(a.id, a.personId)} aria-label={`Retirer le rôle administrateur à ${label(a.personId)}`}>
+                    <UserMinus className="size-4" /> Retirer
+                  </Button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+
+        <form onSubmit={promote} className="flex flex-wrap items-end gap-2">
+          <Field label="Ajouter un administrateur" className="min-w-60 flex-1">
+            <Select value={candidate} onChange={(e) => setCandidate(e.target.value)} disabled={members.length === 0}>
+              <option value="">{members.length === 0 ? 'Aucun compte membre' : 'Choisir un compte membre…'}</option>
+              {members.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {label(a.personId)} · {a.email}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Button type="submit" disabled={!candidate || busy}>
+            <UserPlus className="size-4" /> Donner le rôle admin
+          </Button>
+        </form>
+        <p className="text-xs text-ink-soft">
+          Seules les personnes qui ont déjà un accès apparaissent ici. Pour inviter quelqu’un directement comme administrateur, ouvrez sa fiche dans{' '}
+          <Link to="/people" className="font-medium underline">
+            Personnes
+          </Link>
+          , carte « Accès à l’application ».
+        </p>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+    </Card>
+  )
+}

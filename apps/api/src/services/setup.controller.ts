@@ -1,0 +1,198 @@
+import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
+import { Transform, Type } from 'class-transformer'
+import {
+  ArrayMaxSize,
+  ArrayUnique,
+  IsArray,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator'
+import { Roles } from '../auth/decorators'
+import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import type { Prisma } from '../generated/prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
+const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value)
+
+export class TemplateItemDto {
+  @IsIn(['header', 'song', 'item', 'media']) kind: 'header' | 'song' | 'item' | 'media'
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(200) title: string
+  @IsInt() @Min(0) @Max(600) durationMin: number
+  @IsOptional() @IsString() @MaxLength(1000) description?: string
+  @IsOptional() @IsString() songId?: string
+}
+
+export class CreateServiceTypeDto {
+  @IsOptional() @IsUUID() id?: string
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string
+  @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Heure invalide (HH:mm).' }) defaultTime: string
+  @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => TemplateItemDto) template?: TemplateItemDto[]
+  /** Teams serving on this type (replaces the current list). */
+  @IsOptional() @IsArray() @ArrayUnique() @IsString({ each: true }) teamIds?: string[]
+}
+class UpdateServiceTypeDto extends PartialType(CreateServiceTypeDto) {}
+
+export class CreateTeamDto {
+  @IsOptional() @IsUUID() id?: string
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string
+  /** Defaults to the name. */
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(80) tag?: string
+  @Transform(trimAll)
+  @IsArray()
+  @ArrayMaxSize(40)
+  @ArrayUnique({ message: 'Deux postes portent le même nom.' })
+  @IsString({ each: true })
+  @IsNotEmpty({ each: true, message: 'Un poste n’a pas de nom.' })
+  @MaxLength(80, { each: true })
+  positions: string[]
+  @IsArray() @ArrayUnique() @IsString({ each: true }) serviceTypeIds: string[]
+  /** null removes the leader. */
+  @IsOptional() @IsString() leaderId?: string | null
+}
+class UpdateTeamDto extends PartialType(CreateTeamDto) {}
+
+@Injectable()
+export class SetupService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  private async nextSortOrder(table: 'team' | 'serviceType') {
+    const agg = table === 'team' ? await this.prisma.team.aggregate({ _max: { sortOrder: true } }) : await this.prisma.serviceType.aggregate({ _max: { sortOrder: true } })
+    return (agg._max.sortOrder ?? -1) + 1
+  }
+
+  // ── Service types ──
+
+  async createType(dto: CreateServiceTypeDto) {
+    const { teamIds, template, ...rest } = dto
+    const type = await this.prisma.serviceType.create({
+      data: {
+        ...rest,
+        sortOrder: await this.nextSortOrder('serviceType'),
+        template: (template ?? []) as unknown as Prisma.InputJsonValue,
+        ...(teamIds && { teams: { connect: teamIds.map((id) => ({ id })) } }),
+      },
+    })
+    return toServiceType(type)
+  }
+
+  async updateType(id: string, dto: UpdateServiceTypeDto) {
+    await this.ensureType(id)
+    const { id: _id, teamIds, template, ...rest } = dto
+    const type = await this.prisma.serviceType.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(template && { template: template as unknown as Prisma.InputJsonValue }),
+        ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
+      },
+    })
+    return toServiceType(type)
+  }
+
+  async removeType(id: string) {
+    await this.ensureType(id)
+    const plans = await this.prisma.plan.count({ where: { serviceTypeId: id } })
+    if (plans > 0) throw new ConflictException(`Ce type a encore ${plans} plan${plans > 1 ? 's' : ''} : supprimez-les ou changez-les de type avant.`)
+    await this.prisma.serviceType.delete({ where: { id } })
+  }
+
+  private async ensureType(id: string) {
+    if (!(await this.prisma.serviceType.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Type de célébration introuvable')
+  }
+
+  // ── Teams ──
+
+  async createTeam(dto: CreateTeamDto) {
+    const { serviceTypeIds, leaderId, tag, ...rest } = dto
+    const team = await this.prisma.team.create({
+      data: {
+        ...rest,
+        tag: tag || rest.name,
+        leaderId: leaderId || null,
+        sortOrder: await this.nextSortOrder('team'),
+        serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) },
+      },
+      include: TEAM_INCLUDE,
+    })
+    return toTeam(team)
+  }
+
+  async updateTeam(id: string, dto: UpdateTeamDto) {
+    await this.ensureTeam(id)
+    const { id: _id, serviceTypeIds, leaderId, tag, ...rest } = dto
+    const team = await this.prisma.team.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(tag !== undefined && { tag: tag || rest.name || undefined }),
+        ...(leaderId !== undefined && { leaderId: leaderId || null }),
+        ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
+      },
+      include: TEAM_INCLUDE,
+    })
+    return toTeam(team)
+  }
+
+  /** Deleting a team also deletes its assignments (cascade): the UI warns first. */
+  async removeTeam(id: string) {
+    await this.ensureTeam(id)
+    await this.prisma.team.delete({ where: { id } })
+  }
+
+  private async ensureTeam(id: string) {
+    if (!(await this.prisma.team.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Équipe introuvable')
+  }
+}
+
+@Roles('admin')
+@Controller('service-types')
+export class ServiceTypesController {
+  constructor(private readonly service: SetupService) {}
+
+  @Post()
+  create(@Body() dto: CreateServiceTypeDto) {
+    return this.service.createType(dto)
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateServiceTypeDto) {
+    return this.service.updateType(id, dto)
+  }
+
+  @Delete(':id') @HttpCode(204)
+  remove(@Param('id') id: string) {
+    return this.service.removeType(id)
+  }
+}
+
+@Roles('admin')
+@Controller('teams')
+export class TeamsController {
+  constructor(private readonly service: SetupService) {}
+
+  @Post()
+  create(@Body() dto: CreateTeamDto) {
+    return this.service.createTeam(dto)
+  }
+
+  @Patch(':id')
+  update(@Param('id') id: string, @Body() dto: UpdateTeamDto) {
+    return this.service.updateTeam(id, dto)
+  }
+
+  @Delete(':id') @HttpCode(204)
+  remove(@Param('id') id: string) {
+    return this.service.removeTeam(id)
+  }
+}

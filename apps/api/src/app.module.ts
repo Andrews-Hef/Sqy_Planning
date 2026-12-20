@@ -6,6 +6,7 @@ import { BootstrapModule } from './bootstrap/bootstrap.controller'
 import { CalendarModule } from './calendar/calendar.controller'
 import { GivingModule } from './giving/giving.controller'
 import { GroupsModule } from './groups/groups.controller'
+import { OrganizationModule } from './organization/organization.controller'
 import { PeopleModule } from './people/people.controller'
 import { PrismaModule, PrismaService } from './prisma/prisma.service'
 import { RealtimeModule } from './realtime/realtime.gateway'
@@ -25,7 +26,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
   controllers: [HealthController],
 })
 export class AppModule {}

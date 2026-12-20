@@ -12,6 +12,7 @@ import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import * as argon2 from 'argon2'
 import { PrismaClient } from '../src/generated/prisma/client'
+import { insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -24,7 +25,11 @@ async function main() {
   console.log('Nettoyage des tables…')
   await prisma.$transaction([
     prisma.donation.deleteMany(),
+    prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
+    prisma.registration.deleteMany(),
+    prisma.resourceBooking.deleteMany(),
+    prisma.resource.deleteMany(),
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
     prisma.groupMember.deleteMany(),
@@ -32,11 +37,23 @@ async function main() {
     prisma.assignment.deleteMany(),
     prisma.planItem.deleteMany(),
     prisma.plan.deleteMany(),
+    prisma.song.deleteMany(),
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.user.deleteMany(),
     prisma.person.deleteMany(),
   ])
+
+  console.log('Église…')
+  const organization = {
+    name: 'Église Saint-Jean',
+    city: 'Lyon',
+    email: 'contact@exemple.fr',
+    phone: '04 78 00 00 00',
+    website: 'https://exemple.fr',
+    address: '12 rue de la Paix, 69002 Lyon',
+  }
+  await prisma.organization.upsert({ where: { id: 1 }, create: { id: 1, ...organization }, update: organization })
 
   console.log(`Personnes (${data.people.length})…`)
   await prisma.person.createMany({
@@ -57,8 +74,9 @@ async function main() {
   })
 
   console.log('Équipes, types de célébration, plans…')
-  await prisma.team.createMany({ data: data.teams.map((t, i) => ({ ...t, sortOrder: i })) })
-  await prisma.serviceType.createMany({ data: data.serviceTypes.map((t, i) => ({ ...t, sortOrder: i })) })
+  await insertServiceTypes(prisma, data.serviceTypes)
+  await insertTeams(prisma, data.teams)
+  await prisma.song.createMany({ data: data.songs })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
   })
@@ -73,10 +91,14 @@ async function main() {
         durationMin: it.durationMin,
         description: it.description ?? null,
         personId: it.personId ?? null,
+        songId: it.songId ?? null,
       })),
     ),
   })
   await prisma.assignment.createMany({ data: data.plans.flatMap((p) => p.assignments.map((a) => ({ ...a, planId: p.id }))) })
+  await prisma.unavailability.createMany({
+    data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
+  })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({
@@ -88,9 +110,23 @@ async function main() {
   await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
 
   console.log('Agenda, présences, dons…')
+  await prisma.resource.createMany({ data: data.resources.map((r) => ({ ...r, capacity: r.capacity ?? null })) })
   await prisma.calendarEvent.createMany({
-    data: data.events.map((e) => ({ ...e, start: date(e.start), description: e.description ?? null })),
+    data: data.events.map(({ bookings: _b, registration: reg, ...e }) => ({
+      ...e,
+      start: date(e.start),
+      description: e.description ?? null,
+      ...(reg && {
+        registrationEnabled: true,
+        capacity: reg.capacity ?? null,
+        registrationDeadline: reg.deadline ? new Date(reg.deadline) : null,
+        maxPerSignup: reg.maxPerSignup,
+        registrationQuestion: reg.question,
+      }),
+    })),
   })
+  await prisma.resourceBooking.createMany({ data: data.events.flatMap((e) => e.bookings.map((b) => ({ ...b, eventId: e.id }))) })
+  await prisma.registration.createMany({ data: data.registrations.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.checkIn.createMany({
     data: data.checkIns.map((c) => ({
       ...c,

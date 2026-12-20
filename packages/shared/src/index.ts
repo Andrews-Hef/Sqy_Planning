@@ -26,6 +26,9 @@ export interface Team {
   /** Tag used to suggest volunteers for this team. */
   tag: string
   positions: string[]
+  /** Service types this team serves on (a plan shows the teams of its type). */
+  serviceTypeIds: string[]
+  leaderId?: string
 }
 
 export interface ServiceType {
@@ -33,6 +36,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Order of service copied into every new plan of this type. */
+  template: TemplateItem[]
 }
 
 export type PlanItemKind = 'header' | 'song' | 'item' | 'media'
@@ -44,6 +49,33 @@ export interface PlanItem {
   durationMin: number
   description?: string
   personId?: string
+  /** Song from the library, for 'song' items. */
+  songId?: string
+}
+
+/** A plan item without its id or person: what a service type's template stores. */
+export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId'>
+
+export interface Song {
+  id: string
+  title: string
+  author: string
+  /** Usual key, e.g. "Sol". */
+  key: string
+  /** CCLI / SongSelect number, for copyright reporting. */
+  ccli: string
+  /** Video, chart or recording. */
+  link: string
+  lyrics: string
+}
+
+/** A period when someone cannot serve (both dates included). */
+export interface Unavailability {
+  id: string
+  personId: string
+  startDate: string // YYYY-MM-DD
+  endDate: string // YYYY-MM-DD
+  reason: string
 }
 
 export interface Assignment {
@@ -97,6 +129,56 @@ export interface CalendarEvent {
   location: string
   description?: string
   checkInEnabled: boolean
+  /** Rooms and equipment booked for the event. */
+  bookings: ResourceBooking[]
+  /** Present when people can sign up for the event. */
+  registration?: RegistrationSettings
+}
+
+/** Sign-up settings of an event, with live counts computed by the server. */
+export interface RegistrationSettings {
+  /** Seats available; undefined = unlimited. Beyond it, people go on the waiting list. */
+  capacity?: number
+  /** Last day to sign up (YYYY-MM-DD, inclusive); undefined = until the event starts. */
+  deadline?: string
+  /** Seats one person may take in a single sign-up (themselves + guests). */
+  maxPerSignup: number
+  /** Optional question asked at sign-up; empty = none. */
+  question: string
+  /** Seats taken by confirmed sign-ups. Read-only. */
+  confirmedSeats: number
+  /** Seats requested by people on the waiting list. Read-only. */
+  waitlistSeats: number
+}
+
+export type ResourceKind = 'room' | 'equipment'
+
+export interface Resource {
+  id: string
+  name: string
+  kind: ResourceKind
+  description: string
+  /** Rooms: how many people fit (optional). */
+  capacity?: number
+  /** Equipment: how many units exist. Always 1 for a room. */
+  quantity: number
+}
+
+export interface ResourceBooking {
+  resourceId: string
+  quantity: number
+}
+
+export type RegistrationStatus = 'confirmed' | 'waitlist'
+
+export interface Registration {
+  id: string
+  eventId: string
+  personId: string
+  seats: number
+  answer: string
+  status: RegistrationStatus
+  createdAt: string // ISO datetime
 }
 
 export interface CheckIn {
@@ -170,17 +252,38 @@ export interface InvitationInfo {
   kind: 'invite' | 'reset'
 }
 
+/** Church information, edited by admins in Settings. */
+export interface Organization {
+  name: string
+  /** City or campus, shown under the name. */
+  city: string
+  email: string
+  phone: string
+  website: string
+  address: string
+}
+
+/** What the login page may show before anyone signs in. */
+export type PublicOrganization = Pick<Organization, 'name' | 'city'>
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
+  organization: Organization
   people: Person[]
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
+  songs: Song[]
+  /** Admins: everyone's. Members: their own only. */
+  unavailabilities: Unavailability[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
   events: CalendarEvent[]
+  resources: Resource[]
+  /** Admins: every sign-up. Members: their own only (events carry the counts). */
+  registrations: Registration[]
   donations: Donation[]
   /** Admins only: who can sign in. */
   accounts?: Account[]

@@ -12,11 +12,27 @@ import type {
   Donation,
   Group,
   GroupMessage,
+  Organization,
   Person,
+  PublicOrganization,
   Plan,
   PlanItem,
+  Registration,
+  RegistrationSettings,
+  Resource,
+  ServiceType,
+  Song,
+  Team,
+  Unavailability,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
+
+/** Sign-up settings as the admin edits them (the counts are computed by the server). */
+export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
+
+/** What the API accepts for an event. */
+export type EventPayload = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationPayload | null }
+type RegistrationPayload = Omit<RegistrationInput, 'capacity' | 'deadline'> & { capacity?: number | null; deadline?: string | null }
 
 export class ApiError extends Error {
   readonly status: number
@@ -72,11 +88,40 @@ export const api = {
     acceptLink: (token: string, password: string) => post<AuthResponse>(`/auth/links/${encodeURIComponent(token)}`, { password }),
   },
 
+  organization: {
+    /** Public: name and city, for the login page. */
+    getPublic: () => get<PublicOrganization>('/organization'),
+    update: (o: Partial<Organization>) => patch<Organization>('/organization', o),
+  },
+
   accounts: {
     create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),
     update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
+  },
+
+  serviceTypes: {
+    create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
+    update: (id: string, t: Partial<Omit<ServiceType, 'id'>> & { teamIds?: string[] }) => patch<ServiceType>(`/service-types/${id}`, t),
+    remove: (id: string) => del(`/service-types/${id}`),
+  },
+
+  teams: {
+    create: (t: New<Team>) => post<Team>('/teams', t),
+    update: (id: string, t: Partial<Omit<Team, 'id' | 'leaderId'>> & { leaderId?: string | null }) => patch<Team>(`/teams/${id}`, t),
+    remove: (id: string) => del(`/teams/${id}`),
+  },
+
+  songs: {
+    create: (s: New<Song>) => post<Song>('/songs', s),
+    update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
+    remove: (id: string) => del(`/songs/${id}`),
+  },
+
+  unavailabilities: {
+    create: (u: New<Unavailability>) => post<Unavailability>('/unavailabilities', u),
+    remove: (id: string) => del(`/unavailabilities/${id}`),
   },
 
   people: {
@@ -109,8 +154,21 @@ export const api = {
   },
 
   events: {
-    create: (e: New<CalendarEvent>) => post<CalendarEvent>('/events', e),
+    create: (e: EventPayload & { id: string }) => post<CalendarEvent>('/events', e),
+    /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
+    update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
+    register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
+  },
+
+  registrations: {
+    remove: (id: string) => del(`/registrations/${id}`),
+  },
+
+  resources: {
+    create: (r: New<Resource>) => post<Resource>('/resources', r),
+    update: (id: string, r: Partial<Omit<Resource, 'id'>>) => patch<Resource>(`/resources/${id}`, r),
+    remove: (id: string) => del(`/resources/${id}`),
   },
 
   checkIns: {

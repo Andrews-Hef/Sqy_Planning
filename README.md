@@ -55,6 +55,14 @@ docker compose -f docker-compose.prod.yml exec api node dist/cli/create-admin.js
 
 Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`).
 
+**Renseigner l'église** : une fois connecté, menu **Réglages** → « Informations de l'église » (nom, ville, contact). Le nom et la ville s'affichent dans la barre latérale et sur la page de connexion.
+
+**Administrateurs** : Réglages → « Administrateurs » liste les admins et permet de donner ou retirer le rôle à un compte existant. Gardez-en au moins deux.
+
+**Préparer les célébrations** : Célébrations → « Équipes et types ». Une installation neuve contient trois types et quatre équipes d’exemple, à renommer ou supprimer. Pour chaque type : l'heure habituelle et les équipes qui y servent. Pour chaque équipe : ses postes et son responsable. Le modèle de déroulé d'un type se crée depuis un plan déjà préparé (« Enregistrer comme modèle ») ; les plans créés ensuite partent de ce modèle. L'onglet « Chants » contient la bibliothèque des chants.
+
+**Salles et inscriptions** : Agenda → « Salles et matériel » pour enregistrer les salles et le matériel prêté. On les réserve ensuite en modifiant un événement ; une salle déjà prise sur le créneau est refusée. Dans le même formulaire, « Inscriptions » ouvre l'inscription depuis le portail (places, date limite, question) ; la liste des inscrits et l'export CSV sont sur la fiche de l'événement. Le fuseau horaire utilisé pour les dates limites est `Europe/Paris` (variable `APP_TIME_ZONE` pour le changer).
+
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
 
 **Mettre à jour** : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.

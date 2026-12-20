@@ -1,21 +1,67 @@
-import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Post } from '@nestjs/common'
-import { IsBoolean, IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
+import { Transform, Type } from 'class-transformer'
+import {
+  ArrayMaxSize,
+  IsArray,
+  IsBoolean,
+  IsDateString,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  ValidateNested,
+} from 'class-validator'
 import { Roles } from '../auth/decorators'
-import { toCheckIn, toEvent } from '../common/mappers'
+import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { RegistrationsController, RegistrationsService } from './registrations.controller'
+import { ResourcesController, ResourcesService } from './resources.controller'
+import { bookingConflicts } from './rules'
 
 const CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
+const DAY = /^\d{4}-\d{2}-\d{2}$/
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
+/** Longest event allowed; also how far back we look for overlapping bookings. */
+const MAX_DURATION_MIN = 24 * 60
 
-class CreateEventDto {
+export class BookingDto {
+  @IsString() resourceId: string
+  @IsInt() @Min(1) @Max(10_000) quantity: number
+}
+
+export class RegistrationSettingsDto {
+  /** Seats available; null or absent = unlimited. */
+  @IsOptional() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
+  /** Last day to sign up (inclusive); null or absent = until the event starts. */
+  @IsOptional() @Matches(DAY, { message: 'Date limite invalide.' }) deadline?: string | null
+  @IsInt() @Min(1) @Max(20) maxPerSignup: number
+  @Transform(trim) @IsString() @MaxLength(200) question: string
+}
+
+export class CreateEventDto {
   @IsOptional() @IsUUID() id?: string
-  @IsString() @MinLength(1) @MaxLength(120) title: string
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le titre est obligatoire.' }) @MaxLength(120) title: string
   @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
   @IsDateString() start: string
-  @IsInt() @Min(0) @Max(24 * 60) durationMin: number
-  @IsOptional() @IsString() @MaxLength(200) location?: string
+  @IsInt() @Min(0) @Max(MAX_DURATION_MIN) durationMin: number
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(200) location?: string
   @IsOptional() @IsString() @MaxLength(1000) description?: string
   @IsBoolean() checkInEnabled: boolean
+  /** Replaces all the event's bookings when present. */
+  @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => BookingDto) bookings?: BookingDto[]
+  /** Settings to open sign-ups; null closes them. */
+  @IsOptional() @ValidateNested() @Type(() => RegistrationSettingsDto) registration?: RegistrationSettingsDto | null
 }
+
+class UpdateEventDto extends PartialType(CreateEventDto) {}
 
 class CheckInDto {
   @IsOptional() @IsUUID() id?: string
@@ -26,12 +72,103 @@ class CheckInDto {
   @IsDateString() date: string
 }
 
+type Tx = Prisma.TransactionClient
+
+/** Columns for the sign-up settings: undefined = unchanged, null = closed. */
+function registrationColumns(reg: RegistrationSettingsDto | null | undefined) {
+  if (reg === undefined) return {}
+  if (reg === null) return { registrationEnabled: false }
+  return {
+    registrationEnabled: true,
+    capacity: reg.capacity ?? null,
+    registrationDeadline: reg.deadline ? new Date(reg.deadline) : null,
+    maxPerSignup: reg.maxPerSignup,
+    registrationQuestion: reg.question,
+  }
+}
+
 @Injectable()
 export class CalendarService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registrations: RegistrationsService,
+  ) {}
+
+  /** One event as the client sees it, with its seat counts. */
+  private async load(tx: Tx, id: string) {
+    const event = await tx.calendarEvent.findUniqueOrThrow({ where: { id }, include: EVENT_INCLUDE })
+    const rows = await tx.registration.groupBy({ by: ['eventId', 'status'], where: { eventId: id }, _sum: { seats: true } })
+    return toEvent(event, seatCounts(rows))
+  }
+
+  /**
+   * Refuses bookings that clash with other events on the same slot. Runs under a
+   * transaction-wide lock so two simultaneous requests cannot both take the last room.
+   */
+  private async checkBookings(tx: Tx, eventId: string | null, start: Date, durationMin: number, bookings: BookingDto[]) {
+    if (bookings.length === 0) return []
+    await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('resource-bookings'))) AS l`
+    const ids = bookings.map((b) => b.resourceId)
+    if (new Set(ids).size !== ids.length) throw new BadRequestException('La même salle ou le même matériel apparaît deux fois.')
+    const resources = await tx.resource.findMany({ where: { id: { in: ids } } })
+    if (resources.length !== ids.length) throw new BadRequestException('Salle ou matériel introuvable.')
+    // A room is booked once, whatever quantity was sent.
+    const normalized = bookings.map((b) => ({ ...b, quantity: resources.find((r) => r.id === b.resourceId)?.kind === 'room' ? 1 : b.quantity }))
+
+    const end = new Date(start.getTime() + Math.max(1, durationMin) * 60_000)
+    const others = await tx.resourceBooking.findMany({
+      where: {
+        resourceId: { in: ids },
+        event: { id: eventId ? { not: eventId } : undefined, start: { lt: end, gt: new Date(start.getTime() - MAX_DURATION_MIN * 60_000) } },
+      },
+      include: { event: true },
+    })
+    const problems = bookingConflicts(
+      { start, durationMin },
+      normalized,
+      resources,
+      others.map((o) => ({ resourceId: o.resourceId, quantity: o.quantity, title: o.event.title, start: o.event.start, durationMin: o.event.durationMin })),
+    )
+    if (problems.length) throw new ConflictException(problems.join(' '))
+    return normalized
+  }
 
   async createEvent(dto: CreateEventDto) {
-    return toEvent(await this.prisma.calendarEvent.create({ data: { ...dto, start: new Date(dto.start) } }))
+    const { bookings = [], registration, start, ...rest } = dto
+    const startDate = new Date(start)
+    return this.prisma.$transaction(async (tx) => {
+      const checked = await this.checkBookings(tx, null, startDate, dto.durationMin, bookings)
+      const created = await tx.calendarEvent.create({
+        data: { ...rest, start: startDate, ...registrationColumns(registration), bookings: { create: checked } },
+      })
+      return this.load(tx, created.id)
+    })
+  }
+
+  async updateEvent(id: string, dto: UpdateEventDto) {
+    const { bookings, registration, start, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      const current = await tx.calendarEvent.findUnique({ where: { id }, include: EVENT_INCLUDE })
+      if (!current) throw new NotFoundException('Événement introuvable')
+      const startDate = start ? new Date(start) : current.start
+      const durationMin = dto.durationMin ?? current.durationMin
+      // New time or new bookings: check the bookings that will apply.
+      const wanted = bookings ?? current.bookings
+      const checked = await this.checkBookings(tx, id, startDate, durationMin, wanted)
+      if (bookings) await tx.resourceBooking.deleteMany({ where: { eventId: id } })
+      await tx.calendarEvent.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(start && { start: startDate }),
+          ...registrationColumns(registration),
+          ...(bookings && { bookings: { create: checked } }),
+        },
+      })
+      // More seats may now be available for people on the waiting list.
+      await this.registrations.promote(tx, id)
+      return this.load(tx, id)
+    })
   }
 
   async removeEvent(id: string) {
@@ -63,6 +200,11 @@ export class CalendarController {
     return this.service.createEvent(dto)
   }
 
+  @Patch('events/:id')
+  updateEvent(@Param('id') id: string, @Body() dto: UpdateEventDto) {
+    return this.service.updateEvent(id, dto)
+  }
+
   @Delete('events/:id') @HttpCode(204)
   removeEvent(@Param('id') id: string) {
     return this.service.removeEvent(id)
@@ -79,5 +221,8 @@ export class CalendarController {
   }
 }
 
-@Module({ controllers: [CalendarController], providers: [CalendarService] })
+@Module({
+  controllers: [CalendarController, ResourcesController, RegistrationsController],
+  providers: [CalendarService, ResourcesService, RegistrationsService],
+})
 export class CalendarModule {}

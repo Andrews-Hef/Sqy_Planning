@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarX, Clock, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -18,8 +18,10 @@ export function PlanPage() {
   const teams = useAppStore((s) => s.teams)
   const serviceType = useAppStore((s) => s.serviceTypes.find((t) => t.id === plan?.serviceTypeId))
   const removePlan = useAppStore((s) => s.removePlan)
+  const saveTemplate = useAppStore((s) => s.saveTemplate)
   const [tab, setTab] = useState<'order' | 'teams'>('order')
   const [editing, setEditing] = useState(false)
+  const [templateSaved, setTemplateSaved] = useState(false)
 
   if (!plan) {
     return (
@@ -34,6 +36,18 @@ export function PlanPage() {
   }
 
   const { needed, confirmed, pending, declined } = staffing(plan, teams)
+
+  /** The order of service (without who leads each item) becomes the template of this plan's type. */
+  const asTemplate = () => {
+    if (!serviceType) return
+    const replace = serviceType.template.length > 0 ? ` Il remplacera le modèle actuel (${serviceType.template.length} éléments).` : ''
+    if (!confirm(`Enregistrer ce déroulé comme modèle de « ${serviceType.name} » ? Les prochains plans de ce type partiront de ce déroulé.${replace}`)) return
+    saveTemplate(
+      serviceType.id,
+      plan.items.map(({ kind, title, durationMin, description, songId }) => ({ kind, title, durationMin, ...(description && { description }), ...(songId && { songId }) })),
+    )
+    setTemplateSaved(true)
+  }
 
   const remove = () => {
     if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?`)) {
@@ -61,7 +75,11 @@ export function PlanPage() {
               {plan.series && <span>{plan.series}</span>}
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0} title="Les prochains plans de ce type partiront de ce déroulé">
+              {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
+              {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
+            </Button>
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
             </Button>

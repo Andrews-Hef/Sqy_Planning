@@ -8,6 +8,7 @@ import { cn, formatDuration, formatLongDate, formatTime, isUpcoming } from '../.
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 import { PlanFormModal } from './PlanFormModal'
+import { ServicesNav } from './ServicesNav'
 import { staffing, totalDuration } from './planUtils'
 
 export function ServicesPage() {
@@ -22,6 +23,7 @@ export function ServicesPage() {
 
   return (
     <>
+      <ServicesNav />
       <PageHeader
         title="Célébrations"
         subtitle="Planifiez les déroulés et coordonnez les équipes de bénévoles"

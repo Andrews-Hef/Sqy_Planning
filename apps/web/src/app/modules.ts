@@ -1,6 +1,6 @@
-import { CalendarDays, HandCoins, House, ListMusic, MessagesSquare, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, HandCoins, House, ListMusic, MessagesSquare, Settings, Users, type LucideIcon } from 'lucide-react'
 
-export type ModuleId = 'home' | 'people' | 'services' | 'groups' | 'calendar' | 'giving'
+export type ModuleId = 'home' | 'people' | 'services' | 'groups' | 'calendar' | 'giving' | 'settings'
 
 export interface ModuleDef {
   id: ModuleId
@@ -23,12 +23,23 @@ export const MODULES: ModuleDef[] = [
   { id: 'giving', label: 'Dons', description: 'Suivi des dons et cotisations', path: '/giving', icon: HandCoins, color: '#ea580c', ready: true },
 ]
 
+/** Settings page: not a module (absent from Home), but it has its own label and accent. */
+export const SETTINGS: ModuleDef = {
+  id: 'settings',
+  label: 'Réglages',
+  description: 'Informations de l’église et administrateurs',
+  path: '/settings',
+  icon: Settings,
+  color: '#475569',
+  ready: true,
+}
+
 export const moduleById = (id: ModuleId) => MODULES.find((m) => m.id === id)!
 
 /** Module owning a URL path (longest matching prefix wins). */
 export function moduleForPath(pathname: string): ModuleDef {
   return (
-    MODULES.filter((m) => m.path !== '/' && pathname.startsWith(m.path)).sort((a, b) => b.path.length - a.path.length)[0] ??
+    [...MODULES, SETTINGS].filter((m) => m.path !== '/' && pathname.startsWith(m.path)).sort((a, b) => b.path.length - a.path.length)[0] ??
     moduleById('home')
   )
 }

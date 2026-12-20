@@ -1,4 +1,4 @@
-import { Search, UserPlus, X } from 'lucide-react'
+import { Search, Settings2, TriangleAlert, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -10,6 +10,7 @@ import { Modal } from '../../components/ui/Modal'
 import { cn, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
+import { conflictFor, conflictLabel, positionsFor, teamsForPlan } from './planUtils'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
   confirmed: 'bg-green-50 text-green-700 border-green-200',
@@ -19,11 +20,20 @@ const STATUS_STYLE: Record<AssignmentStatus, string> = {
 
 /** Volunteer scheduling: one card per team, one row per position. */
 export function TeamsPanel({ plan }: { plan: Plan }) {
-  const teams = useAppStore((s) => s.teams)
+  const allTeams = useAppStore((s) => s.teams)
   const [picker, setPicker] = useState<{ team: Team; position: string } | null>(null)
+  const teams = teamsForPlan(plan, allTeams)
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {teams.length === 0 && (
+        <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">
+          Aucune équipe ne sert sur ce type de célébration.{' '}
+          <Link to="/services/setup" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">
+            <Settings2 className="size-4" /> Configurer les équipes
+          </Link>
+        </Card>
+      )}
       {teams.map((team) => (
         <TeamCard key={team.id} plan={plan} team={team} onAdd={(position) => setPicker({ team, position })} />
       ))}
@@ -38,32 +48,43 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
 function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (position: string) => void }) {
   const setAssignmentStatus = useAppStore((s) => s.setAssignmentStatus)
   const unassign = useAppStore((s) => s.unassign)
+  const plans = useAppStore((s) => s.plans)
+  const unavailabilities = useAppStore((s) => s.unavailabilities)
   const peopleById = usePeopleById()
   const assignments = plan.assignments.filter((a) => a.teamId === team.id)
   const confirmed = assignments.filter((a) => a.status === 'confirmed').length
+  const positions = positionsFor(team, plan)
+  const leader = team.leaderId ? peopleById.get(team.leaderId) : undefined
 
   return (
     <Card>
-      <div className="flex items-center justify-between border-b border-line px-5 py-3">
-        <h3 className="font-semibold">{team.name}</h3>
-        <span className="text-sm text-ink-soft">
-          {confirmed}/{team.positions.length} confirmés
+      <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold">{team.name}</h3>
+          {leader && <p className="truncate text-xs text-ink-soft">Responsable : {fullName(leader)}</p>}
+        </div>
+        <span className="shrink-0 text-sm text-ink-soft">
+          {confirmed}/{positions.length} confirmés
         </span>
       </div>
       <ul className="divide-y divide-line">
-        {team.positions.map((position) => {
+        {positions.map((position) => {
+          const removed = !team.positions.includes(position)
           const filled = assignments.filter((a) => a.position === position)
           return (
             <li key={position} className="px-5 py-2.5">
               <div className="mb-1 flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">{position}</span>
-                <button
+                <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                  {position}
+                  {removed && <span className="ml-1.5 font-normal normal-case">(poste retiré de l’équipe)</span>}
+                </span>
+                {!removed && <button
                   type="button"
                   onClick={() => onAdd(position)}
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-(--accent) transition hover:bg-(--accent)/10"
                 >
                   <UserPlus className="size-3.5" /> Assigner
-                </button>
+                </button>}
               </div>
               {filled.length === 0 ? (
                 <p className="py-1 text-sm text-slate-400 italic">Poste à pourvoir</p>
@@ -72,12 +93,20 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                   {filled.map((a) => {
                     const person = peopleById.get(a.personId)
                     if (!person) return null
+                    const warning = a.status === 'declined' ? '' : conflictLabel(conflictFor(a.personId, plan, plans, unavailabilities))
                     return (
                       <li key={a.id} className="flex items-center gap-2.5">
                         <Avatar person={person} size="sm" />
-                        <Link to={`/people/${person.id}`} className="flex-1 truncate text-sm font-medium hover:underline">
-                          {fullName(person)}
-                        </Link>
+                        <div className="min-w-0 flex-1">
+                          <Link to={`/people/${person.id}`} className="block truncate text-sm font-medium hover:underline">
+                            {fullName(person)}
+                          </Link>
+                          {warning && (
+                            <p className="flex items-center gap-1 truncate text-xs text-amber-700">
+                              <TriangleAlert className="size-3 shrink-0" /> {warning}
+                            </p>
+                          )}
+                        </div>
                         <select
                           aria-label={`Statut de ${fullName(person)}`}
                           value={a.status}
@@ -108,6 +137,8 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
 
 function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team; position: string; onDone: () => void }) {
   const people = useAppStore((s) => s.people)
+  const plans = useAppStore((s) => s.plans)
+  const unavailabilities = useAppStore((s) => s.unavailabilities)
   const assign = useAppStore((s) => s.assign)
   const [query, setQuery] = useState('')
 
@@ -118,9 +149,15 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
     return people
       .filter((p) => p.status !== 'inactif')
       .filter((p) => !q || normalize(fullName(p)).includes(q))
-      // Team members first, then alphabetical.
-      .sort((a, b) => Number(b.tags.includes(team.tag)) - Number(a.tags.includes(team.tag)) || a.lastName.localeCompare(b.lastName, 'fr'))
-  }, [people, query, team.tag])
+      .map((p) => ({ p, warning: busy.has(p.id) ? 'already' : conflictLabel(conflictFor(p.id, plan, plans, unavailabilities)) }))
+      // Free team members first, then other free people, then those with a conflict or already on this plan.
+      .sort(
+        (a, b) =>
+          Number(!!a.warning) - Number(!!b.warning) ||
+          Number(b.p.tags.includes(team.tag)) - Number(a.p.tags.includes(team.tag)) ||
+          a.p.lastName.localeCompare(b.p.lastName, 'fr'),
+      )
+  }, [people, query, team.tag, plan, plans, unavailabilities, busy])
 
   return (
     <div>
@@ -132,7 +169,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
         La personne recevra une demande <b>en attente</b> de confirmation.
       </p>
       <ul className="-mx-2 max-h-80 overflow-y-auto">
-        {candidates.map((p) => {
+        {candidates.map(({ p, warning }) => {
           const already = busy.get(p.id)
           return (
             <li key={p.id}>
@@ -146,9 +183,16 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Avatar person={p} size="sm" />
-                <span className="flex-1 text-sm font-medium">{fullName(p)}</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{fullName(p)}</span>
+                  {!already && warning && (
+                    <span className="flex items-center gap-1 text-xs text-amber-700">
+                      <TriangleAlert className="size-3 shrink-0" /> {warning}
+                    </span>
+                  )}
+                </span>
                 {already ? (
-                  <span className="text-xs text-ink-soft">Déjà en service ({already})</span>
+                  <span className="text-xs text-ink-soft">Déjà sur ce plan ({already})</span>
                 ) : (
                   p.tags.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
                 )}
