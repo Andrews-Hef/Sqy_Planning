@@ -1,10 +1,13 @@
 import { Card } from '../components/ui/Card'
+import { Unavailabilities } from '../modules/services/Unavailabilities'
+import { useAppStore } from '../store/useAppStore'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
 
 export function PortalSchedule() {
   const { upcoming, past } = useMySchedule()
   const pending = upcoming.filter((x) => x.assignment.status === 'pending').length
+  const me = useAppStore((s) => s.currentUserId)
 
   return (
     <div className="space-y-8">
@@ -23,6 +26,13 @@ export function PortalSchedule() {
           ))}
           {upcoming.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun service prévu.</Card>}
         </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mes indisponibilités</h2>
+        <Card className="p-4">
+          <Unavailabilities personId={me} intro="Indiquez les jours où vous ne pouvez pas servir : les responsables le verront au moment de faire le planning." />
+        </Card>
       </section>
 
       {past.length > 0 && (

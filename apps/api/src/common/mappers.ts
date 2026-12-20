@@ -13,7 +13,10 @@ import type {
   Plan,
   PlanItem,
   ServiceType,
+  Song,
   Team,
+  TemplateItem,
+  Unavailability,
 } from '@rassemble/shared'
 import type * as db from '../generated/prisma/client'
 
@@ -47,9 +50,50 @@ export const toPublicPerson = (p: db.Person): Person => ({
   notes: undefined,
 })
 
-export const toTeam = (t: db.Team): Team => ({ id: t.id, name: t.name, tag: t.tag, positions: t.positions })
+/** Teams are always loaded with the ids of their service types. */
+export const TEAM_INCLUDE = { serviceTypes: { select: { id: true } } } as const
 
-export const toServiceType = (t: db.ServiceType): ServiceType => ({ id: t.id, name: t.name, defaultTime: t.defaultTime })
+export const toTeam = (t: db.Team & { serviceTypes: { id: string }[] }): Team => ({
+  id: t.id,
+  name: t.name,
+  tag: t.tag,
+  positions: t.positions,
+  serviceTypeIds: t.serviceTypes.map((st) => st.id),
+  leaderId: opt(t.leaderId),
+})
+
+const KINDS = new Set(['header', 'song', 'item', 'media'])
+
+/** The template is JSON in the database: keep only well-formed items. */
+export function toTemplate(json: unknown): TemplateItem[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is Record<string, unknown> => typeof it === 'object' && it !== null && KINDS.has(String(it.kind)) && typeof it.title === 'string')
+    .map((it) => ({
+      kind: it.kind as TemplateItem['kind'],
+      title: it.title as string,
+      durationMin: typeof it.durationMin === 'number' ? it.durationMin : 0,
+      ...(typeof it.description === 'string' && it.description && { description: it.description }),
+      ...(typeof it.songId === 'string' && it.songId && { songId: it.songId }),
+    }))
+}
+
+export const toServiceType = (t: db.ServiceType): ServiceType => ({
+  id: t.id,
+  name: t.name,
+  defaultTime: t.defaultTime,
+  template: toTemplate(t.template),
+})
+
+export const toSong = (s: db.Song): Song => ({ id: s.id, title: s.title, author: s.author, key: s.key, ccli: s.ccli, link: s.link, lyrics: s.lyrics })
+
+export const toUnavailability = (u: db.Unavailability): Unavailability => ({
+  id: u.id,
+  personId: u.personId,
+  startDate: day(u.startDate),
+  endDate: day(u.endDate),
+  reason: u.reason,
+})
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({
   id: it.id,
@@ -58,6 +102,7 @@ export const toPlanItem = (it: db.PlanItem): PlanItem => ({
   durationMin: it.durationMin,
   description: opt(it.description),
   personId: opt(it.personId),
+  songId: opt(it.songId),
 })
 
 export const toAssignment = (a: db.Assignment): Assignment => ({

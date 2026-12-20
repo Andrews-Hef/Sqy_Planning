@@ -67,14 +67,16 @@ model Person {
   joinedAt  DateTime         @db.Date
   notes     String?
 
-  user        User?
-  assignments Assignment[]
-  planItems   PlanItem[]
-  groupsLed   Group[]        @relation("GroupLeader")
-  memberships GroupMember[]
-  messages    GroupMessage[]
-  checkIns    CheckIn[]
-  donations   Donation[]
+  user             User?
+  assignments      Assignment[]
+  planItems        PlanItem[]
+  groupsLed        Group[]          @relation("GroupLeader")
+  memberships      GroupMember[]
+  messages         GroupMessage[]
+  checkIns         CheckIn[]
+  donations        Donation[]
+  teamsLed         Team[]           @relation("TeamLeader")
+  unavailabilities Unavailability[]
 
   @@index([lastName])
   @@map("people")
@@ -83,12 +85,17 @@ model Person {
 // ─── Célébrations ─────────────────────────────────────────────────────────
 
 model Team {
-  id          String       @id @default(uuid())
-  name        String
-  tag         String
-  positions   String[]
-  sortOrder   Int          @default(0)
-  assignments Assignment[]
+  id           String        @id @default(uuid())
+  name         String
+  /// Étiquette des fiches, pour suggérer des bénévoles.
+  tag          String
+  positions    String[]
+  sortOrder    Int           @default(0)
+  leaderId     String?
+  leader       Person?       @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  /// Types de célébration où l'équipe sert.
+  serviceTypes ServiceType[]
+  assignments  Assignment[]
 
   @@map("teams")
 }
@@ -98,7 +105,10 @@ model ServiceType {
   name        String
   defaultTime String
   sortOrder   Int    @default(0)
+  /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
+  template    Json   @default("[]")
   plans       Plan[]
+  teams       Team[]
 
   @@map("service_types")
 }
@@ -136,6 +146,8 @@ model PlanItem {
   description String?
   personId    String?
   person      Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
+  songId      String?
+  song        Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
 
   @@index([planId, position])
   @@map("plan_items")
@@ -297,4 +309,38 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   @@map("organization")
+}
+
+// ─── Chants ───────────────────────────────────────────────────────────────
+
+model Song {
+  id        String     @id @default(uuid())
+  title     String
+  author    String     @default("")
+  /// Tonalité habituelle (ex. « Sol », « Ré »).
+  key       String     @default("")
+  /// Numéro CCLI / SongSelect, pour les déclarations de droits.
+  ccli      String     @default("")
+  /// Lien vers une vidéo, une partition ou un enregistrement.
+  link      String     @default("")
+  lyrics    String     @default("")
+  createdAt DateTime   @default(now())
+  planItems PlanItem[]
+
+  @@map("songs")
+}
+
+// ─── Disponibilités ───────────────────────────────────────────────────────
+
+/// Période où une personne ne peut pas servir (dates incluses).
+model Unavailability {
+  id        String   @id @default(uuid())
+  personId  String
+  person    Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  startDate DateTime @db.Date
+  endDate   DateTime @db.Date
+  reason    String   @default("")
+
+  @@index([personId])
+  @@map("unavailabilities")
 }

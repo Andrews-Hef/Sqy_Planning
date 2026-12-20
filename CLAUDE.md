@@ -71,8 +71,11 @@ apps/api/
   src/accounts/         # gestion des accès (admin) : créer, rôle, lien d'invitation/réinitialisation, retirer
   src/organization/     # informations de l'église (une seule ligne, id = 1) : GET public (nom, ville), PATCH admin
   src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
-  src/<module>/         # people, services (plans), groups, calendar, giving : contrôleur + service + DTO
+  src/<module>/         # people, services, groups, calendar, giving : contrôleur + service + DTO
+  src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, unavailabilities (un membre gère les siennes)
   src/common/mappers.ts # lignes Prisma → types partagés
+  src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
+  src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
   src/realtime/         # passerelle Socket.IO + intercepteur qui émet « invalidate » après chaque écriture
   src/cli/create-admin.ts
 ```
@@ -105,3 +108,4 @@ apps/api/
 - [x] Déploiement Docker (compose de prod, Caddy)
 - [x] Gestion des comptes (invitations, rôles, réinitialisation et changement de mot de passe)
 - [x] Réglages : informations de l'église, liste des administrateurs
+- [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants, indisponibilités des bénévoles et avertissements de conflit

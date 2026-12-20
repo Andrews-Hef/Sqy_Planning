@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
@@ -34,7 +35,27 @@ export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
   )
 }
 
-function PlanForm({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
+function PlanForm(props: Omit<Props, 'open'>) {
+  const hasTypes = useAppStore((s) => s.serviceTypes.length > 0)
+  if (!hasTypes) {
+    return (
+      <div className="space-y-4 text-sm">
+        <p>Créez d’abord un type de célébration (culte du dimanche, soirée de prière…) : chaque plan appartient à un type.</p>
+        <div className="flex justify-end gap-2 border-t border-line pt-4">
+          <Button variant="secondary" onClick={props.onClose}>
+            Fermer
+          </Button>
+          <Link to="/services/setup" onClick={props.onClose} className="inline-flex h-10 items-center rounded-xl bg-(--accent) px-4 font-semibold text-white">
+            Configurer
+          </Link>
+        </div>
+      </div>
+    )
+  }
+  return <PlanFields {...props} />
+}
+
+function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const addPlan = useAppStore((s) => s.addPlan)
   const updatePlan = useAppStore((s) => s.updatePlan)
@@ -46,6 +67,7 @@ function PlanForm({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
   const [date, setDate] = useState(initial.date)
   const [time, setTime] = useState(initial.time)
   const [error, setError] = useState('')
+  const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
 
   const changeType = (id: string) => {
     const prev = serviceTypes.find((t) => t.id === serviceTypeId)
@@ -97,8 +119,12 @@ function PlanForm({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
           <Input type="time" value={time} onChange={(e) => setTime(e.target.value)} />
         </Field>
       </div>
-      {!plan && serviceTypeId === 'st-dimanche' && (
-        <p className="rounded-lg bg-(--accent)/8 px-3 py-2 text-sm text-ink-soft">Le déroulé type du dimanche sera pré-rempli.</p>
+      {!plan && (
+        <p className="rounded-lg bg-(--accent)/8 px-3 py-2 text-sm text-ink-soft">
+          {templateSize > 0
+            ? `Le déroulé sera pré-rempli avec le modèle de ce type (${templateSize} éléments).`
+            : 'Ce type n’a pas encore de modèle : le déroulé partira vide. Depuis un plan, « Enregistrer comme modèle » en crée un.'}
+        </p>
       )}
       {error && <p className="text-sm text-red-600">{error}</p>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">

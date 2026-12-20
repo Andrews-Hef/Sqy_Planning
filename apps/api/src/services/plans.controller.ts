@@ -3,29 +3,14 @@ import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
-import { PLAN_INCLUDE, toPlan } from '../common/mappers'
+import { PLAN_INCLUDE, toPlan, toTemplate } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
+import { SongsController, SongsService } from './songs.controller'
+import { UnavailabilitiesController, UnavailabilitiesService } from './unavailabilities.controller'
 
 const KINDS = ['header', 'song', 'item', 'media'] as const
 const STATUSES = ['confirmed', 'pending', 'declined'] as const
-
-/** Default order of service for new Sunday plans. */
-const SUNDAY_TEMPLATE: { kind: (typeof KINDS)[number]; title: string; durationMin: number }[] = [
-  { kind: 'header', title: 'Accueil', durationMin: 0 },
-  { kind: 'media', title: 'Compte à rebours', durationMin: 5 },
-  { kind: 'item', title: 'Mot de bienvenue', durationMin: 3 },
-  { kind: 'header', title: 'Louange', durationMin: 0 },
-  { kind: 'song', title: 'Chant d’ouverture', durationMin: 5 },
-  { kind: 'song', title: 'Chant 2', durationMin: 5 },
-  { kind: 'item', title: 'Prière', durationMin: 3 },
-  { kind: 'header', title: 'Message', durationMin: 0 },
-  { kind: 'item', title: 'Lecture biblique', durationMin: 4 },
-  { kind: 'item', title: 'Prédication', durationMin: 30 },
-  { kind: 'header', title: 'Envoi', durationMin: 0 },
-  { kind: 'song', title: 'Chant de réponse', durationMin: 5 },
-  { kind: 'item', title: 'Annonces & bénédiction', durationMin: 5 },
-]
-const SUNDAY_TYPE_ID = 'st-dimanche'
 
 class CreatePlanDto {
   @IsOptional() @IsUUID() id?: string
@@ -43,6 +28,7 @@ class CreateItemDto {
   @IsInt() @Min(0) @Max(600) durationMin: number
   @IsOptional() @IsString() @MaxLength(1000) description?: string
   @IsOptional() @IsString() personId?: string
+  @IsOptional() @IsString() songId?: string
 }
 class UpdateItemDto extends PartialType(CreateItemDto) {}
 
@@ -71,8 +57,16 @@ export class PlansService {
     return toPlan(plan)
   }
 
+  /** A new plan starts from its service type's template (or a single section when there is none). */
   async create(dto: CreatePlanDto) {
-    const template = dto.serviceTypeId === SUNDAY_TYPE_ID ? SUNDAY_TEMPLATE : [{ kind: 'header' as const, title: 'Déroulé', durationMin: 0 }]
+    const type = await this.prisma.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
+    if (!type) throw new NotFoundException('Type de célébration introuvable')
+    const fromType = toTemplate(type.template)
+    // A song deleted from the library since the template was saved keeps its title only.
+    const songIds = new Set((await this.prisma.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
+    const template = fromType.length
+      ? fromType.map((it) => ({ ...it, songId: it.songId && songIds.has(it.songId) ? it.songId : undefined }))
+      : [{ kind: 'header' as const, title: 'Déroulé', durationMin: 0 }]
     const plan = await this.prisma.plan.create({
       data: {
         id: dto.id,
@@ -114,13 +108,14 @@ export class PlansService {
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
     await this.ensureItem(planId, itemId)
-    const { id: _id, personId, description, ...rest } = dto
+    const { id: _id, personId, songId, description, ...rest } = dto
     await this.prisma.planItem.update({
       where: { id: itemId },
       data: {
         ...rest,
         ...(rest.kind === 'header' && { durationMin: 0 }),
         ...(personId !== undefined && { personId: personId || null }),
+        ...(songId !== undefined && { songId: songId || null }),
         ...(description !== undefined && { description: description || null }),
       },
     })
@@ -237,5 +232,8 @@ export class PlansController {
   }
 }
 
-@Module({ controllers: [PlansController], providers: [PlansService] })
+@Module({
+  controllers: [PlansController, ServiceTypesController, TeamsController, SongsController, UnavailabilitiesController],
+  providers: [PlansService, SetupService, SongsService, UnavailabilitiesService],
+})
 export class ServicesModule {}

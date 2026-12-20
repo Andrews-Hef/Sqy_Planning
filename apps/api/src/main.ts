@@ -1,10 +1,11 @@
 import 'dotenv/config'
 import 'reflect-metadata'
 import { Logger, ValidationPipe } from '@nestjs/common'
-import { NestFactory } from '@nestjs/core'
+import { HttpAdapterHost, NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module'
+import { PrismaExceptionFilter } from './common/prisma-exception.filter'
 
 /** Fail fast on missing or placeholder secrets. */
 function checkEnv() {
@@ -25,6 +26,7 @@ async function bootstrap() {
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')
   app.setGlobalPrefix('api')
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
+  app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter))
   app.enableShutdownHooks()
 
   // Only needed when the front is served from another origin than the API.

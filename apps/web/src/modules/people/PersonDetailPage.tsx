@@ -10,6 +10,7 @@ import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
+import { Unavailabilities } from '../services/Unavailabilities'
 import { AccessCard } from './AccessCard'
 import { PersonForm } from './PersonForm'
 
@@ -152,6 +153,13 @@ export function PersonDetailPage() {
           </Card>
 
           <AccessCard key={person.id} person={person} />
+
+          <Card>
+            <CardHeader title="Indisponibilités" subtitle="Jours où cette personne ne peut pas servir." />
+            <div className="px-5 py-4">
+              <Unavailabilities key={person.id} personId={person.id} />
+            </div>
+          </Card>
 
           {groups.length > 0 && (
             <Card>

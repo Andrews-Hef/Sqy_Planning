@@ -12,6 +12,7 @@ import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import * as argon2 from 'argon2'
 import { PrismaClient } from '../src/generated/prisma/client'
+import { insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -24,6 +25,7 @@ async function main() {
   console.log('Nettoyage des tables…')
   await prisma.$transaction([
     prisma.donation.deleteMany(),
+    prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
@@ -32,6 +34,7 @@ async function main() {
     prisma.assignment.deleteMany(),
     prisma.planItem.deleteMany(),
     prisma.plan.deleteMany(),
+    prisma.song.deleteMany(),
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.user.deleteMany(),
@@ -68,8 +71,9 @@ async function main() {
   })
 
   console.log('Équipes, types de célébration, plans…')
-  await prisma.team.createMany({ data: data.teams.map((t, i) => ({ ...t, sortOrder: i })) })
-  await prisma.serviceType.createMany({ data: data.serviceTypes.map((t, i) => ({ ...t, sortOrder: i })) })
+  await insertServiceTypes(prisma, data.serviceTypes)
+  await insertTeams(prisma, data.teams)
+  await prisma.song.createMany({ data: data.songs })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
   })
@@ -84,10 +88,14 @@ async function main() {
         durationMin: it.durationMin,
         description: it.description ?? null,
         personId: it.personId ?? null,
+        songId: it.songId ?? null,
       })),
     ),
   })
   await prisma.assignment.createMany({ data: data.plans.flatMap((p) => p.assignments.map((a) => ({ ...a, planId: p.id }))) })
+  await prisma.unavailability.createMany({
+    data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
+  })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({

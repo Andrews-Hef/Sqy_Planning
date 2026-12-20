@@ -5,9 +5,9 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatDuration, formatTime, fullName } from '../../lib/format'
+import { addMinutes, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import type { Plan, PlanItem, PlanItemKind } from '@rassemble/shared'
+import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
 import { itemOffsets, totalDuration } from './planUtils'
 
 const KIND_META: Record<PlanItemKind, { label: string; icon: typeof Music; className: string }> = {
@@ -22,6 +22,8 @@ export function OrderOfService({ plan }: { plan: Plan }) {
   const movePlanItem = useAppStore((s) => s.movePlanItem)
   const removePlanItem = useAppStore((s) => s.removePlanItem)
   const addPlanItem = useAppStore((s) => s.addPlanItem)
+  const songs = useAppStore((s) => s.songs)
+  const songsById = new Map(songs.map((x) => [x.id, x]))
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState<PlanItem | null>(null)
 
@@ -43,18 +45,20 @@ export function OrderOfService({ plan }: { plan: Plan }) {
         {plan.items.map((it, i) => {
           const meta = KIND_META[it.kind]
           const person = it.personId ? peopleById.get(it.personId) : undefined
+          const song = it.songId ? songsById.get(it.songId) : undefined
+          const detail = it.description || (song ? [song.author, song.key && `Tonalité : ${song.key}`].filter(Boolean).join(' · ') : '')
           const actions = (
             <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
-              <IconButton aria-label="Monter" disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
+              <IconButton aria-label={`Monter « ${it.title} »`} disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
                 <ArrowUp className="size-4" />
               </IconButton>
-              <IconButton aria-label="Descendre" disabled={i === plan.items.length - 1} onClick={() => movePlanItem(plan.id, it.id, 1)}>
+              <IconButton aria-label={`Descendre « ${it.title} »`} disabled={i === plan.items.length - 1} onClick={() => movePlanItem(plan.id, it.id, 1)}>
                 <ArrowDown className="size-4" />
               </IconButton>
-              <IconButton aria-label="Modifier" onClick={() => setEditing(it)}>
+              <IconButton aria-label={`Modifier « ${it.title} »`} onClick={() => setEditing(it)}>
                 <Pencil className="size-4" />
               </IconButton>
-              <IconButton aria-label="Supprimer" className="hover:text-red-600" onClick={() => removePlanItem(plan.id, it.id)}>
+              <IconButton aria-label={`Supprimer « ${it.title} »`} className="hover:text-red-600" onClick={() => removePlanItem(plan.id, it.id)}>
                 <Trash2 className="size-4" />
               </IconButton>
             </div>
@@ -80,7 +84,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
               </span>
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{it.title}</div>
-                {it.description && <div className="truncate text-sm text-ink-soft">{it.description}</div>}
+                {detail && <div className="truncate text-sm text-ink-soft">{detail}</div>}
               </div>
               {person && (
                 <div className="hidden items-center gap-2 text-sm text-ink-soft sm:flex">
@@ -94,7 +98,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
         })}
       </ol>
 
-      <QuickAdd onAdd={(item) => addPlanItem(plan.id, item)} />
+      <QuickAdd songs={songs} onAdd={(item) => addPlanItem(plan.id, item)} />
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title="Modifier l’élément">
         {editing && <ItemEditor plan={plan} item={editing} onDone={() => setEditing(null)} />}
@@ -103,7 +107,10 @@ export function OrderOfService({ plan }: { plan: Plan }) {
   )
 }
 
-function QuickAdd({ onAdd }: { onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
+/** Library song whose title matches exactly (accents and case ignored). */
+const findSong = (songs: Song[], title: string) => songs.find((x) => normalize(x.title) === normalize(title.trim()))
+
+function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
   const [kind, setKind] = useState<PlanItemKind>('item')
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState(5)
@@ -111,7 +118,8 @@ function QuickAdd({ onAdd }: { onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim()) return
-    onAdd({ kind, title: title.trim(), durationMin: kind === 'header' ? 0 : Math.max(0, duration) })
+    const song = kind === 'song' ? findSong(songs, title) : undefined
+    onAdd({ kind, title: song?.title ?? title.trim(), durationMin: kind === 'header' ? 0 : Math.max(0, duration), ...(song && { songId: song.id }) })
     setTitle('')
   }
 
@@ -124,7 +132,21 @@ function QuickAdd({ onAdd }: { onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
           </option>
         ))}
       </Select>
-      <Input aria-label="Titre" placeholder="Ajouter un élément au déroulé…" value={title} onChange={(e) => setTitle(e.target.value)} className="min-w-48 flex-1" />
+      <Input
+        aria-label="Titre"
+        placeholder={kind === 'song' ? 'Titre du chant (suggestions de la bibliothèque)…' : 'Ajouter un élément au déroulé…'}
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        list={kind === 'song' ? 'song-library' : undefined}
+        className="min-w-48 flex-1"
+      />
+      <datalist id="song-library">
+        {songs.map((x) => (
+          <option key={x.id} value={x.title}>
+            {[x.author, x.key].filter(Boolean).join(' · ')}
+          </option>
+        ))}
+      </datalist>
       {kind !== 'header' && (
         <div className="flex items-center gap-1.5">
           <Input
@@ -148,7 +170,14 @@ function QuickAdd({ onAdd }: { onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
 function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone: () => void }) {
   const updatePlanItem = useAppStore((s) => s.updatePlanItem)
   const people = useAppStore((s) => s.people)
+  const songs = useAppStore((s) => s.songs)
   const [draft, setDraft] = useState(item)
+
+  /** Picking a library song also sets the item title to the song title. */
+  const pickSong = (songId: string) => {
+    const song = songs.find((x) => x.id === songId)
+    setDraft({ ...draft, songId: song?.id, title: song?.title ?? draft.title })
+  }
 
   // Suggest people serving on this plan first.
   const serving = new Set(plan.assignments.map((a) => a.personId))
@@ -158,7 +187,13 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
     e.preventDefault()
     if (!draft.title.trim()) return
     const { id: _id, ...patch } = draft
-    updatePlanItem(plan.id, item.id, { ...patch, title: draft.title.trim(), durationMin: draft.kind === 'header' ? 0 : draft.durationMin })
+    updatePlanItem(plan.id, item.id, {
+      ...patch,
+      title: draft.title.trim(),
+      durationMin: draft.kind === 'header' ? 0 : draft.durationMin,
+      // Only songs link to the library.
+      songId: draft.kind === 'song' ? draft.songId : undefined,
+    })
     onDone()
   }
 
@@ -178,6 +213,19 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
           <Input autoFocus value={draft.title} onChange={(e) => setDraft({ ...draft, title: e.target.value })} />
         </Field>
       </div>
+      {draft.kind === 'song' && (
+        <Field label="Chant de la bibliothèque">
+          <Select value={draft.songId ?? ''} onChange={(e) => pickSong(e.target.value)}>
+            <option value="">— Aucun (titre libre) —</option>
+            {songs.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.title}
+                {x.author ? ` — ${x.author}` : ''}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      )}
       {draft.kind !== 'header' && (
         <>
           <div className="grid grid-cols-3 gap-4">

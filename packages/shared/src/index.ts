@@ -26,6 +26,9 @@ export interface Team {
   /** Tag used to suggest volunteers for this team. */
   tag: string
   positions: string[]
+  /** Service types this team serves on (a plan shows the teams of its type). */
+  serviceTypeIds: string[]
+  leaderId?: string
 }
 
 export interface ServiceType {
@@ -33,6 +36,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Order of service copied into every new plan of this type. */
+  template: TemplateItem[]
 }
 
 export type PlanItemKind = 'header' | 'song' | 'item' | 'media'
@@ -44,6 +49,33 @@ export interface PlanItem {
   durationMin: number
   description?: string
   personId?: string
+  /** Song from the library, for 'song' items. */
+  songId?: string
+}
+
+/** A plan item without its id or person: what a service type's template stores. */
+export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId'>
+
+export interface Song {
+  id: string
+  title: string
+  author: string
+  /** Usual key, e.g. "Sol". */
+  key: string
+  /** CCLI / SongSelect number, for copyright reporting. */
+  ccli: string
+  /** Video, chart or recording. */
+  link: string
+  lyrics: string
+}
+
+/** A period when someone cannot serve (both dates included). */
+export interface Unavailability {
+  id: string
+  personId: string
+  startDate: string // YYYY-MM-DD
+  endDate: string // YYYY-MM-DD
+  reason: string
 }
 
 export interface Assignment {
@@ -192,6 +224,9 @@ export interface BootstrapData {
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
+  songs: Song[]
+  /** Admins: everyone's. Members: their own only. */
+  unavailabilities: Unavailability[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]

@@ -59,6 +59,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Administrateurs** : Réglages → « Administrateurs » liste les admins et permet de donner ou retirer le rôle à un compte existant. Gardez-en au moins deux.
 
+**Préparer les célébrations** : Célébrations → « Équipes et types ». Une installation neuve contient trois types et quatre équipes d’exemple, à renommer ou supprimer. Pour chaque type : l'heure habituelle et les équipes qui y servent. Pour chaque équipe : ses postes et son responsable. Le modèle de déroulé d'un type se crée depuis un plan déjà préparé (« Enregistrer comme modèle ») ; les plans créés ensuite partent de ce modèle. L'onglet « Chants » contient la bibliothèque des chants.
+
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
 
 **Mettre à jour** : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.

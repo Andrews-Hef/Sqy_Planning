@@ -17,6 +17,10 @@ import type {
   PublicOrganization,
   Plan,
   PlanItem,
+  ServiceType,
+  Song,
+  Team,
+  Unavailability,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 
@@ -85,6 +89,29 @@ export const api = {
     update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
+  },
+
+  serviceTypes: {
+    create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
+    update: (id: string, t: Partial<Omit<ServiceType, 'id'>> & { teamIds?: string[] }) => patch<ServiceType>(`/service-types/${id}`, t),
+    remove: (id: string) => del(`/service-types/${id}`),
+  },
+
+  teams: {
+    create: (t: New<Team>) => post<Team>('/teams', t),
+    update: (id: string, t: Partial<Omit<Team, 'id' | 'leaderId'>> & { leaderId?: string | null }) => patch<Team>(`/teams/${id}`, t),
+    remove: (id: string) => del(`/teams/${id}`),
+  },
+
+  songs: {
+    create: (s: New<Song>) => post<Song>('/songs', s),
+    update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
+    remove: (id: string) => del(`/songs/${id}`),
+  },
+
+  unavailabilities: {
+    create: (u: New<Unavailability>) => post<Unavailability>('/unavailabilities', u),
+    remove: (id: string) => del(`/unavailabilities/${id}`),
   },
 
   people: {

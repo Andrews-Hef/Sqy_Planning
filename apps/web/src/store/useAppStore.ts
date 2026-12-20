@@ -1,4 +1,4 @@
-import type { Account, AccountLink, Organization, Role, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
+import type { Account, AccountLink, Organization, Role, ServiceType, Song, Team, TemplateItem, Unavailability, Assignment, AssignmentStatus, BootstrapData, CalendarEvent, Donation, Group, Person, Plan, PlanItem } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api } from '../lib/api'
@@ -48,6 +48,26 @@ interface Actions {
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
 
+  // Services: setup (admin)
+  addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[]) => string
+  updateServiceType: (id: string, patch: Partial<Omit<ServiceType, 'id'>>, teamIds?: string[]) => void
+  /** Not optimistic: refused while the type still has plans. */
+  removeServiceType: (id: string) => Promise<void>
+  /** Save a plan's order of service as its type's template. */
+  saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => void
+  addTeam: (input: Omit<Team, 'id'>) => string
+  updateTeam: (id: string, patch: Partial<Omit<Team, 'id'>>) => void
+  removeTeam: (id: string) => void
+
+  // Services: songs (admin)
+  addSong: (input: Omit<Song, 'id'>) => string
+  updateSong: (id: string, patch: Partial<Omit<Song, 'id'>>) => void
+  removeSong: (id: string) => void
+
+  // Unavailabilities (members: their own)
+  addUnavailability: (input: Omit<Unavailability, 'id'>) => void
+  removeUnavailability: (id: string) => void
+
   // Groups
   addGroup: (input: Omit<Group, 'id'>) => string
   updateGroup: (id: string, patch: Partial<Omit<Group, 'id'>>) => void
@@ -83,6 +103,8 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   teams: [],
   serviceTypes: [],
   plans: [],
+  songs: [],
+  unavailabilities: [],
   checkIns: [],
   groups: [],
   groupMessages: [],
@@ -155,6 +177,8 @@ export const useAppStore = create<AppState>()((set, get) => {
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
+        unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
+        teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
           ...plan,
           assignments: plan.assignments.filter((a) => a.personId !== id),
@@ -217,6 +241,84 @@ export const useAppStore = create<AppState>()((set, get) => {
     unassign: (planId, assignmentId) => {
       patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
       sync(api.plans.unassign(planId, assignmentId), replacePlan)
+    },
+
+    // ── Services setup ──
+    addServiceType: (input, teamIds) => {
+      const id = uid()
+      set((s) => ({
+        serviceTypes: [...s.serviceTypes, { ...input, id }],
+        teams: s.teams.map((t) => (teamIds.includes(t.id) ? { ...t, serviceTypeIds: [...t.serviceTypeIds, id] } : t)),
+      }))
+      sync(api.serviceTypes.create({ ...input, id, teamIds }))
+      return id
+    },
+    updateServiceType: (id, patch, teamIds) => {
+      set((s) => ({
+        serviceTypes: s.serviceTypes.map((t) => (t.id === id ? { ...t, ...patch } : t)),
+        ...(teamIds && {
+          teams: s.teams.map((t) => {
+            const others = t.serviceTypeIds.filter((x) => x !== id)
+            return { ...t, serviceTypeIds: teamIds.includes(t.id) ? [...others, id] : others }
+          }),
+        }),
+      }))
+      sync(api.serviceTypes.update(id, { ...patch, ...(teamIds && { teamIds }) }), (type) =>
+        set((s) => ({ serviceTypes: s.serviceTypes.map((t) => (t.id === id ? type : t)) })),
+      )
+    },
+    removeServiceType: async (id) => {
+      await api.serviceTypes.remove(id)
+      set((s) => ({ serviceTypes: s.serviceTypes.filter((t) => t.id !== id), teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })) }))
+    },
+    saveTemplate: (serviceTypeId, items) => get().updateServiceType(serviceTypeId, { template: items }),
+    addTeam: (input) => {
+      const id = uid()
+      set((s) => ({ teams: [...s.teams, { ...input, id }] }))
+      sync(api.teams.create({ ...input, id }), (team) => set((s) => ({ teams: s.teams.map((t) => (t.id === id ? team : t)) })))
+      return id
+    },
+    updateTeam: (id, patch) => {
+      set((s) => ({ teams: s.teams.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+      const { leaderId, ...rest } = patch
+      sync(api.teams.update(id, { ...rest, ...('leaderId' in patch && { leaderId: leaderId ?? null }) }), (team) =>
+        set((s) => ({ teams: s.teams.map((t) => (t.id === id ? team : t)) })),
+      )
+    },
+    removeTeam: (id) => {
+      // Its assignments are deleted with it (server cascade).
+      set((s) => ({ teams: s.teams.filter((t) => t.id !== id), plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })) }))
+      sync(api.teams.remove(id))
+    },
+
+    // ── Songs ──
+    addSong: (input) => {
+      const id = uid()
+      set((s) => ({ songs: [...s.songs, { ...input, id }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.create({ ...input, id }))
+      return id
+    },
+    updateSong: (id, patch) => {
+      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.update(id, patch))
+    },
+    removeSong: (id) => {
+      set((s) => ({
+        songs: s.songs.filter((x) => x.id !== id),
+        plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined } : it)) })),
+      }))
+      sync(api.songs.remove(id))
+    },
+
+    // ── Unavailabilities ──
+    addUnavailability: (input) => {
+      const id = uid()
+      set((s) => ({ unavailabilities: [...s.unavailabilities, { ...input, id }].sort((a, b) => a.startDate.localeCompare(b.startDate)) }))
+      sync(api.unavailabilities.create({ ...input, id }))
+    },
+    removeUnavailability: (id) => {
+      set((s) => ({ unavailabilities: s.unavailabilities.filter((u) => u.id !== id) }))
+      sync(api.unavailabilities.remove(id))
     },
 
     // ── Groups ──

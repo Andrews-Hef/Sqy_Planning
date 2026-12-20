@@ -1,0 +1,369 @@
+import type { ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
+import { Badge } from '../../components/ui/Badge'
+import { Button, IconButton } from '../../components/ui/Button'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Field, Input, Select } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
+import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { fullName } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { ServicesNav } from './ServicesNav'
+
+export function ServicesSetupPage() {
+  return (
+    <>
+      <ServicesNav />
+      <PageHeader title="Équipes et types" subtitle="Les sortes de célébrations de l’église, leurs modèles de déroulé et les équipes qui y servent" />
+      <div className="space-y-6">
+        <TypesCard />
+        <TeamsCard />
+      </div>
+    </>
+  )
+}
+
+// ─── Service types ────────────────────────────────────────────────────────
+
+function TypesCard() {
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const teams = useAppStore((s) => s.teams)
+  const plans = useAppStore((s) => s.plans)
+  const removeServiceType = useAppStore((s) => s.removeServiceType)
+  const [editing, setEditing] = useState<ServiceType | 'new' | null>(null)
+  const [error, setError] = useState('')
+
+  const remove = async (type: ServiceType) => {
+    setError('')
+    if (!confirm(`Supprimer le type « ${type.name} » ?`)) return
+    try {
+      await removeServiceType(type.id)
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Types de célébration"
+        subtitle="Chaque plan appartient à un type. Un nouveau plan reprend le modèle de déroulé de son type."
+        action={
+          <Button size="sm" onClick={() => setEditing('new')}>
+            <Plus className="size-4" /> Nouveau type
+          </Button>
+        }
+      />
+      {error && (
+        <p role="alert" className="mx-5 mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {serviceTypes.length === 0 ? (
+        <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de célébration">
+          Créez par exemple « Culte du dimanche » ou « Soirée de prière ».
+        </EmptyState>
+      ) : (
+        <ul className="divide-y divide-line">
+          {serviceTypes.map((type) => {
+            const typeTeams = teams.filter((t) => t.serviceTypeIds.includes(type.id))
+            const planCount = plans.filter((p) => p.serviceTypeId === type.id).length
+            return (
+              <li key={type.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{type.name}</p>
+                  <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock className="size-3.5" /> {type.defaultTime.replace(':', 'h')}
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <ListOrdered className="size-3.5" /> {type.template.length ? `Modèle de ${type.template.length} éléments` : 'Pas de modèle'}
+                    </span>
+                    <span>
+                      {planCount} plan{planCount > 1 ? 's' : ''}
+                    </span>
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id}>{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                  <IconButton aria-label={`Modifier ${type.name}`} onClick={() => setEditing(type)}>
+                    <Pencil className="size-4" />
+                  </IconButton>
+                  <IconButton aria-label={`Supprimer ${type.name}`} className="hover:text-red-600" onClick={() => void remove(type)}>
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nouveau type de célébration' : 'Modifier le type'} size="lg">
+        {editing && <TypeForm type={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
+      </Modal>
+    </Card>
+  )
+}
+
+function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
+  const teams = useAppStore((s) => s.teams)
+  const addServiceType = useAppStore((s) => s.addServiceType)
+  const updateServiceType = useAppStore((s) => s.updateServiceType)
+  const [name, setName] = useState(type?.name ?? '')
+  const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
+  const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
+  const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
+
+  const toggle = (id: string) => setTeamIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    if (!name.trim() || !defaultTime) return
+    const input = { name: name.trim(), defaultTime, template }
+    if (type) updateServiceType(type.id, input, teamIds)
+    else addServiceType(input, teamIds)
+    onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-3">
+        <Field label="Nom" className="sm:col-span-2">
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte du dimanche" />
+        </Field>
+        <Field label="Heure habituelle">
+          <Input type="time" value={defaultTime} onChange={(e) => setDefaultTime(e.target.value)} required />
+        </Field>
+      </div>
+
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Équipes qui servent sur ce type</legend>
+        {teams.length === 0 ? (
+          <p className="text-sm text-ink-soft">Aucune équipe pour l’instant.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {teams.map((t) => (
+              <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
+                <input type="checkbox" checked={teamIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
+                {t.name}
+              </label>
+            ))}
+          </div>
+        )}
+      </fieldset>
+
+      <div>
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="text-sm font-medium">Modèle de déroulé</span>
+          {template.length > 0 && (
+            <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => setTemplate([])}>
+              Vider le modèle
+            </button>
+          )}
+        </div>
+        {template.length === 0 ? (
+          <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-soft">
+            Pas de modèle : les nouveaux plans partiront d’un déroulé vide. Pour en créer un, préparez un plan puis choisissez « Enregistrer comme modèle ».
+          </p>
+        ) : (
+          <ol className="max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+            {template.map((it, i) => (
+              <li key={i} className={it.kind === 'header' ? 'flex items-center gap-2 bg-slate-50 px-3 py-1.5' : 'flex items-center gap-2 px-3 py-1.5'}>
+                <span className={it.kind === 'header' ? 'flex-1 text-xs font-bold tracking-wider text-ink-soft uppercase' : 'flex-1 truncate'}>{it.title}</span>
+                {it.kind !== 'header' && <span className="text-xs text-ink-soft tabular-nums">{it.durationMin} min</span>}
+                <IconButton aria-label={`Retirer « ${it.title} » du modèle`} className="size-6" onClick={() => setTemplate((t) => t.filter((_, j) => j !== i))}>
+                  <X className="size-3.5" />
+                </IconButton>
+              </li>
+            ))}
+          </ol>
+        )}
+      </div>
+
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <Button variant="secondary" onClick={onDone}>
+          Annuler
+        </Button>
+        <Button type="submit" disabled={!name.trim()}>
+          {type ? 'Enregistrer' : 'Créer le type'}
+        </Button>
+      </div>
+    </form>
+  )
+}
+
+// ─── Teams ────────────────────────────────────────────────────────────────
+
+function TeamsCard() {
+  const teams = useAppStore((s) => s.teams)
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const plans = useAppStore((s) => s.plans)
+  const removeTeam = useAppStore((s) => s.removeTeam)
+  const peopleById = usePeopleById()
+  const [editing, setEditing] = useState<Team | 'new' | null>(null)
+  const typeName = new Map(serviceTypes.map((t) => [t.id, t.name]))
+
+  const remove = (team: Team) => {
+    const n = plans.reduce((sum, p) => sum + p.assignments.filter((a) => a.teamId === team.id).length, 0)
+    const warn = n ? ` Ses ${n} affectation${n > 1 ? 's' : ''} dans les plans seront aussi supprimée${n > 1 ? 's' : ''}.` : ''
+    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) removeTeam(team.id)
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Équipes"
+        subtitle="Une équipe par rôle (louange, technique, accueil…), avec ses postes. Elle apparaît sur les plans des types où elle sert."
+        action={
+          <Button size="sm" onClick={() => setEditing('new')}>
+            <Plus className="size-4" /> Nouvelle équipe
+          </Button>
+        }
+      />
+      {teams.length === 0 ? (
+        <EmptyState icon={<Users className="size-6" />} title="Aucune équipe">
+          Créez vos équipes de bénévoles et leurs postes.
+        </EmptyState>
+      ) : (
+        <ul className="divide-y divide-line">
+          {teams.map((team) => {
+            const leader = team.leaderId ? peopleById.get(team.leaderId) : undefined
+            return (
+              <li key={team.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
+                <div className="min-w-0 flex-1">
+                  <p className="font-semibold">{team.name}</p>
+                  <p className="mt-0.5 text-sm text-ink-soft">
+                    {leader ? `Responsable : ${fullName(leader)}` : 'Pas de responsable'} · {team.positions.length} poste{team.positions.length > 1 ? 's' : ''}
+                  </p>
+                  <p className="mt-1 text-sm">{team.positions.join(' · ') || <span className="text-amber-700">Aucun poste</span>}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    {team.serviceTypeIds.length ? (
+                      team.serviceTypeIds.map((id) => (
+                        <Badge key={id} tone="green">
+                          {typeName.get(id) ?? id}
+                        </Badge>
+                      ))
+                    ) : (
+                      <span className="text-xs text-amber-700">Ne sert sur aucun type</span>
+                    )}
+                  </div>
+                </div>
+                <div className="flex gap-1">
+                  <IconButton aria-label={`Modifier ${team.name}`} onClick={() => setEditing(team)}>
+                    <Pencil className="size-4" />
+                  </IconButton>
+                  <IconButton aria-label={`Supprimer ${team.name}`} className="hover:text-red-600" onClick={() => remove(team)}>
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nouvelle équipe' : 'Modifier l’équipe'} size="lg">
+        {editing && <TeamForm team={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
+      </Modal>
+    </Card>
+  )
+}
+
+function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const people = useAppStore((s) => s.people)
+  const addTeam = useAppStore((s) => s.addTeam)
+  const updateTeam = useAppStore((s) => s.updateTeam)
+  const [name, setName] = useState(team?.name ?? '')
+  const [tag, setTag] = useState(team?.tag ?? '')
+  const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
+  const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
+  const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [error, setError] = useState('')
+
+  const toggle = (id: string) => setServiceTypeIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault()
+    const clean = positions.map((p) => p.trim()).filter(Boolean)
+    if (!name.trim()) return setError('Le nom est obligatoire.')
+    if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
+    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
+    if (team) updateTeam(team.id, input)
+    else addTeam(input)
+    onDone()
+  }
+
+  return (
+    <form onSubmit={submit} className="space-y-5">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <Field label="Nom">
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Louange" />
+        </Field>
+        <Field label="Responsable">
+          <Select value={leaderId} onChange={(e) => setLeaderId(e.target.value)}>
+            <option value="">— Aucun —</option>
+            {sortedPeople.map((p) => (
+              <option key={p.id} value={p.id}>
+                {fullName(p)}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+      <Field label="Étiquette des membres de l’équipe">
+        <Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={80} placeholder={name || 'Louange'} />
+        <span className="mt-1 block text-xs text-ink-soft">Les personnes qui ont cette étiquette sur leur fiche sont proposées en premier pour les postes de l’équipe.</span>
+      </Field>
+
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Postes</legend>
+        <ul className="space-y-2">
+          {positions.map((p, i) => (
+            <li key={i} className="flex gap-2">
+              <Input
+                aria-label={`Poste ${i + 1}`}
+                value={p}
+                maxLength={80}
+                placeholder="Ex. Guitare, Son, Accueil entrée…"
+                onChange={(e) => setPositions((list) => list.map((x, j) => (j === i ? e.target.value : x)))}
+              />
+              <IconButton aria-label={`Retirer le poste ${i + 1}`} onClick={() => setPositions((list) => (list.length > 1 ? list.filter((_, j) => j !== i) : ['']))}>
+                <X className="size-4" />
+              </IconButton>
+            </li>
+          ))}
+        </ul>
+        <Button variant="ghost" size="sm" className="mt-2" onClick={() => setPositions((list) => [...list, ''])}>
+          <Plus className="size-4" /> Ajouter un poste
+        </Button>
+        {team && <p className="mt-1 text-xs text-ink-soft">Retirer un poste ne supprime pas les personnes déjà prévues dessus : elles restent visibles sur leurs plans.</p>}
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1.5 text-sm font-medium">Sert sur</legend>
+        <div className="flex flex-wrap gap-2">
+          {serviceTypes.map((t) => (
+            <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
+              <input type="checkbox" checked={serviceTypeIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
+              {t.name}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+      <div className="flex justify-end gap-2 border-t border-line pt-4">
+        <Button variant="secondary" onClick={onDone}>
+          Annuler
+        </Button>
+        <Button type="submit" disabled={!name.trim()}>
+          {team ? 'Enregistrer' : 'Créer l’équipe'}
+        </Button>
+      </div>
+    </form>
+  )
+}

@@ -4,6 +4,7 @@ import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   GROUP_INCLUDE,
   PLAN_INCLUDE,
+  TEAM_INCLUDE,
   toCheckIn,
   toDonation,
   toEvent,
@@ -13,7 +14,9 @@ import {
   toPlan,
   toPublicPerson,
   toServiceType,
+  toSong,
   toTeam,
+  toUnavailability,
 } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
@@ -34,12 +37,14 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, checkIns, donations, accounts] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
-      this.prisma.team.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
+      this.prisma.song.findMany({ orderBy: { title: 'asc' } }),
+      this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
       // Members only read the chat of the groups they belong to.
       this.prisma.groupMessage.findMany({
@@ -59,6 +64,8 @@ export class BootstrapService {
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlan),
+      songs: songs.map(toSong),
+      unavailabilities: unavailabilities.map(toUnavailability),
       groups: groups.map(toGroup),
       groupMessages: groupMessages.map(toGroupMessage),
       events: events.map(toEvent),

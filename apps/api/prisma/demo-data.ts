@@ -1,4 +1,4 @@
-import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Team } from '@rassemble/shared'
+import type { Assignment, CalendarEvent, CheckIn, Donation, FundId, PaymentMethod, Group, GroupMessage, Person, Plan, PlanItem, ServiceType, Song, Team, Unavailability } from '@rassemble/shared'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
 /**
@@ -86,7 +86,19 @@ export function createPeople(): Person[] {
 export const TEAMS: Team[] = DEFAULT_TEAMS
 export const SERVICE_TYPES: ServiceType[] = DEFAULT_SERVICE_TYPES
 
-const SONGS = ['Grâce infinie', 'Tu es fidèle', 'Plus haut que tout', 'Lumière du monde', 'Ton amour demeure', 'Je lève les yeux', 'Rien ne nous séparera', 'Saint est ton nom']
+/** Fictional songs (the demo must not reproduce real songs' lyrics). */
+export const SONGS: Song[] = (
+  [
+    ['Grâce infinie', 'Collectif Rassemble', 'Sol'],
+    ['Tu es fidèle', 'Élise Garnier', 'Ré'],
+    ['Plus haut que tout', 'Collectif Rassemble', 'La'],
+    ['Lumière du monde', 'Marc Duval', 'Mi'],
+    ['Ton amour demeure', 'Élise Garnier', 'Do'],
+    ['Je lève les yeux', 'Marc Duval', 'Sol'],
+    ['Rien ne nous séparera', 'Collectif Rassemble', 'Ré'],
+    ['Saint est ton nom', 'Élise Garnier', 'Fa'],
+  ] as const
+).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', lyrics: '' }))
 const SERMONS = [
   ['Marcher dans la lumière', 'Jean 8.12'],
   ['La joie qui demeure', 'Philippiens 4.4-7'],
@@ -128,20 +140,24 @@ export function defaultSundayItems(): PlanItem[] {
 function sundayItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
   const [sermon, ref] = SERMONS[index % SERMONS.length]
   const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
+  const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
+    const s = song(k)
+    return item('song', s.title, durationMin, { songId: s.id, description: `Tonalité : ${s.key}`, personId: leaderId, ...extra })
+  }
   return [
     item('header', 'Accueil', 0),
     item('media', 'Compte à rebours & vidéo d’annonces', 5),
     item('item', 'Mot de bienvenue', 3, { personId: hostId }),
     item('header', 'Louange', 0),
-    item('song', song(0), 5, { description: 'Tonalité : Sol', personId: leaderId }),
-    item('song', song(1), 5, { description: 'Tonalité : Ré', personId: leaderId }),
-    item('song', song(2), 6, { description: 'Tonalité : La — reprise du refrain x2', personId: leaderId }),
+    songItem(0, 5),
+    songItem(1, 5),
+    songItem(2, 6, { description: `Tonalité : ${song(2).key} — reprise du refrain x2` }),
     item('item', 'Prière', 3, { personId: hostId }),
     item('header', 'Message', 0),
     item('item', `Lecture biblique — ${ref}`, 4),
     item('item', `Prédication : « ${sermon} »`, 32, { personId: preacherId }),
     item('header', 'Envoi', 0),
-    item('song', song(3), 5, { personId: leaderId }),
+    songItem(3, 5),
     item('item', 'Annonces & bénédiction', 5, { personId: hostId }),
   ]
 }
@@ -167,6 +183,18 @@ function weekdayAt(weekOffset: number, weekday: number, hh: number, mm: number) 
   return d
 }
 
+/** A few upcoming absences, so conflicts show up when scheduling. */
+function createUnavailabilities(byName: (first: string) => string): Unavailability[] {
+  const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  const sunday = (w: number) => weekdayAt(w, 0, 12, 0)
+  const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12)
+  return [
+    { id: 'un-1', personId: byName('Inès'), startDate: day(plusDays(sunday(2), -2)), endDate: day(plusDays(sunday(2), 5)), reason: 'Vacances' },
+    { id: 'un-2', personId: byName('Kevin'), startDate: day(sunday(1)), endDate: day(sunday(1)), reason: 'Mariage familial' },
+    { id: 'un-3', personId: byName('Sophie'), startDate: day(sunday(3)), endDate: day(sunday(3)), reason: '' },
+  ]
+}
+
 export interface DemoData {
   /** The signed-in person (used by chat and the member portal). */
   currentUserId: string
@@ -174,6 +202,8 @@ export interface DemoData {
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
+  songs: Song[]
+  unavailabilities: Unavailability[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
@@ -276,10 +306,11 @@ export function createDemoData(): DemoData {
   const people = createPeople()
   const byName = (first: string) => people.find((p) => p.firstName === first)!.id
 
-  const buildAssignments = (planId: string, planIdx: number, upcoming: boolean, sparse: boolean): Assignment[] => {
+  const buildAssignments = (planId: string, serviceTypeId: string, planIdx: number, upcoming: boolean, sparse: boolean): Assignment[] => {
     const used = new Set<string>()
     const out: Assignment[] = []
     TEAMS.forEach((team, ti) => {
+      if (!team.serviceTypeIds.includes(serviceTypeId)) return
       team.positions.forEach((position, pi) => {
         const pool = people.filter((p) => p.tags.includes(team.tag) && p.status !== 'inactif' && !used.has(p.id))
         if (pool.length === 0) return
@@ -304,7 +335,7 @@ export function createDemoData(): DemoData {
   for (let w = -3; w <= 4; w++) {
     const idx = w + 3
     const id = `plan-dim-${idx}`
-    const assignments = buildAssignments(id, idx, w >= 0, w >= 3)
+    const assignments = buildAssignments(id, 'st-dimanche', idx, w >= 0, w >= 3)
     // Songs are led by whoever holds "Chant principal" on that plan.
     const leader = assignments.find((a) => a.position === 'Chant principal')?.personId ?? leaders[idx % 3]
     plans.push({
@@ -328,7 +359,7 @@ export function createDemoData(): DemoData {
       title: 'Soirée de prière',
       date: weekdayAt(w, 3, 19, 30).toISOString(),
       items: prayerItems(hosts[idx % 3]),
-      assignments: buildAssignments(id, idx + 10, w >= 0, false).filter((a) => a.teamId !== 'team-enfants'),
+      assignments: buildAssignments(id, 'st-priere', idx + 10, w >= 0, false),
     })
   }
 
@@ -354,7 +385,7 @@ export function createDemoData(): DemoData {
       item('song', 'Il est né le divin enfant', 4),
       item('item', 'Bougies & prière', 6),
     ],
-    assignments: buildAssignments('plan-noel', 20, true, false),
+    assignments: buildAssignments('plan-noel', 'st-special', 20, true, false),
   })
 
   plans.sort((a, b) => a.date.localeCompare(b.date))
@@ -390,6 +421,8 @@ export function createDemoData(): DemoData {
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
     plans,
+    songs: SONGS,
+    unavailabilities: createUnavailabilities(byName),
     checkIns,
     ...createGroups(people),
   }
