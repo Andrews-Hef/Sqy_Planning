@@ -1,15 +1,18 @@
 import type { Plan, Song } from '@rassemble/shared'
-import { ExternalLink, Music, Plus, Search, Trash2 } from 'lucide-react'
+import { AlertTriangle, Download, ExternalLink, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
+import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Field, Input, Textarea } from '../../components/ui/Field'
+import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { ServicesNav } from './ServicesNav'
+import { SongSectionsEditor } from './SongSectionsEditor'
+import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
 
 type Usage = { plan: Plan; count: number }
 
@@ -28,13 +31,25 @@ function useSongUsage() {
   }, [plans])
 }
 
-const EMPTY: Omit<Song, 'id'> = { title: '', author: '', key: '', ccli: '', link: '', lyrics: '' }
+type Draft = Omit<Song, 'id' | 'sections'> & { sections: DraftSection[] }
+
+const emptyDraft = (): Draft => ({ title: '', author: '', key: '', ccli: '', link: '', sections: [toDraft({ type: 'couplet', number: 1, text: '' })] })
+
+/** "Paroles manquantes": songs saved before sections existed may have no lyrics. */
+const MissingLyrics = () => (
+  <Badge tone="amber">
+    <AlertTriangle className="size-3" /> Paroles manquantes
+  </Badge>
+)
 
 export function SongsPage() {
   const songs = useAppStore((s) => s.songs)
   const usage = useSongUsage()
   const [query, setQuery] = useState('')
-  const [editing, setEditing] = useState<Song | 'new' | null>(null)
+  // The song sheet opens on reading; `edit` switches it to the form.
+  const [open, setOpen] = useState<{ id: string | 'new'; edit: boolean } | null>(null)
+  const current = open && open.id !== 'new' ? songs.find((x) => x.id === open.id) : undefined
+  const close = () => setOpen(null)
 
   const visible = useMemo(() => {
     const q = normalize(query.trim())
@@ -48,7 +63,7 @@ export function SongsPage() {
         title="Chants"
         subtitle="La bibliothèque des chants de l’église, et quand ils ont été joués"
         actions={
-          <Button onClick={() => setEditing('new')}>
+          <Button onClick={() => setOpen({ id: 'new', edit: true })}>
             <Plus className="size-4" /> Nouveau chant
           </Button>
         }
@@ -80,12 +95,17 @@ export function SongsPage() {
                 const last = uses.find((u) => !isUpcoming(u.plan.date))
                 const next = [...uses].reverse().find((u) => isUpcoming(u.plan.date))
                 return (
-                  <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setEditing(song)}>
+                  <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpen({ id: song.id, edit: false })}>
                     <td className="px-5 py-3">
-                      <button type="button" className="text-left font-medium hover:underline" onClick={() => setEditing(song)}>
+                      <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen({ id: song.id, edit: false })}>
                         {song.title}
                       </button>
-                      {song.author && <div className="text-xs text-ink-soft">{song.author}</div>}
+                      {(song.author || !hasLyrics(song)) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                          {song.author}
+                          {!hasLyrics(song) && <MissingLyrics />}
+                        </div>
+                      )}
                     </td>
                     <td className="hidden px-3 py-3 sm:table-cell">{song.key || '—'}</td>
                     <td className="hidden px-3 py-3 text-ink-soft md:table-cell">
@@ -101,24 +121,120 @@ export function SongsPage() {
         )}
       </Card>
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nouveau chant' : 'Chant'} size="lg">
-        {editing && <SongForm song={editing === 'new' ? undefined : editing} uses={editing === 'new' ? [] : (usage.get(editing.id) ?? [])} onDone={() => setEditing(null)} />}
+      <Modal
+        open={open !== null && (open.id === 'new' || current !== undefined)}
+        onClose={close}
+        title={open?.id === 'new' ? 'Nouveau chant' : open?.edit ? 'Modifier le chant' : (current?.title ?? 'Chant')}
+        size="lg"
+      >
+        {open?.id === 'new' && <SongForm songs={songs} uses={[]} onDone={close} />}
+        {current && open?.edit && <SongForm song={current} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id, edit: false })} onRemoved={close} />}
+        {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} onEdit={() => setOpen({ id: current.id, edit: true })} />}
       </Modal>
     </>
   )
 }
 
-function SongForm({ song, uses, onDone }: { song?: Song; uses: Usage[]; onDone: () => void }) {
+function downloadLyrics(song: Song) {
+  const blob = new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = lyricsFileName(song.title)
+  a.click()
+  URL.revokeObjectURL(url)
+}
+
+function History({ uses }: { uses: Usage[] }) {
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-medium">Historique</h3>
+      {uses.length === 0 ? (
+        <p className="text-sm text-ink-soft">Ce chant n’a encore été prévu dans aucun plan.</p>
+      ) : (
+        <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+          {uses.map(({ plan, count }) => (
+            <li key={plan.id} className="flex items-center justify-between gap-2 px-3 py-2">
+              <Link to={`/services/plans/${plan.id}`} className="truncate hover:underline">
+                {plan.title}
+              </Link>
+              <span className="shrink-0 text-ink-soft">
+                {formatDateYear(plan.date)}
+                {isUpcoming(plan.date) && ' (à venir)'}
+                {count > 1 && ` · ${count}×`}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Read-only song sheet: details, lyrics by section, download, history. */
+function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: () => void }) {
+  const details = [song.author, song.key && `Tonalité : ${song.key}`, song.ccli && `CCLI ${song.ccli}`].filter(Boolean)
+  const sections = song.sections.filter(hasText)
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
+        {details.map((d) => (
+          <span key={d}>{d}</span>
+        ))}
+        {song.link && /^https?:\/\//.test(song.link) && (
+          <a href={song.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-(--accent) hover:underline">
+            <ExternalLink className="size-3.5" /> Lien
+          </a>
+        )}
+      </div>
+
+      {sections.length === 0 ? (
+        <div className="space-y-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-4 text-sm">
+          <MissingLyrics />
+          <p className="text-ink-soft">Ce chant a été enregistré sans paroles. Modifiez-le pour les ajouter.</p>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {sections.map((s, i) => (
+            <section key={i}>
+              <h3 className="mb-1 text-xs font-semibold tracking-wide text-(--accent) uppercase">{sectionLabel(s)}</h3>
+              <p className="text-sm whitespace-pre-wrap">{s.text}</p>
+            </section>
+          ))}
+        </div>
+      )}
+
+      <History uses={uses} />
+
+      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
+        <Button variant="secondary" onClick={() => downloadLyrics(song)} disabled={sections.length === 0}>
+          <Download className="size-4" /> Télécharger les paroles
+        </Button>
+        <Button onClick={onEdit}>
+          <Pencil className="size-4" /> Modifier
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs: Song[]; uses: Usage[]; onDone: () => void; onRemoved?: () => void }) {
   const addSong = useAppStore((s) => s.addSong)
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
-  const [draft, setDraft] = useState<Omit<Song, 'id'>>(song ?? EMPTY)
-  const set = (k: keyof typeof draft, v: string) => setDraft((d) => ({ ...d, [k]: v }))
+  const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft) } : emptyDraft()))
+  const [error, setError] = useState('')
+  const set = (k: keyof Omit<Draft, 'sections'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
+  // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
+  const lyricsRequired = !song || hasLyrics(song)
+  const similar = useMemo(() => similarTitles(draft.title, songs, song?.id), [draft.title, songs, song?.id])
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!draft.title.trim()) return
-    const clean = { ...draft, title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim() }
+    if (!draft.title.trim()) return setError('Le titre est obligatoire.')
+    const sections = draft.sections.filter(hasText).map(fromDraft)
+    if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
+    const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), sections }
     if (song) updateSong(song.id, clean)
     else addSong(clean)
     onDone()
@@ -130,15 +246,25 @@ function SongForm({ song, uses, onDone }: { song?: Song; uses: Usage[]; onDone: 
     const warn = n ? ` Il est utilisé dans ${n} plan${n > 1 ? 's' : ''} : ces éléments garderont leur titre.` : ''
     if (!confirm(`Supprimer « ${song.title} » de la bibliothèque ?${warn}`)) return
     removeSong(song.id)
-    onDone()
+    onRemoved?.()
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4">
+    <form onSubmit={submit} className="space-y-4" noValidate>
       <div className="grid gap-4 sm:grid-cols-3">
-        <Field label="Titre" className="sm:col-span-2">
-          <Input autoFocus value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={200} required />
-        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Titre">
+            <Input autoFocus value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={200} required aria-describedby={similar.length ? 'similar-titles' : undefined} />
+          </Field>
+          {similar.length > 0 && (
+            <p id="similar-titles" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+              <AlertTriangle className="mt-px size-3.5 shrink-0" />
+              <span>
+                Titre proche déjà dans la bibliothèque : {similar.map((x) => `« ${x.title} »`).join(', ')}. Vérifiez qu’il ne s’agit pas du même chant.
+              </span>
+            </p>
+          )}
+        </div>
         <Field label="Tonalité">
           <Input value={draft.key} onChange={(e) => set('key', e.target.value)} maxLength={20} placeholder="Sol, Ré, La…" />
         </Field>
@@ -159,32 +285,18 @@ function SongForm({ song, uses, onDone }: { song?: Song; uses: Usage[]; onDone: 
           )}
         </div>
       </Field>
-      <Field label="Paroles">
-        <Textarea rows={8} value={draft.lyrics} onChange={(e) => set('lyrics', e.target.value)} maxLength={20_000} className="font-mono text-xs" />
-      </Field>
 
-      {song && (
-        <div>
-          <h3 className="mb-2 text-sm font-medium">Historique</h3>
-          {uses.length === 0 ? (
-            <p className="text-sm text-ink-soft">Ce chant n’a encore été prévu dans aucun plan.</p>
-          ) : (
-            <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
-              {uses.map(({ plan, count }) => (
-                <li key={plan.id} className="flex items-center justify-between gap-2 px-3 py-2">
-                  <Link to={`/services/plans/${plan.id}`} className="truncate hover:underline">
-                    {plan.title}
-                  </Link>
-                  <span className="shrink-0 text-ink-soft">
-                    {formatDateYear(plan.date)}
-                    {isUpcoming(plan.date) && ' (à venir)'}
-                    {count > 1 && ` · ${count}×`}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+      {song && !hasLyrics(song) && (
+        <p className="flex items-center gap-2 text-sm text-ink-soft">
+          <MissingLyrics /> Vous pouvez enregistrer ce chant sans paroles, ou les ajouter ci-dessous.
+        </p>
+      )}
+      <SongSectionsEditor sections={draft.sections} onChange={(sections) => setDraft((d) => ({ ...d, sections }))} />
+
+      {error && (
+        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          {error}
+        </p>
       )}
 
       <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
@@ -199,9 +311,7 @@ function SongForm({ song, uses, onDone }: { song?: Song; uses: Usage[]; onDone: 
           <Button variant="secondary" onClick={onDone}>
             Annuler
           </Button>
-          <Button type="submit" disabled={!draft.title.trim()}>
-            {song ? 'Enregistrer' : 'Ajouter'}
-          </Button>
+          <Button type="submit">{song ? 'Enregistrer' : 'Ajouter'}</Button>
         </div>
       </div>
     </form>

@@ -16,6 +16,7 @@ import type {
   Resource,
   ServiceType,
   Song,
+  SongSection,
   Team,
   TemplateItem,
   Unavailability,
@@ -87,7 +88,22 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   template: toTemplate(t.template),
 })
 
-export const toSong = (s: db.Song): Song => ({ id: s.id, title: s.title, author: s.author, key: s.key, ccli: s.ccli, link: s.link, lyrics: s.lyrics })
+export const SECTION_TYPES = ['couplet', 'pre-refrain', 'refrain', 'pont', 'intro', 'fin', 'autre'] as const
+const SECTION_TYPE_SET = new Set<string>(SECTION_TYPES)
+
+/** Sections are JSON in the database: keep only well-formed ones, in order. */
+export function toSections(json: unknown): SongSection[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is Record<string, unknown> => typeof it === 'object' && it !== null && SECTION_TYPE_SET.has(String(it.type)) && typeof it.text === 'string')
+    .map((it) => ({
+      type: it.type as SongSection['type'],
+      ...(Number.isInteger(it.number) && (it.number as number) > 0 && { number: it.number as number }),
+      text: it.text as string,
+    }))
+}
+
+export const toSong = (s: db.Song): Song => ({ id: s.id, title: s.title, author: s.author, key: s.key, ccli: s.ccli, link: s.link, sections: toSections(s.sections) })
 
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,

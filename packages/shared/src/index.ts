@@ -66,7 +66,18 @@ export interface Song {
   ccli: string
   /** Video, chart or recording. */
   link: string
-  lyrics: string
+  /** Lyrics, in order. Songs created before sections existed may have none. */
+  sections: SongSection[]
+}
+
+export type SongSectionType = 'couplet' | 'pre-refrain' | 'refrain' | 'pont' | 'intro' | 'fin' | 'autre'
+
+/** One part of a song's lyrics, e.g. "Couplet 2" or "Refrain". */
+export interface SongSection {
+  type: SongSectionType
+  /** Optional number ("Couplet 2"). */
+  number?: number
+  text: string
 }
 
 /** A period when someone cannot serve (both dates included). */
