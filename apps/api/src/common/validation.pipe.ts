@@ -1,0 +1,177 @@
+import { BadRequestException, ValidationPipe } from '@nestjs/common'
+import { getMetadataStorage, type ValidationError } from 'class-validator'
+
+/** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
+export const FIELD_LABELS: Record<string, string> = {
+  accept: 'Acceptation',
+  address: 'Adresse',
+  amount: 'Montant',
+  answer: 'Réponse',
+  audience: 'Public concerné',
+  author: 'Auteur',
+  birthdate: 'Date de naissance',
+  body: 'Texte',
+  bookings: 'Réservation',
+  capacity: 'Capacité',
+  category: 'Catégorie',
+  ccli: 'Numéro CCLI',
+  channels: 'Lieu de diffusion',
+  checkInEnabled: 'Pointage des arrivées',
+  city: 'Ville',
+  contact: 'Contact',
+  currentPassword: 'Mot de passe actuel',
+  date: 'Date',
+  deadline: 'Date limite',
+  defaultGender: 'Genre par défaut',
+  defaultTime: 'Heure habituelle',
+  description: 'Description',
+  direction: 'Sens du déplacement',
+  donationUrl: 'Lien de don',
+  durationMin: 'Durée en minutes',
+  email: 'E-mail',
+  endDate: 'Date de fin',
+  eventDate: 'Date de l’événement',
+  eventId: 'Événement',
+  eventName: 'Nom de l’événement',
+  eventTime: 'Heure de l’événement',
+  file: 'Fichier',
+  firstName: 'Prénom',
+  fund: 'Affectation du don',
+  gender: 'Genre',
+  id: 'Identifiant',
+  includeDuplicates: 'Doublons à créer',
+  joinedAt: 'Date d’arrivée',
+  key: 'Tonalité',
+  kind: 'Type',
+  lastName: 'Nom',
+  leaderId: 'Responsable',
+  link: 'Lien',
+  location: 'Lieu',
+  mapping: 'Correspondance des colonnes',
+  maxPerSignup: 'Places par inscription',
+  method: 'Moyen de paiement',
+  name: 'Nom',
+  notes: 'Notes',
+  number: 'Numéro',
+  password: 'Mot de passe',
+  personId: 'Personne',
+  personIds: 'Personnes',
+  phone: 'Téléphone',
+  position: 'Poste',
+  positions: 'Postes',
+  quantity: 'Quantité',
+  question: 'Question',
+  reason: 'Motif',
+  recurring: 'Don régulier',
+  refreshToken: 'Session',
+  registration: 'Inscriptions',
+  resourceId: 'Salle ou matériel',
+  role: 'Rôle',
+  schedule: 'Horaire',
+  seats: 'Nombre de places',
+  sections: 'Section',
+  series: 'Série',
+  serviceTypeId: 'Type de célébration',
+  serviceTypeIds: 'Types de célébration',
+  songId: 'Chant',
+  start: 'Début',
+  startDate: 'Date de début',
+  status: 'Statut',
+  tag: 'Étiquette',
+  tags: 'Étiquettes',
+  teamId: 'Équipe',
+  teamIds: 'Équipes',
+  template: 'Étape du modèle',
+  text: 'Texte',
+  title: 'Titre',
+  type: 'Type',
+  website: 'Site web',
+}
+
+const count = (n: unknown) => Number(n).toLocaleString('fr-FR')
+
+/**
+ * Message of each class-validator rule, from its parameter. When a field breaks several rules only
+ * the first one listed here is reported: a missing title is « obligatoire », not also « trop long ».
+ */
+export const RULE_MESSAGES: Record<string, (limit: unknown) => string> = {
+  isArray: () => 'liste attendue',
+  isNotEmpty: () => 'champ obligatoire',
+  isString: () => 'texte attendu',
+  isBoolean: () => 'oui ou non attendu',
+  isInt: () => 'nombre entier attendu',
+  isNumber: () => 'nombre attendu, avec deux décimales au plus',
+  isObject: () => 'format invalide',
+  isIn: () => 'choix non reconnu',
+  isUuid: () => 'identifiant invalide',
+  isEmail: () => 'adresse e-mail invalide',
+  isUrl: () => 'adresse web invalide',
+  isDateString: () => 'date invalide',
+  isBase64: () => 'fichier illisible',
+  matches: () => 'format invalide',
+  min: (n) => `${count(n)} au minimum`,
+  max: (n) => `${count(n)} au maximum`,
+  minLength: (n) => `${count(n)} ${Number(n) > 1 ? 'caractères' : 'caractère'} au minimum`,
+  maxLength: (n) => `${count(n)} caractères au maximum`,
+  arrayMinSize: (n) => `${count(n)} au minimum dans la liste`,
+  arrayMaxSize: (n) => `${count(n)} au maximum dans la liste`,
+  arrayUnique: () => 'la liste contient un doublon',
+  nestedValidation: () => 'format invalide',
+}
+
+const RULES = Object.keys(RULE_MESSAGES)
+const rank = (rule: string) => (RULES.includes(rule) ? RULES.indexOf(rule) : RULES.length)
+
+/** Beyond this, the answer only says how many other fields are wrong. */
+const MAX_MESSAGES = 5
+
+/** Parameter of a rule on a DTO field, e.g. 80 for @MaxLength(80). */
+function ruleLimit(target: object, property: string, rule: string): unknown {
+  const rules = getMetadataStorage().getTargetValidationMetadatas(target.constructor, '', false, false)
+  return rules.find((m) => m.propertyName === property && m.name === rule)?.constraints?.[0]
+}
+
+/** `sections.1.text` → « Section 2 › Texte ». */
+function describePath(path: string[]) {
+  const parts: string[] = []
+  for (const property of path) {
+    if (/^\d+$/.test(property) && parts.length) parts[parts.length - 1] += ` ${Number(property) + 1}`
+    else parts.push(FIELD_LABELS[property] ?? 'Champ')
+  }
+  return parts.join(' › ')
+}
+
+function describe(error: ValidationError, parents: string[]): string[] {
+  const path = [...parents, error.property]
+  const nested = (error.children ?? []).flatMap((child) => describe(child, path))
+  if (!error.constraints) return nested
+  // Built by ValidationPipe itself, when the body is not an object.
+  if (!error.target) return ['Requête invalide : données manquantes ou mal formées.']
+  if ('whitelistValidation' in error.constraints) return [`Champ non reconnu : « ${error.property.slice(0, 40)} ».`]
+
+  const [rule, custom] = Object.entries(error.constraints).sort(([a], [b]) => rank(a) - rank(b))[0]
+  // The rules' default messages are switched off: a text here was written in the DTO, in French.
+  if (custom) return [parents.length ? `${describePath(parents)} : ${custom}` : custom, ...nested]
+  const missing = error.value === undefined || error.value === null || error.value === ''
+  const message = missing ? 'champ obligatoire' : (RULE_MESSAGES[rule]?.(ruleLimit(error.target, error.property, rule)) ?? 'valeur invalide')
+  return [`${describePath(path)} : ${message}.`, ...nested]
+}
+
+export function validationMessages(errors: ValidationError[]): string[] {
+  const messages = [...new Set(errors.flatMap((e) => describe(e, [])))]
+  const others = messages.length - MAX_MESSAGES
+  if (others <= 0) return messages
+  return [...messages.slice(0, MAX_MESSAGES), others > 1 ? `Et ${others} autres erreurs.` : 'Et une autre erreur.']
+}
+
+/** Global pipe: checks request bodies against the DTOs, with messages readable by the person using the app. */
+export const createValidationPipe = () =>
+  new ValidationPipe({
+    whitelist: true,
+    forbidNonWhitelisted: true,
+    transform: true,
+    dismissDefaultMessages: true,
+    // Needed to write the messages; only those are sent back.
+    validationError: { target: true, value: true },
+    exceptionFactory: (errors) => new BadRequestException(validationMessages(errors)),
+  })

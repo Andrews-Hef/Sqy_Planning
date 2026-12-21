@@ -1,0 +1,137 @@
+import { Body, Controller, ForbiddenException, Get, Post, type INestApplication } from '@nestjs/common'
+import { HttpAdapterHost } from '@nestjs/core'
+import { Test } from '@nestjs/testing'
+import { getMetadataStorage } from 'class-validator'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { AppModule } from '../app.module'
+import { ApiExceptionFilter } from '../common/api-exception.filter'
+import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
+import { createValidationPipe, FIELD_LABELS, RULE_MESSAGES } from '../common/validation.pipe'
+import { Prisma } from '../generated/prisma/client'
+import { CreateServiceTypeDto } from '../services/setup.controller'
+import { CreateSongDto, UpdateSongDto } from '../services/songs.controller'
+
+@Controller()
+class ProbeController {
+  @Post('songs')
+  song(@Body() dto: CreateSongDto) {
+    return dto
+  }
+
+  /** Every field is optional. */
+  @Post('songs/edit')
+  editSong(@Body() dto: UpdateSongDto) {
+    return dto
+  }
+
+  @Post('service-types')
+  serviceType(@Body() dto: CreateServiceTypeDto) {
+    return dto
+  }
+
+  @Get('crash')
+  crash() {
+    throw new Error('connexion à db:5432 refusée')
+  }
+
+  @Get('database')
+  database() {
+    throw new Prisma.PrismaClientKnownRequestError('Table "User" does not exist', { code: 'P2021', clientVersion: 'x' })
+  }
+
+  @Get('duplicate')
+  duplicate() {
+    throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' })
+  }
+
+  @Get('forbidden')
+  forbidden() {
+    throw new ForbiddenException('Accès réservé aux administrateurs')
+  }
+}
+
+let app: INestApplication
+let url: string
+
+beforeAll(async () => {
+  const module = await Test.createTestingModule({ controllers: [ProbeController] }).compile()
+  app = module.createNestApplication({ logger: false })
+  const { httpAdapter } = app.get(HttpAdapterHost)
+  app.useGlobalPipes(createValidationPipe())
+  app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))
+  await app.listen(0, '127.0.0.1')
+  url = await app.getUrl()
+})
+afterAll(() => app.close())
+
+async function call(path: string, body?: string, headers: Record<string, string> = {}) {
+  const res = await fetch(`${url}${path}`, body === undefined ? {} : { method: 'POST', body, headers: { 'content-type': 'application/json', ...headers } })
+  const data = (await res.json()) as { message: string | string[]; statusCode: number }
+  expect(data.statusCode ?? res.status).toBe(res.status)
+  return { status: res.status, message: data.message }
+}
+const post = (path: string, body: unknown) => call(path, JSON.stringify(body))
+
+describe('messages de validation', () => {
+  it('une seule erreur par champ, en français', async () => {
+    expect(await post('/songs', {})).toEqual({ status: 400, message: ['Le titre est obligatoire.', 'Ajoutez au moins une section avec des paroles.'] })
+    expect(await post('/songs', { title: 'a'.repeat(201), key: 3, sections: [] })).toEqual({
+      status: 400,
+      message: ['Titre : 200 caractères au maximum.', 'Tonalité : texte attendu.'],
+    })
+  })
+
+  it('situe une erreur dans une liste sans chemin technique', async () => {
+    const sections = [{ type: 'couplet', text: 'Ô joie' }, { type: 'zzz', number: 0 }]
+    expect(await post('/songs', { title: 'Été', sections })).toEqual({
+      status: 400,
+      message: ['Section 2 : Type de section inconnu.', 'Section 2 › Numéro : 1 au minimum.', 'Section 2 › Texte : champ obligatoire.'],
+    })
+    expect((await post('/service-types', { name: 'Culte', defaultTime: '10:00', template: [{ kind: 'item', title: ' ', durationMin: 700 }] })).message).toEqual([
+      'Étape du modèle 1 › Titre : champ obligatoire.',
+      'Étape du modèle 1 › Durée en minutes : 600 au maximum.',
+    ])
+  })
+
+  it('signale un champ inconnu et une requête qui n’est pas un objet', async () => {
+    expect((await post('/songs', { title: 'Été', sections: [], lyrics: 'x' })).message).toEqual(['Champ non reconnu : « lyrics ».'])
+    expect(await post('/songs/edit', [])).toEqual({ status: 400, message: ['Requête invalide : données manquantes ou mal formées.'] })
+  })
+
+  it('résume au-delà de cinq erreurs', async () => {
+    const unknown = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`champ${i}`, i]))
+    const { message } = await post('/songs', { title: 'Été', sections: [], ...unknown })
+    expect(message).toHaveLength(6)
+    expect(message[5]).toBe('Et 45 autres erreurs.')
+  })
+
+  it('chaque champ et chaque règle des DTO de l’API ont un texte en français', () => {
+    expect(AppModule).toBeDefined() // loads every controller, hence every DTO
+    const storage = getMetadataStorage() as unknown as { validationMetadatas: Map<unknown, { propertyName: string; name?: string; type: string }[]> }
+    const rules = [...storage.validationMetadatas.values()].flat()
+    expect(rules.length).toBeGreaterThan(100)
+    expect([...new Set(rules.map((r) => r.propertyName))].filter((p) => !FIELD_LABELS[p])).toEqual([])
+    const named = rules.filter((r) => r.type !== 'conditionalValidation').map((r) => r.name ?? r.type)
+    expect([...new Set(named)].filter((name) => !RULE_MESSAGES[name])).toEqual([])
+  })
+})
+
+describe('erreurs de Nest, d’Express et de la base', () => {
+  it('gardent leur code HTTP, avec un message en français', async () => {
+    expect(await call('/songs', '{bad')).toEqual({ status: 400, message: 'Requête invalide : données illisibles.' })
+    expect(await post('/songs', { title: 'a'.repeat(200_000) })).toEqual({ status: 413, message: 'Envoi trop volumineux.' })
+    expect(await call('/songs', '{}', { 'content-encoding': 'zzz' })).toEqual({ status: 415, message: 'Format de données non pris en charge.' })
+    expect(await call('/nulle-part')).toEqual({ status: 404, message: 'Adresse introuvable.' })
+  })
+
+  it('une panne ne révèle aucun détail', async () => {
+    const internal = { status: 500, message: 'Erreur interne. Réessayez dans quelques instants.' }
+    expect(await call('/crash')).toEqual(internal)
+    expect(await call('/database')).toEqual(internal)
+  })
+
+  it('les messages écrits dans l’API ne changent pas', async () => {
+    expect(await call('/forbidden')).toEqual({ status: 403, message: 'Accès réservé aux administrateurs' })
+    expect(await call('/duplicate')).toEqual({ status: 409, message: 'Cet élément existe déjà.' })
+  })
+})
