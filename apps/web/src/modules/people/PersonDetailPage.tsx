@@ -12,6 +12,8 @@ import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { AccessCard } from './AccessCard'
+import { HouseholdCard } from './HouseholdCard'
+import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
 
 type HistoryEntry =
@@ -152,6 +154,8 @@ export function PersonDetailPage() {
             </dl>
           </Card>
 
+          <HouseholdCard key={`foyer-${person.id}`} person={person} />
+
           <AccessCard key={person.id} person={person} />
 
           <Card>
@@ -186,6 +190,8 @@ export function PersonDetailPage() {
               </p>
             </Card>
           )}
+
+          <PersonalDataCard key={`donnees-${person.id}`} person={person} />
         </div>
 
         <div className="space-y-6 lg:col-span-2">

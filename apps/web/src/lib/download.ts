@@ -11,3 +11,8 @@ export function downloadBlob(blob: Blob, filename: string) {
 export function downloadCsv(text: string, filename: string) {
   downloadBlob(new Blob([text.startsWith('\uFEFF') ? text : '\uFEFF' + text], { type: 'text/csv;charset=utf-8' }), filename)
 }
+
+/** Save data as an indented JSON file, readable in any text editor. */
+export function downloadJson(data: unknown, filename: string) {
+  downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), filename)
+}

@@ -93,9 +93,38 @@ model Person {
   unavailabilities Unavailability[]
   registrations    Registration[]
   announcements    Announcement[]
+  household        HouseholdMember?
 
   @@index([lastName])
   @@map("people")
+}
+
+enum HouseholdRole {
+  adulte
+  enfant
+}
+
+/// Foyer : relie des fiches entre elles. Visible des admins seulement. Un foyer sans membre est supprimé par l'API.
+model Household {
+  id        String            @id @default(uuid())
+  name      String
+  createdAt DateTime          @default(now())
+  members   HouseholdMember[]
+
+  @@map("households")
+}
+
+/// La clé primaire sur personId garantit qu'une personne a au plus un foyer.
+model HouseholdMember {
+  personId    String        @id
+  person      Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  householdId String
+  household   Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  role        HouseholdRole
+  createdAt   DateTime      @default(now())
+
+  @@index([householdId])
+  @@map("household_members")
 }
 
 // ─── Célébrations ─────────────────────────────────────────────────────────

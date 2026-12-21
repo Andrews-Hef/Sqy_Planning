@@ -4,7 +4,9 @@ import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, M
 import { Roles } from '../auth/decorators'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
+import { PersonalDataController, PersonalDataService } from './personal-data.controller'
 
 const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
 
@@ -53,10 +55,15 @@ export class PeopleService {
     return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous. */
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous. A household left empty goes too. */
   async remove(id: string) {
     await this.ensure(id)
-    await this.prisma.person.delete({ where: { id } })
+    await this.prisma.$transaction(async (tx) => {
+      const membership = await tx.householdMember.findUnique({ where: { personId: id } })
+      if (membership) await lockHousehold(tx, membership.householdId)
+      await tx.person.delete({ where: { id } })
+      if (membership) await removeIfEmpty(tx, membership.householdId)
+    })
   }
 
   private async ensure(id: string) {
@@ -86,5 +93,8 @@ export class PeopleController {
   }
 }
 
-@Module({ controllers: [PeopleImportController, PeopleController], providers: [PeopleService, PeopleImportService] })
+@Module({
+  controllers: [PeopleImportController, PersonalDataController, HouseholdsController, PeopleController],
+  providers: [PeopleService, PeopleImportService, PersonalDataService, HouseholdsService],
+})
 export class PeopleModule {}
