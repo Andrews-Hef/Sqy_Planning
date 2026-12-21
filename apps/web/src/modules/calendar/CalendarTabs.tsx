@@ -1,4 +1,4 @@
-import { CalendarDays, DoorOpen, Inbox, UserCheck } from 'lucide-react'
+import { CalendarDays, DoorOpen, Inbox, UserCheck, Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
@@ -7,6 +7,7 @@ export function CalendarTabs() {
   const tabs = [
     { to: '/calendar', label: 'Calendrier', icon: CalendarDays, end: true },
     { to: '/calendar/check-in', label: 'Check-in', icon: UserCheck, end: false },
+    { to: '/calendar/headcounts', label: 'Comptages', icon: Users, end: false },
     { to: '/calendar/resources', label: 'Salles et matériel', icon: DoorOpen, end: false },
     { to: '/calendar/requests', label: 'Demandes', icon: Inbox, end: false },
   ]

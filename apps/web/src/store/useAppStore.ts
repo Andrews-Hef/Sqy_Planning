@@ -24,6 +24,7 @@ import type {
   Donation,
   EventRequest,
   Group,
+  Headcount,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -36,7 +37,7 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { ConnectionError } from '../lib/http'
@@ -183,6 +184,12 @@ interface Actions {
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
 
+  // Headcounts, without names (admin)
+  /** Not optimistic: refused when someone else has just counted the same event. */
+  addHeadcount: (input: Omit<Headcount, 'id'>) => Promise<void>
+  updateHeadcount: (id: string, values: HeadcountValues) => Promise<void>
+  removeHeadcount: (id: string) => void
+
   // Giving
   addDonation: (input: Omit<Donation, 'id'>) => string
 
@@ -210,9 +217,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } = {
   currentUserId: '',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
@@ -234,6 +241,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   eventRequests: [],
   accounts: [],
   households: [],
+  headcounts: [],
   publicPage: undefined,
 }
 
@@ -275,7 +283,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       try {
         const data = await api.bootstrap()
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
@@ -378,7 +386,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.plans.update(id, patch), replacePlan)
     },
     removePlan: (id) => {
-      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id) }))
+      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
       sync(api.plans.remove(id))
     },
 
@@ -631,6 +639,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({
         events: s.events.filter((e) => e.id !== id),
         registrations: s.registrations.filter((r) => r.eventId !== id),
+        headcounts: s.headcounts.filter((h) => h.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
       sync(api.events.remove(id))
@@ -721,6 +730,19 @@ export const useAppStore = create<AppState>()((set, get) => {
     undoCheckIn: (checkInId) => {
       set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) }))
       sync(api.checkIns.remove(checkInId))
+    },
+    addHeadcount: async (input) => {
+      const created = await api.headcounts.create({ ...input, id: uid() })
+      // The realtime reload may have brought it already.
+      set((s) => ({ headcounts: [...s.headcounts.filter((h) => h.id !== created.id), created] }))
+    },
+    updateHeadcount: async (id, values) => {
+      const updated = await api.headcounts.update(id, values)
+      set((s) => ({ headcounts: s.headcounts.map((h) => (h.id === id ? updated : h)) }))
+    },
+    removeHeadcount: (id) => {
+      set((s) => ({ headcounts: s.headcounts.filter((h) => h.id !== id) }))
+      sync(api.headcounts.remove(id))
     },
 
     // ── Giving ── (the server sets the date, and the giver for members)

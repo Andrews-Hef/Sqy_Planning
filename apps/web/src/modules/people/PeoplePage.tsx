@@ -10,8 +10,8 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { ALL_STATUSES } from '../../components/ui/Badge'
 import { api } from '../../lib/api'
-import { downloadCsv } from '../../lib/download'
 import { cn, fullName, normalize } from '../../lib/format'
+import { useCsvExport } from '../../lib/useCsvExport'
 import { useAppStore } from '../../store/useAppStore'
 import type { MembershipStatus } from '@rassemble/shared'
 import { ImportPeopleModal } from './ImportPeopleModal'
@@ -27,18 +27,7 @@ export function PeoplePage() {
   const [tag, setTag] = useState('')
   const [adding, setAdding] = useState(false)
   const [importing, setImporting] = useState(false)
-  const [exporting, setExporting] = useState(false)
-
-  const exportCsv = async () => {
-    setExporting(true)
-    try {
-      downloadCsv(await api.people.exportCsv(), `personnes-${new Date().toISOString().slice(0, 10)}.csv`)
-    } catch (err) {
-      useAppStore.setState({ error: (err as Error).message })
-    } finally {
-      setExporting(false)
-    }
-  }
+  const { exporting, exportCsv } = useCsvExport(api.people.exportCsv, 'personnes')
 
   const tags = useMemo(() => [...new Set(people.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
 

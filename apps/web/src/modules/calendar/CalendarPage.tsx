@@ -11,6 +11,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { EVENT_CATEGORIES, monthGrid, sameDay, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
+import { deletionNotice } from './headcountUtils'
 
 const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
@@ -184,6 +185,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
+  const headcounts = useAppStore((s) => s.headcounts)
   if (!entry) return null
   const booked = (event?.bookings ?? [])
     .map((b) => {
@@ -205,7 +207,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
               variant="danger"
               className="mr-auto"
               onClick={() => {
-                if (confirm(`Supprimer « ${entry.title} » ?`)) {
+                if (confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) {
                   removeEvent(entry.id)
                   onClose()
                 }
