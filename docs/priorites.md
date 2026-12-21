@@ -83,11 +83,11 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Agenda | Comptage simple, sans noms | À faire |
 | Agenda | Sortie sécurisée des enfants | À faire |
 | Agenda | Réservation de salles et de matériel | Fait |
-| Agenda | Demandes d'événement avec validation | À faire |
+| Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Places limitées et liste d'attente | Fait |
 | Général | Tâches à faire et tableau de bord | Partiel : tableau de bord, sans tâches |
-| Général | Journal des modifications | À faire |
+| Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |
 

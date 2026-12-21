@@ -1,8 +1,8 @@
-import type { Announcement, AnnouncementChannel, AnnouncementStatus } from '@rassemble/shared'
+import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
 import { formatLongDate } from '../../lib/format'
 
 /** Same limits as the API (CreateAnnouncementDto). */
-export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500, reason: 500 } as const
+export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500 } as const
 
 export const CHANNELS: { id: AnnouncementChannel; label: string }[] = [
   { id: 'culte', label: 'Pendant le culte' },
@@ -10,9 +10,6 @@ export const CHANNELS: { id: AnnouncementChannel; label: string }[] = [
   { id: 'site', label: 'Sur le site' },
 ]
 export const CHANNEL_LABEL: Record<AnnouncementChannel, string> = { culte: 'Culte', portail: 'Portail', site: 'Site' }
-
-export const STATUS_LABEL: Record<AnnouncementStatus, string> = { pending: 'Reçue', accepted: 'Acceptée', rejected: 'Refusée' }
-export const STATUS_TONE = { pending: 'amber', accepted: 'green', rejected: 'red' } as const
 
 /** Today as YYYY-MM-DD on this device. */
 export const localToday = () => {

@@ -43,6 +43,9 @@ const row = {
   announcements: [
     { title: 'M-announcements', body: 'Texte', startDate: d, endDate: d, contact: 'Zoé', eventDate: null, eventTime: null, location: '', audience: '', link: '', channels: ['portail'], status: 'rejected', rejectionReason: 'Motif', createdAt: d, reviewedAt: d },
   ],
+  eventRequests: [
+    { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
+  ],
 } as unknown as PersonalDataRow
 
 /** What proves that each relation reaches the file. */

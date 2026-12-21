@@ -13,6 +13,7 @@ import type {
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
   Group,
   GroupMeeting,
   GroupMessage,
@@ -109,6 +110,9 @@ type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTim
 export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
 /** A new meeting, repeated or not. */
 export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
+
+/** What a member types to propose an event. */
+export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
 
 /** Typed client for the REST API. */
 export const api = {
@@ -266,6 +270,14 @@ export const api = {
     update: (id: string, a: AnnouncementPatch) => patch<Announcement>(`/announcements/${id}`, a),
     review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
     remove: (id: string) => del(`/announcements/${id}`),
+  },
+
+  eventRequests: {
+    create: (r: EventRequestInput & { id: string }) => post<EventRequest>('/event-requests', r),
+    /** Creates the event `e`: the request, corrected if needed. */
+    accept: (id: string, e: EventPayload & { id: string }) => post<{ request: EventRequest; event: CalendarEvent }>(`/event-requests/${id}/accept`, e),
+    reject: (id: string, reason: string) => post<EventRequest>(`/event-requests/${id}/reject`, { reason }),
+    remove: (id: string) => del(`/event-requests/${id}`),
   },
 
   donations: {

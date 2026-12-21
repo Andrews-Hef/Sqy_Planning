@@ -35,6 +35,10 @@ export const JOURNALED: Record<string, RouteRule> = {
   'check-ins': { type: 'checkIn' },
   donations: { type: 'donation' },
   events: { type: 'event' },
+  'event-requests': { type: 'eventRequest' },
+  // Also creates the event: found from the request.
+  'event-requests/accept': { type: 'eventRequest', action: 'update' },
+  'event-requests/reject': { type: 'eventRequest', action: 'update' },
   'events/registrations': { type: 'registration' },
   registrations: { type: 'registration' },
   groups: { type: 'group' },

@@ -21,6 +21,7 @@ import type {
   BootstrapData,
   CalendarEvent,
   Donation,
+  EventRequest,
   Group,
   Household,
   HouseholdMember,
@@ -34,7 +35,7 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 
@@ -189,6 +190,14 @@ interface Actions {
   reviewAnnouncement: (id: string, status: 'accepted' | 'rejected', reason?: string) => void
   removeAnnouncement: (id: string) => void
 
+  // Events proposed by members
+  /** Not optimistic: refused when too many requests are already waiting. */
+  proposeEvent: (input: EventRequestInput) => Promise<void>
+  /** Admin. Not optimistic: a room may be taken, and the request then stays pending. */
+  acceptEventRequest: (id: string, event: EventInput) => Promise<void>
+  rejectEventRequest: (id: string, reason: string) => void
+  removeEventRequest: (id: string) => void
+
   // Accounts (admin). Not optimistic: the server creates the one-time link.
   createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
@@ -217,6 +226,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   registrations: [],
   donations: [],
   announcements: [],
+  eventRequests: [],
   accounts: [],
   households: [],
   publicPage: undefined,
@@ -229,6 +239,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
   const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
@@ -603,7 +614,11 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.events.update(id, eventPayload(patch)), () => void get().load())
     },
     removeEvent: (id) => {
-      set((s) => ({ events: s.events.filter((e) => e.id !== id), registrations: s.registrations.filter((r) => r.eventId !== id) }))
+      set((s) => ({
+        events: s.events.filter((e) => e.id !== id),
+        registrations: s.registrations.filter((r) => r.eventId !== id),
+        eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
+      }))
       sync(api.events.remove(id))
     },
 
@@ -624,6 +639,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({
         resources: s.resources.filter((r) => r.id !== id),
         events: s.events.map((e) => ({ ...e, bookings: e.bookings.filter((b) => b.resourceId !== id) })),
+        eventRequests: s.eventRequests.map((r) => (r.roomId === id ? { ...r, roomId: undefined } : r)),
       }))
       sync(api.resources.remove(id))
     },
@@ -730,6 +746,26 @@ export const useAppStore = create<AppState>()((set, get) => {
     removeAnnouncement: (id) => {
       set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))
       sync(api.announcements.remove(id))
+    },
+
+    // ── Events proposed by members ──
+    proposeEvent: async (input) => {
+      const request = await api.eventRequests.create({ ...input, id: uid() })
+      set((s) => ({ eventRequests: [...s.eventRequests.filter((r) => r.id !== request.id), request] }))
+    },
+    acceptEventRequest: async (id, input) => {
+      const { request, event } = await api.eventRequests.accept(id, { ...(eventPayload(input) as EventPayload), id: uid() })
+      replaceEventRequest(request)
+      // A reload may have brought the event already.
+      set((s) => ({ events: [...s.events.filter((e) => e.id !== event.id), event].sort((a, b) => a.start.localeCompare(b.start)) }))
+    },
+    rejectEventRequest: (id, reason) => {
+      set((s) => ({ eventRequests: s.eventRequests.map((r) => (r.id === id ? { ...r, status: 'rejected', rejectionReason: reason } : r)) }))
+      sync(api.eventRequests.reject(id, reason), replaceEventRequest)
+    },
+    removeEventRequest: (id) => {
+      set((s) => ({ eventRequests: s.eventRequests.filter((r) => r.id !== id) }))
+      sync(api.eventRequests.remove(id))
     },
 
     // ── Accounts ──

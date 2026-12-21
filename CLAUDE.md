@@ -82,6 +82,7 @@ apps/api/
   src/<module>/         # people, services, groups, calendar, giving, announcements : contrôleur + service + DTO
   src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, unavailabilities (un membre gère les siennes)
   src/calendar/         # événements (+ réservations et réglages d'inscription), check-ins, salles et matériel (resources), inscriptions (registrations, un membre gère les siennes) ; règles pures dans rules.ts (chevauchements, liste d'attente)
+  src/event-requests/   # événements proposés par les membres, relus par un admin
   src/common/mappers.ts # lignes Prisma → types partagés
   src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
   src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
@@ -130,3 +131,4 @@ apps/api/
 - [x] Rencontres des groupes : dates (répétition possible, 26 au plus), réponses présent / absent / peut-être ; `apps/api/src/groups/meetings.controller.ts`, conversion des heures au fuseau de l'église dans `groups/rules.ts`. Le responsable (`Group.leaderId`) et les admins gèrent et voient les noms ; un membre ne reçoit que les totaux et sa réponse
 - [x] Célébrations : postes ouverts à l'inscription (`OpenPosition`, règles dans `apps/api/src/services/rules.ts`). Fait partie d'une équipe qui porte son étiquette ou en est responsable ; les refus comptent comme places libres et un membre ne reçoit pas ceux des autres (`toPlanFor`)
 - [x] Journal des modifications (admin, Réglages) : une ligne par écriture réussie, sans aucun contenu, écrite par un intercepteur global. Toute nouvelle route d'écriture s'ajoute dans `apps/api/src/journal/routes.ts` (un test le vérifie). Pas de purge : durée de conservation à décider par le groupe
+- [x] Événements proposés par les membres (`apps/api/src/event-requests`) : 5 demandes en attente au plus par personne, un membre ne reçoit que les siennes ; l'acceptation crée l'événement dans la même transaction, un conflit de salle laisse la demande en attente. Règles communes avec les annonces dans `apps/api/src/common/requests.ts`

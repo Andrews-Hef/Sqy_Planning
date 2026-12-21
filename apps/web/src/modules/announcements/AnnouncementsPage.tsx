@@ -1,16 +1,17 @@
 import type { Announcement } from '@rassemble/shared'
 import { Check, Copy, Megaphone, Pencil, Plus, Trash2, X } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useState } from 'react'
+import { RefuseModal } from '../../components/requests/RefuseModal'
+import { RequestAuthor } from '../../components/requests/RequestAuthor'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Field, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, formatRelative, fullName } from '../../lib/format'
-import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { cn } from '../../lib/format'
+import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
-import { LIMITS, announcementText, localToday } from './announcementUtils'
+import { announcementText, localToday } from './announcementUtils'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
 
@@ -108,25 +109,18 @@ export function AnnouncementsPage() {
 }
 
 function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) {
-  const peopleById = usePeopleById()
   const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
   const reviewAnnouncement = useAppStore((s) => s.reviewAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
   const [editing, setEditing] = useState(false)
   const [refusing, setRefusing] = useState(false)
-  const author = a.authorId ? peopleById.get(a.authorId) : undefined
 
   return (
     <AnnouncementCard
       announcement={a}
       showStatus
       showChannels
-      meta={
-        <span>
-          Par {author ? fullName(author) : 'une personne retirée de l’annuaire'}
-          {a.createdAt && `, ${formatRelative(a.createdAt)}`}
-        </span>
-      }
+      meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
         <Button size="sm" onClick={() => reviewAnnouncement(a.id, 'accepted')}>
@@ -166,34 +160,6 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       </Modal>
       <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => reviewAnnouncement(a.id, 'rejected', reason)} />
     </AnnouncementCard>
-  )
-}
-
-function RefuseModal({ open, title, onClose, onRefuse }: { open: boolean; title: string; onClose: () => void; onRefuse: (reason: string) => void }) {
-  const [reason, setReason] = useState('')
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (!reason.trim()) return
-    onRefuse(reason.trim())
-    setReason('')
-    onClose()
-  }
-  return (
-    <Modal open={open} onClose={onClose} title={`Refuser « ${title} »`}>
-      <form onSubmit={submit} className="space-y-4">
-        <Field label="Motif (visible par la personne qui a fait la demande)">
-          <Textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={LIMITS.reason} />
-        </Field>
-        <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            Annuler
-          </Button>
-          <Button type="submit" disabled={!reason.trim()}>
-            Refuser la demande
-          </Button>
-        </div>
-      </form>
-    </Modal>
   )
 }
 

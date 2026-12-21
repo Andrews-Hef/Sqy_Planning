@@ -9,6 +9,7 @@ import type {
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
   Group,
   GroupMeeting,
   GroupMessage,
@@ -19,6 +20,7 @@ import type {
   PlanItem,
   Registration,
   Resource,
+  ReviewedRequest,
   ServiceType,
   Song,
   SongSection,
@@ -292,6 +294,25 @@ export const toDonation = (d: db.Donation): Donation => ({
   recurring: d.recurring,
 })
 
+const reviewFields = (r: Pick<db.Announcement, 'status' | 'rejectionReason' | 'authorId' | 'createdAt'>): ReviewedRequest => ({
+  status: r.status,
+  rejectionReason: r.rejectionReason || undefined,
+  authorId: opt(r.authorId),
+  createdAt: r.createdAt.toISOString(),
+})
+
+export const toEventRequest = (r: db.EventRequest): EventRequest => ({
+  id: r.id,
+  title: r.title,
+  start: r.start.toISOString(),
+  durationMin: r.durationMin,
+  location: r.location,
+  description: r.description,
+  roomId: opt(r.roomId),
+  eventId: opt(r.eventId),
+  ...reviewFields(r),
+})
+
 export const toAnnouncement = (a: db.Announcement): Announcement => ({
   id: a.id,
   title: a.title,
@@ -305,10 +326,7 @@ export const toAnnouncement = (a: db.Announcement): Announcement => ({
   audience: a.audience,
   link: a.link,
   channels: a.channels,
-  status: a.status,
-  rejectionReason: a.rejectionReason || undefined,
-  authorId: opt(a.authorId),
-  createdAt: a.createdAt.toISOString(),
+  ...reviewFields(a),
 })
 
 /** What a member sees of someone else's announcement: the published content, not who asked nor the review. */

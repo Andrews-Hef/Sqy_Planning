@@ -34,6 +34,7 @@ import {
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { toAnnouncement } from '../common/mappers'
+import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -42,12 +43,9 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 /** https:// followed by a host, no spaces. */
 const HTTPS_URL = /^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/
 const CHANNELS = ['culte', 'portail', 'site'] as const
-/** Validation message for a text over its limit. */
-const tooLong = ({ constraints }: { constraints: unknown[] }) => `Texte trop long (${constraints[0]} caractères au plus).`
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 /** Lengths, shared with the forms. */
-export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500, reason: 500 } as const
+export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500, reason: REASON_MAX } as const
 
 export class CreateAnnouncementDto {
   @IsOptional() @IsUUID() id?: string
@@ -80,9 +78,8 @@ export class CreateAnnouncementDto {
 
 export class UpdateAnnouncementDto extends PartialType(CreateAnnouncementDto) {}
 
-export class ReviewAnnouncementDto {
+export class ReviewAnnouncementDto extends RefusalDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected'
-  @IsOptional() @Transform(trim) @IsString() @MaxLength(LIMITS.reason, { message: tooLong }) reason?: string
 }
 
 type Fields = Omit<CreateAnnouncementDto, 'id' | 'accept'>
@@ -149,7 +146,7 @@ export class AnnouncementsService {
     if (!current) throw new NotFoundException('Annonce introuvable')
     const admin = isAdmin(user)
     if (!admin) {
-      this.checkOwnPending(user, current)
+      checkOwnPending(user, current, 'modifiée')
       if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
     }
     const data = columns(fields, {
@@ -159,36 +156,21 @@ export class AnnouncementsService {
       eventTime: current.eventTime,
     })
     // Conditional write: if an admin reviews it meanwhile, the member's change is refused.
-    const { count } = await this.prisma.announcement.updateMany({ where: { id, ...(!admin && { authorId: user.personId, status: 'pending' }) }, data })
+    const { count } = await this.prisma.announcement.updateMany({ where: writableWhere(user, id), data })
     if (!count) throw new ConflictException('Cette demande vient d’être traitée : elle ne peut plus être modifiée.')
     return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
   }
 
   /** Admins accept, or refuse with a reason. */
   async review(id: string, dto: ReviewAnnouncementDto) {
-    const reason = dto.reason ?? ''
-    if (dto.status === 'rejected' && !reason) throw new BadRequestException('Indiquez le motif du refus.')
-    const { count } = await this.prisma.announcement.updateMany({
-      where: { id },
-      data: { status: dto.status, rejectionReason: dto.status === 'rejected' ? reason : '', reviewedAt: new Date() },
-    })
+    const { count } = await this.prisma.announcement.updateMany({ where: { id }, data: reviewColumns(dto.status, dto.reason) })
     if (!count) throw new NotFoundException('Annonce introuvable')
     return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
   }
 
   /** Admins remove any announcement. Members withdraw their own while it is still pending. */
-  async remove(user: AuthUser, id: string) {
-    const current = await this.prisma.announcement.findUnique({ where: { id } })
-    if (!current) throw new NotFoundException('Annonce introuvable')
-    const admin = isAdmin(user)
-    if (!admin) this.checkOwnPending(user, current, 'retirée')
-    const { count } = await this.prisma.announcement.deleteMany({ where: { id, ...(!admin && { authorId: user.personId, status: 'pending' }) } })
-    if (!count) throw new ConflictException('Cette demande vient d’être traitée : elle ne peut plus être retirée.')
-  }
-
-  private checkOwnPending(user: AuthUser, a: { authorId: string | null; status: string }, verb = 'modifiée') {
-    if (a.authorId !== user.personId) throw new ForbiddenException('Vous ne pouvez agir que sur vos propres demandes.')
-    if (a.status !== 'pending') throw new ConflictException(`Cette demande a déjà été traitée : elle ne peut plus être ${verb}.`)
+  remove(user: AuthUser, id: string) {
+    return removeRequest(this.prisma.announcement, user, id, 'Annonce introuvable')
   }
 }
 
