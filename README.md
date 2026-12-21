@@ -63,6 +63,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Salles et inscriptions** : Agenda → « Salles et matériel » pour enregistrer les salles et le matériel prêté. On les réserve ensuite en modifiant un événement ; une salle déjà prise sur le créneau est refusée. Dans le même formulaire, « Inscriptions » ouvre l'inscription depuis le portail (places, date limite, question) ; la liste des inscrits et l'export CSV sont sur la fiche de l'événement. Le fuseau horaire utilisé pour les dates limites est `Europe/Paris` (variable `APP_TIME_ZONE` pour le changer).
 
+**Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
+
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
 
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
