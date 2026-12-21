@@ -19,6 +19,10 @@ export function crc32(bytes: Uint8Array): number {
 const UTF8_NAMES = 0x0800
 /** Version 2.0 of the format, stored method. */
 const VERSION = 20
+/** "Made on Unix": some versions of unzip otherwise ignore UTF8_NAMES and garble accents. */
+const MADE_BY = (3 << 8) | VERSION
+/** Unix mode of a regular file, rw-r--r--. */
+const FILE_MODE = 0o100644
 
 /** Archive holding `files` in the given order. Names must be unique. */
 export function createZip(files: { name: string; data: Uint8Array }[], date = new Date()): Uint8Array<ArrayBuffer> {
@@ -67,12 +71,12 @@ export function createZip(files: { name: string; data: Uint8Array }[], date = ne
   const directory = at
   for (const e of entries) {
     u32(0x02014b50)
-    u16(VERSION)
+    u16(MADE_BY)
     common(e)
     u16(0) // no comment
     u16(0) // disk
     u16(0) // internal attributes
-    u32(0) // external attributes
+    u32(FILE_MODE * 0x10000) // external attributes
     u32(e.offset)
     raw(e.name)
   }

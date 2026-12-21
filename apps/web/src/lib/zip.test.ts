@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import type { PlanItem, Song } from '@rassemble/shared'
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -30,9 +30,11 @@ describe('createZip', () => {
       const path = join(dir, 'paroles.zip')
       writeFileSync(path, zip)
       expect(execFileSync('unzip', ['-t', path], { encoding: 'utf8' })).toContain('No errors detected')
-      // Read by position in the archive: how unzip prints accents depends on the system locale.
+      execFileSync('unzip', ['-q', path, '-d', join(dir, 'out')])
+      // macOS may give accents back in decomposed form.
+      expect(readdirSync(join(dir, 'out')).map((n) => n.normalize('NFC')).sort()).toEqual(files.map((f) => f.name))
       for (const f of files) {
-        const content = execFileSync('unzip', ['-p', path, `${f.name.slice(0, 2)} - *`])
+        const content = readFileSync(join(dir, 'out', f.name))
         expect(content.toString('utf8')).toBe(f.text)
         const read = readSongFile(f.name, new Uint8Array(content))
         if ('error' in read) throw new Error(read.error)
