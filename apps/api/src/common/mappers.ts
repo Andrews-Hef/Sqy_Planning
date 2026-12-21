@@ -11,6 +11,7 @@ import type {
   Donation,
   Group,
   GroupMessage,
+  Household,
   Person,
   Plan,
   PlanItem,
@@ -58,6 +59,14 @@ export const toPublicPerson = (p: db.Person): Person => ({
   address: '',
   city: '',
   status: p.status,
+})
+
+export const HOUSEHOLD_INCLUDE = { members: { select: { personId: true, role: true }, orderBy: { role: 'asc' } } } as const
+
+export const toHousehold = (h: db.Household & { members: { personId: string; role: db.HouseholdRole }[] }): Household => ({
+  id: h.id,
+  name: h.name,
+  members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
 })
 
 /** Teams are always loaded with the ids of their service types. */

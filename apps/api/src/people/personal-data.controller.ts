@@ -1,0 +1,35 @@
+import { Controller, Get, Header, Injectable, NotFoundException, Param } from '@nestjs/common'
+import type { AuthUser } from '@rassemble/shared'
+import { CurrentUser, Roles } from '../auth/decorators'
+import { PrismaService } from '../prisma/prisma.service'
+import { PERSONAL_DATA_SELECT, personalData } from './personal-data'
+
+@Injectable()
+export class PersonalDataService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async load(personId: string, audience: 'admin' | 'self') {
+    const person = await this.prisma.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT })
+    if (!person) throw new NotFoundException('Personne introuvable')
+    return personalData(person, audience)
+  }
+}
+
+@Controller()
+export class PersonalDataController {
+  constructor(private readonly service: PersonalDataService) {}
+
+  @Roles('admin')
+  @Get('people/:id/data')
+  @Header('cache-control', 'no-store')
+  forPerson(@Param('id') id: string) {
+    return this.service.load(id, 'admin')
+  }
+
+  /** Anyone signed in, for themselves: the person comes from the session, never from the request. */
+  @Get('me/data')
+  @Header('cache-control', 'no-store')
+  mine(@CurrentUser() user: AuthUser) {
+    return this.service.load(user.personId, 'self')
+  }
+}

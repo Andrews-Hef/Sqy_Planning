@@ -4,6 +4,7 @@ import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
   GROUP_INCLUDE,
+  HOUSEHOLD_INCLUDE,
   PLAN_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
@@ -11,6 +12,7 @@ import {
   toEvent,
   toGroup,
   toGroupMessage,
+  toHousehold,
   toPerson,
   toPlan,
   toPublicPerson,
@@ -44,7 +46,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -67,6 +69,8 @@ export class BootstrapService {
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
+      // Members never receive households, not even their own.
+      admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
 
     const counts = seatCounts(seats)
@@ -88,6 +92,7 @@ export class BootstrapService {
       donations: donations.map(toDonation),
       announcements: announcements.map(toAnnouncementFor(user)),
       ...(accounts && { accounts: accounts.map(toAccount) }),
+      ...(households && { households: households.map(toHousehold) }),
     }
   }
 }

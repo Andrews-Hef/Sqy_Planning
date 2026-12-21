@@ -23,6 +23,22 @@ export interface Person {
   notes?: string
 }
 
+export type HouseholdRole = 'adulte' | 'enfant'
+
+/** People living together. Admins only: members never receive households. */
+export interface Household {
+  id: string
+  name: string
+  /** Never empty: a household without members is deleted. */
+  members: HouseholdMember[]
+}
+
+export interface HouseholdMember {
+  /** A person belongs to one household at most. */
+  personId: string
+  role: HouseholdRole
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -336,6 +352,8 @@ export interface BootstrapData {
   announcements: Announcement[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
+  /** Admins only. */
+  households?: Household[]
 }
 
 /** Socket.IO event name sent after any change: clients reload their data. */

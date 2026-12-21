@@ -8,6 +8,7 @@ import type {
   PaymentMethod,
   Group,
   GroupMessage,
+  Household,
   Person as SharedPerson,
   Plan,
   PlanItem,
@@ -264,6 +265,7 @@ export interface DemoData {
   registrations: Registration[]
   donations: Donation[]
   announcements: Announcement[]
+  households: Household[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -513,6 +515,10 @@ export function createDemoData(): DemoData {
     registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
     announcements: createAnnouncements(byName),
+    households: [
+      { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
+      { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
+    ],
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
