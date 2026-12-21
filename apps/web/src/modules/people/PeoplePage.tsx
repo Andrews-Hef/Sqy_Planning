@@ -1,4 +1,4 @@
-import { ChevronRight, Search, SearchX, UserPlus, X } from 'lucide-react'
+import { ChevronRight, Download, FileUp, Search, SearchX, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -9,9 +9,12 @@ import { Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { ALL_STATUSES } from '../../components/ui/Badge'
+import { api } from '../../lib/api'
+import { downloadCsv } from '../../lib/download'
 import { cn, fullName, normalize } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { MembershipStatus } from '@rassemble/shared'
+import { ImportPeopleModal } from './ImportPeopleModal'
 import { PersonForm } from './PersonForm'
 
 export function PeoplePage() {
@@ -23,6 +26,19 @@ export function PeoplePage() {
   const [status, setStatus] = useState<MembershipStatus | 'all'>('all')
   const [tag, setTag] = useState('')
   const [adding, setAdding] = useState(false)
+  const [importing, setImporting] = useState(false)
+  const [exporting, setExporting] = useState(false)
+
+  const exportCsv = async () => {
+    setExporting(true)
+    try {
+      downloadCsv(await api.people.exportCsv(), `personnes-${new Date().toISOString().slice(0, 10)}.csv`)
+    } catch (err) {
+      useAppStore.setState({ error: (err as Error).message })
+    } finally {
+      setExporting(false)
+    }
+  }
 
   const tags = useMemo(() => [...new Set(people.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
 
@@ -49,9 +65,17 @@ export function PeoplePage() {
         title="Personnes"
         subtitle={`${people.length} personnes dans l’annuaire`}
         actions={
-          <Button onClick={() => setAdding(true)}>
-            <UserPlus className="size-4" /> Ajouter une personne
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={exportCsv} disabled={exporting}>
+              <Download className="size-4" /> Exporter
+            </Button>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              <FileUp className="size-4" /> Importer
+            </Button>
+            <Button onClick={() => setAdding(true)}>
+              <UserPlus className="size-4" /> Ajouter une personne
+            </Button>
+          </div>
         }
       />
 
@@ -191,6 +215,8 @@ export function PeoplePage() {
           }}
         />
       </Modal>
+
+      <ImportPeopleModal open={importing} onClose={() => setImporting(false)} />
     </>
   )
 }

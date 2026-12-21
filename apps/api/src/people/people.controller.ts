@@ -4,6 +4,7 @@ import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, M
 import { Roles } from '../auth/decorators'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { PeopleImportController, PeopleImportService } from './import.controller'
 
 const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
 
@@ -85,5 +86,5 @@ export class PeopleController {
   }
 }
 
-@Module({ controllers: [PeopleController], providers: [PeopleService] })
+@Module({ controllers: [PeopleImportController, PeopleController], providers: [PeopleService, PeopleImportService] })
 export class PeopleModule {}
