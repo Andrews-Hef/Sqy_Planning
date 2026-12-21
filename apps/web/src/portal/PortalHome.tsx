@@ -11,6 +11,7 @@ import { useMySchedule } from './useMySchedule'
 export function PortalHome() {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
   const groups = useAppStore((s) => s.groups)
+  const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const entries = useCalendarEntries()
   const { upcoming } = useMySchedule()
 
@@ -75,16 +76,18 @@ export function PortalHome() {
         </Card>
       </Section>
 
-      <Link
-        to="/portal/give"
-        className="flex items-center justify-between rounded-2xl bg-linear-to-r from-orange-500 to-amber-500 p-5 text-white shadow-sm transition hover:brightness-105"
-      >
-        <div>
-          <div className="text-lg font-bold">Soutenir la communauté</div>
-          <div className="text-sm text-white/90">Faire un don en quelques secondes</div>
-        </div>
-        <ArrowRight className="size-5" />
-      </Link>
+      {donationUrl && (
+        <Link
+          to="/portal/give"
+          className="flex items-center justify-between rounded-2xl bg-linear-to-r from-orange-500 to-amber-500 p-5 text-white shadow-sm transition hover:brightness-105"
+        >
+          <div>
+            <div className="text-lg font-bold">Soutenir la communauté</div>
+            <div className="text-sm text-white/90">Faire un don en quelques secondes</div>
+          </div>
+          <ArrowRight className="size-5" />
+        </Link>
+      )}
     </div>
   )
 }

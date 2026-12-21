@@ -21,11 +21,14 @@ export function PortalLayout() {
   const { pathname } = useLocation()
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
+  const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)
-  const tab = [...PORTAL_TABS].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? PORTAL_TABS[0]
+  // The Give tab only exists when a payment link is set.
+  const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
+  const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
 
   return (
     <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
@@ -65,7 +68,7 @@ export function PortalLayout() {
         </div>
         {/* Desktop tabs */}
         <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">
-          {PORTAL_TABS.map((t) => (
+          {tabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
@@ -90,7 +93,7 @@ export function PortalLayout() {
 
       {/* Mobile tab bar */}
       <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 backdrop-blur sm:hidden">
-        {PORTAL_TABS.map((t) => (
+        {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}

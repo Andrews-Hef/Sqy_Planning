@@ -377,6 +377,8 @@ model Organization {
   phone     String   @default("")
   website   String   @default("")
   address   String   @default("")
+  /// Lien de paiement SumUp (https), vide si les dons en ligne ne sont pas proposés.
+  donationUrl String @default("")
   updatedAt DateTime @updatedAt
 
   @@map("organization")

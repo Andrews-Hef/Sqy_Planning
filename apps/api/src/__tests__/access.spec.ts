@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { RolesGuard } from '../auth/guards'
+import { GivingController } from '../giving/giving.controller'
 import { toDonation, toPerson, toPublicPerson } from '../common/mappers'
 import type * as db from '../generated/prisma/client'
 
@@ -25,6 +26,24 @@ describe('RolesGuard', () => {
 
   it('refuse un membre sur une route admin', () => {
     expect(() => new RolesGuard(reflectorFor(['admin'])).canActivate(ctx({ role: 'member' }))).toThrow(ForbiddenException)
+  })
+})
+
+describe('POST /donations', () => {
+  // Real metadata of the route, read like Nest does for the global guard.
+  const handlerCtx = (user: unknown) =>
+    ({
+      getHandler: () => GivingController.prototype.create,
+      getClass: () => GivingController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as unknown as ExecutionContext
+
+  it('refuse un membre : seul un admin enregistre un don', () => {
+    expect(() => new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'member' }))).toThrow(ForbiddenException)
+  })
+
+  it('autorise un admin', () => {
+    expect(new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'admin' }))).toBe(true)
   })
 })
 

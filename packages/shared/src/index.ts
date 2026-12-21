@@ -261,6 +261,8 @@ export interface Organization {
   phone: string
   website: string
   address: string
+  /** SumUp payment link (https), empty when online giving is off. Never sent before sign-in. */
+  donationUrl: string
 }
 
 /** What the login page may show before anyone signs in. */
