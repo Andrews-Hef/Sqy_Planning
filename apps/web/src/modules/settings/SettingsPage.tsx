@@ -34,10 +34,12 @@ function ChurchCard() {
   }
   const dirty = (Object.keys(draft) as (keyof Organization)[]).some((k) => draft[k].trim() !== organization[k])
   const nameMissing = !draft.name.trim()
+  // The API checks it too; this only explains the problem before saving.
+  const donationUrlInvalid = draft.donationUrl.trim() !== '' && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(draft.donationUrl.trim())
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (nameMissing || !dirty) return
+    if (nameMissing || donationUrlInvalid || !dirty) return
     const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
     updateOrganization(trimmed)
     setDraft(trimmed)
@@ -66,13 +68,23 @@ function ChurchCard() {
         <Field label="Adresse postale" className="sm:col-span-2">
           <Textarea rows={2} value={draft.address} onChange={(e) => set('address', e.target.value)} maxLength={300} />
         </Field>
+        <Field
+          label="Lien de don en ligne (SumUp)"
+          className="sm:col-span-2"
+          error={donationUrlInvalid ? 'Le lien doit être une adresse https://' : undefined}
+        >
+          <Input type="url" value={draft.donationUrl} onChange={(e) => set('donationUrl', e.target.value)} maxLength={500} placeholder="https://…" />
+          <span className="mt-1 block text-xs text-ink-soft">
+            Le portail membre affiche un bouton « Faire un don » vers ce lien. Laisser vide pour masquer le don en ligne.
+          </span>
+        </Field>
         <div className="flex items-center justify-end gap-3 sm:col-span-2">
           {saved && !dirty && (
             <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
               <Check className="size-4" /> Enregistré
             </span>
           )}
-          <Button type="submit" disabled={!dirty || nameMissing}>
+          <Button type="submit" disabled={!dirty || nameMissing || donationUrlInvalid}>
             Enregistrer
           </Button>
         </div>

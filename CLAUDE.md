@@ -93,7 +93,7 @@ apps/api/
 
 - **Couleur d'accent par module** : `AppLayout` définit la variable CSS `--accent` à partir de `MODULES`. Dans les composants, utiliser `bg-(--accent)`, `text-(--accent)`, `bg-(--accent)/10`, etc., plutôt que des couleurs en dur.
 - **Toute modification de données passe par une action du store**, qui met à jour l'état tout de suite puis appelle l'API (`sync()`) ; en cas d'erreur, un toast s'affiche et les données sont rechargées. Les ids des créations sont générés côté client (UUID). Les composants lisent avec des sélecteurs fins : `useAppStore((s) => s.people)`.
-- **Permissions** : tout endpoint demande un JWT (sauf `@Public`). Écritures réservées aux admins (`@Roles('admin')`), sauf ce qu'un membre fait pour lui-même (répondre à ses affectations, rejoindre/quitter un groupe, écrire dans ses groupes, donner) : vérifier dans le service. Pour un membre, `/bootstrap` masque les coordonnées des autres (`toPublicPerson`) et ne renvoie que ses propres dons et check-ins.
+- **Permissions** : tout endpoint demande un JWT (sauf `@Public`). Écritures réservées aux admins (`@Roles('admin')`), sauf ce qu'un membre fait pour lui-même (répondre à ses affectations, rejoindre/quitter un groupe, écrire dans ses groupes) : vérifier dans le service. Un membre donne par le lien SumUp réglé dans Réglages (`donationUrl`, https ou vide, jamais renvoyé par le `GET /organization` public) ; seul un admin enregistre un don (`POST /donations`). Pour un membre, `/bootstrap` ne renvoie des autres que le nom et le statut (`toPublicPerson` : ni coordonnées, ni genre, étiquettes ou date d’arrivée, donc ces champs sont optionnels dans `Person`) et ne renvoie que ses propres dons et check-ins.
 - **Comptes** : un compte (`User`) est lié à une fiche (`Person`). Pas d'envoi d'e-mail : l'admin crée un accès et reçoit un lien à usage unique (`/invitation/:token`, seul le hash SHA-256 est stocké) qu'il transmet lui-même. `tokenVersion` est incrémenté à chaque changement de mot de passe ou de rôle : le guard relit l'utilisateur à chaque requête, donc les anciennes sessions sont coupées immédiatement. Un admin ne peut ni se rétrograder ni retirer son propre accès. Les routes `/api/auth/*` sont limitées en débit (`@nestjs/throttler`, par IP ; `trust proxy` activé derrière Caddy).
 - Le temps réel ne transporte **aucune donnée** : seulement « invalidate », puis le client recharge `/api/bootstrap`.
 - Un nouveau type de données : type dans `packages/shared`, modèle Prisma + migration, mapper, endpoint(s), ajout dans `BootstrapData` / `bootstrap.controller.ts`, action du store, et le seed.
@@ -111,8 +111,8 @@ apps/api/
 - [x] Layout, Accueil, Personnes, Célébrations (déroulé minute par minute, équipes et statuts des bénévoles)
 - [x] Groupes (liste, inscrits, discussion)
 - [x] Agenda & présences (calendrier, check-in rapide)
-- [x] Dons (tableau, graphiques, historique, simulation de don)
-- [x] Portail membre (planning, groupes, don)
+- [x] Dons (tableau, graphiques, historique, don enregistré par un admin)
+- [x] Portail membre (planning, groupes, bouton de don vers SumUp si un lien est réglé)
 - [x] Backend NestJS + PostgreSQL, authentification et rôles, temps réel
 - [x] Déploiement Docker (compose de prod, Caddy)
 - [x] Gestion des comptes (invitations, rôles, réinitialisation et changement de mot de passe)

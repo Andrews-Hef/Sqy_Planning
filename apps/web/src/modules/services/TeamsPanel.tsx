@@ -154,7 +154,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
       .sort(
         (a, b) =>
           Number(!!a.warning) - Number(!!b.warning) ||
-          Number(b.p.tags.includes(team.tag)) - Number(a.p.tags.includes(team.tag)) ||
+          Number(!!b.p.tags?.includes(team.tag)) - Number(!!a.p.tags?.includes(team.tag)) ||
           a.p.lastName.localeCompare(b.p.lastName, 'fr'),
       )
   }, [people, query, team.tag, plan, plans, unavailabilities, busy])
@@ -194,7 +194,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 {already ? (
                   <span className="text-xs text-ink-soft">Déjà sur ce plan ({already})</span>
                 ) : (
-                  p.tags.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
+                  p.tags?.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
                 )}
               </button>
             </li>

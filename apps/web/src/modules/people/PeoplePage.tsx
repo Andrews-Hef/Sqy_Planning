@@ -24,7 +24,7 @@ export function PeoplePage() {
   const [tag, setTag] = useState('')
   const [adding, setAdding] = useState(false)
 
-  const tags = useMemo(() => [...new Set(people.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
+  const tags = useMemo(() => [...new Set(people.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
 
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: people.length }
@@ -36,7 +36,7 @@ export function PeoplePage() {
     const q = normalize(query.trim())
     return people
       .filter((p) => status === 'all' || p.status === status)
-      .filter((p) => !tag || p.tags.includes(tag))
+      .filter((p) => !tag || p.tags?.includes(tag))
       .filter((p) => !q || normalize(`${p.firstName} ${p.lastName} ${p.email} ${p.phone} ${p.city}`).includes(q))
       .sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr'))
   }, [people, query, status, tag])
@@ -162,7 +162,7 @@ export function PeoplePage() {
                     </td>
                     <td className="hidden px-4 py-3 lg:table-cell">
                       <div className="flex flex-wrap gap-1">
-                        {p.tags.map((t) => (
+                        {p.tags?.map((t) => (
                           <Badge key={t}>{t}</Badge>
                         ))}
                       </div>
