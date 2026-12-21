@@ -97,3 +97,9 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · 
 ## Contribuer
 
 Le développement se fait sur la branche `dev` ; `main` est protégée et ne reçoit que des pull requests depuis `dev`. Les contributeurs externes ouvrent une PR vers `dev` depuis une branche `feat/…` ou `fix/…`. Voir [CLAUDE.md](CLAUDE.md) pour les conventions.
+
+## Licence
+
+Copyright © 2026 Andrews-Hef.
+
+Rassemble est un logiciel libre distribué sous la licence [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0). Vous pouvez l'utiliser, le modifier et le redistribuer ; si vous hébergez une version modifiée accessible à d'autres personnes (par exemple en ligne), vous devez leur fournir le code source de vos modifications sous la même licence.
