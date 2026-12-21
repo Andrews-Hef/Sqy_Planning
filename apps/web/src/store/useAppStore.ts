@@ -26,6 +26,8 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
+import { ConnectionError } from '../lib/http'
+import { useConnectionStore } from './useConnectionStore'
 
 const uid = () => crypto.randomUUID()
 
@@ -196,7 +198,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     request.then(
       (result) => reconcile?.(result),
       (err: Error) => {
-        set({ error: err.message || 'La modification n’a pas pu être enregistrée.' })
+        const lost = err instanceof ConnectionError
+        set({ error: lost ? 'Connexion interrompue : la modification n’est peut-être pas enregistrée.' : err.message || 'La modification n’a pas pu être enregistrée.' })
         void get().load()
       },
     )
@@ -208,12 +211,16 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
 
     load: async () => {
-      if (get().status !== 'ready') set({ status: 'loading' })
+      // Automatic retries keep the current screen instead of blinking.
+      if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
-        set({ ...data, accounts: data.accounts ?? [], status: 'ready' })
+        // The first load has just succeeded: forget why the previous attempts failed.
+        set({ ...data, accounts: data.accounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
-        set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
+        if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
+        // An interruption has its own notice (DataGate) and the reload is automatic.
+        else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })
       }
     },
     clear: () => set({ ...EMPTY, status: 'idle', error: null }),
