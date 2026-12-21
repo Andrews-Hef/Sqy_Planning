@@ -86,6 +86,12 @@ describe('analyse des lignes', () => {
     expect(analyze('Prénom;Nom\nAnne;Leroy\n', [], 'F')[0]).toMatchObject({ status: 'ready', data: { gender: 'F', status: 'visiteur', joinedAt: TODAY } })
   })
 
+  it('ne confond pas deux noms différents écrits dans un autre alphabet', () => {
+    const rows = [['سارة', 'حداد'], ['伟', '王'], ['伟', '王']]
+    const r = analyzeImport({ rows, lines: [2, 3, 4] }, { firstName: 0, lastName: 1 }, [], { today: TODAY, defaultGender: 'F' })
+    expect(r.map((x) => x.status)).toEqual(['ready', 'ready', 'duplicate'])
+  })
+
   it('repère les doublons par e-mail ou par nom sans accents, dans la base et dans le fichier', () => {
     const existing = [{ id: 'p1', firstName: 'Hélène', lastName: 'Lefèvre', email: 'helene@exemple.fr' }]
     const rows = analyze(

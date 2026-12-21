@@ -31,13 +31,16 @@ const MAX_LENGTH: Partial<Record<ImportField, number>> = { firstName: 80, lastNa
 
 const STATUS_LABEL: Record<MembershipStatus, string> = { membre: 'Membre', participant: 'Participant régulier', visiteur: 'Visiteur', inactif: 'Inactif' }
 
-/** Accent, case and punctuation-insensitive form, for headers and duplicate names. */
+/**
+ * Accent, case and punctuation-insensitive form, for headers and duplicate names.
+ * Letters of every alphabet are kept: otherwise all Arabic or Chinese names would look the same.
+ */
 export const fold = (s: string) =>
   s
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
 /** Header names recognised for each field (already folded). */
