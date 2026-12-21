@@ -4,7 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -20,7 +20,21 @@ export function SettingsPage() {
       <ChurchCard />
       <PublicPageCard />
       <AdminsCard />
+      <JournalCard />
     </div>
+  )
+}
+
+function JournalCard() {
+  return (
+    <Card>
+      <CardHeader title="Journal des modifications" subtitle="Qui a créé, modifié, supprimé ou exporté quoi, et quand." />
+      <div className="p-5">
+        <ButtonLink to="/settings/journal" variant="secondary">
+          Ouvrir le journal
+        </ButtonLink>
+      </div>
+    </Card>
   )
 }
 

@@ -505,3 +505,61 @@ export interface ImportResult {
   created: number
   skippedDuplicates: number
 }
+
+// ─── Journal des modifications (admin) ────────────────────────────────────
+
+export type JournalAction = 'create' | 'update' | 'delete' | 'export'
+
+/** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
+export type JournalType =
+  | 'account'
+  | 'announcement'
+  | 'assignment'
+  | 'calendarSubscription'
+  | 'checkIn'
+  | 'donation'
+  | 'event'
+  | 'group'
+  | 'household'
+  | 'meeting'
+  | 'message'
+  | 'openPosition'
+  | 'organization'
+  | 'person'
+  | 'plan'
+  | 'planItem'
+  | 'publicPage'
+  | 'registration'
+  | 'resource'
+  | 'serviceType'
+  | 'song'
+  | 'team'
+  | 'unavailability'
+
+/** Who did what, when, on which object. Never what the object contained. */
+export interface JournalEntry {
+  id: number
+  at: string // ISO
+  action: JournalAction
+  type: JournalType
+  /** Absent when the write concerns several objects (an import) or a single settings row. */
+  objectId?: string
+  /** Absent for a write made without an account. The name is absent once the account is deleted. */
+  author?: { id: string; name?: string }
+}
+
+export interface JournalPage {
+  /** Most recent first. */
+  entries: JournalEntry[]
+  /** Send it back as `cursor` for the following page; absent on the last one. */
+  nextCursor?: number
+}
+
+export interface JournalFilters {
+  type?: JournalType
+  /** Account id, or `deleted` for every account that no longer exists. */
+  author?: string
+  /** ISO instants: `from` included, `to` excluded. */
+  from?: string
+  to?: string
+}

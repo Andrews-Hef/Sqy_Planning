@@ -21,6 +21,8 @@ import type {
   HouseholdRole,
   MeetingAnswer,
   OpenPosition,
+  JournalFilters,
+  JournalPage,
   Organization,
   Person,
   PublicOrganization,
@@ -129,6 +131,10 @@ export const api = {
     get: () => get<PublicPage>('/public-page'),
     update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
+
+  /** Admins only. One page, most recent first; `cursor` comes from the previous one. */
+  journal: (filters: JournalFilters, cursor?: number) =>
+    get<JournalPage>(`/journal?${new URLSearchParams({ ...filters, ...(cursor && { cursor: String(cursor) }) })}`),
 
   accounts: {
     create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),

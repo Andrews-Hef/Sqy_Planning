@@ -582,3 +582,31 @@ model Announcement {
   @@index([authorId])
   @@map("announcements")
 }
+
+// ─── Journal ──────────────────────────────────────────────────────────────
+
+enum JournalAction {
+  create
+  update
+  delete
+  export
+}
+
+/// Une ligne par écriture réussie de l'API (src/journal/). Jamais de contenu : ni nom, ni montant, ni texte.
+model JournalEntry {
+  /// Croissant : sert aussi de curseur de pagination.
+  id        Int           @id @default(autoincrement())
+  createdAt DateTime      @default(now())
+  /// Compte auteur. Sans clé étrangère : la ligne survit à la suppression du compte, même faite par lui-même.
+  authorId  String?
+  action    JournalAction
+  /// Type d'objet (JournalType dans packages/shared).
+  type      String
+  /// Référence polymorphe, sans clé étrangère. Null pour un import ou un réglage unique.
+  objectId  String?
+
+  @@index([createdAt])
+  @@index([type, id])
+  @@index([authorId, id])
+  @@map("journal_entries")
+}

@@ -20,6 +20,7 @@ import { ServicesGridPage } from './modules/services/ServicesGridPage'
 import { ServicesPage } from './modules/services/ServicesPage'
 import { ServicesSetupPage } from './modules/services/ServicesSetupPage'
 import { SongsPage } from './modules/services/SongsPage'
+import { JournalPage } from './modules/settings/JournalPage'
 import { SettingsPage } from './modules/settings/SettingsPage'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
@@ -90,6 +91,7 @@ export default function App() {
             <Route path="giving" element={<GivingPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="settings/journal" element={<JournalPage />} />
           </Route>
         </Route>
         <Route path="portal" element={<PortalLayout />}>

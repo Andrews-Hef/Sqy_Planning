@@ -85,6 +85,7 @@ apps/api/
   src/common/mappers.ts # lignes Prisma → types partagés
   src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
   src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
+  src/journal/          # journal des modifications : intercepteur global, règles par route (routes.ts), lecture admin
   src/realtime/         # passerelle Socket.IO + intercepteur qui émet « invalidate » après chaque écriture
   src/cli/create-admin.ts
 ```
@@ -128,3 +129,4 @@ apps/api/
 - [x] Page publique `/bienvenue` (désactivée par défaut) : table `public_page`, `GET /api/public-page` sans connexion et limité en débit ; le lien de don et les annonces « site » sont deux options séparées, jamais le contact d'une annonce. Ne pas élargir `GET /organization`
 - [x] Rencontres des groupes : dates (répétition possible, 26 au plus), réponses présent / absent / peut-être ; `apps/api/src/groups/meetings.controller.ts`, conversion des heures au fuseau de l'église dans `groups/rules.ts`. Le responsable (`Group.leaderId`) et les admins gèrent et voient les noms ; un membre ne reçoit que les totaux et sa réponse
 - [x] Célébrations : postes ouverts à l'inscription (`OpenPosition`, règles dans `apps/api/src/services/rules.ts`). Fait partie d'une équipe qui porte son étiquette ou en est responsable ; les refus comptent comme places libres et un membre ne reçoit pas ceux des autres (`toPlanFor`)
+- [x] Journal des modifications (admin, Réglages) : une ligne par écriture réussie, sans aucun contenu, écrite par un intercepteur global. Toute nouvelle route d'écriture s'ajoute dans `apps/api/src/journal/routes.ts` (un test le vérifie). Pas de purge : durée de conservation à décider par le groupe
