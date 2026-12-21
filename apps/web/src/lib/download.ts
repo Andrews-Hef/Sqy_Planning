@@ -1,6 +1,14 @@
 /** Save CSV text as a file. fetch() drops the BOM: put it back so that Excel reads the accents. */
 export function downloadCsv(text: string, filename: string) {
-  const blob = new Blob([text.startsWith('\uFEFF') ? text : '\uFEFF' + text], { type: 'text/csv;charset=utf-8' })
+  save(new Blob([text.startsWith('\uFEFF') ? text : '\uFEFF' + text], { type: 'text/csv;charset=utf-8' }), filename)
+}
+
+/** Save data as an indented JSON file, readable in any text editor. */
+export function downloadJson(data: unknown, filename: string) {
+  save(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), filename)
+}
+
+function save(blob: Blob, filename: string) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = filename

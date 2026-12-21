@@ -7,6 +7,7 @@ import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { isShownOn, localToday } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
+import { MyDataCard } from './MyDataCard'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
 
@@ -113,6 +114,8 @@ export function PortalHome() {
           <ArrowRight className="size-5" />
         </Link>
       )}
+
+      <MyDataCard />
     </div>
   )
 }

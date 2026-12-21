@@ -19,6 +19,9 @@ import type {
   CalendarEvent,
   Donation,
   Group,
+  Household,
+  HouseholdMember,
+  HouseholdRole,
   Person,
   Plan,
   PlanItem,
@@ -26,6 +29,7 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
+import { withoutHouseholdMember } from '../modules/people/householdUtils'
 
 const uid = () => crypto.randomUUID()
 
@@ -74,6 +78,14 @@ interface Actions {
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
+
+  // Households (admin). A household without members disappears; fiches are never deleted.
+  addHousehold: (input: Omit<Household, 'id'>) => void
+  renameHousehold: (id: string, name: string) => void
+  removeHousehold: (id: string) => void
+  addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
+  setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
+  removeHouseholdMember: (id: string, personId: string) => void
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -157,9 +169,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } = {
   currentUserId: '',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
@@ -177,6 +189,7 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   donations: [],
   announcements: [],
   accounts: [],
+  households: [],
 }
 
 const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
@@ -186,6 +199,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
 
   /**
@@ -211,7 +225,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (get().status !== 'ready') set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
-        set({ ...data, accounts: data.accounts ?? [], status: 'ready' })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready' })
       } catch (err) {
         set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
       }
@@ -245,6 +259,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
+        households: withoutHouseholdMember(s.households, id),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
@@ -259,6 +274,35 @@ export const useAppStore = create<AppState>()((set, get) => {
       const result = await api.people.import(request)
       await get().load()
       return result
+    },
+
+    // ── Households ──
+    addHousehold: (input) => {
+      const id = uid()
+      set((s) => ({ households: [...s.households, { ...input, id }] }))
+      sync(api.households.create({ ...input, id }), replaceHousehold)
+    },
+    renameHousehold: (id, name) => {
+      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, name } : h)) }))
+      sync(api.households.rename(id, name), replaceHousehold)
+    },
+    removeHousehold: (id) => {
+      set((s) => ({ households: s.households.filter((h) => h.id !== id) }))
+      sync(api.households.remove(id))
+    },
+    addHouseholdMembers: (id, members) => {
+      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, members: [...h.members, ...members] } : h)) }))
+      sync(api.households.addMembers(id, members), replaceHousehold)
+    },
+    setHouseholdRole: (id, personId, role) => {
+      set((s) => ({
+        households: s.households.map((h) => (h.id === id ? { ...h, members: h.members.map((m) => (m.personId === personId ? { ...m, role } : m)) } : h)),
+      }))
+      sync(api.households.setRole(id, personId, role), replaceHousehold)
+    },
+    removeHouseholdMember: (id, personId) => {
+      set((s) => ({ households: withoutHouseholdMember(s.households, personId) }))
+      sync(api.households.removeMember(id, personId))
     },
 
     // ── Plans ── (the server fills the order of service from its template)

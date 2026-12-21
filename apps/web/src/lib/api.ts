@@ -13,6 +13,9 @@ import type {
   Donation,
   Group,
   GroupMessage,
+  Household,
+  HouseholdMember,
+  HouseholdRole,
   Organization,
   Person,
   PublicOrganization,
@@ -146,6 +149,19 @@ export const api = {
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
     import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
+    /** Everything the app keeps about someone (admins), to save as a file. */
+    data: (id: string) => get<object>(`/people/${id}/data`),
+    /** The same for the signed-in person, without the admins' notes. */
+    myData: () => get<object>('/me/data'),
+  },
+
+  households: {
+    create: (h: New<Household>) => post<Household>('/households', h),
+    rename: (id: string, name: string) => patch<Household>(`/households/${id}`, { name }),
+    remove: (id: string) => del(`/households/${id}`),
+    addMembers: (id: string, members: HouseholdMember[]) => post<Household>(`/households/${id}/members`, { members }),
+    setRole: (id: string, personId: string, role: HouseholdRole) => patch<Household>(`/households/${id}/members/${personId}`, { role }),
+    removeMember: (id: string, personId: string) => del(`/households/${id}/members/${personId}`),
   },
 
   plans: {
