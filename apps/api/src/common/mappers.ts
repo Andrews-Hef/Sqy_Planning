@@ -13,6 +13,7 @@ import type {
   Group,
   GroupMeeting,
   GroupMessage,
+  Headcount,
   Household,
   OpenPosition,
   Person,
@@ -282,6 +283,15 @@ export const toCheckIn = (c: db.CheckIn): CheckIn => ({
   eventName: c.eventName,
   date: c.date.toISOString(),
   checkedInAt: c.checkedInAt?.toISOString(),
+})
+
+export const toHeadcount = (h: db.Headcount): Headcount => ({
+  id: h.id,
+  eventId: opt(h.eventId),
+  planId: opt(h.planId),
+  total: h.total,
+  adults: opt(h.adults),
+  children: opt(h.children),
 })
 
 export const toDonation = (d: db.Donation): Donation => ({

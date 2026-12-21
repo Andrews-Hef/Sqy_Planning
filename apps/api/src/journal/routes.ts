@@ -47,6 +47,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   'groups/messages': { type: 'message' },
   'groups/meetings': { type: 'meeting' },
   'groups/meetings/response': { type: 'meeting', action: 'update' },
+  headcounts: { type: 'headcount' },
   households: { type: 'household' },
   'households/members': { type: 'household', action: 'update', target: 'parent' },
   'open-positions': { type: 'openPosition' },

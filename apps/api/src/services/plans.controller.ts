@@ -4,6 +4,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
+import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
@@ -87,9 +88,12 @@ export class PlansService {
   async update(id: string, dto: UpdatePlanDto) {
     await this.get(id)
     const { id: _id, date, series, ...rest } = dto
-    await this.prisma.plan.update({
-      where: { id },
-      data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
+    await this.prisma.$transaction(async (tx) => {
+      const plan = await tx.plan.update({
+        where: { id },
+        data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
+      })
+      await checkCountedDate(tx, { planId: id }, plan.date)
     })
     return this.get(id)
   }

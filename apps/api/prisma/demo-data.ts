@@ -9,6 +9,7 @@ import type {
   PaymentMethod,
   Group,
   GroupMessage,
+  Headcount,
   Household,
   MeetingAnswer,
   OpenPosition,
@@ -281,6 +282,7 @@ export interface DemoData {
   announcements: Announcement[]
   eventRequests: EventRequest[]
   households: Household[]
+  headcounts: Headcount[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -576,6 +578,7 @@ export function createDemoData(): DemoData {
       { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
     ],
+    headcounts: createHeadcounts(plans, events, now, rand),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -587,6 +590,22 @@ export function createDemoData(): DemoData {
     ...createGroups(people),
     groupMeetings: createGroupMeetings(byName),
   }
+}
+
+/** Past services and youth evenings, except the latest one, left to count. */
+function createHeadcounts(plans: Plan[], events: CalendarEvent[], now: Date, rand: () => number): Headcount[] {
+  const past = [
+    ...plans.map((p) => ({ planId: p.id, start: p.date, usual: p.serviceTypeId === 'st-dimanche' ? 110 : 25 })),
+    ...events.filter((e) => e.category === 'jeunes').map((e) => ({ eventId: e.id, start: e.start, usual: 20 })),
+  ]
+    .filter((x) => new Date(x.start) <= now)
+    .sort((a, b) => a.start.localeCompare(b.start))
+  return past.slice(0, -1).map(({ start: _s, usual, ...target }, i) => {
+    const total = Math.round(usual * (0.8 + rand() * 0.4))
+    const children = Math.round(total * 0.2)
+    // The detail is optional: missing on some of them.
+    return { id: `hc-${i}`, ...target, total, ...(i % 3 !== 2 && { adults: total - children, children }) }
+  })
 }
 
 function createEvents(): CalendarEvent[] {
