@@ -1,9 +1,9 @@
-import type { Plan, Song, SongInput } from '@rassemble/shared'
-import { AlertTriangle, Download, ExternalLink, FileUp, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import type { Song, SongInput } from '@rassemble/shared'
+import { AlertTriangle, ClipboardList, Download, ExternalLink, FileUp, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
@@ -17,23 +17,7 @@ import { ServicesNav } from './ServicesNav'
 import { isWebLink } from './songArrangements'
 import { SongSectionsEditor } from './SongSectionsEditor'
 import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
-
-type Usage = { plan: Plan; count: number }
-
-/** Plans where each song is scheduled, most recent first. */
-function useSongUsage() {
-  const plans = useAppStore((s) => s.plans)
-  return useMemo(() => {
-    const bySong = new Map<string, Usage[]>()
-    for (const plan of plans) {
-      const counts = new Map<string, number>()
-      for (const it of plan.items) if (it.songId) counts.set(it.songId, (counts.get(it.songId) ?? 0) + 1)
-      for (const [songId, count] of counts) bySong.set(songId, [...(bySong.get(songId) ?? []), { plan, count }])
-    }
-    for (const list of bySong.values()) list.sort((a, b) => b.plan.date.localeCompare(a.plan.date))
-    return bySong
-  }, [plans])
-}
+import { songUsage, type Usage } from './songUsage'
 
 type Draft = Omit<SongInput, 'sections'> & { sections: DraftSection[] }
 
@@ -48,7 +32,8 @@ const MissingLyrics = () => (
 
 export function SongsPage() {
   const songs = useAppStore((s) => s.songs)
-  const usage = useSongUsage()
+  const plans = useAppStore((s) => s.plans)
+  const usage = useMemo(() => songUsage(plans), [plans])
   const [query, setQuery] = useState('')
   // The song sheet opens on reading; `edit` switches it to the form.
   const [open, setOpen] = useState<{ id: string | 'new'; edit: boolean } | null>(null)
@@ -69,6 +54,9 @@ export function SongsPage() {
         subtitle="La bibliothèque des chants de l’église, et quand ils ont été joués"
         actions={
           <div className="flex flex-wrap gap-2">
+            <ButtonLink variant="secondary" to="/services/songs/report">
+              <ClipboardList className="size-4" /> Rapport
+            </ButtonLink>
             <Button variant="secondary" onClick={() => setImporting(true)}>
               <FileUp className="size-4" /> Importer
             </Button>

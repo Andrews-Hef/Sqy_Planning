@@ -489,6 +489,8 @@ export type PublicPage =
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
+  /** The church's time zone (IANA name), e.g. "Europe/Paris". */
+  timeZone: string
   organization: Organization
   people: Person[]
   teams: Team[]

@@ -75,7 +75,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
-| Chants | Rapport d'utilisation des chants (CCLI) | Partiel : numéro et historique, sans rapport |
+| Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait |
 | Groupes | Partage de fichiers et de liens | À faire |

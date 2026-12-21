@@ -229,6 +229,7 @@ export type AppState = Omit<BootstrapData, 'accounts' | 'households'> & { accoun
 
 const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } = {
   currentUserId: '',
+  timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
   teams: [],
