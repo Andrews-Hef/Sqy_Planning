@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { ExternalLink } from 'lucide-react'
+import type { ButtonHTMLAttributes, ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -17,6 +19,9 @@ const sizes: Record<Size, string> = {
   md: 'h-10 px-4 text-sm gap-2',
 }
 
+const base =
+  'inline-flex items-center justify-center rounded-full font-semibold transition disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
   size?: Size
@@ -27,13 +32,35 @@ export function Button({ variant = 'primary', size = 'md', className, type = 'bu
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center rounded-full font-semibold transition disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
+        base,
         variants[variant],
         sizes[size],
         className,
       )}
       {...rest}
     />
+  )
+}
+
+/** A link that looks like a button: `to` for a page of the app, `href` for another site (new tab). Long labels wrap. */
+export function ButtonLink({
+  variant = 'primary',
+  className,
+  children,
+  ...target
+}: { variant?: Variant; className?: string; children: ReactNode } & ({ to: string } | { href: string })) {
+  const classes = cn(base, variants[variant], sizes.md, 'h-auto min-h-11 py-2.5 text-center', className)
+  if ('to' in target)
+    return (
+      <Link to={target.to} className={classes}>
+        {children}
+      </Link>
+    )
+  return (
+    <a href={target.href} target="_blank" rel="noopener noreferrer" className={classes}>
+      {children} <ExternalLink className="size-4 shrink-0" aria-hidden />
+      <span className="sr-only">(nouvel onglet)</span>
+    </a>
   )
 }
 

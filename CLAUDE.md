@@ -122,3 +122,4 @@ apps/api/
 - [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants (paroles en sections, `Song.sections` en JSONB, fonctions pures dans `songText.ts`), indisponibilités des bénévoles et avertissements de conflit
 - [x] Personnes : import CSV (aperçu, doublons, tout ou rien, 1 000 lignes) et export CSV protégé contre les formules ; lecteur CSV pur dans `apps/api/src/people/csv.ts`
 - [x] Annonces : proposition depuis le portail, relecture par un admin (accepter, corriger, refuser avec un motif), affichage entre deux dates ; règles dans `apps/api/src/announcements/rules.ts`. Un membre ne reçoit que ses demandes et les annonces du jour, sans l'auteur
+- [x] Page publique `/bienvenue` (désactivée par défaut) : table `public_page`, `GET /api/public-page` sans connexion et limité en débit ; le lien de don et les annonces « site » sont deux options séparées, jamais le contact d'une annonce. Ne pas élargir `GET /organization`

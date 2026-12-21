@@ -57,6 +57,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Renseigner l'église** : une fois connecté, menu **Réglages** → « Informations de l'église » (nom, ville, contact). Le nom et la ville s'affichent dans la barre latérale et sur la page de connexion.
 
+**Page publique** : Réglages → « Page publique » pour mettre en ligne `/bienvenue`, lisible sans connexion (présentation, horaires, adresse, liens). Elle est désactivée par défaut ; le lien de don et les annonces du site se publient chacun par une case à part.
+
 **Administrateurs** : Réglages → « Administrateurs » liste les admins et permet de donner ou retirer le rôle à un compte existant. Gardez-en au moins deux.
 
 **Préparer les célébrations** : Célébrations → « Équipes et types ». Une installation neuve contient trois types et quatre équipes d’exemple, à renommer ou supprimer. Pour chaque type : l'heure habituelle et les équipes qui y servent. Pour chaque équipe : ses postes et son responsable. Le modèle de déroulé d'un type se crée depuis un plan déjà préparé (« Enregistrer comme modèle ») ; les plans créés ensuite partent de ce modèle. L'onglet « Chants » contient la bibliothèque des chants. Les paroles d'un chant se saisissent en sections (couplet, refrain, pont…) ; « Coller les paroles » les découpe aux lignes vides, à vérifier avant d'enregistrer. La fiche d'un chant propose « Télécharger les paroles » (texte brut .txt).

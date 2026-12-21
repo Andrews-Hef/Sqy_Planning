@@ -20,8 +20,9 @@ export const localToday = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-/** Shown on the portal on `day`: accepted, for the portal, first and last day included (same rule as the API). */
-export const isShownOn = (a: Announcement, day: string) => a.status === 'accepted' && a.channels.includes('portail') && a.startDate <= day && day <= a.endDate
+/** Shown on `day`: accepted, for the portal (or another channel), first and last day included (same rule as the API). */
+export const isShownOn = (a: Announcement, day: string, channel: AnnouncementChannel = 'portail') =>
+  a.status === 'accepted' && a.channels.includes(channel) && a.startDate <= day && day <= a.endDate
 
 /** A YYYY-MM-DD day read at noon, so the time zone never shifts it. */
 export const dayIso = (d: string) => `${d}T12:00:00`
@@ -33,7 +34,7 @@ export function eventLine(a: Pick<Announcement, 'eventDate' | 'eventTime' | 'loc
 }
 
 /** Only https:// links are shown as links. */
-export const safeLink = (link: string) => (/^https:\/\/\S+$/.test(link) ? link : '')
+export const safeLink = (link: string) => (/^https:\/\/\S+$/i.test(link) ? link : '')
 
 /** Plain text, ready to read during the service (short) or to paste on the website (with contact and link). */
 export function announcementText(a: Announcement, target: 'culte' | 'site') {

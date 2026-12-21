@@ -3,6 +3,7 @@ import type {
   Account,
   AccountLink,
   Organization,
+  PublicPageSettings,
   Registration,
   Resource,
   Role,
@@ -67,6 +68,8 @@ interface Actions {
 
   // Church information (admin)
   updateOrganization: (patch: Partial<Organization>) => void
+  /** Not optimistic: what is public must match what the screen says. */
+  updatePublicPage: (patch: Partial<PublicPageSettings>) => Promise<void>
 
   // People
   addPerson: (input: Omit<Person, 'id'>) => string
@@ -177,6 +180,7 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   donations: [],
   announcements: [],
   accounts: [],
+  publicPage: undefined,
 }
 
 const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
@@ -223,6 +227,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     updateOrganization: (patch) => {
       set((s) => ({ organization: { ...s.organization, ...patch } }))
       sync(api.organization.update(patch), (organization) => set({ organization }))
+    },
+    updatePublicPage: async (patch) => {
+      const publicPage = await api.publicPage.update(patch)
+      set({ publicPage })
     },
 
     // ── People ──
