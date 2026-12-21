@@ -19,6 +19,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -40,9 +41,9 @@ export class BookingDto {
 
 export class RegistrationSettingsDto {
   /** Seats available; null or absent = unlimited. */
-  @IsOptional() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
+  @Clearable() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
   /** Last day to sign up (inclusive); null or absent = until the event starts. */
-  @IsOptional() @Matches(DAY, { message: 'Date limite invalide.' }) deadline?: string | null
+  @Clearable() @Matches(DAY, { message: 'Date limite invalide.' }) deadline?: string | null
   @IsInt() @Min(1) @Max(20) maxPerSignup: number
   @Transform(trim) @IsString() @MaxLength(200) question: string
 }
@@ -54,12 +55,12 @@ export class CreateEventDto {
   @IsDateString() start: string
   @IsInt() @Min(0) @Max(MAX_DURATION_MIN) durationMin: number
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) location?: string
-  @IsOptional() @IsString() @MaxLength(1000) description?: string
+  @Clearable() @IsString() @MaxLength(1000) description?: string | null
   @IsBoolean() checkInEnabled: boolean
   /** Replaces all the event's bookings when present. */
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => BookingDto) bookings?: BookingDto[]
   /** Settings to open sign-ups; null closes them. */
-  @IsOptional() @ValidateNested() @Type(() => RegistrationSettingsDto) registration?: RegistrationSettingsDto | null
+  @Clearable() @ValidateNested() @Type(() => RegistrationSettingsDto) registration?: RegistrationSettingsDto | null
 }
 
 class UpdateEventDto extends PartialType(CreateEventDto) {}

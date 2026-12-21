@@ -3,6 +3,7 @@ import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { GROUP_INCLUDE, toGroup, toGroupMessage } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
@@ -14,7 +15,7 @@ class CreateGroupDto {
   @IsString() @MinLength(1) @MaxLength(120) name: string
   @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
   @IsOptional() @IsString() @MaxLength(1000) description?: string
-  @IsOptional() @IsString() leaderId?: string
+  @Clearable() @IsString() leaderId?: string | null
   @IsOptional() @IsString() @MaxLength(120) schedule?: string
   @IsOptional() @IsString() @MaxLength(200) location?: string
 }
