@@ -29,7 +29,7 @@ import {
   toUnavailability,
 } from '../common/mappers'
 import { announcementsWhere } from '../announcements/rules'
-import { today } from '../calendar/rules'
+import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { toAnnouncementFor, toEventRequest } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
@@ -95,6 +95,7 @@ export class BootstrapService {
     const me = people.find((p) => p.id === user.personId)
     return {
       currentUserId: user.personId,
+      timeZone: APP_TIME_ZONE,
       organization,
       // The follow-up notes are written for the admins: members don't get them, not even their own.
       people: people.map((p) => (admin ? toPerson(p) : p.id === user.personId ? { ...toPerson(p), notes: undefined } : toPublicPerson(p))),

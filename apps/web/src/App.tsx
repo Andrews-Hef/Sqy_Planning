@@ -20,6 +20,7 @@ import { PlanPage } from './modules/services/PlanPage'
 import { ServicesGridPage } from './modules/services/ServicesGridPage'
 import { ServicesPage } from './modules/services/ServicesPage'
 import { ServicesSetupPage } from './modules/services/ServicesSetupPage'
+import { SongReportPage } from './modules/services/SongReportPage'
 import { SongsPage } from './modules/services/SongsPage'
 import { JournalPage } from './modules/settings/JournalPage'
 import { SettingsPage } from './modules/settings/SettingsPage'
@@ -82,6 +83,7 @@ export default function App() {
             <Route path="services/plans/:planId" element={<PlanPage />} />
             <Route path="services/grid" element={<ServicesGridPage />} />
             <Route path="services/songs" element={<SongsPage />} />
+            <Route path="services/songs/report" element={<SongReportPage />} />
             <Route path="services/setup" element={<ServicesSetupPage />} />
             <Route path="groups" element={<GroupsPage />} />
             <Route path="groups/:groupId" element={<GroupDetailPage />} />
