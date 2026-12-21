@@ -79,7 +79,7 @@ apps/api/
   src/accounts/         # gestion des accès (admin) : créer, rôle, lien d'invitation/réinitialisation, retirer
   src/organization/     # informations de l'église (une seule ligne, id = 1) : GET public (nom, ville), PATCH admin
   src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
-  src/<module>/         # people, services, groups, calendar, giving : contrôleur + service + DTO
+  src/<module>/         # people, services, groups, calendar, giving, announcements : contrôleur + service + DTO
   src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, unavailabilities (un membre gère les siennes)
   src/calendar/         # événements (+ réservations et réglages d'inscription), check-ins, salles et matériel (resources), inscriptions (registrations, un membre gère les siennes) ; règles pures dans rules.ts (chevauchements, liste d'attente)
   src/common/mappers.ts # lignes Prisma → types partagés
@@ -119,5 +119,6 @@ apps/api/
 - [x] Réglages : informations de l'église, liste des administrateurs
 - [x] Salles et matériel : réservation depuis un événement, conflits refusés, planning de la semaine
 - [x] Inscriptions aux événements : places, date limite, accompagnants, question, liste d'attente automatique, export CSV, page « Événements » du portail
-- [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants, indisponibilités des bénévoles et avertissements de conflit
+- [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants (paroles en sections, `Song.sections` en JSONB, fonctions pures dans `songText.ts`), indisponibilités des bénévoles et avertissements de conflit
 - [x] Personnes : import CSV (aperçu, doublons, tout ou rien, 1 000 lignes) et export CSV protégé contre les formules ; lecteur CSV pur dans `apps/api/src/people/csv.ts`
+- [x] Annonces : proposition depuis le portail, relecture par un admin (accepter, corriger, refuser avec un motif), affichage entre deux dates ; règles dans `apps/api/src/announcements/rules.ts`. Un membre ne reçoit que ses demandes et les annonces du jour, sans l'auteur
