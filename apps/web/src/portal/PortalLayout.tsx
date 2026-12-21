@@ -3,6 +3,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { Logo } from '../components/layout/Sidebar'
+import { AccentZone } from '../components/ui/AccentZone'
 import { Avatar } from '../components/ui/Avatar'
 import { cn, fullName } from '../lib/format'
 import { useAppStore } from '../store/useAppStore'
@@ -31,7 +32,7 @@ export function PortalLayout() {
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
 
   return (
-    <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
+    <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10">
       <header className="sticky top-0 z-30 border-b border-line bg-white/85 backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Logo />
@@ -108,6 +109,6 @@ export function PortalLayout() {
           </NavLink>
         ))}
       </nav>
-    </div>
+    </AccentZone>
   )
 }
