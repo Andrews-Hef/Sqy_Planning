@@ -7,6 +7,7 @@ import { Avatar } from '../components/ui/Avatar'
 import { cn, fullName } from '../lib/format'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
+import { InstallHelp } from './InstallHelp'
 
 export const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
@@ -31,8 +32,8 @@ export function PortalLayout() {
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
 
   return (
-    <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
-      <header className="sticky top-0 z-30 border-b border-line bg-white/85 backdrop-blur">
+    <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
+      <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
           <Logo />
           {isAdmin && (
@@ -88,11 +89,12 @@ export function PortalLayout() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-6">
+        {pathname === '/portal' && <InstallHelp />}
         <Outlet />
       </main>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 backdrop-blur sm:hidden">
+      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
         {tabs.map((t) => (
           <NavLink
             key={t.to}

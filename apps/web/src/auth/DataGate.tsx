@@ -60,7 +60,7 @@ function ErrorToast() {
 
   if (!error) return null
   return (
-    <div role="alert" className="fixed right-4 bottom-20 z-50 flex max-w-sm items-start gap-2 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm shadow-lg sm:bottom-4">
+    <div role="alert" className="fixed right-4 bottom-above-tabs z-50 flex max-w-sm items-start gap-2 rounded-xl border border-red-200 bg-white px-4 py-3 text-sm shadow-lg sm:bottom-4">
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-red-500" />
       <span className="flex-1">{error}</span>
       <button type="button" aria-label="Fermer" onClick={dismiss} className="text-ink-soft hover:text-ink">
