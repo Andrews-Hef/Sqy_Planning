@@ -35,7 +35,21 @@ model User {
   person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
   createdAt       DateTime  @default(now())
 
+  calendarSubscription CalendarSubscription?
+
   @@map("users")
+}
+
+/// Adresse secrète d'abonnement à l'agenda (iCalendar), une par compte et supprimée avec lui.
+model CalendarSubscription {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Hash SHA-256 du jeton : l'adresse n'est montrée qu'à sa création.
+  tokenHash String   @unique
+  /// Date de création de l'adresse actuelle (remise à jour quand elle est renouvelée).
+  createdAt DateTime @default(now())
+
+  @@map("calendar_subscriptions")
 }
 
 // ─── Personnes ────────────────────────────────────────────────────────────

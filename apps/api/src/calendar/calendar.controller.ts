@@ -25,6 +25,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
 import { bookingConflicts } from './rules'
+import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -222,7 +223,7 @@ export class CalendarController {
 }
 
 @Module({
-  controllers: [CalendarController, ResourcesController, RegistrationsController],
-  providers: [CalendarService, ResourcesService, RegistrationsService],
+  controllers: [CalendarController, ResourcesController, RegistrationsController, SubscriptionController],
+  providers: [CalendarService, ResourcesService, RegistrationsService, SubscriptionService],
 })
 export class CalendarModule {}

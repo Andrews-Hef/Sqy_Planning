@@ -16,6 +16,7 @@ import { HomePage } from './modules/home/HomePage'
 import { PeoplePage } from './modules/people/PeoplePage'
 import { PersonDetailPage } from './modules/people/PersonDetailPage'
 import { PlanPage } from './modules/services/PlanPage'
+import { ServicesGridPage } from './modules/services/ServicesGridPage'
 import { ServicesPage } from './modules/services/ServicesPage'
 import { ServicesSetupPage } from './modules/services/ServicesSetupPage'
 import { SongsPage } from './modules/services/SongsPage'
@@ -73,6 +74,7 @@ export default function App() {
             <Route path="people/:personId" element={<PersonDetailPage />} />
             <Route path="services" element={<ServicesPage />} />
             <Route path="services/plans/:planId" element={<PlanPage />} />
+            <Route path="services/grid" element={<ServicesGridPage />} />
             <Route path="services/songs" element={<SongsPage />} />
             <Route path="services/setup" element={<ServicesSetupPage />} />
             <Route path="groups" element={<GroupsPage />} />
