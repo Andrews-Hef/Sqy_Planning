@@ -73,7 +73,8 @@ export class BootstrapService {
     return {
       currentUserId: user.personId,
       organization,
-      people: people.map((p) => (admin || p.id === user.personId ? toPerson(p) : toPublicPerson(p))),
+      // The follow-up notes are written for the admins: members don't get them, not even their own.
+      people: people.map((p) => (admin ? toPerson(p) : p.id === user.personId ? { ...toPerson(p), notes: undefined } : toPublicPerson(p))),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlan),
