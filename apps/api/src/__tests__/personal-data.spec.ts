@@ -35,6 +35,7 @@ const row = {
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, group: { name: 'M-memberships' } }],
+  meetingResponses: [{ answer: 'maybe', updatedAt: d, meeting: { start: d, group: { name: 'M-meetingResponses' } } }],
   messages: [{ text: 'M-messages', sentAt: d, group: { name: 'Groupe' } }],
   registrations: [{ seats: 2, answer: 'M-registrations', status: 'waitlist', createdAt: d, event: { title: 'Repas', start: d, registrationQuestion: 'Allergies ?' } }],
   checkIns: [{ eventName: 'M-checkIns', date: d, checkedInAt: null }],

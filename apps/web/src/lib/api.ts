@@ -14,10 +14,12 @@ import type {
   CheckIn,
   Donation,
   Group,
+  GroupMeeting,
   GroupMessage,
   Household,
   HouseholdMember,
   HouseholdRole,
+  MeetingAnswer,
   Organization,
   Person,
   PublicOrganization,
@@ -99,6 +101,11 @@ export type AnnouncementInput = Pick<
   'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
 >
 type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTime'>> & { eventDate?: string | null; eventTime?: string | null }
+
+/** What the group's leader types: date and times on the church's clock. */
+export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
+/** A new meeting, repeated or not. */
+export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
 
 /** Typed client for the REST API. */
 export const api = {
@@ -199,6 +206,10 @@ export const api = {
     join: (id: string) => post<Group>(`/groups/${id}/join`),
     removeMember: (id: string, personId: string) => del<Group>(`/groups/${id}/members/${personId}`),
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
+    addMeetings: (id: string, m: NewMeetingInput) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
+    updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
+    removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
+    answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
   },
 
   events: {

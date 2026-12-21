@@ -25,13 +25,16 @@ import type {
   Household,
   HouseholdMember,
   HouseholdRole,
+  GroupMeeting,
+  MeetingAnswer,
   Person,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 
 const uid = () => crypto.randomUUID()
@@ -140,6 +143,15 @@ interface Actions {
   removeGroupMember: (groupId: string, personId: string) => void
   sendGroupMessage: (groupId: string, text: string) => void
 
+  // Group meetings: the group's leader and admins manage them, each member answers for themself
+  /** Not optimistic: the server computes the dates of the series. */
+  addGroupMeetings: (groupId: string, input: NewMeetingInput) => Promise<void>
+  /** Not optimistic: the server checks the new time. */
+  updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
+  cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
+  removeGroupMeeting: (meeting: GroupMeeting) => void
+  answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
+
   // Calendar & check-ins
   addEvent: (input: EventInput) => string
   /** Pass `registration: undefined` explicitly to close sign-ups. */
@@ -190,6 +202,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   checkIns: [],
   groups: [],
   groupMessages: [],
+  groupMeetings: [],
   events: [],
   resources: [],
   registrations: [],
@@ -209,6 +222,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
+  const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
 
   /**
    * The local state is already updated (optimistic). Send the change; adopt the
@@ -269,6 +283,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         registrations: s.registrations.filter((r) => r.personId !== id),
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
+        groupMeetings: s.groupMeetings.map((m) => withoutPerson(m, id)),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
@@ -480,7 +495,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.update(id, nullify(rest)), replaceGroup)
     },
     removeGroup: (id) => {
-      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id) }))
+      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id), groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id) }))
       sync(api.groups.remove(id))
     },
     addGroupMembers: (groupId, personIds) => {
@@ -499,12 +514,34 @@ export const useAppStore = create<AppState>()((set, get) => {
           g.id === groupId ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId } : g,
         ),
       }))
-      sync(api.groups.removeMember(groupId, personId), replaceGroup)
+      // Their answers to upcoming meetings are removed too: reload to get the new totals.
+      sync(api.groups.removeMember(groupId, personId), () => void get().load())
     },
     sendGroupMessage: (groupId, text) => {
       const id = uid()
       set((s) => ({ groupMessages: [...s.groupMessages, { id, groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }] }))
       sync(api.groups.send(groupId, { id, text }), (msg) => set((s) => ({ groupMessages: s.groupMessages.map((m) => (m.id === msg.id ? msg : m)) })))
+    },
+
+    // ── Group meetings ──
+    addGroupMeetings: async (groupId, input) => {
+      const created = await api.groups.addMeetings(groupId, input)
+      set((s) => ({ groupMeetings: [...s.groupMeetings.filter((m) => !created.some((c) => c.id === m.id)), ...created] }))
+    },
+    updateGroupMeeting: async (meeting, patch) => {
+      replaceMeeting(await api.groups.updateMeeting(meeting.groupId, meeting.id, patch))
+    },
+    cancelGroupMeeting: (meeting, cancelled) => {
+      replaceMeeting({ ...meeting, cancelled })
+      sync(api.groups.updateMeeting(meeting.groupId, meeting.id, { cancelled }), replaceMeeting)
+    },
+    removeGroupMeeting: (meeting) => {
+      set((s) => ({ groupMeetings: s.groupMeetings.filter((m) => m.id !== meeting.id) }))
+      sync(api.groups.removeMeeting(meeting.groupId, meeting.id))
+    },
+    answerGroupMeeting: (meeting, answer) => {
+      replaceMeeting(withAnswer(meeting, get().currentUserId, answer))
+      sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
     },
 
     // ── Calendar & check-ins ──

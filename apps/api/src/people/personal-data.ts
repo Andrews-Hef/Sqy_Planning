@@ -38,6 +38,7 @@ export const PERSONAL_DATA_SELECT = {
   unavailabilities: { select: { startDate: true, endDate: true, reason: true }, orderBy: { startDate: 'asc' } },
   groupsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   memberships: { select: { joinedAt: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
+  meetingResponses: { select: { answer: true, updatedAt: true, meeting: { select: { start: true, group: { select: { name: true } } } } }, orderBy: { meeting: { start: 'asc' } } },
   messages: { select: { text: true, sentAt: true, group: { select: { name: true } } }, orderBy: { sentAt: 'asc' } },
   registrations: {
     select: { seats: true, answer: true, status: true, createdAt: true, event: { select: { title: true, start: true, registrationQuestion: true } } },
@@ -70,6 +71,7 @@ export const PERSONAL_DATA_SELECT = {
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
 
 const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
+const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
 const ANNOUNCEMENT = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
@@ -116,6 +118,7 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
     indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
     groupes: p.memberships.map((m) => ({ nom: m.group.name, inscritLe: instant(m.joinedAt) })),
     groupesDiriges: p.groupsLed.map((g) => g.name),
+    reponsesAuxRencontres: p.meetingResponses.map((r) => ({ groupe: r.meeting.group.name, date: instant(r.meeting.start), reponse: MEETING[r.answer], repondueLe: instant(r.updatedAt) })),
     messages: p.messages.map((m) => ({ groupe: m.group.name, envoyeLe: instant(m.sentAt), texte: m.text })),
     inscriptions: p.registrations.map((r) => ({
       evenement: r.event.title,
