@@ -1,13 +1,15 @@
 import type { CalendarEvent, Registration } from '@rassemble/shared'
-import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Ticket } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { Field, Input, Select } from '../components/ui/Field'
-import { addMinutes, formatLongDate, formatShortDate, formatTime } from '../lib/format'
+import { formatShortDate, formatTime } from '../lib/format'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
+import { EventCard } from '../modules/calendar/EventCard'
 import { useAppStore } from '../store/useAppStore'
+import { MyEventRequests } from './MyEventRequests'
 
 /** Member view: events to sign up for, my sign-ups, and what is coming up. */
 export function PortalEvents() {
@@ -75,34 +77,9 @@ export function PortalEvents() {
           </Card>
         </section>
       )}
-    </div>
-  )
-}
 
-function EventCard({ event, children }: { event: CalendarEvent; children: ReactNode }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent)/10 text-(--accent)">
-          <CalendarDays className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold">{event.title}</h3>
-          <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft">
-            <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5" /> {formatLongDate(event.start)}, {formatTime(event.start)}–{formatTime(addMinutes(event.start, event.durationMin))}
-            </span>
-            {event.location && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="size-3.5" /> {event.location}
-              </span>
-            )}
-          </p>
-          {event.description && <p className="mt-2 text-sm">{event.description}</p>}
-        </div>
-      </div>
-      <div className="mt-4 border-t border-line pt-3">{children}</div>
-    </Card>
+      <MyEventRequests />
+    </div>
   )
 }
 
