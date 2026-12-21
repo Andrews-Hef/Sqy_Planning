@@ -41,15 +41,20 @@ export const toPerson = (p: db.Person): Person => ({
   notes: opt(p.notes),
 })
 
-/** What a member may see of someone else: name and status, no contact details. */
+/**
+ * What a member may see of someone else: name and status only. No contact
+ * details, gender, tags or arrival date. Fields are listed one by one so a new
+ * column of Person is never shown to members by accident.
+ */
 export const toPublicPerson = (p: db.Person): Person => ({
-  ...toPerson(p),
+  id: p.id,
+  firstName: p.firstName,
+  lastName: p.lastName,
   email: '',
   phone: '',
   address: '',
   city: '',
-  birthdate: undefined,
-  notes: undefined,
+  status: p.status,
 })
 
 /** Teams are always loaded with the ids of their service types. */

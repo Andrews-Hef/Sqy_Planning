@@ -20,7 +20,7 @@ export function HomePage() {
   const pendingTotal = upcoming.reduce((n, p) => n + p.assignments.filter((a) => a.status === 'pending').length, 0)
   const visitors = people
     .filter((p) => p.status === 'visiteur')
-    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+    .sort((a, b) => (b.joinedAt ?? '').localeCompare(a.joinedAt ?? ''))
   const active = people.filter((p) => p.status !== 'inactif').length
 
   const hour = new Date().getHours()
@@ -97,7 +97,7 @@ export function HomePage() {
                   <Avatar person={p} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{fullName(p)}</div>
-                    <div className="text-xs text-ink-soft">Première visite le {formatDateYear(p.joinedAt)}</div>
+                    <div className="text-xs text-ink-soft">{p.joinedAt && `Première visite le ${formatDateYear(p.joinedAt)}`}</div>
                   </div>
                 </Link>
               </li>

@@ -99,7 +99,7 @@ export function PersonDetailPage() {
             <h1 className="text-2xl font-bold tracking-tight">{fullName(person)}</h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
               <MembershipBadge status={person.status} />
-              {person.tags.map((t) => (
+              {person.tags?.map((t) => (
                 <Badge key={t}>{t}</Badge>
               ))}
             </div>
@@ -147,7 +147,7 @@ export function PersonDetailPage() {
                 {person.birthdate ? `${formatDateYear(person.birthdate)} (${age(person.birthdate)} ans)` : '—'}
               </Info>
               <Info icon={<CalendarCheck />} label="Arrivé(e) le">
-                {formatDateYear(person.joinedAt)}
+                {person.joinedAt ? formatDateYear(person.joinedAt) : '—'}
               </Info>
             </dl>
           </Card>

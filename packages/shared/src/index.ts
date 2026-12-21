@@ -2,19 +2,24 @@
 
 export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
 
+/**
+ * A directory entry. Admins and the person themself get every field; a member
+ * looking at someone else gets no contact details and no gender, tags or
+ * arrival date (those three are then absent).
+ */
 export interface Person {
   id: string
   firstName: string
   lastName: string
-  gender: 'F' | 'M'
+  gender?: 'F' | 'M'
   email: string
   phone: string
   address: string
   city: string
   birthdate?: string // YYYY-MM-DD
   status: MembershipStatus
-  tags: string[]
-  joinedAt: string // YYYY-MM-DD
+  tags?: string[]
+  joinedAt?: string // YYYY-MM-DD
   notes?: string
 }
 
