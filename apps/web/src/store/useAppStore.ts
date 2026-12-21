@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Account,
   AccountLink,
   Organization,
@@ -22,7 +23,7 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type EventPayload, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
 
 const uid = () => crypto.randomUUID()
 
@@ -136,6 +137,15 @@ interface Actions {
   // Giving
   addDonation: (input: Omit<Donation, 'id'>) => string
 
+  // Announcements: members propose and manage their pending requests; admins review
+  /** Sends a request (pending), signed by the current user. */
+  proposeAnnouncement: (input: AnnouncementInput) => string
+  /** Admin: creates an announcement already accepted. */
+  addAnnouncement: (input: AnnouncementInput) => string
+  updateAnnouncement: (id: string, patch: Partial<AnnouncementInput>) => void
+  reviewAnnouncement: (id: string, status: 'accepted' | 'rejected', reason?: string) => void
+  removeAnnouncement: (id: string) => void
+
   // Accounts (admin). Not optimistic: the server creates the one-time link.
   createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
@@ -161,6 +171,7 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   resources: [],
   registrations: [],
   donations: [],
+  announcements: [],
   accounts: [],
 }
 
@@ -170,6 +181,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   /** Apply `fn` to a single plan, leaving the others untouched. */
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
+  const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
 
   /**
@@ -538,6 +550,36 @@ export const useAppStore = create<AppState>()((set, get) => {
       const { date: _d, ...rest } = input
       sync(api.donations.create({ ...rest, id }), (d) => set((s) => ({ donations: s.donations.map((x) => (x.id === id ? d : x)) })))
       return id
+    },
+
+    // ── Announcements ──
+    proposeAnnouncement: (input) => {
+      const id = uid()
+      const a: Announcement = { ...input, id, status: 'pending', authorId: get().currentUserId, createdAt: new Date().toISOString() }
+      set((s) => ({ announcements: [...s.announcements, a] }))
+      sync(api.announcements.create({ ...input, id }), replaceAnnouncement)
+      return id
+    },
+    addAnnouncement: (input) => {
+      const id = uid()
+      const a: Announcement = { ...input, id, status: 'accepted', authorId: get().currentUserId, createdAt: new Date().toISOString() }
+      set((s) => ({ announcements: [...s.announcements, a] }))
+      sync(api.announcements.create({ ...input, id, accept: true }), replaceAnnouncement)
+      return id
+    },
+    updateAnnouncement: (id, patch) => {
+      set((s) => ({ announcements: s.announcements.map((a) => (a.id === id ? { ...a, ...patch } : a)) }))
+      sync(api.announcements.update(id, nullify(patch)), replaceAnnouncement)
+    },
+    reviewAnnouncement: (id, status, reason) => {
+      set((s) => ({
+        announcements: s.announcements.map((a) => (a.id === id ? { ...a, status, rejectionReason: status === 'rejected' ? reason : undefined } : a)),
+      }))
+      sync(api.announcements.review(id, { status, ...(reason && { reason }) }), replaceAnnouncement)
+    },
+    removeAnnouncement: (id) => {
+      set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))
+      sync(api.announcements.remove(id))
     },
 
     // ── Accounts ──
