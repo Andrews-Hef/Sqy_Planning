@@ -153,7 +153,8 @@ export function parseTags(value: string): string[] {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
-export type PersonData = Omit<Person, 'id' | 'notes'> & { notes?: string }
+/** An imported fiche always has these fields (only the member view of others leaves them out). */
+export type PersonData = Omit<Person, 'id' | 'notes'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>> & { notes?: string }
 
 export interface ExistingPerson {
   id: string
@@ -303,14 +304,14 @@ export function peopleCsv(people: Person[]): string {
   const rows = people.map((p) => [
     p.firstName,
     p.lastName,
-    p.gender,
+    p.gender ?? '',
     p.email,
     p.phone,
     p.address,
     p.city,
     frDate(p.birthdate),
     STATUS_LABEL[p.status],
-    p.tags.join(', '),
+    (p.tags ?? []).join(', '),
     frDate(p.joinedAt),
     p.notes ?? '',
   ])
