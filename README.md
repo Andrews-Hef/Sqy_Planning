@@ -98,6 +98,8 @@ React 19 · TypeScript · Vite · Tailwind CSS v4 · Zustand · React Router · 
 
 Le développement se fait sur la branche `dev` ; `main` est protégée et ne reçoit que des pull requests depuis `dev`. Les contributeurs externes ouvrent une PR vers `dev` depuis une branche `feat/…` ou `fix/…`. Voir [CLAUDE.md](CLAUDE.md) pour les conventions.
 
+Pour débuter, surtout avec une IA : [CONTRIBUTING.md](CONTRIBUTING.md). Ce qui est prévu : [les priorités](docs/priorites.md) et [les prochaines tâches](docs/prochaines-taches.md).
+
 ## Licence
 
 Copyright © 2026 Andrews-Hef.

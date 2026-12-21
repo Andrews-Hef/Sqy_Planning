@@ -1,0 +1,109 @@
+# Priorités
+
+Liste établie par le groupe en décembre 2026, à partir d'une comparaison de Planning Center et de B1 Church (92 fonctions). L'état a été relevé dans le code de la branche `dev` le 21/12/2026, sans essayer l'application.
+
+**Mettre à jour ce fichier dans la même pull request que la fonction.**
+
+- **Fait** : présent dans le code.
+- **Partiel** : une base existe, il manque quelque chose.
+- **À faire** : pas encore commencé.
+
+## Ordre proposé
+
+| Lot | Contenu | Pourquoi dans cet ordre |
+|---|---|---|
+| 1. Avant les vrais membres | Dons par SumUp, données visibles par les membres, droits par responsabilité, import des fiches | Difficile à corriger une fois les vraies données entrées |
+| 2. Chants et ProPresenter | Strophes, reprise des chants, export des paroles | C'est le gain de temps le plus attendu par les chantres |
+| 3. Annonces | Formulaire, validation, affichage dans le portail | Remplace les demandes reçues par e-mail et SMS |
+| 4. Rappels et planning | E-mails ou notifications, vue de plusieurs semaines, agenda externe | Évite les relances à la main |
+| 5. Le reste | Page vitrine, calendrier des groupes, formulaires libres | Utile, mais rien ne bloque sans |
+
+Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md).
+
+## 1. Tout de suite (34)
+
+| Module | Fonction | État | Ce qui manque ou à savoir |
+|---|---|---|---|
+| Personnes | Fiches des membres et des foyers | Partiel | Les fiches existent. Pas de lien entre les membres d'un foyer |
+| Personnes | Import et export des données | À faire | Seul l'export des inscrits à un événement existe |
+| Personnes | Formulaires personnalisés | À faire | |
+| Célébrations | Équipes, postes et responsables | Fait | |
+| Célébrations | Planning des bénévoles par date | Fait | |
+| Célébrations | Vue de plusieurs semaines en une grille | À faire | |
+| Célébrations | Dates d'indisponibilité | Fait | |
+| Célébrations | Réponse accepter ou refuser | Fait | |
+| Célébrations | Rappels automatiques aux bénévoles | À faire | L'application n'envoie aucun message pour l'instant |
+| Célébrations | Alerte sur les postes vides et les conflits | Fait | |
+| Célébrations | Déroulé du culte, élément par élément | Fait | |
+| Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
+| Chants | Bibliothèque de chants | Fait | |
+| Chants | Reprise des chants déjà présents dans ProPresenter | À faire | |
+| Chants | Création d'un chant complet | Partiel | Seul le titre est obligatoire. Les paroles sont un texte libre, sans strophes |
+| Chants | Arrangements, tonalités et transposition | Partiel | Une tonalité par chant, pas de transposition |
+| Chants | Fichiers audio et partitions pour répéter | Partiel | Un seul lien par chant |
+| Chants | Envoi du déroulé et des chants vers ProPresenter | À faire | |
+| Groupes | Création et gestion de groupes | Fait | |
+| Groupes | Calendrier du groupe et réponses de présence | À faire | L'horaire est un texte libre |
+| Agenda | Suivi des présences | Fait | |
+| Agenda | Calendrier commun | Fait | |
+| Agenda | Synchronisation avec un agenda externe | À faire | |
+| Agenda | Inscription aux événements | Fait | |
+| Communication | E-mails aux membres et modèles | À faire | |
+| Communication | Notifications sur téléphone | À faire | |
+| Communication | Annonces dans le portail et sur le site | À faire | |
+| Communication | Formulaire pour proposer une annonce | À faire | |
+| Portail | Application pour les membres | Partiel | Le portail est prévu pour le téléphone, mais ne s'installe pas comme une application |
+| Portail | Page vitrine avec les liens vers SumUp et les autres sites | À faire | |
+| Général | Interface en français | Fait | |
+| Général | Rôles et droits d'accès | Partiel | Deux rôles seulement : un admin voit tout, dons et notes compris |
+| Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Manquent le statut et les étiquettes à masquer, l'export des données d'une personne et la durée de conservation |
+| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes. Mise en ligne et restauration d'une sauvegarde à essayer |
+
+## 2. Ensuite (27)
+
+| Module | Fonction | État |
+|---|---|---|
+| Personnes | Champs personnalisés sur les fiches | À faire |
+| Personnes | Listes enregistrées à partir de critères | Partiel : filtres par statut et étiquette |
+| Personnes | Fusion des fiches en double | À faire |
+| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
+| Personnes | Parcours de suivi (nouveau visiteur, adhésion) | À faire |
+| Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
+| Personnes | Annuaire consultable par les membres | À faire |
+| Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
+| Célébrations | Affectation automatique des bénévoles | À faire |
+| Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
+| Célébrations | Inscription libre sur les postes ouverts | À faire |
+| Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
+| Chants | Rapport d'utilisation des chants (CCLI) | Partiel : numéro et historique, sans rapport |
+| Groupes | Recherche de groupe et demande pour rejoindre | Partiel : on rejoint directement, sans demande |
+| Groupes | Discussion de groupe | Fait |
+| Groupes | Partage de fichiers et de liens | À faire |
+| Groupes | Groupes confidentiels | À faire |
+| Agenda | Comptage simple, sans noms | À faire |
+| Agenda | Sortie sécurisée des enfants | À faire |
+| Agenda | Réservation de salles et de matériel | Fait |
+| Agenda | Demandes d'événement avec validation | À faire |
+| Agenda | Détection des doubles réservations | Fait |
+| Agenda | Places limitées et liste d'attente | Fait |
+| Général | Tâches à faire et tableau de bord | Partiel : tableau de bord, sans tâches |
+| Général | Journal des modifications | À faire |
+| Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
+| Général | Connexion à un assistant IA | À faire |
+
+## 3. Un jour (23)
+
+- **Célébrations et chants :** suivi du déroulé en direct, lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
+- **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
+- **Agenda :** répartition des inscrits par bus, chambre ou table.
+- **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.
+- **Prédications :** bibliothèque, diffusion en direct, podcast, notes à compléter, Bible et verset du jour.
+- **Général :** plusieurs sites ou campus.
+
+## Non retenu (8)
+
+Pas de paiement dans l'application : les dons passent par un lien SumUp et la trésorerie fait son suivi à part.
+
+Sont donc écartés : dons en ligne, saisie des espèces et des chèques, campagnes et promesses, relevés annuels, rapports sur les dons, export QuickBooks, paiement des inscriptions, tarifs par catégorie.
+
+**À décider :** le module Dons existe déjà et enregistre des dons simulés. Voir la première tâche.
