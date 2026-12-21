@@ -112,6 +112,16 @@ export interface Plan {
   assignments: Assignment[]
 }
 
+/** A position of a plan that team members may take themselves. Absent: the position is closed. */
+export interface OpenPosition {
+  id: string
+  planId: string
+  teamId: string
+  position: string
+  /** People wanted in total, including those an admin scheduled. Someone who declined takes no seat. */
+  seats: number
+}
+
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
 
 export interface Group {
@@ -333,7 +343,10 @@ export interface BootstrapData {
   people: Person[]
   teams: Team[]
   serviceTypes: ServiceType[]
+  /** Members: other people's refusals are left out of the assignments. */
   plans: Plan[]
+  /** Upcoming plans only. Members: those of the teams they belong to. */
+  openPositions: OpenPosition[]
   songs: Song[]
   /** Admins: everyone's. Members: their own only. */
   unavailabilities: Unavailability[]

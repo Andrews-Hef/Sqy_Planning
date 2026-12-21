@@ -11,8 +11,9 @@ import {
   toEvent,
   toGroup,
   toGroupMessage,
+  toOpenPosition,
   toPerson,
-  toPlan,
+  toPlanFor,
   toPublicPerson,
   toRegistration,
   toResource,
@@ -28,6 +29,7 @@ import { toAnnouncementFor } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { PrismaService } from '../prisma/prisma.service'
+import { isInTeam, isOffered } from '../services/rules'
 
 @Injectable()
 export class BootstrapService {
@@ -44,7 +46,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, openPositions] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -67,16 +69,19 @@ export class BootstrapService {
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
     ])
 
     const counts = seatCounts(seats)
+    const me = people.find((p) => p.id === user.personId)
     return {
       currentUserId: user.personId,
       organization,
       people: people.map((p) => (admin || p.id === user.personId ? toPerson(p) : toPublicPerson(p))),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
-      plans: plans.map(toPlan),
+      plans: plans.map(toPlanFor(user)),
+      openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSong),
       unavailabilities: unavailabilities.map(toUnavailability),
       groups: groups.map(toGroup),

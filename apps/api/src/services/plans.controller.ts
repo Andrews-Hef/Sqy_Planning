@@ -3,8 +3,9 @@ import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
-import { PLAN_INCLUDE, toPlan, toTemplate } from '../common/mappers'
+import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
 import { SongsController, SongsService } from './songs.controller'
 import { UnavailabilitiesController, UnavailabilitiesService } from './unavailabilities.controller'
@@ -49,7 +50,10 @@ class AssignmentStatusDto {
 
 @Injectable()
 export class PlansService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly openPositions: OpenPositionsService,
+  ) {}
 
   private async get(id: string) {
     const plan = await this.prisma.plan.findUnique({ where: { id }, include: PLAN_INCLUDE })
@@ -164,8 +168,12 @@ export class PlansService {
     const a = await this.prisma.assignment.findUnique({ where: { id: assignmentId } })
     if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
     if (!isAdmin(user) && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
-    await this.prisma.assignment.update({ where: { id: assignmentId }, data: { status } })
-    return this.get(planId)
+    const plan = await this.prisma.$transaction(async (tx) => {
+      if (!isAdmin(user) && status !== 'declined') await this.openPositions.checkReturn(tx, planId, assignmentId)
+      await tx.assignment.update({ where: { id: assignmentId }, data: { status } })
+      return tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
+    })
+    return toPlanFor(user)(plan)
   }
 
   async unassign(planId: string, assignmentId: string) {
@@ -233,7 +241,7 @@ export class PlansController {
 }
 
 @Module({
-  controllers: [PlansController, ServiceTypesController, TeamsController, SongsController, UnavailabilitiesController],
-  providers: [PlansService, SetupService, SongsService, UnavailabilitiesService],
+  controllers: [PlansController, OpenPositionsController, ServiceTypesController, TeamsController, SongsController, UnavailabilitiesController],
+  providers: [PlansService, OpenPositionsService, SetupService, SongsService, UnavailabilitiesService],
 })
 export class ServicesModule {}
