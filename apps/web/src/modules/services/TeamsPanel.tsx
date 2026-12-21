@@ -10,6 +10,7 @@ import { Modal } from '../../components/ui/Modal'
 import { cn, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
+import { OpenPositionControl } from './OpenPositionControl'
 import { conflictFor, conflictLabel, positionsFor, teamsForPlan } from './planUtils'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
@@ -127,6 +128,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                   })}
                 </ul>
               )}
+              <OpenPositionControl plan={plan} team={team} position={position} />
             </li>
           )
         })}

@@ -1,4 +1,4 @@
-import type { Plan, Team, Unavailability } from '@rassemble/shared'
+import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
 
 /**
  * Teams shown on a plan: those serving on its service type, plus any team that
@@ -21,6 +21,46 @@ export function staffing(plan: Plan, teams: Team[]) {
   const pending = plan.assignments.filter((a) => a.status === 'pending').length
   const declined = plan.assignments.filter((a) => a.status === 'declined').length
   return { needed, confirmed, pending, declined }
+}
+
+/** Whether an admin may open this position to sign-ups: upcoming plan, position still in a team serving on its type. */
+export function canOpen(plan: Plan, team: Team, position: string, now = new Date()) {
+  return new Date(plan.date) > now && team.serviceTypeIds.includes(plan.serviceTypeId) && team.positions.includes(position)
+}
+
+/** The sign-up opening of a position, if any. */
+export const openPositionOf = (openPositions: OpenPosition[], plan: Plan, team: Team, position: string) =>
+  openPositions.find((o) => o.planId === plan.id && o.teamId === team.id && o.position === position)
+
+/** Seats left on an open position. Someone who declined takes no seat. */
+export function seatsLeft(open: OpenPosition, plan: Plan) {
+  const taken = plan.assignments.filter((a) => a.teamId === open.teamId && a.position === open.position && a.status !== 'declined').length
+  return Math.max(0, open.seats - taken)
+}
+
+export const seatsLeftLabel = (left: number) => (left === 0 ? 'complet' : `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}`)
+
+/** Same rule as the API: whoever carries the team's tag, plus its leader. */
+export const isInTeam = (person: Person, team: Team) => person.status !== 'inactif' && (!!person.tags?.includes(team.tag) || team.leaderId === person.id)
+
+export interface Offer {
+  open: OpenPosition
+  plan: Plan
+  team: Team
+  left: number
+}
+
+/** Open positions of someone's teams, by date, on plans where they are not already serving. */
+export function offersFor(person: Person, openPositions: OpenPosition[], plans: Plan[], teams: Team[]): Offer[] {
+  return openPositions
+    .flatMap((open) => {
+      const plan = plans.find((p) => p.id === open.planId)
+      const team = teams.find((t) => t.id === open.teamId)
+      if (!plan || !team || !isInTeam(person, team)) return []
+      if (plan.assignments.some((a) => a.personId === person.id && a.status !== 'declined')) return []
+      return [{ open, plan, team, left: seatsLeft(open, plan) }]
+    })
+    .sort((a, b) => a.plan.date.localeCompare(b.plan.date))
 }
 
 export const totalDuration = (plan: Plan) => plan.items.reduce((n, it) => n + it.durationMin, 0)

@@ -73,7 +73,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
 | Célébrations | Affectation automatique des bénévoles | À faire |
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
-| Célébrations | Inscription libre sur les postes ouverts | À faire |
+| Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Partiel : numéro et historique, sans rapport |
 | Groupes | Recherche de groupe et demande pour rejoindre | Partiel : on rejoint directement, sans demande |

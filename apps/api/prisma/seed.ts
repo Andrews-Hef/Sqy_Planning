@@ -37,6 +37,7 @@ async function main() {
     prisma.groupMember.deleteMany(),
     prisma.group.deleteMany(),
     prisma.assignment.deleteMany(),
+    prisma.openPosition.deleteMany(),
     prisma.planItem.deleteMany(),
     prisma.plan.deleteMany(),
     prisma.song.deleteMany(),
@@ -112,6 +113,7 @@ async function main() {
     ),
   })
   await prisma.assignment.createMany({ data: data.plans.flatMap((p) => p.assignments.map((a) => ({ ...a, planId: p.id }))) })
+  await prisma.openPosition.createMany({ data: data.openPositions })
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })

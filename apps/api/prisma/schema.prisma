@@ -142,6 +142,7 @@ model Team {
   /// Types de célébration où l'équipe sert.
   serviceTypes ServiceType[]
   assignments  Assignment[]
+  openPositions OpenPosition[]
 
   @@map("teams")
 }
@@ -168,6 +169,7 @@ model Plan {
   date          DateTime
   items         PlanItem[]
   assignments   Assignment[]
+  openPositions OpenPosition[]
 
   @@index([date])
   @@map("plans")
@@ -218,6 +220,21 @@ model Assignment {
 
   @@unique([planId, personId])
   @@map("assignments")
+}
+
+/// Poste d'un plan où les membres de l'équipe peuvent s'inscrire eux-mêmes. Pas de ligne : poste fermé.
+model OpenPosition {
+  id       String @id @default(uuid())
+  planId   String
+  plan     Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamId   String
+  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  position String
+  /// Nombre total de personnes voulues, y compris celles que l'admin a affectées.
+  seats    Int
+
+  @@unique([planId, teamId, position])
+  @@map("open_positions")
 }
 
 // ─── Groupes ──────────────────────────────────────────────────────────────

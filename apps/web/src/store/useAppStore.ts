@@ -27,6 +27,7 @@ import type {
   HouseholdRole,
   GroupMeeting,
   MeetingAnswer,
+  OpenPosition,
   Person,
   Plan,
   PlanItem,
@@ -110,6 +111,13 @@ interface Actions {
   assign: (planId: string, input: AssignmentInput) => void
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
+
+  // Services: open positions (admins open and close, members sign themselves up)
+  openPosition: (input: Omit<OpenPosition, 'id'>) => void
+  setOpenSeats: (id: string, seats: number) => void
+  closePosition: (id: string) => void
+  /** The current user takes a seat (confirmed at once, replacing an earlier refusal on this plan). */
+  signUp: (openPositionId: string) => void
 
   // Services: setup (admin)
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[]) => string
@@ -197,6 +205,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   teams: [],
   serviceTypes: [],
   plans: [],
+  openPositions: [],
   songs: [],
   unavailabilities: [],
   checkIns: [],
@@ -344,7 +353,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.plans.update(id, patch), replacePlan)
     },
     removePlan: (id) => {
-      set((s) => ({ plans: s.plans.filter((p) => p.id !== id) }))
+      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id) }))
       sync(api.plans.remove(id))
     },
 
@@ -385,6 +394,33 @@ export const useAppStore = create<AppState>()((set, get) => {
     unassign: (planId, assignmentId) => {
       patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
       sync(api.plans.unassign(planId, assignmentId), replacePlan)
+    },
+
+    // ── Open positions ──
+    openPosition: (input) => {
+      const open = { ...input, id: uid() }
+      set((s) => ({ openPositions: [...s.openPositions, open] }))
+      sync(api.openPositions.create(open))
+    },
+    setOpenSeats: (id, seats) => {
+      set((s) => ({ openPositions: s.openPositions.map((o) => (o.id === id ? { ...o, seats } : o)) }))
+      sync(api.openPositions.setSeats(id, seats))
+    },
+    closePosition: (id) => {
+      set((s) => ({ openPositions: s.openPositions.filter((o) => o.id !== id) }))
+      sync(api.openPositions.remove(id))
+    },
+    signUp: (openPositionId) => {
+      const { openPositions, plans, currentUserId: personId } = get()
+      const open = openPositions.find((o) => o.id === openPositionId)
+      if (!open) return
+      const { planId, teamId, position } = open
+      const id = plans.find((p) => p.id === planId)?.assignments.find((a) => a.personId === personId)?.id ?? uid()
+      patchPlan(planId, (p) => ({
+        ...p,
+        assignments: [...p.assignments.filter((a) => a.id !== id), { id, personId, teamId, position, status: 'confirmed' }],
+      }))
+      sync(api.openPositions.signUp(openPositionId, id), replacePlan)
     },
 
     // ── Services setup ──
@@ -431,7 +467,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeTeam: (id) => {
       // Its assignments are deleted with it (server cascade).
-      set((s) => ({ teams: s.teams.filter((t) => t.id !== id), plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })) }))
+      set((s) => ({
+        teams: s.teams.filter((t) => t.id !== id),
+        plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })),
+        openPositions: s.openPositions.filter((o) => o.teamId !== id),
+      }))
       sync(api.teams.remove(id))
     },
 

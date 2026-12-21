@@ -13,6 +13,7 @@ import type {
   GroupMeeting,
   GroupMessage,
   Household,
+  OpenPosition,
   Person,
   Plan,
   PlanItem,
@@ -158,6 +159,12 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   items: [...p.items].sort((a, b) => a.position - b.position).map(toPlanItem),
   assignments: p.assignments.map(toAssignment),
 })
+
+/** Members do not learn who else declined; admins see every answer. */
+export const toPlanFor = (user: AuthUser) => (p: Parameters<typeof toPlan>[0]): Plan =>
+  toPlan(user.role === 'admin' ? p : { ...p, assignments: p.assignments.filter((a) => a.status !== 'declined' || a.personId === user.personId) })
+
+export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })
 
 /** Prisma include to load a plan in the shape toPlan expects. */
 export const PLAN_INCLUDE = { items: { orderBy: { position: 'asc' } }, assignments: true } as const

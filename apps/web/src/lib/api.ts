@@ -20,6 +20,7 @@ import type {
   HouseholdMember,
   HouseholdRole,
   MeetingAnswer,
+  OpenPosition,
   Organization,
   Person,
   PublicOrganization,
@@ -196,6 +197,17 @@ export const api = {
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
     unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+  },
+
+  openPositions: {
+    create: (o: OpenPosition) => {
+      const { planId, ...rest } = o
+      return post<OpenPosition>(`/plans/${planId}/open-positions`, rest)
+    },
+    setSeats: (id: string, seats: number) => patch<OpenPosition>(`/open-positions/${id}`, { seats }),
+    remove: (id: string) => del(`/open-positions/${id}`),
+    /** Always for the signed-in user; returns the plan with the new assignment. */
+    signUp: (id: string, assignmentId: string) => post<Plan>(`/open-positions/${id}/sign-up`, { id: assignmentId }),
   },
 
   groups: {

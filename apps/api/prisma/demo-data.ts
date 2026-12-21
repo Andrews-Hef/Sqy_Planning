@@ -10,6 +10,7 @@ import type {
   GroupMessage,
   Household,
   MeetingAnswer,
+  OpenPosition,
   Person as SharedPerson,
   Plan,
   PlanItem,
@@ -250,6 +251,14 @@ function createUnavailabilities(byName: (first: string) => string): Unavailabili
   ]
 }
 
+/** Far-away Sundays, where the demo planning still has gaps. */
+const OPEN_POSITIONS: OpenPosition[] = [
+  { id: 'op-1', planId: 'plan-dim-5', teamId: 'team-louange', position: 'Chœurs', seats: 3 },
+  { id: 'op-2', planId: 'plan-dim-7', teamId: 'team-louange', position: 'Chant principal', seats: 1 },
+  { id: 'op-3', planId: 'plan-dim-7', teamId: 'team-louange', position: 'Chœurs', seats: 3 },
+  { id: 'op-4', planId: 'plan-dim-7', teamId: 'team-accueil', position: 'Café', seats: 2 },
+]
+
 export interface DemoData {
   /** The signed-in person (used by chat and the member portal). */
   currentUserId: string
@@ -257,6 +266,7 @@ export interface DemoData {
   teams: Team[]
   serviceTypes: ServiceType[]
   plans: Plan[]
+  openPositions: OpenPosition[]
   songs: Song[]
   unavailabilities: Unavailability[]
   checkIns: CheckIn[]
@@ -567,6 +577,7 @@ export function createDemoData(): DemoData {
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
     plans,
+    openPositions: OPEN_POSITIONS,
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
     checkIns,
