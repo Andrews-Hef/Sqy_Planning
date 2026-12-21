@@ -354,6 +354,47 @@ export interface Organization {
 /** What the login page may show before anyone signs in. */
 export type PublicOrganization = Pick<Organization, 'name' | 'city'>
 
+/** A button of the public page: a name and an https:// link. */
+export interface PublicLink {
+  label: string
+  url: string
+}
+
+/** Settings of the public page /bienvenue (admins only). Everything is off by default. */
+export interface PublicPageSettings {
+  enabled: boolean
+  /** Plain text, line breaks kept. */
+  intro: string
+  /** Usual service times, plain text, line breaks kept. */
+  schedule: string
+  /** Publishes the SumUp link (Organization.donationUrl), which is otherwise for signed-in people only. */
+  showDonation: boolean
+  /** Publishes the accepted announcements meant for the website, while their dates include today. */
+  showAnnouncements: boolean
+  /** In display order. */
+  links: PublicLink[]
+}
+
+/** What anyone may read of an announcement: never who to contact, who asked, nor the review. */
+export type PublicAnnouncement = Pick<Announcement, 'title' | 'body' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link'>
+
+/** GET /api/public-page, without signing in. Nothing else is sent while the page is off. */
+export type PublicPage =
+  | { enabled: false }
+  | {
+      enabled: true
+      name: string
+      city: string
+      address: string
+      intro: string
+      schedule: string
+      links: PublicLink[]
+      /** Absent unless the admin publishes it. */
+      donationUrl?: string
+      /** Absent unless the admin publishes them. */
+      announcements?: PublicAnnouncement[]
+    }
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
@@ -379,6 +420,8 @@ export interface BootstrapData {
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
+  /** Admins only: settings of the public page. */
+  publicPage?: PublicPageSettings
 }
 
 /** Socket.IO event name sent after any change: clients reload their data. */

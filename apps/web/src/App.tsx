@@ -28,6 +28,7 @@ import { PortalLayout } from './portal/PortalLayout'
 import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
 import { PortalSchedule } from './portal/PortalSchedule'
+import { PublicPage } from './public/PublicPage'
 import { useAppStore } from './store/useAppStore'
 import { useAuthStore } from './store/useAuthStore'
 
@@ -55,6 +56,9 @@ export default function App() {
       </Routes>
     )
   }
+
+  // Public page: same content for everyone, signed in or not.
+  if (/^\/bienvenue\/?$/.test(pathname)) return <PublicPage />
 
   if (!session) {
     return (

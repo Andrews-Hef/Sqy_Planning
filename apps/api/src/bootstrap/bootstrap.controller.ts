@@ -29,6 +29,7 @@ import { today } from '../calendar/rules'
 import { toAnnouncementFor } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
+import { toPublicPageSettings } from '../organization/public-page.controller'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
@@ -73,6 +74,9 @@ export class BootstrapService {
       admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
 
+    // Single row, admins only.
+    const publicPage = admin ? await this.prisma.publicPage.findMany() : null
+
     const counts = seatCounts(seats)
     return {
       currentUserId: user.personId,
@@ -94,6 +98,7 @@ export class BootstrapService {
       announcements: announcements.map(toAnnouncementFor(user)),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
+      ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }
 }

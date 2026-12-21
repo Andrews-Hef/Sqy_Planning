@@ -21,6 +21,8 @@ import type {
   Organization,
   Person,
   PublicOrganization,
+  PublicPage,
+  PublicPageSettings,
   Plan,
   PlanItem,
   Registration,
@@ -112,6 +114,12 @@ export const api = {
     /** Public: name and city, for the login page. */
     getPublic: () => get<PublicOrganization>('/organization'),
     update: (o: Partial<Organization>) => patch<Organization>('/organization', o),
+  },
+
+  publicPage: {
+    /** Public: only `{ enabled: false }` while the page is off. */
+    get: () => get<PublicPage>('/public-page'),
+    update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
 
   accounts: {
