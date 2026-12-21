@@ -104,7 +104,7 @@ apps/api/
 
 ## Déploiement
 
-`docker-compose.prod.yml` (db + api + web) derrière le Caddy de l'hôte ; voir le README. Les secrets viennent du `.env` (jamais commité ; modèle : `.env.production.example`).
+`docker-compose.prod.yml` (db + api + web) derrière le Caddy de l'hôte ; voir le README. Le service worker (`apps/web/public/sw.js`) ne sert que la page hors ligne : ne jamais lui faire mettre en cache `/api` ou une page. Les secrets viennent du `.env` (jamais commité ; modèle : `.env.production.example`).
 
 ## État d'avancement
 

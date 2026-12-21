@@ -75,9 +75,32 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 ```sh
 docker compose -f docker-compose.prod.yml exec -T db pg_dump -U rassemble -Fc rassemble > sauvegarde-$(date +%F).dump
-# restaurer :
-docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --clean < sauvegarde.dump
 ```
+
+Ce fichier contient les données des membres : le ranger hors du serveur, jamais dans le dépôt (`*.dump` est ignoré par git).
+
+**Restaurer** une sauvegarde. Les données actuelles sont **remplacées** : en faire d'abord une sauvegarde. Sur un serveur neuf, commencer par `up -d --build`.
+
+```sh
+docker compose -f docker-compose.prod.yml stop web api
+docker compose -f docker-compose.prod.yml exec -T db dropdb -U rassemble --force rassemble
+docker compose -f docker-compose.prod.yml exec -T db createdb -U rassemble rassemble
+docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --single-transaction --exit-on-error < sauvegarde.dump
+docker compose -f docker-compose.prod.yml up -d     # applique les migrations plus récentes que la sauvegarde
+```
+
+**Données de démonstration**, sur un serveur d'essai seulement : cette commande **vide toutes les tables**, et le mot de passe des comptes de démo est public.
+
+```sh
+docker build --target build -f apps/api/Dockerfile -t rassemble-demo .
+docker run --rm --network rassemble_default \
+  -e DATABASE_URL="$(docker compose -f docker-compose.prod.yml exec -T api printenv DATABASE_URL)" \
+  rassemble-demo npm run seed -w @rassemble/api
+```
+
+**Sur téléphone** : le portail s'installe depuis le navigateur (une aide s'affiche sur l'accueil du portail). Il faut le HTTPS. Sans connexion, une page l'indique ; aucune donnée n'est gardée hors ligne.
+
+Liste des étapes, et ce qui a déjà été essayé : [docs/mise-en-ligne.md](docs/mise-en-ligne.md).
 
 ## Publier une version
 

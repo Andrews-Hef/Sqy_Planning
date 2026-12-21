@@ -29,3 +29,6 @@ dist-ssr
 !.env.example
 apps/api/src/generated/
 *.tsbuildinfo
+
+# Sauvegardes de la base (données personnelles)
+*.dump
