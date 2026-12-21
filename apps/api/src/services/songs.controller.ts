@@ -12,8 +12,8 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 export class SongSectionDto {
   @IsIn(SECTION_TYPES, { message: 'Type de section inconnu.' }) type: (typeof SECTION_TYPES)[number]
   @IsOptional() @IsInt() @Min(1) @Max(99) number?: number
-  /** Kept as typed (line breaks and spaces included). */
-  @IsString() @MaxLength(5000) text: string
+  /** Kept as typed. 20 000: the old limit of free lyrics, which may now sit in a single section. */
+  @IsString() @MaxLength(20_000) text: string
 }
 
 type Section = Pick<SongSectionDto, 'type' | 'number' | 'text'>

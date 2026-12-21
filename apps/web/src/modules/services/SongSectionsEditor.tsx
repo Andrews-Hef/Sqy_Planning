@@ -5,7 +5,6 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/ui/Field'
 import { hasText, parseLyrics, SECTION_TYPES, sectionLabel, toDraft, type DraftSection } from './songText'
 
-
 /** Larger touch targets on phones. */
 const ACTION = 'size-10 sm:size-8'
 
@@ -139,7 +138,7 @@ function SectionRow({
       <label htmlFor={id} className="sr-only">
         Texte de {name}
       </label>
-      <Textarea id={id} rows={Math.min(10, Math.max(3, section.text.split('\n').length + 1))} value={section.text} onChange={(e) => onChange({ text: e.target.value })} maxLength={5000} className="bg-white" />
+      <Textarea id={id} rows={Math.min(10, Math.max(3, section.text.split('\n').length + 1))} value={section.text} onChange={(e) => onChange({ text: e.target.value })} maxLength={20_000} className="bg-white" />
     </li>
   )
 }

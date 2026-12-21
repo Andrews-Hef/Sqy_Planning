@@ -34,6 +34,12 @@ describe('CreateSongDto', () => {
     expect((await check(CreateSongDto, { title: 'A', sections: [refrain], lyrics: 'x' })).errors).toEqual(['lyrics'])
   })
 
+  it('accepte d’anciennes paroles longues dans une seule section (20 000 caractères, comme avant)', async () => {
+    const long = (n: number) => ({ sections: [{ type: 'autre', text: 'a'.repeat(n) }] })
+    expect((await check(UpdateSongDto, long(20_000))).errors).toEqual([])
+    expect((await check(UpdateSongDto, long(20_001))).errors).toEqual(['sections'])
+  })
+
   it('accepte une modification sans sections (titre seul)', async () => {
     expect((await check(UpdateSongDto, { title: 'Nouveau titre' })).errors).toEqual([])
   })
