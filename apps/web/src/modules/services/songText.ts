@@ -1,0 +1,148 @@
+import type { Song, SongSection, SongSectionType } from '@rassemble/shared'
+
+/** Section types in the order offered in the form. */
+export const SECTION_TYPES: { value: SongSectionType; label: string }[] = [
+  { value: 'couplet', label: 'Couplet' },
+  { value: 'pre-refrain', label: 'Pré-refrain' },
+  { value: 'refrain', label: 'Refrain' },
+  { value: 'pont', label: 'Pont' },
+  { value: 'intro', label: 'Intro' },
+  { value: 'fin', label: 'Fin' },
+  { value: 'autre', label: 'Autre' },
+]
+
+const LABELS = Object.fromEntries(SECTION_TYPES.map((t) => [t.value, t.label])) as Record<SongSectionType, string>
+
+/** "Couplet 2", "Refrain". */
+export const sectionLabel = (s: Pick<SongSection, 'type' | 'number'>) => (s.number ? `${LABELS[s.type]} ${s.number}` : LABELS[s.type])
+
+/** A section being edited: `key` only identifies it in the list (not saved). */
+export type DraftSection = SongSection & { key: string }
+
+export const toDraft = (s: SongSection): DraftSection => ({ ...s, key: crypto.randomUUID() })
+export const fromDraft = ({ type, number, text }: DraftSection): SongSection => ({ type, ...(number && { number }), text })
+
+export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
+
+/** False for songs saved before sections existed and never filled in. */
+export const hasLyrics = (song: Pick<Song, 'sections'>) => song.sections.some(hasText)
+
+/** Lower case, no accents (œ → oe), punctuation turned into single spaces. */
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** Words that announce a section, after `fold`. */
+const HEADINGS: [RegExp, SongSectionType][] = [
+  [/^(couplet|strophe|verse)$/, 'couplet'],
+  [/^(pre ?refrain|pre ?chorus)$/, 'pre-refrain'],
+  [/^(refrain|chorus|choeur)$/, 'refrain'],
+  [/^(pont|bridge)$/, 'pont'],
+  [/^intro$/, 'intro'],
+  [/^(fin|final|outro|coda|ending)$/, 'fin'],
+]
+
+/**
+ * Reads a line such as "Refrain", "Couplet 2 :", "[Pont]" or "PRÉ-REFRAIN".
+ * Returns null for any other line (lyrics).
+ */
+export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'> | null {
+  const raw = line.trim()
+  if (!raw || raw.length > 30) return null
+  const m = /^(.*?)(?:\s*(\d{1,2}))?$/.exec(fold(raw))
+  if (!m) return null
+  const word = m[1].trim()
+  const found = HEADINGS.find(([re]) => re.test(word))
+  if (!found) return null
+  const n = m[2] ? Number(m[2]) : 0
+  return { type: found[1], ...(n > 0 && { number: n }) }
+}
+
+/**
+ * Splits pasted lyrics into sections, for the user to check before saving.
+ * - A blank line (or several) ends a section.
+ * - A heading line ("Refrain", "Couplet 2 :", "[Pont]") starts a section of that type, whether the
+ *   text follows on the next line or after a blank line.
+ * - A heading with no text after it ("Refrain" again, to repeat it) copies the text of the last
+ *   section of the same type and number, if there is one; otherwise its text stays empty.
+ * - Text without a heading becomes "autre": nothing is guessed.
+ * Each line keeps its text; only spaces at the end of lines are removed.
+ */
+export function parseLyrics(pasted: string): SongSection[] {
+  const out: SongSection[] = []
+  let heading: Pick<SongSection, 'type' | 'number'> | null = null
+  let body: string[] = []
+
+  const flush = () => {
+    if (!body.length) return
+    out.push({ ...(heading ?? { type: 'autre' }), text: body.join('\n') })
+    heading = null
+    body = []
+  }
+  /** A heading that received no text: repeat the previous section of the same kind. */
+  const closeEmptyHeading = () => {
+    if (!heading) return
+    const h = heading
+    const previous = [...out].reverse().find((s) => s.type === h.type && s.number === h.number)
+    out.push({ ...h, text: previous?.text ?? '' })
+    heading = null
+  }
+
+  for (const raw of pasted.replace(/\r\n?/g, '\n').split('\n')) {
+    const line = raw.trimEnd()
+    if (line.trim() === '') {
+      flush()
+      continue
+    }
+    const h = parseHeading(line)
+    if (h) {
+      flush()
+      closeEmptyHeading()
+      heading = h
+    } else body.push(line)
+  }
+  flush()
+  closeEmptyHeading()
+  return out
+}
+
+/** Plain text: each section's name, then its text, with a blank line between sections. */
+export function songToText(song: Pick<Song, 'sections'>): string {
+  return song.sections
+    .filter(hasText)
+    .map((s) => `${sectionLabel(s)}\n${s.text.replace(/\r\n?/g, '\n').replace(/\s+$/, '')}`)
+    .join('\n\n')
+}
+
+/** "grace-infinie.txt": letters (accents kept), digits and dashes. */
+export function lyricsFileName(title: string): string {
+  const base = title
+    .normalize('NFC')
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase()
+  return `${base || 'chant'}.txt`
+}
+
+/**
+ * Songs whose title is close to `title`: same words once accents, case and punctuation are ignored,
+ * or one title contained in the other (from 5 characters).
+ */
+export function similarTitles<T extends Pick<Song, 'id' | 'title'>>(title: string, songs: T[], exceptId?: string): T[] {
+  const key = fold(title)
+  if (!key) return []
+  return songs.filter((s) => {
+    if (s.id === exceptId) return false
+    const other = fold(s.title)
+    if (!other) return false
+    if (other === key) return true
+    const [short, long] = other.length < key.length ? [other, key] : [key, other]
+    return short.length >= 5 && ` ${long} `.includes(` ${short} `)
+  })
+}
