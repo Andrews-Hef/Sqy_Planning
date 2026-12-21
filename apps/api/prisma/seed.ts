@@ -11,7 +11,7 @@
 import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import * as argon2 from 'argon2'
-import { PrismaClient } from '../src/generated/prisma/client'
+import { PrismaClient, type Prisma } from '../src/generated/prisma/client'
 import { insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
@@ -76,7 +76,7 @@ async function main() {
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
-  await prisma.song.createMany({ data: data.songs })
+  await prisma.song.createMany({ data: data.songs.map((x) => ({ ...x, sections: x.sections as unknown as Prisma.InputJsonValue })) })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
   })

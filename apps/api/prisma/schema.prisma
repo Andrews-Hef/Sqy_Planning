@@ -396,7 +396,8 @@ model Song {
   ccli      String     @default("")
   /// Lien vers une vidéo, une partition ou un enregistrement.
   link      String     @default("")
-  lyrics    String     @default("")
+  /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
+  sections  Json       @default("[]")
   createdAt DateTime   @default(now())
   planItems PlanItem[]
 

@@ -108,6 +108,35 @@ export function createPeople(): Person[] {
 export const TEAMS: Team[] = DEFAULT_TEAMS
 export const SERVICE_TYPES: ServiceType[] = DEFAULT_SERVICE_TYPES
 
+/** Lyrics written for the demo. "Saint est ton nom" has none, like a song created before sections existed. */
+const DEMO_LYRICS: Record<string, Song['sections']> = {
+  'Grâce infinie': [
+    { type: 'couplet', number: 1, text: 'Au matin je viens à toi\nLes mains vides, le cœur ouvert\nTu m’attends sans condition\nEt ta paix couvre l’hiver' },
+    { type: 'refrain', text: 'Grâce infinie, grâce pour moi\nTu relèves, tu restaures\nGrâce infinie, je chante encore' },
+    { type: 'couplet', number: 2, text: 'Quand la route se fait longue\nTa lumière marche devant\nJe n’ai rien à te donner\nQue ce chant reconnaissant' },
+    { type: 'refrain', text: 'Grâce infinie, grâce pour moi\nTu relèves, tu restaures\nGrâce infinie, je chante encore' },
+  ],
+  'Tu es fidèle': [
+    { type: 'intro', text: 'Hum… hum…' },
+    { type: 'couplet', number: 1, text: 'Saison après saison\nTa parole tient bon' },
+    { type: 'pre-refrain', text: 'Et je sais, oui je sais' },
+    { type: 'refrain', text: 'Tu es fidèle, toujours fidèle\nHier, demain, aujourd’hui' },
+    { type: 'pont', text: 'Rien ne change ton amour\nRien ne change ton amour' },
+    { type: 'fin', text: 'Toujours fidèle' },
+  ],
+  'Plus haut que tout': [
+    { type: 'couplet', text: 'Plus haut que les montagnes\nPlus loin que l’horizon' },
+    { type: 'refrain', text: 'Ton nom est plus haut que tout\nPlus haut que tout' },
+  ],
+  'Lumière du monde': [
+    { type: 'couplet', number: 1, text: 'Dans la nuit une étoile\nÉclaire nos chemins' },
+    { type: 'refrain', text: 'Lumière du monde, brille en nous' },
+  ],
+  'Ton amour demeure': [{ type: 'refrain', text: 'Ton amour demeure\nQuand tout passe, il demeure' }],
+  'Je lève les yeux': [{ type: 'couplet', text: 'Je lève les yeux vers les collines\nD’où me vient le secours' }],
+  'Rien ne nous séparera': [{ type: 'refrain', text: 'Ni hauteur ni profondeur\nRien ne nous séparera' }],
+}
+
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
 export const SONGS: Song[] = (
   [
@@ -120,7 +149,7 @@ export const SONGS: Song[] = (
     ['Rien ne nous séparera', 'Collectif Rassemble', 'Ré'],
     ['Saint est ton nom', 'Élise Garnier', 'Fa'],
   ] as const
-).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', lyrics: '' }))
+).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [] }))
 const SERMONS = [
   ['Marcher dans la lumière', 'Jean 8.12'],
   ['La joie qui demeure', 'Philippiens 4.4-7'],
