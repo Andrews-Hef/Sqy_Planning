@@ -228,6 +228,6 @@ export class CalendarController {
 @Module({
   controllers: [CalendarController, ResourcesController, RegistrationsController, SubscriptionController],
   providers: [CalendarService, ResourcesService, RegistrationsService, SubscriptionService],
-  exports: [CalendarService],
+  exports: [CalendarService, RegistrationsService],
 })
 export class CalendarModule {}

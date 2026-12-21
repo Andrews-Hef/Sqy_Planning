@@ -585,3 +585,35 @@ export interface JournalFilters {
   from?: string
   to?: string
 }
+
+// ─── Fusion de deux fiches (admin) ────────────────────────────────────────
+
+/** Which fiche a value comes from: the one that stays, or the one that disappears. */
+export type MergeSource = 'kept' | 'absorbed'
+
+/** One choice per field, all required. 'both': tags united, notes put end to end. */
+export type MergeChoices = Record<Exclude<keyof Person, 'id' | 'tags' | 'notes'>, MergeSource> & Record<'tags' | 'notes', MergeSource | 'both'>
+
+export interface MergeRequest {
+  absorbedId: string
+  choices: MergeChoices
+}
+
+/** What the absorbed fiche brings, counted by the server without changing anything. */
+export interface MergePreview {
+  /** Only the kinds of data the absorbed fiche has. */
+  relations: {
+    key: string
+    label: string
+    /** Attached to the kept fiche as they are. */
+    moved: number
+    /** Already on both fiches (same group, same event…): the two become one. */
+    merged: number
+    /** E.g. the total amount of the gifts. */
+    detail?: string
+  }[]
+  /** What the admin should know before confirming. */
+  warnings: string[]
+  /** Reasons why the merge is refused, empty when it is possible. */
+  blockers: string[]
+}

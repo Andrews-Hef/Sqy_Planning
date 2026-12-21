@@ -16,6 +16,7 @@ import type {
   Unavailability,
   ImportRequest,
   ImportResult,
+  MergeRequest,
   Assignment,
   AssignmentStatus,
   BootstrapData,
@@ -88,6 +89,8 @@ interface Actions {
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
+  /** Not optimistic: all or nothing on the server, then everything is reloaded. */
+  mergePeople: (id: string, request: MergeRequest) => Promise<void>
 
   // Households (admin). A household without members disappears; fiches are never deleted.
   addHousehold: (input: Omit<Household, 'id'>) => void
@@ -321,6 +324,10 @@ export const useAppStore = create<AppState>()((set, get) => {
       const result = await api.people.import(request)
       await get().load()
       return result
+    },
+    mergePeople: async (id, request) => {
+      await api.people.merge(id, request)
+      await get().load()
     },
 
     // ── Households ──

@@ -19,7 +19,7 @@ export class CreateRegistrationDto {
 type Tx = Prisma.TransactionClient
 
 /** Serializes sign-ups of one event, so two people cannot both take the last seat. */
-const lockEvent = (tx: Tx, eventId: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${'registrations:' + eventId}))) AS l`
+export const lockEvent = (tx: Tx, eventId: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${'registrations:' + eventId}))) AS l`
 
 @Injectable()
 export class RegistrationsService {

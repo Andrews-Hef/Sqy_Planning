@@ -55,6 +55,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   organization: { type: 'organization' },
   people: { type: 'person' },
   'people/import': { type: 'person' },
+  // The kept fiche; the absorbed one leaves no line of its own.
+  'people/merge': { type: 'person', action: 'update', target: 'parent' },
   plans: { type: 'plan' },
   'plans/items': { type: 'planItem' },
   'plans/items/move': { type: 'planItem', action: 'update' },

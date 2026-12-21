@@ -10,12 +10,16 @@ interface Props {
   /** People who can't be picked (already members…). */
   excludeIds?: string[]
   confirmLabel?: string
+  /** One person only: picking someone else replaces the choice. */
+  single?: boolean
+  /** Also offer people whose status is « inactif ». */
+  includeInactive?: boolean
   onConfirm: (personIds: string[]) => void
   onCancel: () => void
 }
 
-/** Searchable multi-select list of people, used inside a Modal. */
-export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', onConfirm, onCancel }: Props) {
+/** Searchable list of people, used inside a Modal. */
+export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single = false, includeInactive = false, onConfirm, onCancel }: Props) {
   const people = useAppStore((s) => s.people)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState<string[]>([])
@@ -24,12 +28,12 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', onConf
     const excluded = new Set(excludeIds)
     const q = normalize(query.trim())
     return people
-      .filter((p) => !excluded.has(p.id) && p.status !== 'inactif')
+      .filter((p) => !excluded.has(p.id) && (includeInactive || p.status !== 'inactif'))
       .filter((p) => !q || normalize(fullName(p)).includes(q))
       .sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
-  }, [people, excludeIds, query])
+  }, [people, excludeIds, includeInactive, query])
 
-  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]))
+  const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : single ? [id] : [...s, id]))
 
   return (
     <div>
@@ -37,7 +41,7 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', onConf
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
         <Input autoFocus type="search" aria-label="Rechercher" placeholder="Rechercher une personne…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
       </div>
-      <ul className="-mx-2 max-h-80 overflow-y-auto" role="listbox" aria-multiselectable="true">
+      <ul className="-mx-2 max-h-80 overflow-y-auto" role="listbox" aria-multiselectable={!single}>
         {candidates.map((p) => {
           const on = selected.includes(p.id)
           return (

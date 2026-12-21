@@ -41,6 +41,8 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  MergePreview,
+  MergeRequest,
   SongImportInput,
   SongImportResult,
 } from '@rassemble/shared'
@@ -181,6 +183,10 @@ export const api = {
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
     import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
+    /** Read-only: what merging `absorbedId` into `id` would do. */
+    mergePreview: (id: string, absorbedId: string) => get<MergePreview>(`/people/${id}/merge/${absorbedId}`),
+    /** Irreversible: `id` stays, the other fiche is deleted. */
+    merge: (id: string, r: MergeRequest) => post<Person>(`/people/${id}/merge`, r),
     /** Everything the app keeps about someone (admins), to save as a file. */
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
