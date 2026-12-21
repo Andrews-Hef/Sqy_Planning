@@ -1,5 +1,6 @@
 import { parseArgs } from 'node:util'
 import * as argon2 from 'argon2'
+import { passwordColumns } from '../auth/tokens'
 import type { Gender, PrismaClient } from '../generated/prisma/client'
 
 export const USAGE = 'Usage : create-admin <email> <prénom> <nom> [--genre F|M]'
@@ -27,19 +28,18 @@ export function parseAdminArgs(args: string[]): AdminInput | null {
 
 /**
  * Creates the administrator, or promotes the existing account and replaces its password.
- * In that case its sessions are signed out, and the person's fiche (name, gender) is left as is.
+ * In that case its sessions are signed out, a pending link is cancelled, and the person's fiche (name, gender) is left as is.
  */
 export async function saveAdmin(prisma: Pick<PrismaClient, 'user' | 'person'>, input: AdminInput, password: string): Promise<'created' | 'promoted'> {
   const { email, firstName, lastName, gender } = input
-  const passwordHash = await argon2.hash(password)
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {
-    await prisma.user.update({ where: { id: existing.id }, data: { role: 'admin', passwordHash, tokenVersion: { increment: 1 } } })
+    await prisma.user.update({ where: { id: existing.id }, data: { role: 'admin', ...(await passwordColumns(password)) } })
     return 'promoted'
   }
   const person = await prisma.person.create({
     data: { firstName, lastName, gender, email, status: 'membre', tags: [], joinedAt: new Date() },
   })
-  await prisma.user.create({ data: { email, passwordHash, role: 'admin', personId: person.id } })
+  await prisma.user.create({ data: { email, passwordHash: await argon2.hash(password), role: 'admin', personId: person.id } })
   return 'created'
 }
