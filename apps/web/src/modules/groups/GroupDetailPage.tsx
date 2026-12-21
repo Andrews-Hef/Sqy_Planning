@@ -1,29 +1,28 @@
-import { ArrowLeft, Clock, Crown, MapPin, Pencil, SearchX, Trash2, UserPlus, X } from 'lucide-react'
+import { ArrowLeft, Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { PeoplePicker } from '../../components/ui/PeoplePicker'
 import { cn, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { AddMembersButton } from './AddMembersButton'
+import { GroupBadges } from './GroupBadges'
 import { GroupChat } from './GroupChat'
 import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
+import { GroupRequests } from './GroupRequests'
 import { GROUP_CATEGORIES } from './groupMeta'
 
 export function GroupDetailPage() {
   const { groupId } = useParams()
   const navigate = useNavigate()
   const group = useAppStore((s) => s.groups.find((g) => g.id === groupId))
-  const addGroupMembers = useAppStore((s) => s.addGroupMembers)
   const removeGroupMember = useAppStore((s) => s.removeGroupMember)
   const removeGroup = useAppStore((s) => s.removeGroup)
   const peopleById = usePeopleById()
-  const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
 
   if (!group) {
@@ -60,7 +59,10 @@ export function GroupDetailPage() {
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+              <GroupBadges group={group} />
+            </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight">{group.name}</h1>
             {group.description && <p className="mt-1 max-w-2xl text-ink-soft">{group.description}</p>}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
@@ -87,6 +89,7 @@ export function GroupDetailPage() {
         </div>
       </Card>
 
+      <GroupRequests group={group} className="mb-6" />
       <GroupMeetings group={group} className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-5">
@@ -95,9 +98,7 @@ export function GroupDetailPage() {
             <h2 className="font-semibold">
               Inscrits <span className="font-normal text-ink-soft">({members.length})</span>
             </h2>
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <UserPlus className="size-4" /> Ajouter
-            </Button>
+            <AddMembersButton group={group} />
           </div>
           <ul className="divide-y divide-line">
             {members.map((p) => (
@@ -133,18 +134,6 @@ export function GroupDetailPage() {
         </Card>
       </div>
 
-      <Modal open={adding} onClose={() => setAdding(false)} title={`Ajouter au groupe « ${group.name} »`}>
-        {adding && (
-          <PeoplePicker
-            excludeIds={group.memberIds}
-            onCancel={() => setAdding(false)}
-            onConfirm={(ids) => {
-              addGroupMembers(group.id, ids)
-              setAdding(false)
-            }}
-          />
-        )}
-      </Modal>
       <GroupFormModal open={editing} onClose={() => setEditing(false)} group={group} />
     </>
   )

@@ -4,10 +4,10 @@ import { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { useAppStore } from '../../store/useAppStore'
-import { useAuthStore } from '../../store/useAuthStore'
 import { MeetingFormModal } from './MeetingFormModal'
 import { MeetingRow } from './MeetingRow'
 import { splitMeetings } from './meetingUtils'
+import { useCanManageGroup } from './useCanManageGroup'
 
 /** Upcoming meetings shown before "Voir toutes". */
 const SHORT_LIST = 3
@@ -15,9 +15,7 @@ const SHORT_LIST = 3
 /** Dated meetings of a group, with answers. Its leader and admins also manage them. */
 export function GroupMeetings({ group, className }: { group: Group; className?: string }) {
   const meetings = useAppStore((s) => s.groupMeetings)
-  const me = useAppStore((s) => s.currentUserId)
-  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
-  const canManage = isAdmin || group.leaderId === me
+  const canManage = useCanManageGroup(group)
   const [showAll, setShowAll] = useState(false)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<GroupMeeting>()
