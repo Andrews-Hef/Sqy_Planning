@@ -225,5 +225,6 @@ export class CalendarController {
 @Module({
   controllers: [CalendarController, ResourcesController, RegistrationsController, SubscriptionController],
   providers: [CalendarService, ResourcesService, RegistrationsService, SubscriptionService],
+  exports: [RegistrationsService],
 })
 export class CalendarModule {}

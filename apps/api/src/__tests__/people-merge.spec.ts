@@ -1,0 +1,451 @@
+import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
+import { Reflector } from '@nestjs/core'
+import type { AuthUser, MergeChoices } from '@rassemble/shared'
+import { plainToInstance } from 'class-transformer'
+import { validate } from 'class-validator'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { RolesGuard } from '../auth/guards'
+import { RegistrationsService } from '../calendar/registrations.controller'
+import { Prisma } from '../generated/prisma/client'
+import { combineAnswers, combineSignUps, NOTES_MAX } from '../people/merge'
+import { MergeController, MergeDto, MergeService } from '../people/merge.controller'
+import { RELATIONS } from '../people/merge-relations'
+import type { PrismaService } from '../prisma/prisma.service'
+
+type Row = Record<string, unknown>
+type Where = Record<string, unknown>
+
+/** `a_b: { a, b }` is Prisma's name for a composite key. */
+const flat = (where: Where): Where => Object.assign({}, ...Object.entries(where).map(([k, v]) => (k.includes('_') ? v : { [k]: v })))
+const matches = (row: Row, where: Where = {}) =>
+  Object.entries(flat(where)).every(([k, v]) => (v !== null && typeof v === 'object' && 'in' in v ? (v.in as unknown[]).includes(row[k]) : row[k] === v))
+
+/** One table in memory, with its uniqueness rule. Included rows (plan, event…) are stored in place. */
+class Table {
+  rows: Row[] = []
+  constructor(private readonly unique?: string[]) {}
+
+  private check() {
+    if (!this.unique) return
+    const keys = this.rows.filter((r) => this.unique!.every((c) => r[c] !== null)).map((r) => this.unique!.map((c) => r[c]).join('|'))
+    if (new Set(keys).size !== keys.length) throw new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'test' })
+  }
+  private patch(row: Row, data: Row) {
+    for (const [k, v] of Object.entries(data)) row[k] = v !== null && typeof v === 'object' && 'increment' in v ? (row[k] as number) + (v.increment as number) : v
+  }
+  findMany = async ({ where }: { where?: Where } = {}) => this.rows.filter((r) => matches(r, where)).map((r) => ({ ...r }))
+  findUnique = async ({ where }: { where: Where }) => (await this.findMany({ where }))[0] ?? null
+  count = async ({ where }: { where: Where }) => this.rows.filter((r) => matches(r, where)).length
+  update = async ({ where, data }: { where: Where; data: Row }) => {
+    const row = this.rows.find((r) => matches(r, where))
+    if (!row) throw new Prisma.PrismaClientKnownRequestError('Missing', { code: 'P2025', clientVersion: 'test' })
+    this.patch(row, data)
+    this.check()
+    return row
+  }
+  updateMany = async ({ where, data }: { where: Where; data: Row }) => {
+    for (const row of this.rows.filter((r) => matches(r, where))) this.patch(row, data)
+    this.check()
+  }
+  deleteMany = async ({ where }: { where: Where }) => {
+    this.rows = this.rows.filter((r) => !matches(r, where))
+  }
+  delete = this.deleteMany
+  aggregate = async ({ where }: { where: Where }) => {
+    const rows = await this.findMany({ where })
+    const sum = (c: string) => rows.reduce((n, r) => n + Number(r[c] ?? 0), 0)
+    return { _count: rows.length, _sum: { amount: sum('amount'), seats: sum('seats') } }
+  }
+}
+
+/** Relation of Person → its table and column. */
+const LINKS = {
+  donations: ['donation', 'personId'],
+  assignments: ['assignment', 'personId'],
+  planItems: ['planItem', 'personId'],
+  teamsLed: ['team', 'leaderId'],
+  memberships: ['groupMember', 'personId'],
+  groupsLed: ['group', 'leaderId'],
+  messages: ['groupMessage', 'personId'],
+  registrations: ['registration', 'personId'],
+  checkIns: ['checkIn', 'personId'],
+  unavailabilities: ['unavailability', 'personId'],
+  announcements: ['announcement', 'authorId'],
+  household: ['householdMember', 'personId'],
+  user: ['user', 'personId'],
+} as const satisfies Record<keyof typeof RELATIONS, readonly [string, string]>
+type Relation = keyof typeof LINKS
+type TableName = (typeof LINKS)[Relation][0]
+
+class FakeDb {
+  people = new Table()
+  tables: Record<TableName, Table> = {
+    donation: new Table(),
+    assignment: new Table(['planId', 'personId']),
+    planItem: new Table(),
+    team: new Table(),
+    groupMember: new Table(['groupId', 'personId']),
+    group: new Table(),
+    groupMessage: new Table(),
+    registration: new Table(['eventId', 'personId']),
+    checkIn: new Table(['personId', 'eventId']),
+    unavailability: new Table(),
+    announcement: new Table(),
+    householdMember: new Table(['personId']),
+    user: new Table(['personId']),
+  }
+  households = new Table()
+  calendarEvent = new Table()
+  /** Raw SQL (the locks), in order. */
+  sql: string[] = []
+
+  linked(relation: Relation, personId: string) {
+    const [table, column] = LINKS[relation]
+    return this.tables[table].rows.filter((r) => r[column] === personId)
+  }
+
+  person = {
+    findMany: this.people.findMany,
+    update: this.people.update,
+    findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
+      const { user, household, ...lists } = Object.fromEntries((Object.keys(LINKS) as Relation[]).map((r) => [r, this.linked(r, where.id).length]))
+      return { _count: lists, user: user ? {} : null, household: household ? {} : null }
+    },
+    /** Like the database: whatever is still linked is lost with the fiche. */
+    delete: async ({ where }: { where: { id: string } }) => {
+      await this.people.deleteMany({ where })
+      for (const [table, column] of Object.values(LINKS)) await this.tables[table].deleteMany({ where: { [column]: where.id } })
+    },
+  }
+  household = {
+    deleteMany: async ({ where }: { where: { id: string } }) => {
+      if (!this.tables.householdMember.rows.some((m) => m.householdId === where.id)) await this.households.deleteMany({ where: { id: where.id } })
+    },
+  }
+  $queryRaw = async (sql: TemplateStringsArray, ...values: string[]) => {
+    this.sql.push(`${sql.join('?')} ${values.join(',')}`)
+    return []
+  }
+
+  private all = () => [this.people, this.households, this.calendarEvent, ...Object.values(this.tables)]
+  /** Rolls everything back on error. */
+  $transaction = async <T>(fn: (tx: unknown) => Promise<T>) => {
+    const before = this.all().map((t) => t.rows.map((r) => ({ ...r })))
+    try {
+      return await fn(this.client)
+    } catch (err) {
+      this.all().forEach((t, i) => (t.rows = before[i]))
+      throw err
+    }
+  }
+  get client() {
+    return Object.assign(Object.create(this) as this, this.tables)
+  }
+}
+
+const d = (day: number) => new Date(Date.UTC(2026, 0, day, 10))
+const ME: AuthUser = { id: 'u-admin', email: 'x@exemple.fr', role: 'admin', personId: 'p-admin' }
+const KEEP: MergeChoices = {
+  firstName: 'kept',
+  lastName: 'kept',
+  gender: 'kept',
+  email: 'kept',
+  phone: 'kept',
+  address: 'kept',
+  city: 'kept',
+  birthdate: 'kept',
+  status: 'kept',
+  joinedAt: 'kept',
+  tags: 'both',
+  notes: 'both',
+}
+const fiche = (id: string, patch: Row = {}): Row => ({
+  id,
+  firstName: 'Zoé',
+  lastName: 'Exemple',
+  gender: 'F',
+  email: `${id}@exemple.fr`,
+  phone: '',
+  address: '',
+  city: '',
+  birthdate: null,
+  status: 'membre',
+  tags: [],
+  joinedAt: d(1),
+  notes: null,
+  ...patch,
+})
+
+let db: FakeDb
+let service: MergeService
+const put = (table: TableName, ...rows: Row[]) => db.tables[table].rows.push(...rows)
+const rows = (table: TableName) => db.tables[table].rows
+const merge = (choices: Partial<MergeChoices> = {}) => service.merge(ME, 'k', { absorbedId: 'a', choices: { ...KEEP, ...choices } })
+const preview = () => service.preview(ME, { kept: 'k', absorbed: 'a' })
+
+beforeEach(() => {
+  db = new FakeDb()
+  db.people.rows = [fiche('k'), fiche('a'), fiche('autre')]
+  const prisma = db.client as unknown as PrismaService
+  service = new MergeService(prisma, new RegistrationsService(prisma))
+})
+
+const schema = readFileSync(join(process.cwd(), 'prisma/schema.prisma'), 'utf8')
+const models = new Set([...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]))
+const relations = [...(schema.match(/^model Person \{$([\s\S]*?)^\}/m)?.[1] ?? '').matchAll(/^ {2}(\w+)\s+(\w+)/gm)].filter(([, , type]) => models.has(type)).map(([, name]) => name)
+
+describe('fusion : aucune relation oubliée', () => {
+  it('toutes les relations de Person dans schema.prisma sont traitées', () => {
+    expect(relations.length).toBeGreaterThanOrEqual(13)
+    // Une nouvelle relation ? L'ajouter à RELATIONS (merge-relations.ts) et à LINKS ci-dessus.
+    expect(Object.keys(RELATIONS).sort()).toEqual([...relations].sort())
+  })
+
+  const ROW: Record<Relation, Row> = {
+    donations: { amount: 12.5 },
+    assignments: { planId: 'p1', teamId: 't1', position: 'Chant', status: 'pending' },
+    planItems: {},
+    teamsLed: {},
+    memberships: { groupId: 'g1', joinedAt: d(2) },
+    groupsLed: {},
+    messages: { text: 'Bonjour' },
+    registrations: { eventId: 'e1', seats: 1, answer: '', status: 'confirmed', createdAt: d(2) },
+    checkIns: { eventId: 'e1', checkedInAt: d(2) },
+    unavailabilities: {},
+    announcements: {},
+    household: { householdId: 'f1', role: 'enfant' },
+    user: { tokenVersion: 4 },
+  }
+  it.each(Object.keys(LINKS) as Relation[])('%s : rattachée à la fiche gardée, jamais perdue', async (relation) => {
+    const [table, column] = LINKS[relation]
+    put(table, { id: 'x', [column]: 'a', ...ROW[relation] }, { id: 'y', [column]: 'autre', ...ROW[relation] })
+    expect((await preview()).relations).toMatchObject([{ key: relation, moved: 1, merged: 0 }])
+    expect(rows(table).map((r) => r[column])).toEqual(['a', 'autre'])
+
+    await merge()
+    expect(rows(table).map((r) => [r.id, r[column]])).toEqual([
+      ['x', 'k'],
+      ['y', 'autre'],
+    ])
+    expect(db.people.rows.map((p) => p.id)).toEqual(['k', 'autre'])
+  })
+
+  it('annule tout si quelque chose reste lié à la fiche absorbée', async () => {
+    put('donation', { id: 'd', personId: 'a', amount: 10 })
+    db.tables.donation.updateMany = async () => {}
+    await expect(merge()).rejects.toThrow('Rien n’a été modifié')
+    expect(db.people.rows).toHaveLength(3)
+    expect(rows('donation')).toMatchObject([{ personId: 'a' }])
+  })
+})
+
+describe('fusion : conflits d’unicité', () => {
+  it('même groupe : une seule inscription, la plus ancienne date', async () => {
+    put('groupMember', { groupId: 'g1', personId: 'k', joinedAt: d(9) }, { groupId: 'g1', personId: 'a', joinedAt: d(3) }, { groupId: 'g2', personId: 'a', joinedAt: d(4) })
+    expect((await preview()).relations).toEqual([{ key: 'memberships', label: 'Groupes', moved: 1, merged: 1 }])
+    await merge()
+    expect(rows('groupMember')).toEqual([
+      { groupId: 'g1', personId: 'k', joinedAt: d(3) },
+      { groupId: 'g2', personId: 'k', joinedAt: d(4) },
+    ])
+  })
+
+  const post = (id: string, personId: string, patch: Row = {}) => ({
+    id,
+    personId,
+    planId: 'p1',
+    teamId: 't1',
+    position: 'Chant',
+    status: 'pending',
+    plan: { title: 'Culte', date: d(4) },
+    team: { name: 'Louange' },
+    ...patch,
+  })
+
+  it.each([
+    ['pending', 'confirmed', 'confirmed'],
+    ['confirmed', 'declined', 'confirmed'],
+    ['declined', 'confirmed', 'confirmed'],
+    ['pending', 'declined', 'declined'],
+    ['pending', 'pending', 'pending'],
+  ] as const)('même plan, équipe et poste : %s + %s → %s', async (a, b, expected) => {
+    expect(combineAnswers(a, b)).toBe(expected)
+    put('assignment', post('1', 'k', { status: a }), post('2', 'a', { status: b }))
+    expect((await preview()).warnings).toHaveLength(a === b ? 0 : 1)
+    await merge()
+    expect(rows('assignment')).toMatchObject([{ id: '1', personId: 'k', status: expected }])
+  })
+
+  it.each([{ position: 'Piano' }, { teamId: 't2' }])('même plan, poste différent (%o) : refus clair, rien n’est modifié', async (patch) => {
+    put('assignment', post('1', 'k'), post('2', 'a', patch))
+    put('donation', { id: 'd', personId: 'a', amount: 10 })
+    expect((await preview()).blockers).toEqual([expect.stringContaining('« Culte » du 4 janvier 2026')])
+    await expect(merge()).rejects.toMatchObject({ status: 409 })
+    expect(rows('assignment').map((r) => r.personId)).toEqual(['k', 'a'])
+    expect(rows('donation')[0].personId).toBe('a')
+  })
+
+  const signUp = (id: string, personId: string, patch: Row = {}) => ({ id, eventId: 'e1', personId, seats: 1, answer: '', status: 'confirmed', createdAt: d(5), event: { title: 'Sortie' }, ...patch })
+
+  it('même événement : la place confirmée l’emporte, sans perdre de réponse', async () => {
+    db.calendarEvent.rows = [{ id: 'e1', registrationEnabled: true, capacity: 2 }]
+    put('registration', signUp('1', 'k', { status: 'waitlist', seats: 4, answer: 'Noix' }), signUp('2', 'a', { seats: 2, answer: 'Lait', createdAt: d(2) }))
+    await merge()
+    expect(rows('registration')).toMatchObject([{ id: '1', personId: 'k', status: 'confirmed', seats: 2, answer: 'Noix / Lait', createdAt: d(2) }])
+  })
+
+  it('même événement : les places libérées vont à la liste d’attente, sous verrou', async () => {
+    db.calendarEvent.rows = [{ id: 'e1', registrationEnabled: true, capacity: 3 }]
+    put('registration', signUp('1', 'k', { seats: 2 }), signUp('2', 'a'), signUp('3', 'autre', { status: 'waitlist' }))
+    await merge()
+    expect(rows('registration')).toMatchObject([
+      { id: '1', seats: 2, status: 'confirmed' },
+      { id: '3', personId: 'autre', status: 'confirmed' },
+    ])
+    expect(db.sql[0]).toContain('registrations:e1')
+  })
+
+  it('deux inscriptions de même état : le plus grand nombre de places, jamais la somme', () => {
+    const s = { seats: 2, answer: 'Oui', status: 'waitlist' as const, createdAt: d(3) }
+    expect(combineSignUps(s, { ...s, seats: 3, createdAt: d(2) })).toEqual({ seats: 3, answer: 'Oui', status: 'waitlist', createdAt: d(2) })
+  })
+
+  it('présence en double : une seule, avec la première arrivée ; sans événement connu, les deux restent', async () => {
+    put(
+      'checkIn',
+      { id: '1', personId: 'k', eventId: 'e1', checkedInAt: null },
+      { id: '2', personId: 'a', eventId: 'e1', checkedInAt: d(3) },
+      { id: '3', personId: 'k', eventId: null, checkedInAt: d(1) },
+      { id: '4', personId: 'a', eventId: null, checkedInAt: d(1) },
+    )
+    expect((await preview()).relations).toMatchObject([{ key: 'checkIns', moved: 1, merged: 1 }])
+    await merge()
+    expect(rows('checkIn').map((r) => [r.id, r.personId, r.checkedInAt])).toEqual([
+      ['1', 'k', d(3)],
+      ['3', 'k', d(1)],
+      ['4', 'k', d(1)],
+    ])
+  })
+
+  it('deux foyers : celui de la fiche gardée reste, l’autre disparaît seulement s’il est vide', async () => {
+    db.households.rows = [{ id: 'f1' }, { id: 'f2' }]
+    put('householdMember', { personId: 'k', householdId: 'f1', role: 'adulte', household: { name: 'Un' } }, { personId: 'a', householdId: 'f2', role: 'adulte', household: { name: 'Deux' } })
+    expect((await preview()).warnings).toEqual([expect.stringContaining('« Un » est gardé')])
+    await merge()
+    expect(rows('householdMember')).toMatchObject([{ personId: 'k', householdId: 'f1' }])
+    expect(db.households.rows).toEqual([{ id: 'f1' }])
+  })
+
+  it('deux foyers : les autres membres du foyer quitté y restent', async () => {
+    db.households.rows = [{ id: 'f1' }, { id: 'f2' }]
+    put('householdMember', ...[['k', 'f1'], ['a', 'f2'], ['autre', 'f2']].map(([personId, householdId]) => ({ personId, householdId, household: { name: householdId } })))
+    await merge()
+    expect(db.households.rows).toHaveLength(2)
+    expect(rows('householdMember').map((r) => r.personId)).toEqual(['k', 'autre'])
+  })
+
+  it('même foyer : une seule place, sans avertissement', async () => {
+    db.households.rows = [{ id: 'f1' }]
+    put('householdMember', ...['k', 'a'].map((personId) => ({ personId, householdId: 'f1', household: { name: 'Un' } })))
+    expect(await preview()).toMatchObject({ relations: [{ key: 'household', merged: 1 }], warnings: [] })
+    await merge()
+    expect(rows('householdMember').map((r) => r.personId)).toEqual(['k'])
+    expect(db.households.rows).toHaveLength(1)
+  })
+})
+
+describe('fusion : comptes', () => {
+  it('refuse quand les deux fiches ont un compte', async () => {
+    put('user', { id: 'u1', personId: 'k', tokenVersion: 0 }, { id: 'u2', personId: 'a', tokenVersion: 0 })
+    expect((await preview()).blockers).toEqual([expect.stringContaining('compte d’accès')])
+    await expect(merge()).rejects.toMatchObject({ status: 409 })
+    expect(db.people.rows).toHaveLength(3)
+    expect(rows('user')).toHaveLength(2)
+  })
+
+  it('le compte de la fiche absorbée suit et ses sessions sont coupées', async () => {
+    put('user', { id: 'u2', personId: 'a', tokenVersion: 4 })
+    await merge()
+    expect(rows('user')).toEqual([{ id: 'u2', personId: 'k', tokenVersion: 5 }])
+  })
+
+  it('le compte de la fiche gardée ne change pas', async () => {
+    put('user', { id: 'u1', personId: 'k', tokenVersion: 4 })
+    expect((await preview()).relations).toEqual([])
+    await merge()
+    expect(rows('user')).toEqual([{ id: 'u1', personId: 'k', tokenVersion: 4 }])
+  })
+
+  it('prévient l’admin quand c’est son propre compte', async () => {
+    put('user', { id: ME.id, personId: 'a', tokenVersion: 0 })
+    expect((await preview()).warnings).toEqual([expect.stringContaining('est le vôtre')])
+  })
+})
+
+describe('fusion : champs de la fiche', () => {
+  beforeEach(() => {
+    db.people.rows = [fiche('k', { tags: ['Accueil', 'Chant'], notes: 'Note A' }), fiche('a', { phone: '06 00 00 00 00', tags: ['Chant', 'Son'], notes: 'Note B', joinedAt: d(9) })]
+  })
+
+  it('prend chaque valeur choisie, réunit les étiquettes et met les notes bout à bout', async () => {
+    expect(await merge({ phone: 'absorbed', joinedAt: 'absorbed' })).toMatchObject({
+      id: 'k',
+      email: 'k@exemple.fr',
+      phone: '06 00 00 00 00',
+      joinedAt: '2026-01-09',
+      tags: ['Accueil', 'Chant', 'Son'],
+      notes: 'Note A\n\nNote B',
+    })
+  })
+
+  it('garde les étiquettes ou les notes d’une seule fiche si demandé', async () => {
+    expect(await merge({ tags: 'absorbed', notes: 'kept' })).toMatchObject({ tags: ['Chant', 'Son'], notes: 'Note A' })
+  })
+
+  it('ne répète pas une note identique', async () => {
+    db.people.rows[1].notes = ' Note A '
+    expect((await merge()).notes).toBe('Note A')
+  })
+
+  it('refuse des notes réunies trop longues, sans rien couper', async () => {
+    db.people.rows[1].notes = 'x'.repeat(NOTES_MAX)
+    await expect(merge()).rejects.toMatchObject({ status: 400 })
+    expect(db.people.rows).toHaveLength(2)
+  })
+})
+
+describe('fusion : demande et droits', () => {
+  it('refuse la même fiche deux fois et une fiche inconnue', async () => {
+    await expect(service.preview(ME, { kept: 'k', absorbed: 'k' })).rejects.toMatchObject({ status: 400 })
+    await expect(service.merge(ME, 'k', { absorbedId: 'k', choices: KEEP })).rejects.toMatchObject({ status: 400 })
+    await expect(service.merge(ME, 'k', { absorbedId: 'inconnue', choices: KEEP })).rejects.toMatchObject({ status: 404 })
+    expect(db.people.rows).toHaveLength(3)
+  })
+
+  it('verrouille les deux fiches avant de lire ce qui sera écrit', async () => {
+    await merge()
+    expect(db.sql[0]).toMatch(/"people".*FOR UPDATE k,a/)
+  })
+
+  it('exige un choix valable pour chaque champ', async () => {
+    const errors = async (choices: unknown) => (await validate(plainToInstance(MergeDto, { absorbedId: 'a', choices }))).length
+    expect(await errors(KEEP)).toBe(0)
+    expect(await errors(undefined)).toBe(1)
+    expect(await errors({ ...KEEP, phone: 'both' })).toBe(1)
+    for (const field of Object.keys(KEEP)) expect(await errors({ ...KEEP, [field]: undefined })).toBe(1)
+  })
+
+  it.each(['preview', 'merge'] as const)('%s : admin seulement', (handler) => {
+    const can = (role: string) =>
+      new RolesGuard(new Reflector()).canActivate({
+        getHandler: () => MergeController.prototype[handler],
+        getClass: () => MergeController,
+        switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+      } as unknown as ExecutionContext)
+    expect(() => can('member')).toThrow(ForbiddenException)
+    expect(can('admin')).toBe(true)
+  })
+})
