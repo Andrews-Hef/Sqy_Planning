@@ -65,6 +65,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
 
+**Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
+
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
 
 **Mettre à jour** : `git pull && docker compose -f docker-compose.prod.yml up -d --build`.
