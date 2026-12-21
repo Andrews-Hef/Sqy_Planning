@@ -27,7 +27,7 @@ export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
 /** False for songs saved before sections existed and never filled in. */
 export const hasLyrics = (song: Pick<Song, 'sections'>) => song.sections.some(hasText)
 
-/** Lower case, no accents (œ → oe), punctuation turned into single spaces. */
+/** Lower case, no accents (œ → oe), punctuation turned into single spaces. Letters of every alphabet are kept. */
 const fold = (s: string) =>
   s
     .normalize('NFD')
@@ -35,7 +35,7 @@ const fold = (s: string) =>
     .toLowerCase()
     .replace(/œ/g, 'oe')
     .replace(/æ/g, 'ae')
-    .replace(/[^a-z0-9]+/g, ' ')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
 /** Words that announce a section, after `fold`. */
@@ -46,6 +46,8 @@ const HEADINGS: [RegExp, SongSectionType][] = [
   [/^(pont|bridge)$/, 'pont'],
   [/^intro$/, 'intro'],
   [/^(fin|final|outro|coda|ending)$/, 'fin'],
+  // Written by songToText for sections without a known type.
+  [/^autre$/, 'autre'],
 ]
 
 /**
@@ -73,15 +75,18 @@ export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'>
  *   section of the same type and number, if there is one; otherwise its text stays empty.
  * - Text without a heading becomes "autre": nothing is guessed.
  * Each line keeps its text; only spaces at the end of lines are removed.
+ *
+ * With `keepTitledBlocks`, a section that has a heading runs until the next heading: its blank
+ * lines are kept instead of ending it. Text before the first heading is still split.
  */
-export function parseLyrics(pasted: string): SongSection[] {
+export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): SongSection[] {
   const out: SongSection[] = []
   let heading: Pick<SongSection, 'type' | 'number'> | null = null
   let body: string[] = []
 
   const flush = () => {
     if (!body.length) return
-    out.push({ ...(heading ?? { type: 'autre' }), text: body.join('\n') })
+    out.push({ ...(heading ?? { type: 'autre' }), text: body.join('\n').trimEnd() })
     heading = null
     body = []
   }
@@ -97,7 +102,8 @@ export function parseLyrics(pasted: string): SongSection[] {
   for (const raw of pasted.replace(/\r\n?/g, '\n').split('\n')) {
     const line = raw.trimEnd()
     if (line.trim() === '') {
-      flush()
+      if (keepTitledBlocks && heading && body.length) body.push('')
+      else flush()
       continue
     }
     const h = parseHeading(line)

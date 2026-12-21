@@ -1,4 +1,4 @@
-import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -8,6 +8,7 @@ import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format
 import { useAppStore } from '../../store/useAppStore'
 import { OrderOfService } from './OrderOfService'
 import { PlanFormModal } from './PlanFormModal'
+import { PlanLyricsModal } from './PlanLyricsModal'
 import { staffing, totalDuration } from './planUtils'
 import { TeamsPanel } from './TeamsPanel'
 
@@ -21,6 +22,7 @@ export function PlanPage() {
   const saveTemplate = useAppStore((s) => s.saveTemplate)
   const [tab, setTab] = useState<'order' | 'teams'>('order')
   const [editing, setEditing] = useState(false)
+  const [lyrics, setLyrics] = useState(false)
   const [templateSaved, setTemplateSaved] = useState(false)
 
   if (!plan) {
@@ -80,6 +82,9 @@ export function PlanPage() {
               {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
               {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
             </Button>
+            <Button variant="secondary" onClick={() => setLyrics(true)}>
+              <Download className="size-4" /> Paroles des chants
+            </Button>
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
             </Button>
@@ -122,6 +127,7 @@ export function PlanPage() {
       {tab === 'order' ? <OrderOfService plan={plan} /> : <TeamsPanel plan={plan} />}
 
       <PlanFormModal open={editing} onClose={() => setEditing(false)} plan={plan} />
+      <PlanLyricsModal open={lyrics} onClose={() => setLyrics(false)} plan={plan} />
     </>
   )
 }

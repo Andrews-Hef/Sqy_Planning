@@ -30,6 +30,8 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  SongImportInput,
+  SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 
@@ -132,6 +134,8 @@ export const api = {
     create: (s: New<Song>) => post<Song>('/songs', s),
     update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
+    /** All or nothing. */
+    import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
   },
 
   unavailabilities: {

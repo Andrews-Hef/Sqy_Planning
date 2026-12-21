@@ -123,3 +123,4 @@ apps/api/
 - [x] Personnes : import CSV (aperçu, doublons, tout ou rien, 1 000 lignes) et export CSV protégé contre les formules ; lecteur CSV pur dans `apps/api/src/people/csv.ts`
 - [x] Annonces : proposition depuis le portail, relecture par un admin (accepter, corriger, refuser avec un motif), affichage entre deux dates ; règles dans `apps/api/src/announcements/rules.ts`. Un membre ne reçoit que ses demandes et les annonces du jour, sans l'auteur
 - [x] Célébrations : vue « Grille » sur 4, 8 ou 12 semaines (`gridUtils.ts`). Abonnement iCalendar personnel (`apps/api/src/calendar/subscription.controller.ts`, format dans `ical.ts`) : une adresse secrète par compte, hash SHA-256 seul en base, jamais écrite dans un log ; elle survit au changement de mot de passe
+- [x] Chants : import de fichiers .txt (lus dans le navigateur, `songImport.ts`, puis `POST /songs/import` tout ou rien) et paroles d'un plan en .zip (`planLyrics.ts`, `lib/zip.ts` sans dépendance)

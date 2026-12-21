@@ -77,6 +77,18 @@ export interface Song {
 
 export type SongSectionType = 'couplet' | 'pre-refrain' | 'refrain' | 'pont' | 'intro' | 'fin' | 'autre'
 
+/** A song read from a text file and checked by the admin (POST /songs/import). */
+export interface SongImportInput {
+  title: string
+  sections: SongSection[]
+  /** Create it even if a song already has this title. */
+  allowDuplicate?: boolean
+}
+
+export interface SongImportResult {
+  created: number
+}
+
 /** One part of a song's lyrics, e.g. "Couplet 2" or "Refrain". */
 export interface SongSection {
   type: SongSectionType

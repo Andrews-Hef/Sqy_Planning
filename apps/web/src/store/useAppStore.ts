@@ -8,6 +8,8 @@ import type {
   Role,
   ServiceType,
   Song,
+  SongImportInput,
+  SongImportResult,
   Team,
   TemplateItem,
   Unavailability,
@@ -106,6 +108,8 @@ interface Actions {
   addSong: (input: Omit<Song, 'id'>) => string
   updateSong: (id: string, patch: Partial<Omit<Song, 'id'>>) => void
   removeSong: (id: string) => void
+  /** Not optimistic: all or nothing on the server, then everything is reloaded. */
+  importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
@@ -381,6 +385,14 @@ export const useAppStore = create<AppState>()((set, get) => {
         plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined } : it)) })),
       }))
       sync(api.songs.remove(id))
+    },
+    importSongs: async (songs) => {
+      try {
+        return await api.songs.import(songs)
+      } finally {
+        // Also after a refusal: another admin may have just added the same song.
+        await get().load()
+      }
     },
 
     // ── Unavailabilities ──
