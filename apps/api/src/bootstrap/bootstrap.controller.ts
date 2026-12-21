@@ -11,6 +11,7 @@ import {
   toEvent,
   toGroup,
   toGroupMessage,
+  toOwnPerson,
   toPerson,
   toPlan,
   toPublicPerson,
@@ -68,7 +69,7 @@ export class BootstrapService {
     return {
       currentUserId: user.personId,
       organization,
-      people: people.map((p) => (admin || p.id === user.personId ? toPerson(p) : toPublicPerson(p))),
+      people: people.map((p) => (admin ? toPerson(p) : p.id === user.personId ? toOwnPerson(p) : toPublicPerson(p))),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlan),

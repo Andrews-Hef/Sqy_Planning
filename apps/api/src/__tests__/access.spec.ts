@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { RolesGuard } from '../auth/guards'
-import { toDonation, toPerson, toPublicPerson } from '../common/mappers'
+import { toDonation, toOwnPerson, toPerson, toPublicPerson } from '../common/mappers'
 import type * as db from '../generated/prisma/client'
 
 const ctx = (user: unknown) =>
@@ -57,6 +57,12 @@ describe('mappers', () => {
     expect(p).toMatchObject({ firstName: 'Sophie', email: '', phone: '', address: '', city: '' })
     expect(p.birthdate).toBeUndefined()
     expect(p.notes).toBeUndefined()
+  })
+
+  it('montre à un membre sa propre fiche, sans les notes de suivi', () => {
+    const p = toOwnPerson({ ...person, notes: 'privé' })
+    expect(p).toMatchObject({ firstName: 'Sophie', email: 'sophie@exemple.fr', city: 'Lyon', birthdate: '1984-04-12' })
+    expect(JSON.stringify(p)).not.toContain('privé')
   })
 
   it('convertit un Decimal en nombre', () => {
