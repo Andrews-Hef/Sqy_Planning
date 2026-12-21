@@ -53,7 +53,7 @@ Créer le premier administrateur (il crée aussi les équipes et types de célé
 docker compose -f docker-compose.prod.yml exec api node dist/cli/create-admin.js prenom.nom@mail.fr Prénom Nom
 ```
 
-Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`).
+Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`). Ajouter `--genre F` à la fin pour une administratrice (`M` par défaut). Sur un compte existant, la commande le rend administrateur, remplace son mot de passe et coupe ses sessions ouvertes.
 
 **Renseigner l'église** : une fois connecté, menu **Réglages** → « Informations de l'église » (nom, ville, contact). Le nom et la ville s'affichent dans la barre latérale et sur la page de connexion.
 
