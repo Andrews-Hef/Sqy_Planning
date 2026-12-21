@@ -78,6 +78,7 @@ model Person {
   teamsLed         Team[]           @relation("TeamLeader")
   unavailabilities Unavailability[]
   registrations    Registration[]
+  announcements    Announcement[]
 
   @@index([lastName])
   @@map("people")
@@ -414,4 +415,50 @@ model Unavailability {
 
   @@index([personId])
   @@map("unavailabilities")
+}
+
+// ─── Annonces ─────────────────────────────────────────────────────────────
+
+enum AnnouncementStatus {
+  pending
+  accepted
+  rejected
+}
+
+enum AnnouncementChannel {
+  culte
+  portail
+  site
+}
+
+/// Annonce proposée par un membre (ou créée par un admin), à diffuser entre deux dates incluses.
+model Announcement {
+  id              String                @id @default(uuid())
+  title           String
+  body            String
+  /// Premier et dernier jour de diffusion (inclus, fuseau APP_TIME_ZONE).
+  startDate       DateTime              @db.Date
+  endDate         DateTime              @db.Date
+  /// Personne à contacter, affichée avec l'annonce.
+  contact         String
+  eventDate       DateTime?             @db.Date
+  /// Heure de l'événement, HH:mm.
+  eventTime       String?
+  location        String                @default("")
+  audience        String                @default("")
+  /// Lien https:// facultatif.
+  link            String                @default("")
+  channels        AnnouncementChannel[]
+  status          AnnouncementStatus    @default(pending)
+  /// Motif de refus : visible seulement par l'auteur et les admins.
+  rejectionReason String                @default("")
+  /// Auteur, pris dans la session. Null si sa fiche a été supprimée.
+  authorId        String?
+  author          Person?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime              @default(now())
+  reviewedAt      DateTime?
+
+  @@index([status, startDate])
+  @@index([authorId])
+  @@map("announcements")
 }

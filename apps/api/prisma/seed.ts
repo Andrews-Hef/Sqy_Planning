@@ -24,6 +24,7 @@ async function main() {
 
   console.log('Nettoyage des tables…')
   await prisma.$transaction([
+    prisma.announcement.deleteMany(),
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
@@ -137,6 +138,21 @@ async function main() {
   })
   await prisma.donation.createMany({
     data: data.donations.map((d) => ({ ...d, personId: d.personId ?? null, date: date(d.date) })),
+  })
+
+  console.log('Annonces…')
+  await prisma.announcement.createMany({
+    data: data.announcements.map((a) => ({
+      ...a,
+      startDate: date(a.startDate),
+      endDate: date(a.endDate),
+      eventDate: a.eventDate ? date(a.eventDate) : null,
+      eventTime: a.eventTime ?? null,
+      rejectionReason: a.rejectionReason ?? '',
+      authorId: a.authorId ?? null,
+      createdAt: date(a.createdAt!),
+      reviewedAt: a.status === 'pending' ? null : date(a.createdAt!),
+    })),
   })
 
   const users = await prisma.user.count()
