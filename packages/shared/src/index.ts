@@ -72,6 +72,10 @@ export interface PlanItem {
   personId?: string
   /** Song from the library, for 'song' items. */
   songId?: string
+  /** Arrangement chosen for that day; absent: the song's default one. */
+  arrangementId?: string
+  /** Key for that day, e.g. "La"; absent: the arrangement's key. */
+  songKey?: string
 }
 
 /** A plan item without its id or person: what a service type's template stores. */
@@ -81,14 +85,33 @@ export interface Song {
   id: string
   title: string
   author: string
-  /** Usual key, e.g. "Sol". */
+  /** Key of the default arrangement, e.g. "Sol". */
   key: string
   /** CCLI / SongSelect number, for copyright reporting. */
   ccli: string
-  /** Video, chart or recording. */
+  /** Link of the default arrangement. */
   link: string
   /** Lyrics, in order. Songs created before sections existed may have none. */
   sections: SongSection[]
+  /** Never empty. The first one is the default. */
+  arrangements: Arrangement[]
+}
+
+/** What the song form edits: the key and link go to the default arrangement. */
+export type SongInput = Omit<Song, 'id' | 'arrangements'>
+
+/** One way of playing a song. */
+export interface Arrangement {
+  id: string
+  name: string
+  /** Free text, e.g. "Sol", "F#m". */
+  key: string
+  /** Beats per minute. */
+  tempo?: number
+  /** Video, chart or recording. */
+  link: string
+  /** Chord chart as typed (chords above the words or in [brackets]); may be empty. */
+  chart: string
 }
 
 export type SongSectionType = 'couplet' | 'pre-refrain' | 'refrain' | 'pont' | 'intro' | 'fin' | 'autre'

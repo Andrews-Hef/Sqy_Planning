@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { PLAN_INCLUDE, toPlan, toTemplate } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { ArrangementsController, ArrangementsService } from './arrangements.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
 import { SongsController, SongsService } from './songs.controller'
 import { UnavailabilitiesController, UnavailabilitiesService } from './unavailabilities.controller'
@@ -21,7 +22,7 @@ class CreatePlanDto {
 }
 class UpdatePlanDto extends PartialType(CreatePlanDto) {}
 
-class CreateItemDto {
+export class CreateItemDto {
   @IsOptional() @IsUUID() id?: string
   @IsIn(KINDS) kind: (typeof KINDS)[number]
   @IsString() @MinLength(1) @MaxLength(200) title: string
@@ -29,8 +30,11 @@ class CreateItemDto {
   @IsOptional() @IsString() @MaxLength(1000) description?: string
   @IsOptional() @IsString() personId?: string
   @IsOptional() @IsString() songId?: string
+  /** For that day only. Empty: the song's default arrangement, and the arrangement's key. */
+  @IsOptional() @IsString() arrangementId?: string | null
+  @IsOptional() @IsString() @MaxLength(20) songKey?: string | null
 }
-class UpdateItemDto extends PartialType(CreateItemDto) {}
+export class UpdateItemDto extends PartialType(CreateItemDto) {}
 
 class MoveItemDto {
   @IsIn([-1, 1]) direction: -1 | 1
@@ -101,14 +105,14 @@ export class PlansService {
     await this.get(planId)
     const last = await this.prisma.planItem.aggregate({ where: { planId }, _max: { position: true } })
     await this.prisma.planItem.create({
-      data: { ...dto, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin },
+      data: { ...dto, ...(await this.songChoice(dto)), planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin },
     })
     return this.get(planId)
   }
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
-    await this.ensureItem(planId, itemId)
-    const { id: _id, personId, songId, description, ...rest } = dto
+    const current = await this.ensureItem(planId, itemId)
+    const { id: _id, personId, songId, description, arrangementId, songKey, ...rest } = dto
     await this.prisma.planItem.update({
       where: { id: itemId },
       data: {
@@ -116,6 +120,7 @@ export class PlansService {
         ...(rest.kind === 'header' && { durationMin: 0 }),
         ...(personId !== undefined && { personId: personId || null }),
         ...(songId !== undefined && { songId: songId || null }),
+        ...(await this.songChoice({ kind: dto.kind, songId, arrangementId, songKey }, current)),
         ...(description !== undefined && { description: description || null }),
       },
     })
@@ -146,9 +151,26 @@ export class PlansService {
     return this.get(planId)
   }
 
+  /**
+   * Arrangement and key to save for an item (undefined: unchanged). They only exist on songs, and
+   * another song starts again from its own default. The arrangement must be one of the song's.
+   */
+  private async songChoice(dto: Pick<UpdateItemDto, 'kind' | 'songId' | 'arrangementId' | 'songKey'>, current?: { kind: string; songId: string | null }) {
+    if ((dto.kind ?? current?.kind) !== 'song') return { arrangementId: null, songKey: null }
+    const songId = dto.songId === undefined ? (current?.songId ?? null) : dto.songId || null
+    const unchosen = current && songId === current.songId ? undefined : null
+    const arrangementId = dto.arrangementId === undefined ? unchosen : dto.arrangementId || null
+    if (arrangementId) {
+      const arrangement = await this.prisma.arrangement.findUnique({ where: { id: arrangementId }, select: { songId: true } })
+      if (!arrangement || arrangement.songId !== songId) throw new BadRequestException('Cet arrangement n’existe pas pour ce chant.')
+    }
+    return { arrangementId, songKey: dto.songKey === undefined ? unchosen : dto.songKey?.trim() || null }
+  }
+
   private async ensureItem(planId: string, itemId: string) {
-    const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, select: { planId: true } })
+    const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, select: { planId: true, kind: true, songId: true } })
     if (!item || item.planId !== planId) throw new NotFoundException('Élément introuvable')
+    return item
   }
 
   // ── Volunteers ──
@@ -233,7 +255,7 @@ export class PlansController {
 }
 
 @Module({
-  controllers: [PlansController, ServiceTypesController, TeamsController, SongsController, UnavailabilitiesController],
-  providers: [PlansService, SetupService, SongsService, UnavailabilitiesService],
+  controllers: [PlansController, ServiceTypesController, TeamsController, SongsController, ArrangementsController, UnavailabilitiesController],
+  providers: [PlansService, SetupService, SongsService, ArrangementsService, UnavailabilitiesService],
 })
 export class ServicesModule {}

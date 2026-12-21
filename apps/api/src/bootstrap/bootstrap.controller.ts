@@ -6,6 +6,7 @@ import {
   GROUP_INCLUDE,
   HOUSEHOLD_INCLUDE,
   PLAN_INCLUDE,
+  SONG_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
   toDonation,
@@ -53,7 +54,7 @@ export class BootstrapService {
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
-      this.prisma.song.findMany({ orderBy: { title: 'asc' } }),
+      this.prisma.song.findMany({ include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
       // Members only read the chat of the groups they belong to.

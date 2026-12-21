@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Account,
   AccountLink,
   AuthResponse,
@@ -36,6 +37,7 @@ import type {
   ImportRequest,
   ImportResult,
   SongImportInput,
+  SongInput,
   SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
@@ -142,11 +144,19 @@ export const api = {
   },
 
   songs: {
-    create: (s: New<Song>) => post<Song>('/songs', s),
-    update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
+    create: (s: SongInput & { id?: string }) => post<Song>('/songs', s),
+    update: (id: string, s: Partial<SongInput>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
     /** All or nothing. */
     import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
+  },
+
+  /** Every call returns the whole song. */
+  arrangements: {
+    create: (songId: string, a: New<Arrangement>) => post<Song>(`/songs/${songId}/arrangements`, a),
+    /** `isDefault` makes it the song's default one. */
+    update: (songId: string, id: string, a: Partial<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<Song>(`/songs/${songId}/arrangements/${id}`, a),
+    remove: (songId: string, id: string) => del<Song>(`/songs/${songId}/arrangements/${id}`),
   },
 
   unavailabilities: {

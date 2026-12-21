@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Account,
   AccountLink,
   Organization,
@@ -10,6 +11,7 @@ import type {
   ServiceType,
   Song,
   SongImportInput,
+  SongInput,
   SongImportResult,
   Team,
   TemplateItem,
@@ -32,6 +34,7 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
+import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 
 const uid = () => crypto.randomUUID()
@@ -120,11 +123,15 @@ interface Actions {
   removeTeam: (id: string) => void
 
   // Services: songs (admin)
-  addSong: (input: Omit<Song, 'id'>) => string
-  updateSong: (id: string, patch: Partial<Omit<Song, 'id'>>) => void
+  addSong: (input: SongInput) => string
+  updateSong: (id: string, patch: Partial<SongInput>) => void
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
+  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => string
+  updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => void
+  setDefaultArrangement: (songId: string, id: string) => void
+  removeArrangement: (songId: string, id: string) => void
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
@@ -206,6 +213,9 @@ export const useAppStore = create<AppState>()((set, get) => {
   /** Apply `fn` to a single plan, leaving the others untouched. */
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
+  const patchArrangements = (songId: string, fn: (arrangements: Arrangement[]) => Arrangement[]) =>
+    set((s) => ({ songs: s.songs.map((x) => (x.id === songId ? withArrangements(x, fn(x.arrangements)) : x)) }))
+  const replaceSong = (song: Song) => set((s) => ({ songs: s.songs.map((x) => (x.id === song.id ? song : x)) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
@@ -423,18 +433,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ── Songs ──
     addSong: (input) => {
       const id = uid()
-      set((s) => ({ songs: [...s.songs, { ...input, id }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.create({ ...input, id }))
+      set((s) => ({ songs: [...s.songs, { ...input, id, arrangements: [] }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.create({ ...input, id }), replaceSong)
       return id
     },
     updateSong: (id, patch) => {
-      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.update(id, patch))
+      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? patchSong(x, patch) : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.update(id, patch), replaceSong)
     },
     removeSong: (id) => {
       set((s) => ({
         songs: s.songs.filter((x) => x.id !== id),
-        plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined } : it)) })),
+        plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined, arrangementId: undefined } : it)) })),
       }))
       sync(api.songs.remove(id))
     },
@@ -445,6 +455,25 @@ export const useAppStore = create<AppState>()((set, get) => {
         // Also after a refusal: another admin may have just added the same song.
         await get().load()
       }
+    },
+    addArrangement: (songId, input) => {
+      const id = uid()
+      patchArrangements(songId, (list) => [...list, { ...input, id }])
+      sync(api.arrangements.create(songId, { ...input, id }), replaceSong)
+      return id
+    },
+    updateArrangement: (songId, id, patch) => {
+      patchArrangements(songId, (list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
+      sync(api.arrangements.update(songId, id, nullify(patch)), replaceSong)
+    },
+    setDefaultArrangement: (songId, id) => {
+      patchArrangements(songId, (list) => [...list].sort((a, b) => Number(b.id === id) - Number(a.id === id)))
+      sync(api.arrangements.update(songId, id, { isDefault: true }), replaceSong)
+    },
+    removeArrangement: (songId, id) => {
+      patchArrangements(songId, (list) => list.filter((a) => a.id !== id))
+      // The server also writes the key in the plans that used it.
+      sync(api.arrangements.remove(songId, id), () => void get().load())
     },
 
     // ── Unavailabilities ──
