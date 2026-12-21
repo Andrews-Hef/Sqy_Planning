@@ -1,6 +1,6 @@
 import type { GroupMeeting } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { countsLabel, formatMeetingDay, lastDate, splitMeetings } from './meetingUtils'
+import { answerLines, countsLabel, formatMeetingDay, lastDate, splitMeetings, withAnswer, withoutPerson } from './meetingUtils'
 
 const meeting = (id: string, start: string, end: string) => ({ id, start, end }) as GroupMeeting
 
@@ -31,5 +31,45 @@ describe('meetingUtils', () => {
     const { upcoming, past } = splitMeetings(list, new Date('2026-12-21T12:00:00Z'))
     expect(upcoming.map((m) => m.id)).toEqual(['en-cours', 'demain'])
     expect(past.map((m) => m.id)).toEqual(['hier', 'ancienne'])
+  })
+
+  const answered: GroupMeeting = {
+    ...meeting('m', '2026-12-22T18:00:00.000Z', '2026-12-22T20:00:00.000Z'),
+    counts: { yes: 1, maybe: 0, no: 1 },
+    myAnswer: 'yes',
+    responses: [
+      { personId: 'moi', answer: 'yes' },
+      { personId: 'paul', answer: 'no' },
+    ],
+  }
+
+  it('change ma réponse sans compter deux fois', () => {
+    const next = withAnswer(answered, 'moi', 'no')
+    expect(next).toMatchObject({ counts: { yes: 0, maybe: 0, no: 2 }, myAnswer: 'no' })
+    expect(next.responses).toEqual([
+      { personId: 'paul', answer: 'no' },
+      { personId: 'moi', answer: 'no' },
+    ])
+  })
+
+  it('compte une première réponse sans inventer les noms pour un simple membre', () => {
+    const next = withAnswer({ ...answered, myAnswer: undefined, responses: undefined }, 'moi', 'maybe')
+    expect(next.counts).toEqual({ yes: 1, maybe: 1, no: 1 })
+    expect(next.responses).toBeUndefined()
+  })
+
+  it('retire la réponse d’une personne supprimée', () => {
+    expect(withoutPerson(answered, 'paul')).toMatchObject({ counts: { yes: 1, maybe: 0, no: 0 }, responses: [{ personId: 'moi', answer: 'yes' }] })
+    expect(withoutPerson(answered, 'autre')).toBe(answered)
+  })
+
+  it('liste les noms par réponse, et les sans-réponse seulement avant la fin', () => {
+    const members = ['moi', 'paul', 'lea']
+    expect(answerLines(answered, members, new Date('2026-12-21T12:00:00Z'))).toEqual([
+      { label: 'Présent', ids: ['moi'] },
+      { label: 'Absent', ids: ['paul'] },
+      { label: 'Sans réponse', ids: ['lea'] },
+    ])
+    expect(answerLines(answered, members, new Date('2026-12-23T12:00:00Z')).map((l) => l.label)).toEqual(['Présent', 'Absent'])
   })
 })

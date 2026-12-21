@@ -28,6 +28,7 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 
 const uid = () => crypto.randomUUID()
 
@@ -54,21 +55,6 @@ function eventPayload(input: Partial<EventInput>): Partial<EventPayload> {
 /** JSON drops `undefined`: send `null` for keys explicitly cleared in a patch. */
 const nullify = <T extends object>(patch: T) =>
   Object.fromEntries(Object.entries(patch).map(([k, v]) => [k, v === undefined ? null : v])) as T
-
-/** Set (or remove, without `answer`) one person's answer to a meeting, keeping the totals right. */
-function withAnswer(m: GroupMeeting, personId: string, previous: MeetingAnswer | undefined, answer?: MeetingAnswer): GroupMeeting {
-  const counts = { ...m.counts }
-  if (previous) counts[previous]--
-  if (answer) counts[answer]++
-  return {
-    ...m,
-    counts,
-    ...(m.responses && { responses: [...m.responses.filter((r) => r.personId !== personId), ...(answer ? [{ personId, answer }] : [])] }),
-  }
-}
-
-/** Forget someone's answers (admin view: every name is known). */
-const withoutPerson = (m: GroupMeeting, personId: string) => withAnswer(m, personId, m.responses?.find((r) => r.personId === personId)?.answer)
 
 interface Status {
   status: 'idle' | 'loading' | 'ready' | 'error'
@@ -491,7 +477,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.removeMeeting(meeting.groupId, meeting.id))
     },
     answerGroupMeeting: (meeting, answer) => {
-      replaceMeeting({ ...withAnswer(meeting, get().currentUserId, meeting.myAnswer, answer), myAnswer: answer })
+      replaceMeeting(withAnswer(meeting, get().currentUserId, answer))
       sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
     },
 

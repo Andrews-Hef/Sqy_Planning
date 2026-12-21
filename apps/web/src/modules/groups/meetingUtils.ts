@@ -32,3 +32,31 @@ export function splitMeetings(meetings: GroupMeeting[], now = new Date()) {
   const sorted = [...meetings].sort((a, b) => a.start.localeCompare(b.start))
   return { upcoming: sorted.filter((m) => !isPast(m, now)), past: sorted.filter((m) => isPast(m, now)).reverse() }
 }
+
+/** The current user's answer applied at once, before the server confirms it. */
+export function withAnswer(m: GroupMeeting, me: string, answer: MeetingAnswer): GroupMeeting {
+  const counts = { ...m.counts }
+  if (m.myAnswer) counts[m.myAnswer]--
+  counts[answer]++
+  return { ...m, counts, myAnswer: answer, ...(m.responses && { responses: [...m.responses.filter((r) => r.personId !== me), { personId: me, answer }] }) }
+}
+
+/** Forget the answer of someone removed from the directory (admin view: every name is known). */
+export function withoutPerson(m: GroupMeeting, personId: string): GroupMeeting {
+  const answer = m.responses?.find((r) => r.personId === personId)?.answer
+  if (!answer) return m
+  return { ...m, counts: { ...m.counts, [answer]: m.counts[answer] - 1 }, responses: m.responses?.filter((r) => r.personId !== personId) }
+}
+
+/**
+ * Person ids behind each answer, then the members who have not answered. That last line
+ * is left out for a past meeting, since the group's members may have changed since.
+ */
+export function answerLines(m: GroupMeeting, memberIds: string[], now = new Date()): { label: string; ids: string[] }[] {
+  const responses = m.responses ?? []
+  const answered = new Set(responses.map((r) => r.personId))
+  return [
+    ...ANSWERS.map((a) => ({ label: a.label, ids: responses.filter((r) => r.answer === a.value).map((r) => r.personId) })),
+    { label: 'Sans réponse', ids: isPast(m, now) ? [] : memberIds.filter((id) => !answered.has(id)) },
+  ].filter((line) => line.ids.length > 0)
+}
