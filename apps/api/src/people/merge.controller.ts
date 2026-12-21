@@ -5,7 +5,7 @@ import { IsIn, IsNotEmpty, IsObject, IsString, ValidateNested } from 'class-vali
 import { CurrentUser, Roles } from '../auth/decorators'
 import { lockEvent, RegistrationsService } from '../calendar/registrations.controller'
 import { toPerson } from '../common/mappers'
-import { Prisma } from '../generated/prisma/client'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { lockHousehold } from './households.controller'
 import { mergedFields, NOTES_MAX, pairRows, type MergeIds } from './merge'
@@ -36,8 +36,6 @@ export class MergeDto implements MergeRequest {
 }
 
 type Tx = Prisma.TransactionClient
-
-const JUST_CHANGED = 'Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.'
 
 @Injectable()
 export class MergeService {
@@ -96,7 +94,7 @@ export class MergeService {
     // A volunteer may be answering right now.
     await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" IN (${ids.kept}, ${ids.absorbed}) ORDER BY "id" FOR UPDATE`
     const now = await this.shared(tx, ids)
-    if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException(JUST_CHANGED)
+    if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException('Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.')
   }
 
   /** Deleting the fiche would silently delete (or detach) whatever is still linked to it: refuse instead. */
@@ -108,30 +106,24 @@ export class MergeService {
   /** All or nothing: everything is checked again, attached to the kept fiche, then the absorbed one is deleted. */
   async merge(actor: AuthUser, keptId: string, { absorbedId, choices }: MergeRequest): Promise<Person> {
     const ids = { kept: keptId, absorbed: absorbedId }
-    return this.prisma
-      .$transaction(
-        async (tx) => {
-          await this.lock(tx, ids)
-          const { kept, absorbed } = await this.load(tx, ids)
-          const data = mergedFields(kept, absorbed, choices)
-          if ((data.notes?.length ?? 0) > NOTES_MAX) {
-            throw new BadRequestException(`Les notes réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
-          }
-          const plans = await planRelations(this.context(tx, actor, ids))
-          const blockers = plans.flatMap((p) => p.blockers ?? [])
-          if (blockers.length) throw new ConflictException(blockers.join(' '))
-          for (const plan of plans) await plan.apply()
-          await this.ensureNothingLeft(tx, ids.absorbed)
-          await tx.person.delete({ where: { id: ids.absorbed } })
-          return toPerson(await tx.person.update({ where: { id: ids.kept }, data }))
-        },
-        { timeout: 30_000 },
-      )
-      .catch((err: unknown) => {
-        // Deadlock or write conflict with another request: nothing was written.
-        if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2034') throw new ConflictException(JUST_CHANGED)
-        throw err
-      })
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.lock(tx, ids)
+        const { kept, absorbed } = await this.load(tx, ids)
+        const data = mergedFields(kept, absorbed, choices)
+        if ((data.notes?.length ?? 0) > NOTES_MAX) {
+          throw new BadRequestException(`Les notes réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
+        }
+        const plans = await planRelations(this.context(tx, actor, ids))
+        const blockers = plans.flatMap((p) => p.blockers ?? [])
+        if (blockers.length) throw new ConflictException(blockers.join(' '))
+        for (const plan of plans) await plan.apply()
+        await this.ensureNothingLeft(tx, ids.absorbed)
+        await tx.person.delete({ where: { id: ids.absorbed } })
+        return toPerson(await tx.person.update({ where: { id: ids.kept }, data }))
+      },
+      { timeout: 30_000 },
+    )
   }
 }
 
