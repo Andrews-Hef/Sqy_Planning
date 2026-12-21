@@ -122,3 +122,4 @@ apps/api/
 - [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants (paroles en sections, `Song.sections` en JSONB, fonctions pures dans `songText.ts`), indisponibilités des bénévoles et avertissements de conflit
 - [x] Personnes : import CSV (aperçu, doublons, tout ou rien, 1 000 lignes) et export CSV protégé contre les formules ; lecteur CSV pur dans `apps/api/src/people/csv.ts`
 - [x] Annonces : proposition depuis le portail, relecture par un admin (accepter, corriger, refuser avec un motif), affichage entre deux dates ; règles dans `apps/api/src/announcements/rules.ts`. Un membre ne reçoit que ses demandes et les annonces du jour, sans l'auteur
+- [x] Chants : import de fichiers .txt (lus dans le navigateur, `songImport.ts`, puis `POST /songs/import` tout ou rien) et paroles d'un plan en .zip (`planLyrics.ts`, `lib/zip.ts` sans dépendance)
