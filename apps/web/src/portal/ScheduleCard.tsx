@@ -1,8 +1,10 @@
-import { Check, Clock, X } from 'lucide-react'
+import { Check, Clock, Music, X } from 'lucide-react'
+import { useState } from 'react'
 import { AssignmentBadge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { formatLongDate, formatTime } from '../lib/format'
+import { PlanChartsModal } from '../modules/services/PlanChartsModal'
 import { useAppStore } from '../store/useAppStore'
 import type { MyAssignment } from './useMySchedule'
 
@@ -10,6 +12,7 @@ import type { MyAssignment } from './useMySchedule'
 export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?: boolean }) {
   const setStatus = useAppStore((s) => s.setAssignmentStatus)
   const { plan, assignment, teamName } = item
+  const [charts, setCharts] = useState(false)
 
   return (
     <Card className="p-4">
@@ -42,6 +45,12 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
           {assignment.status === 'confirmed' ? 'Finalement, je ne suis plus disponible' : 'Finalement, je suis disponible'}
         </button>
       )}
+      {plan.items.some((it) => it.kind === 'song') && (
+        <Button size="sm" variant="ghost" className="mt-2" onClick={() => setCharts(true)}>
+          <Music className="size-4" /> Chants et accords
+        </Button>
+      )}
+      <PlanChartsModal open={charts} onClose={() => setCharts(false)} plan={plan} />
     </Card>
   )
 }

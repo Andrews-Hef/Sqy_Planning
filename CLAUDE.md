@@ -80,7 +80,7 @@ apps/api/
   src/organization/     # informations de l'église (une seule ligne, id = 1) : GET public (nom, ville), PATCH admin
   src/bootstrap/        # GET /api/bootstrap : tout ce que l'utilisateur peut voir
   src/<module>/         # people, services, groups, calendar, giving, announcements : contrôleur + service + DTO
-  src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, unavailabilities (un membre gère les siennes)
+  src/services/         # plans, setup (types de célébration + modèles de déroulé, équipes), songs, arrangements, unavailabilities (un membre gère les siennes)
   src/calendar/         # événements (+ réservations et réglages d'inscription), check-ins, salles et matériel (resources), inscriptions (registrations, un membre gère les siennes) ; règles pures dans rules.ts (chevauchements, liste d'attente)
   src/event-requests/   # événements proposés par les membres, relus par un admin
   src/common/mappers.ts # lignes Prisma → types partagés
@@ -134,3 +134,4 @@ apps/api/
 - [x] Journal des modifications (admin, Réglages) : une ligne par écriture réussie, sans aucun contenu, écrite par un intercepteur global. Toute nouvelle route d'écriture s'ajoute dans `apps/api/src/journal/routes.ts` (un test le vérifie). Pas de purge : durée de conservation à décider par le groupe
 - [x] Événements proposés par les membres (`apps/api/src/event-requests`) : 5 demandes en attente au plus par personne, un membre ne reçoit que les siennes ; l'acceptation crée l'événement dans la même transaction, un conflit de salle laisse la demande en attente. Règles communes avec les annonces dans `apps/api/src/common/requests.ts`
 - [x] Fusion de deux fiches en double (admin) : aperçu puis `POST /people/:id/merge`, une transaction avec verrous ; règles dans `apps/api/src/people/merge.ts`. Toute nouvelle relation de `Person` s'ajoute aussi dans `apps/api/src/people/merge-relations.ts` (compilation et test le vérifient)
+- [x] Arrangements et transposition : table `arrangements` (le premier par position est celui par défaut, jamais zéro ; `Song.key` et `Song.link` en viennent), choix du jour dans `PlanItem.arrangementId` / `songKey` ; supprimer un arrangement fige la tonalité dans les plans. Fonctions pures dans `chords.ts` (notes en quintes) et `chartText.ts` (un accord n'est lu que sur une ligne d'accords ou entre crochets)

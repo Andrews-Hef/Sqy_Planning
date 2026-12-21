@@ -95,7 +95,8 @@ async function main() {
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
-  await prisma.song.createMany({ data: data.songs.map((x) => ({ ...x, sections: x.sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, sections }) => ({ id, title, author, ccli, sections: sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.arrangement.createMany({ data: data.songs.flatMap((x) => x.arrangements.map((a, position) => ({ ...a, songId: x.id, position }))) })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
   })
@@ -111,6 +112,8 @@ async function main() {
         description: it.description ?? null,
         personId: it.personId ?? null,
         songId: it.songId ?? null,
+        arrangementId: it.arrangementId ?? null,
+        songKey: it.songKey ?? null,
       })),
     ),
   })

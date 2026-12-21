@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Assignment,
   CalendarEvent,
   CheckIn,
@@ -143,6 +144,15 @@ const DEMO_LYRICS: Record<string, Song['sections']> = {
   'Rien ne nous séparera': [{ type: 'refrain', text: 'Ni hauteur ni profondeur\nRien ne nous séparera' }],
 }
 
+/** Invented chords, above the words or in brackets. */
+const DEMO_CHARTS: Record<string, string> = {
+  'Grâce infinie': 'Intro : Sol | Do/Mi | Ré4 Ré\n\nCouplet 1\nSol          Do/Mi\nTa grâce est là chaque matin\nMim7            Ré/Fa#\nElle me tient par la main',
+  'Tu es fidèle': 'Refrain\n[Ré]Tu es fidèle, [La/Do#]jour après [Sim]jour\n[Sol]Si la nuit vient, je [La7]chante encore',
+}
+const DEMO_EXTRA_ARRANGEMENTS: Record<string, Omit<Arrangement, 'id'>[]> = {
+  'Grâce infinie': [{ name: 'Acoustique', key: 'Mi', tempo: 68, link: '', chart: 'Couplet 1\nMi           La\nTa grâce est là chaque matin\nDo#m7           Si\nElle me tient par la main' }],
+}
+
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
 export const SONGS: Song[] = (
   [
@@ -155,7 +165,12 @@ export const SONGS: Song[] = (
     ['Rien ne nous séparera', 'Collectif Rassemble', 'Ré'],
     ['Saint est ton nom', 'Élise Garnier', 'Fa'],
   ] as const
-).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [] }))
+).map(([title, author, key], i) => {
+  const id = `song-${i + 1}`
+  const arrangements = [{ name: 'Principal', key, link: '', chart: DEMO_CHARTS[title] ?? '' }, ...(DEMO_EXTRA_ARRANGEMENTS[title] ?? [])]
+  return { id, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
+})
+
 const SERMONS = [
   ['Marcher dans la lumière', 'Jean 8.12'],
   ['La joie qui demeure', 'Philippiens 4.4-7'],
@@ -199,7 +214,7 @@ function sundayItems(index: number, preacherId: string, hostId: string, leaderId
   const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
   const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
     const s = song(k)
-    return item('song', s.title, durationMin, { songId: s.id, description: `Tonalité : ${s.key}`, personId: leaderId, ...extra })
+    return item('song', s.title, durationMin, { songId: s.id, personId: leaderId, ...extra })
   }
   return [
     item('header', 'Accueil', 0),
@@ -208,7 +223,7 @@ function sundayItems(index: number, preacherId: string, hostId: string, leaderId
     item('header', 'Louange', 0),
     songItem(0, 5),
     songItem(1, 5),
-    songItem(2, 6, { description: `Tonalité : ${song(2).key} — reprise du refrain x2` }),
+    songItem(2, 6, { description: 'Reprise du refrain x2' }),
     item('item', 'Prière', 3, { personId: hostId }),
     item('header', 'Message', 0),
     item('item', `Lecture biblique — ${ref}`, 4),

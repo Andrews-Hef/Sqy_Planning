@@ -39,7 +39,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Chants | Bibliothèque de chants | Fait | |
 | Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
-| Chants | Arrangements, tonalités et transposition | Partiel | Une tonalité par chant, pas de transposition |
+| Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
 | Chants | Fichiers audio et partitions pour répéter | Partiel | Un seul lien par chant |
 | Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Les paroles d'un chant, ou de tous les chants d'un déroulé (.zip), se téléchargent en texte. Essai dans ProPresenter à faire (tâche 2.1) |
 | Groupes | Création et gestion de groupes | Fait | |

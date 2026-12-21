@@ -4,6 +4,7 @@
  */
 import type {
   Announcement,
+  Arrangement,
   AuthUser,
   Assignment,
   CalendarEvent,
@@ -124,7 +125,21 @@ export function toSections(json: unknown): SongSection[] {
     }))
 }
 
-export const toSong = (s: db.Song): Song => ({ id: s.id, title: s.title, author: s.author, key: s.key, ccli: s.ccli, link: s.link, sections: toSections(s.sections) })
+export const toArrangement = (a: db.Arrangement): Arrangement => ({ id: a.id, name: a.name, key: a.key, tempo: opt(a.tempo), link: a.link, chart: a.chart })
+
+/** Loads a song in the shape toSong expects: the default arrangement comes first. */
+export const SONG_INCLUDE = { arrangements: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } } satisfies db.Prisma.SongInclude
+
+export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song => ({
+  id: s.id,
+  title: s.title,
+  author: s.author,
+  key: s.arrangements[0]?.key ?? '',
+  ccli: s.ccli,
+  link: s.arrangements[0]?.link ?? '',
+  sections: toSections(s.sections),
+  arrangements: s.arrangements.map(toArrangement),
+})
 
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
@@ -142,6 +157,8 @@ export const toPlanItem = (it: db.PlanItem): PlanItem => ({
   description: opt(it.description),
   personId: opt(it.personId),
   songId: opt(it.songId),
+  arrangementId: opt(it.arrangementId),
+  songKey: opt(it.songKey),
 })
 
 export const toAssignment = (a: db.Assignment): Assignment => ({

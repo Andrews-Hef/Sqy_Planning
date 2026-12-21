@@ -1,4 +1,4 @@
-import type { Plan, Song } from '@rassemble/shared'
+import type { Plan, Song, SongInput } from '@rassemble/shared'
 import { AlertTriangle, Download, ExternalLink, FileUp, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
@@ -11,8 +11,10 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
+import { ArrangementsPanel } from './ArrangementsPanel'
 import { ImportSongsModal } from './ImportSongsModal'
 import { ServicesNav } from './ServicesNav'
+import { isWebLink } from './songArrangements'
 import { SongSectionsEditor } from './SongSectionsEditor'
 import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
 
@@ -33,7 +35,7 @@ function useSongUsage() {
   }, [plans])
 }
 
-type Draft = Omit<Song, 'id' | 'sections'> & { sections: DraftSection[] }
+type Draft = Omit<SongInput, 'sections'> & { sections: DraftSection[] }
 
 const emptyDraft = (): Draft => ({ title: '', author: '', key: '', ccli: '', link: '', sections: [toDraft({ type: 'couplet', number: 1, text: '' })] })
 
@@ -175,9 +177,9 @@ function History({ uses }: { uses: Usage[] }) {
   )
 }
 
-/** Read-only song sheet: details, lyrics by section, download, history. */
+/** Song sheet: details, lyrics by section, arrangements, download, history. */
 function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: () => void }) {
-  const details = [song.author, song.key && `Tonalité : ${song.key}`, song.ccli && `CCLI ${song.ccli}`].filter(Boolean)
+  const details = [song.author, song.ccli && `CCLI ${song.ccli}`].filter(Boolean)
   const sections = song.sections.filter(hasText)
   return (
     <div className="space-y-5">
@@ -185,11 +187,6 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
         {details.map((d) => (
           <span key={d}>{d}</span>
         ))}
-        {song.link && /^https?:\/\//.test(song.link) && (
-          <a href={song.link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-(--accent) hover:underline">
-            <ExternalLink className="size-3.5" /> Lien
-          </a>
-        )}
       </div>
 
       {sections.length === 0 ? (
@@ -207,6 +204,8 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
           ))}
         </div>
       )}
+
+      <ArrangementsPanel song={song} />
 
       <History uses={uses} />
 
@@ -231,6 +230,8 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
   const set = (k: keyof Omit<Draft, 'sections'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
   const lyricsRequired = !song || hasLyrics(song)
+  // The key and the link are those of the default arrangement.
+  const several = song !== undefined && song.arrangements.length > 1
   const similar = useMemo(() => similarTitles(draft.title, songs, song?.id), [draft.title, songs, song?.id])
 
   const submit = (e: FormEvent) => {
@@ -269,7 +270,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
             </p>
           )}
         </div>
-        <Field label="Tonalité">
+        <Field label={several ? 'Tonalité par défaut' : 'Tonalité'}>
           <Input value={draft.key} onChange={(e) => set('key', e.target.value)} maxLength={20} placeholder="Sol, Ré, La…" />
         </Field>
         <Field label="Auteur" className="sm:col-span-2">
@@ -279,10 +280,10 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
           <Input value={draft.ccli} onChange={(e) => set('ccli', e.target.value)} maxLength={20} inputMode="numeric" />
         </Field>
       </div>
-      <Field label="Lien (vidéo, partition, enregistrement)">
+      <Field label={several ? 'Lien de l’arrangement par défaut' : 'Lien (vidéo, partition, enregistrement)'}>
         <div className="flex gap-2">
           <Input type="url" value={draft.link} onChange={(e) => set('link', e.target.value)} maxLength={500} placeholder="https://…" />
-          {draft.link && /^https?:\/\//.test(draft.link) && (
+          {isWebLink(draft.link) && (
             <a href={draft.link} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg border border-line px-3 text-ink-soft hover:text-ink" aria-label="Ouvrir le lien">
               <ExternalLink className="size-4" />
             </a>

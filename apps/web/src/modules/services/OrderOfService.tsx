@@ -9,6 +9,7 @@ import { addMinutes, cn, formatDuration, formatTime, fullName, normalize } from 
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
 import { itemOffsets, totalDuration } from './planUtils'
+import { arrangementLabel, dayKeys, playedAs } from './songArrangements'
 
 const KIND_META: Record<PlanItemKind, { label: string; icon: typeof Music; className: string }> = {
   header: { label: 'Section', icon: Heading, className: 'bg-slate-100 text-slate-600' },
@@ -46,7 +47,8 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           const meta = KIND_META[it.kind]
           const person = it.personId ? peopleById.get(it.personId) : undefined
           const song = it.songId ? songsById.get(it.songId) : undefined
-          const detail = it.description || (song ? [song.author, song.key && `Tonalité : ${song.key}`].filter(Boolean).join(' · ') : '')
+          const { arrangement, key } = playedAs(it, song)
+          const detail = [key && `Tonalité : ${key}`, song && song.arrangements.length > 1 && arrangement?.name, it.description || song?.author].filter(Boolean).join(' · ')
           const actions = (
             <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
               <IconButton aria-label={`Monter « ${it.title} »`} disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
@@ -173,10 +175,13 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
   const songs = useAppStore((s) => s.songs)
   const [draft, setDraft] = useState(item)
 
-  /** Picking a library song also sets the item title to the song title. */
+  const song = songs.find((x) => x.id === draft.songId)
+  const arrangementKey = playedAs({ arrangementId: draft.arrangementId }, song).key
+
+  /** Picking a library song also sets the item title, and forgets the previous song's arrangement and key. */
   const pickSong = (songId: string) => {
-    const song = songs.find((x) => x.id === songId)
-    setDraft({ ...draft, songId: song?.id, title: song?.title ?? draft.title })
+    const picked = songs.find((x) => x.id === songId)
+    setDraft({ ...draft, songId: picked?.id, title: picked?.title ?? draft.title, arrangementId: undefined, songKey: undefined })
   }
 
   // Suggest people serving on this plan first.
@@ -192,7 +197,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
       title: draft.title.trim(),
       durationMin: draft.kind === 'header' ? 0 : draft.durationMin,
       // Only songs link to the library.
-      songId: draft.kind === 'song' ? draft.songId : undefined,
+      ...(draft.kind !== 'song' && { songId: undefined, arrangementId: undefined, songKey: undefined }),
     })
     onDone()
   }
@@ -226,6 +231,32 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
           </Select>
         </Field>
       )}
+      {draft.kind === 'song' && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {song && (
+            <Field label="Arrangement ce jour-là">
+              <Select value={draft.arrangementId ?? ''} onChange={(e) => setDraft({ ...draft, arrangementId: e.target.value || undefined })}>
+                <option value="">Par défaut ({song.arrangements[0]?.name})</option>
+                {song.arrangements.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {arrangementLabel(a)}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+          <Field label="Tonalité ce jour-là">
+            <Select value={draft.songKey ?? ''} onChange={(e) => setDraft({ ...draft, songKey: e.target.value || undefined })}>
+              <option value="">{arrangementKey ? `Celle de l’arrangement (${arrangementKey})` : '— Non précisée —'}</option>
+              {dayKeys(arrangementKey, draft.songKey).map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      )}
       {draft.kind !== 'header' && (
         <>
           <div className="grid grid-cols-3 gap-4">
@@ -245,7 +276,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
             </Field>
           </div>
           <Field label="Notes">
-            <Textarea value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value || undefined })} placeholder="Tonalité, consignes techniques…" />
+            <Textarea value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value || undefined })} placeholder="Consignes techniques, reprises…" />
           </Field>
         </>
       )}
