@@ -1,15 +1,17 @@
-import type { Song, SongSection } from '@rassemble/shared'
+import type { Song, SongImportInput, SongSection } from '@rassemble/shared'
 import { decodeText, type TextEncoding } from '../../lib/textFile'
-import { hasText, parseHeading, parseLyrics, similarTitles } from './songText'
+import { fromDraft, hasText, parseHeading, parseLyrics, similarTitles, toDraft, type DraftSection } from './songText'
 
 export const MAX_FILES = 100
 export const MAX_FILE_BYTES = 100 * 1024
 /** The API accepts 2 MB of JSON for one import. */
-export const MAX_REQUEST_BYTES = 2 * 1024 * 1024
+const MAX_REQUEST_BYTES = 2 * 1024 * 1024
 /** Same limits as the API. */
 const MAX_TITLE = 200
 const MAX_SECTIONS = 60
 const MAX_SECTION_TEXT = 20_000
+
+export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
 
 /**
  * Title from a file name: "03 - Grâce infinie.txt" → "Grâce infinie", "grâce-infinie.txt" → "Grâce infinie".
@@ -85,3 +87,32 @@ export function checkImport(candidates: ImportCandidate[], library: Song[]): Imp
     return { errors, duplicates, included: !errors.length && (c.include ?? !duplicates.length) }
   })
 }
+
+/** A file being checked by the admin. */
+export interface FileDraft extends ImportCandidate {
+  fileName: string
+  encoding: TextEncoding
+  /** Text of the file, to split it again. */
+  text: string
+  sections: DraftSection[]
+  splitBlankLines: boolean
+  canSplitMore: boolean
+  /** Sections changed by hand: splitting again would lose the changes. */
+  edited: boolean
+}
+
+export const toFileDraft = (file: Pick<FileDraft, 'id' | 'fileName' | 'encoding' | 'text' | 'title'>): FileDraft => ({
+  ...file,
+  sections: splitSong(file.text).map(toDraft),
+  splitBlankLines: false,
+  canSplitMore: canSplitMore(file.text),
+  edited: false,
+})
+
+/** Songs to send: the included ones, duplicates being marked as accepted by the admin. */
+export const importPayload = (drafts: FileDraft[], checks: ImportCheck[]): SongImportInput[] =>
+  drafts.flatMap((d, i) =>
+    checks[i].included ? { title: d.title.trim(), sections: d.sections.filter(hasText).map(fromDraft), ...(checks[i].duplicates.length > 0 && { allowDuplicate: true }) } : [],
+  )
+
+export const fitsInRequest = (songs: SongImportInput[]) => new TextEncoder().encode(JSON.stringify({ songs })).length <= MAX_REQUEST_BYTES

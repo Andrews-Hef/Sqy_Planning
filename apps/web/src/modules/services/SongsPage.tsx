@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportSongsModal } from './ImportSongsModal'
@@ -145,13 +146,7 @@ export function SongsPage() {
 }
 
 function downloadLyrics(song: Song) {
-  const blob = new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = lyricsFileName(song.title)
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' }), lyricsFileName(song.title))
 }
 
 function History({ uses }: { uses: Usage[] }) {

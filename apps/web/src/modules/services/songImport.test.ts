@@ -1,7 +1,7 @@
 import type { Song } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { decodeText } from '../../lib/textFile'
-import { canSplitMore, checkImport, MAX_FILE_BYTES, readSongFile, splitSong, titleFromFileName } from './songImport'
+import { canSplitMore, checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, readSongFile, splitSong, titleFromFileName, toFileDraft } from './songImport'
 
 // All lyrics below are invented for the tests.
 
@@ -112,5 +112,24 @@ describe('checkImport', () => {
 
   it('compare aussi les titres écrits dans un autre alphabet', () => {
     expect(run({ title: 'نور' }, { title: 'سلام' }, { title: 'نور' }).map((c) => c.included)).toEqual([true, true, false])
+  })
+})
+
+describe('importPayload', () => {
+  const draft = (title: string, include?: boolean) => ({ ...toFileDraft({ id: title, fileName: `${title}.txt`, encoding: 'utf-8', text: 'Refrain\nLa la\n\nPont', title }), include })
+
+  it('envoie seulement les chants retenus, sans les sections vides, et marque les doublons acceptés', () => {
+    const drafts = [draft(' Joie '), draft('Paix', false), draft('Joie', true)]
+    const sections = [{ type: 'refrain', text: 'La la' }]
+    expect(importPayload(drafts, checkImport(drafts, []))).toEqual([
+      { title: 'Joie', sections },
+      { title: 'Joie', sections, allowDuplicate: true },
+    ])
+  })
+
+  it('mesure la taille de l’envoi en octets', () => {
+    const songs = (text: string) => [{ title: 'A', sections: [{ type: 'autre' as const, text }] }]
+    expect(fitsInRequest(songs('é'.repeat(1_000_000)))).toBe(true)
+    expect(fitsInRequest(songs('é'.repeat(1_100_000)))).toBe(false)
   })
 })

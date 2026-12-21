@@ -1,34 +1,10 @@
-import type { SongImportInput } from '@rassemble/shared'
-import { CheckCircle2, ChevronDown, Copy, FileUp, Info } from 'lucide-react'
+import { CheckCircle2, FileUp, Info } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
-import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { cn } from '../../lib/format'
-import type { TextEncoding } from '../../lib/textFile'
 import { useAppStore } from '../../store/useAppStore'
-import { SongSectionsEditor } from './SongSectionsEditor'
-import { canSplitMore, checkImport, MAX_FILE_BYTES, MAX_FILES, MAX_REQUEST_BYTES, readSongFile, splitSong, type ImportCheck } from './songImport'
-import { fromDraft, hasText, sectionLabel, toDraft, type DraftSection } from './songText'
-
-interface FileDraft {
-  id: string
-  fileName: string
-  encoding: TextEncoding
-  text: string
-  title: string
-  sections: DraftSection[]
-  include?: boolean
-  splitBlankLines: boolean
-  canSplitMore: boolean
-  /** Sections changed by hand: splitting again would lose the changes. */
-  edited: boolean
-}
-
-const ENCODING_LABEL: Record<TextEncoding, string> = { 'utf-8': 'UTF-8', 'utf-16': 'UTF-16', 'windows-1252': 'Windows-1252' }
-
-const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
+import { ImportSongRow } from './ImportSongRow'
+import { checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, MAX_FILES, plural, readSongFile, toFileDraft, type FileDraft } from './songImport'
 
 /** Import of songs from text files: everything is read in the browser, checked here, then sent once. */
 export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -79,7 +55,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
     setUnreadable((u) => [...u, ...read.flatMap((r) => ('error' in r ? r : []))])
     setDrafts((d) => [
       ...d,
-      ...read.flatMap((r) => ('error' in r ? [] : { ...r, sections: splitSong(r.text).map(toDraft), splitBlankLines: false, canSplitMore: canSplitMore(r.text), edited: false })),
+      ...read.flatMap((r) => ('error' in r ? [] : toFileDraft(r))),
     ])
     setBusy(false)
   }
@@ -87,10 +63,8 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
   const update = (id: string, patch: Partial<FileDraft>) => setDrafts((d) => d.map((x) => (x.id === id ? { ...x, ...patch } : x)))
 
   const submit = async () => {
-    const payload: SongImportInput[] = drafts.flatMap((d, i) =>
-      checks[i].included ? { title: d.title.trim(), sections: d.sections.filter(hasText).map(fromDraft), ...(checks[i].duplicates.length > 0 && { allowDuplicate: true }) } : [],
-    )
-    if (new TextEncoder().encode(JSON.stringify({ songs: payload })).length > MAX_REQUEST_BYTES) return setError('Ces chants dépassent 2 Mo au total. Importez-les en plusieurs fois.')
+    const payload = importPayload(drafts, checks)
+    if (!fitsInRequest(payload)) return setError('Ces chants dépassent 2 Mo au total. Importez-les en plusieurs fois.')
     setBusy(true)
     setError('')
     try {
@@ -181,90 +155,12 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
           {drafts.length > 0 && (
             <ul className="space-y-3" aria-label="Chants lus">
               {drafts.map((d, i) => (
-                <DraftRow key={d.id} draft={d} check={checks[i]} disabled={busy} expanded={expanded === d.id} onToggle={() => setExpanded(expanded === d.id ? null : d.id)} onChange={(patch) => update(d.id, patch)} />
+                <ImportSongRow key={d.id} draft={d} check={checks[i]} disabled={busy} expanded={expanded === d.id} onToggle={() => setExpanded(expanded === d.id ? null : d.id)} onChange={(patch) => update(d.id, patch)} />
               ))}
             </ul>
           )}
         </div>
       )}
     </Modal>
-  )
-}
-
-function DraftRow({
-  draft,
-  check,
-  disabled,
-  expanded,
-  onToggle,
-  onChange,
-}: {
-  draft: FileDraft
-  check: ImportCheck
-  disabled: boolean
-  expanded: boolean
-  onToggle: () => void
-  onChange: (patch: Partial<FileDraft>) => void
-}) {
-  const filled = draft.sections.filter(hasText)
-
-  const split = (splitBlankLines: boolean) => {
-    if (draft.edited && !confirm('Redécouper ce chant ? Vos corrections de sections seront perdues.')) return
-    onChange({ splitBlankLines, sections: splitSong(draft.text, splitBlankLines).map(toDraft), edited: false })
-  }
-
-  return (
-    <li className={cn('rounded-xl border p-3', check.errors.length ? 'border-red-200' : check.included ? 'border-line' : 'border-line bg-slate-50')}>
-      <div className="flex items-start gap-3">
-        <input
-          type="checkbox"
-          className="mt-3 size-4 shrink-0 accent-(--accent)"
-          aria-label={`Importer « ${draft.title || draft.fileName} »`}
-          checked={check.included}
-          disabled={disabled || check.errors.length > 0}
-          onChange={(e) => onChange({ include: e.target.checked })}
-        />
-        <div className="min-w-0 flex-1 space-y-1.5">
-          <Input aria-label={`Titre du chant (${draft.fileName})`} value={draft.title} maxLength={200} disabled={disabled} onChange={(e) => onChange({ title: e.target.value })} className="font-medium" />
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
-            <span className="break-all">{draft.fileName}</span>
-            {draft.encoding !== 'utf-8' && <Badge>{ENCODING_LABEL[draft.encoding]}</Badge>}
-          </p>
-          {check.errors.map((e) => (
-            <p key={e} className="text-sm text-red-700">
-              {e}
-            </p>
-          ))}
-          {check.duplicates.length > 0 && (
-            <p className="flex items-start gap-1.5 text-sm text-amber-800">
-              <Copy className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                Doublon probable : {check.duplicates.map((x) => `« ${x.title} » (${x.inLibrary ? 'bibliothèque' : 'autre fichier'})`).join(', ')}.{' '}
-                {check.included ? 'Un nouveau chant sera créé quand même.' : 'Ignoré, sauf si vous cochez la case.'}
-              </span>
-            </p>
-          )}
-          <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-start gap-1.5 py-1 text-left text-sm text-(--accent) hover:underline">
-            <ChevronDown className={cn('mt-0.5 size-4 shrink-0 transition', expanded && 'rotate-180')} />
-            <span>
-              {plural(filled.length, 'section', 'sections')}
-              {filled.length > 0 && ` : ${filled.slice(0, 8).map(sectionLabel).join(', ')}${filled.length > 8 ? '…' : ''}`}
-            </span>
-          </button>
-        </div>
-      </div>
-      {expanded && (
-        <fieldset disabled={disabled} className="mt-3 space-y-3 border-t border-line pt-3">
-          <legend className="sr-only">Sections de {draft.title || draft.fileName}</legend>
-          {draft.canSplitMore && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" className="size-4 accent-(--accent)" checked={draft.splitBlankLines} onChange={(e) => split(e.target.checked)} />
-              Couper aussi aux lignes vides
-            </label>
-          )}
-          <SongSectionsEditor sections={draft.sections} onChange={(sections) => onChange({ sections, edited: true })} />
-        </fieldset>
-      )}
-    </li>
   )
 }
