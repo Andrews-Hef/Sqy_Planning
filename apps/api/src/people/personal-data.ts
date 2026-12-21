@@ -7,6 +7,9 @@ import type { Prisma } from '../generated/prisma/client'
 const day = (d: Date | null) => d && d.toISOString().slice(0, 10)
 const instant = (d: Date | null) => d && d.toISOString()
 
+/** Enough to name a group, or to hide it (see groupName below). */
+const GROUP = { id: true, name: true, access: true } as const
+
 /**
  * Columns read for the file, listed one by one: secrets (password hash, invitation token hash,
  * token version) are never read, and other people's data is limited to the name of a group,
@@ -37,9 +40,10 @@ export const PERSONAL_DATA_SELECT = {
   teamsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   unavailabilities: { select: { startDate: true, endDate: true, reason: true }, orderBy: { startDate: 'asc' } },
   groupsLed: { select: { name: true }, orderBy: { name: 'asc' } },
-  memberships: { select: { joinedAt: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
-  meetingResponses: { select: { answer: true, updatedAt: true, meeting: { select: { start: true, group: { select: { name: true } } } } }, orderBy: { meeting: { start: 'asc' } } },
-  messages: { select: { text: true, sentAt: true, group: { select: { name: true } } }, orderBy: { sentAt: 'asc' } },
+  memberships: { select: { joinedAt: true, groupId: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
+  joinRequests: { select: { message: true, status: true, createdAt: true, reviewedAt: true, group: { select: GROUP } }, orderBy: { createdAt: 'asc' } },
+  meetingResponses: { select: { answer: true, updatedAt: true, meeting: { select: { start: true, group: { select: GROUP } } } }, orderBy: { meeting: { start: 'asc' } } },
+  messages: { select: { text: true, sentAt: true, group: { select: GROUP } }, orderBy: { sentAt: 'asc' } },
   registrations: {
     select: { seats: true, answer: true, status: true, createdAt: true, event: { select: { title: true, start: true, registrationQuestion: true } } },
     orderBy: { createdAt: 'asc' },
@@ -85,6 +89,7 @@ export const PERSONAL_DATA_SELECT = {
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
 
+const JOIN_REQUEST = { pending: 'en attente', rejected: 'refusée' } as const
 const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
 const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
@@ -92,10 +97,14 @@ const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refus
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
 
 export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
+export const GROUP_HIDDEN = 'Un groupe dont vous ne faites plus partie'
 export const NOTES_NONE = 'Aucune note de suivi n’est enregistrée à votre sujet.'
 
 /** `admin`: includes the follow-up notes. `self`: only says whether there are any. */
 export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now = new Date()) {
+  const memberOf = new Set(p.memberships.map((m) => m.groupId))
+  /** Someone who left a confidential group keeps their messages and answers, but the file no longer names it. */
+  const groupName = (g: { id: string; name: string; access: string }) => (audience === 'self' && g.access === 'confidential' && !memberOf.has(g.id) ? GROUP_HIDDEN : g.name)
   return {
     fichier: { contenu: 'Données conservées par Rassemble sur cette personne', genereLe: now.toISOString() },
     fiche: {
@@ -132,9 +141,10 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
     equipesDirigees: p.teamsLed.map((t) => t.name),
     indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
     groupes: p.memberships.map((m) => ({ nom: m.group.name, inscritLe: instant(m.joinedAt) })),
+    demandesPourRejoindre: p.joinRequests.map((r) => ({ groupe: groupName(r.group), message: r.message, etat: JOIN_REQUEST[r.status], envoyeeLe: instant(r.createdAt), traiteeLe: instant(r.reviewedAt) })),
     groupesDiriges: p.groupsLed.map((g) => g.name),
-    reponsesAuxRencontres: p.meetingResponses.map((r) => ({ groupe: r.meeting.group.name, date: instant(r.meeting.start), reponse: MEETING[r.answer], repondueLe: instant(r.updatedAt) })),
-    messages: p.messages.map((m) => ({ groupe: m.group.name, envoyeLe: instant(m.sentAt), texte: m.text })),
+    reponsesAuxRencontres: p.meetingResponses.map((r) => ({ groupe: groupName(r.meeting.group), date: instant(r.meeting.start), reponse: MEETING[r.answer], repondueLe: instant(r.updatedAt) })),
+    messages: p.messages.map((m) => ({ groupe: groupName(m.group), envoyeLe: instant(m.sentAt), texte: m.text })),
     inscriptions: p.registrations.map((r) => ({
       evenement: r.event.title,
       date: instant(r.event.start),

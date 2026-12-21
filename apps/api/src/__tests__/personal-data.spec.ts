@@ -7,7 +7,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -34,9 +34,10 @@ const row = {
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
   groupsLed: [{ name: 'M-groupsLed' }],
-  memberships: [{ joinedAt: d, group: { name: 'M-memberships' } }],
-  meetingResponses: [{ answer: 'maybe', updatedAt: d, meeting: { start: d, group: { name: 'M-meetingResponses' } } }],
-  messages: [{ text: 'M-messages', sentAt: d, group: { name: 'Groupe' } }],
+  memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
+  joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],
+  meetingResponses: [{ answer: 'maybe', updatedAt: d, meeting: { start: d, group: { id: 'g1', name: 'M-meetingResponses', access: 'open' } } }],
+  messages: [{ text: 'M-messages', sentAt: d, group: { id: 'g1', name: 'Groupe', access: 'open' } }],
   registrations: [{ seats: 2, answer: 'M-registrations', status: 'waitlist', createdAt: d, event: { title: 'Repas', start: d, registrationQuestion: 'Allergies ?' } }],
   checkIns: [{ eventName: 'M-checkIns', date: d, checkedInAt: null }],
   donations: [{ amount: { toString: () => '12.50' }, fund: 'missions', method: 'cheque', date: d, recurring: false }],
@@ -105,9 +106,23 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
     expect(JSON.stringify(personalData(row, audience))).not.toMatch(/SECRET|987654|hash|token/i)
   })
 
+  it('ne nomme plus à la personne un groupe confidentiel qu’elle a quitté, mais garde ses messages', () => {
+    const secret = { id: 'secret', name: 'NOM-CONFIDENTIEL', access: 'confidential' }
+    const left = { ...row, messages: [{ text: 'mon texte', sentAt: d, group: secret }], meetingResponses: [{ answer: 'yes', updatedAt: d, meeting: { start: d, group: secret } }] } as unknown as PersonalDataRow
+    const mine = personalData(left, 'self')
+    expect(mine.messages).toMatchObject([{ groupe: GROUP_HIDDEN, texte: 'mon texte' }])
+    expect(JSON.stringify(mine)).not.toContain('NOM-CONFIDENTIEL')
+    expect(personalData(left, 'admin').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
+
+    const member = { ...left, memberships: [{ joinedAt: d, groupId: 'secret', group: { name: secret.name } }] }
+    expect(personalData(member, 'self').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
+  })
+
   it('ne lit d’un groupe, d’une équipe, d’un plan ou d’un foyer que le nom et la date', () => {
     const s = PERSONAL_DATA_SELECT
-    for (const group of [s.memberships, s.messages]) expect(group.select.group).toEqual({ select: { name: true } })
+    expect(s.memberships.select.group).toEqual({ select: { name: true } })
+    // The id and the access only serve to hide a confidential group's name.
+    for (const relation of [s.messages, s.joinRequests, s.meetingResponses.select.meeting]) expect(relation.select.group).toEqual({ select: { id: true, name: true, access: true } })
     for (const plan of [s.assignments, s.planItems]) expect(plan.select.plan).toEqual({ select: { title: true, date: true } })
     expect(s.assignments.select.team).toEqual({ select: { name: true } })
     expect(s.household.select.household).toEqual({ select: { name: true } })

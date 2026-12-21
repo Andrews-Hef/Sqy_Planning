@@ -175,6 +175,12 @@ export interface OpenPosition {
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
 
+/**
+ * open: anyone joins. request: the leader or an admin accepts each request.
+ * confidential: only its members and admins know it exists; the leader or an admin adds people.
+ */
+export type GroupAccess = 'open' | 'request' | 'confidential'
+
 export interface Group {
   id: string
   name: string
@@ -184,7 +190,18 @@ export interface Group {
   /** Free text, e.g. "Mardi · 20:00". */
   schedule: string
   location: string
+  access: GroupAccess
   memberIds: string[]
+}
+
+/** Request to join a group. It disappears once the person is a member. */
+export interface GroupJoinRequest {
+  id: string
+  groupId: string
+  personId: string
+  message: string
+  status: 'pending' | 'rejected'
+  createdAt: string // ISO datetime
 }
 
 export interface GroupMessage {
@@ -488,6 +505,8 @@ export interface BootstrapData {
   groupMessages: GroupMessage[]
   /** Admins: every group's. Members: only those of the groups they belong to. */
   groupMeetings: GroupMeeting[]
+  /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
+  groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */

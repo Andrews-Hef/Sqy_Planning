@@ -82,9 +82,10 @@ function setup() {
         })
       },
     },
-    $transaction: (ops: Promise<unknown>[]) => Promise.all(ops),
+    $queryRaw: async () => [],
+    $transaction: (run: Promise<unknown>[] | ((tx: unknown) => Promise<unknown>)) => (typeof run === 'function' ? run(prisma) : Promise.all(run)),
   }
-  const prisma = new Proxy(models, { get: (t, k: string) => t[k] ?? none }) as unknown as PrismaService
+  const prisma: PrismaService = new Proxy(models, { get: (t, k: string) => t[k] ?? none }) as unknown as PrismaService
   const organization = { get: async () => ({}) } as unknown as OrganizationService
   return {
     service: new GroupMeetingsService(prisma),

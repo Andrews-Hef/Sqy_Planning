@@ -5,6 +5,7 @@ import { getMetadataStorage, type ValidationError } from 'class-validator'
 export const FIELD_LABELS: Record<string, string> = {
   absorbedId: 'Fiche à fusionner',
   accept: 'Acceptation',
+  access: 'Entrée dans le groupe',
   address: 'Adresse',
   allowDuplicate: 'Doublon autorisé',
   amount: 'Montant',
@@ -65,6 +66,7 @@ export const FIELD_LABELS: Record<string, string> = {
   mapping: 'Correspondance des colonnes',
   maxPerSignup: 'Places par inscription',
   members: 'Membre',
+  message: 'Message',
   method: 'Moyen de paiement',
   name: 'Nom',
   note: 'Note',

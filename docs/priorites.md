@@ -76,10 +76,10 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Partiel : numéro et historique, sans rapport |
-| Groupes | Recherche de groupe et demande pour rejoindre | Partiel : on rejoint directement, sans demande |
+| Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait |
 | Groupes | Partage de fichiers et de liens | À faire |
-| Groupes | Groupes confidentiels | À faire |
+| Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | À faire |
 | Agenda | Sortie sécurisée des enfants | À faire |
 | Agenda | Réservation de salles et de matériel | Fait |

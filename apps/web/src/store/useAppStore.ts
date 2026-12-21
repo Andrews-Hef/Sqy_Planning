@@ -26,6 +26,7 @@ import type {
   Donation,
   EventRequest,
   Group,
+  GroupJoinRequest,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -39,6 +40,7 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
@@ -159,10 +161,16 @@ interface Actions {
   updateGroup: (id: string, patch: Partial<Omit<Group, 'id'>>) => void
   removeGroup: (id: string) => void
   addGroupMembers: (groupId: string, personIds: string[]) => void
-  /** The current user joins a group (allowed for members). */
+  /** The current user joins an open group. */
   joinGroup: (groupId: string) => void
   removeGroupMember: (groupId: string, personId: string) => void
   sendGroupMessage: (groupId: string, text: string) => void
+  /** The current user asks to join; replaces an earlier refusal. */
+  requestToJoin: (groupId: string, message: string) => void
+  /** The author takes back their request. */
+  withdrawJoinRequest: (request: GroupJoinRequest) => void
+  /** The group's leader or an admin answers; accepting adds the person. */
+  reviewJoinRequest: (request: GroupJoinRequest, status: 'accepted' | 'rejected') => void
 
   // Group meetings: the group's leader and admins manage them, each member answers for themself
   /** Not optimistic: the server computes the dates of the series. */
@@ -233,6 +241,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   groups: [],
   groupMessages: [],
   groupMeetings: [],
+  groupRequests: [],
   events: [],
   resources: [],
   registrations: [],
@@ -256,7 +265,9 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
-  const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
+  const replaceGroup = (group: Group) =>
+    set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
+  const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
   const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
 
   /**
@@ -324,6 +335,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         groupMeetings: s.groupMeetings.map((m) => withoutPerson(m, id)),
+        groupRequests: s.groupRequests.filter((r) => r.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
@@ -589,7 +601,12 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.update(id, nullify(rest)), replaceGroup)
     },
     removeGroup: (id) => {
-      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id), groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id) }))
+      set((s) => ({
+        groups: s.groups.filter((g) => g.id !== id),
+        groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
+        groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
+        groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
+      }))
       sync(api.groups.remove(id))
     },
     addGroupMembers: (groupId, personIds) => {
@@ -615,6 +632,21 @@ export const useAppStore = create<AppState>()((set, get) => {
       const id = uid()
       set((s) => ({ groupMessages: [...s.groupMessages, { id, groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }] }))
       sync(api.groups.send(groupId, { id, text }), (msg) => set((s) => ({ groupMessages: s.groupMessages.map((m) => (m.id === msg.id ? msg : m)) })))
+    },
+    requestToJoin: (groupId, message) => {
+      const id = uid()
+      const personId = get().currentUserId
+      const request: GroupJoinRequest = { id, groupId, personId, message, status: 'pending', createdAt: new Date().toISOString() }
+      set((s) => ({ groupRequests: [...s.groupRequests.filter((r) => !(r.groupId === groupId && r.personId === personId)), request] }))
+      sync(api.groups.requestJoin(groupId, { id, message }), (saved) => set((s) => ({ groupRequests: s.groupRequests.map((r) => (r.id === id ? saved : r)) })))
+    },
+    withdrawJoinRequest: (request) => {
+      dropRequest(request.id)
+      sync(api.groups.withdrawRequest(request.groupId, request.id))
+    },
+    reviewJoinRequest: (request, status) => {
+      dropRequest(request.id)
+      sync(api.groups.reviewRequest(request.groupId, request.id, status), replaceGroup)
     },
 
     // ── Group meetings ──

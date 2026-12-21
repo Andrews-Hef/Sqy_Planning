@@ -96,6 +96,7 @@ model Person {
   eventRequests    EventRequest[]
   household        HouseholdMember?
   meetingResponses GroupMeetingResponse[]
+  joinRequests     GroupJoinRequest[]
 
   @@index([lastName])
   @@map("people")
@@ -253,6 +254,15 @@ enum GroupCategory {
   formation
 }
 
+enum GroupAccess {
+  /// Chacun peut rejoindre le groupe.
+  open
+  /// Une demande, acceptée par le responsable ou un admin.
+  request
+  /// Invisible hors de ses membres et des admins ; le responsable ou un admin ajoute les membres.
+  confidential
+}
+
 model Group {
   id          String         @id @default(uuid())
   name        String
@@ -265,8 +275,33 @@ model Group {
   members     GroupMember[]
   messages    GroupMessage[]
   meetings    GroupMeeting[]
+  access      GroupAccess    @default(open)
+  requests    GroupJoinRequest[]
 
   @@map("groups")
+}
+
+enum JoinRequestStatus {
+  pending
+  rejected
+}
+
+/// Demande pour rejoindre un groupe, supprimée dès que la personne en devient membre.
+/// Une seule par personne et par groupe : une nouvelle demande remplace un refus.
+model GroupJoinRequest {
+  id         String            @id @default(uuid())
+  groupId    String
+  group      Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  message    String            @default("")
+  status     JoinRequestStatus @default(pending)
+  createdAt  DateTime          @default(now())
+  reviewedAt DateTime?
+
+  @@unique([groupId, personId])
+  @@index([personId])
+  @@map("group_join_requests")
 }
 
 model GroupMember {

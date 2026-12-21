@@ -12,6 +12,7 @@ import type {
   Donation,
   EventRequest,
   Group,
+  GroupJoinRequest,
   GroupMeeting,
   GroupMessage,
   Household,
@@ -196,6 +197,7 @@ export const toGroup = (g: db.Group & { members: { personId: string }[] }): Grou
   leaderId: opt(g.leaderId),
   schedule: g.schedule,
   location: g.location,
+  access: g.access,
   memberIds: g.members.map((m) => m.personId),
 })
 
@@ -207,6 +209,15 @@ export const toGroupMessage = (m: db.GroupMessage): GroupMessage => ({
   personId: m.personId,
   text: m.text,
   sentAt: m.sentAt.toISOString(),
+})
+
+export const toJoinRequest = (r: db.GroupJoinRequest): GroupJoinRequest => ({
+  id: r.id,
+  groupId: r.groupId,
+  personId: r.personId,
+  message: r.message,
+  status: r.status,
+  createdAt: r.createdAt.toISOString(),
 })
 
 export const MEETING_INCLUDE = { responses: { select: { personId: true, answer: true } }, group: { select: { leaderId: true } } } as const

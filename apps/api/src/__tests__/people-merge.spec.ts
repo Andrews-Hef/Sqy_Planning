@@ -76,6 +76,7 @@ const LINKS = {
   announcements: ['announcement', 'authorId'],
   eventRequests: ['eventRequest', 'authorId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
+  joinRequests: ['groupJoinRequest', 'personId'],
   household: ['householdMember', 'personId'],
   user: ['user', 'personId'],
 } as const satisfies Record<keyof typeof RELATIONS, readonly [string, string]>
@@ -98,6 +99,7 @@ class FakeDb {
     announcement: new Table(),
     eventRequest: new Table(),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
+    groupJoinRequest: new Table(['groupId', 'personId']),
     householdMember: new Table(['personId']),
     user: new Table(['personId']),
   }
@@ -222,6 +224,7 @@ describe('fusion : aucune relation oubliée', () => {
     announcements: {},
     eventRequests: {},
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
+    joinRequests: { groupId: 'g1', message: '', status: 'pending', createdAt: d(2), reviewedAt: null },
     household: { householdId: 'f1', role: 'enfant' },
     user: { tokenVersion: 4 },
   }
@@ -345,6 +348,25 @@ describe('fusion : conflits d’unicité', () => {
     expect((await preview()).relations).toMatchObject([{ key: 'meetingResponses', moved: 0, merged: 1 }])
     await merge()
     expect(rows('groupMeetingResponse')).toMatchObject([{ meetingId: 'm1', personId: 'k', answer: expected }])
+  })
+
+  it('deux demandes pour le même groupe : celle qui attend encore l’emporte', async () => {
+    put('groupJoinRequest', { id: 'x', groupId: 'g1', personId: 'k', message: 'Avant', status: 'rejected', createdAt: d(2), reviewedAt: d(3) }, { id: 'y', groupId: 'g1', personId: 'a', message: 'Ici', status: 'pending', createdAt: d(1), reviewedAt: null })
+    expect((await preview()).relations).toMatchObject([{ key: 'joinRequests', moved: 0, merged: 1 }])
+    await merge()
+    expect(rows('groupJoinRequest')).toMatchObject([{ id: 'x', personId: 'k', message: 'Ici', status: 'pending', reviewedAt: null }])
+  })
+
+  it.each([
+    ['k', 'a'],
+    ['a', 'k'],
+  ])('membre d’un côté, demande de l’autre (%s, %s) : la demande disparaît', async (member, author) => {
+    put('groupMember', { groupId: 'g1', personId: member, joinedAt: d(1) })
+    put('groupJoinRequest', { id: 'x', groupId: 'g1', personId: author, message: '', status: 'pending', createdAt: d(2), reviewedAt: null })
+    expect((await preview()).warnings).toEqual([expect.stringContaining('en fait déjà partie')])
+    await merge()
+    expect(rows('groupJoinRequest')).toEqual([])
+    expect(rows('groupMember')).toMatchObject([{ groupId: 'g1', personId: 'k' }])
   })
 
   it('deux foyers : celui de la fiche gardée reste, l’autre disparaît seulement s’il est vide', async () => {
