@@ -41,9 +41,6 @@ export const toPerson = (p: db.Person): Person => ({
   notes: opt(p.notes),
 })
 
-/** What a member may see of themselves: everything but the follow-up notes, written for the admins. */
-export const toOwnPerson = (p: db.Person): Person => ({ ...toPerson(p), notes: undefined })
-
 /** What a member may see of someone else: name and status, no contact details. */
 export const toPublicPerson = (p: db.Person): Person => ({
   ...toPerson(p),
