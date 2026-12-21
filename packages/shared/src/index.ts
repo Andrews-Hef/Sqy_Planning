@@ -134,6 +134,28 @@ export interface GroupMessage {
   sentAt: string // ISO datetime
 }
 
+export type MeetingAnswer = 'yes' | 'no' | 'maybe'
+
+/** A dated meeting of a group. */
+export interface GroupMeeting {
+  id: string
+  groupId: string
+  /** Date (YYYY-MM-DD) and times (HH:mm) on the church's clock: show these as they are. */
+  date: string
+  startTime: string
+  endTime: string
+  start: string // ISO datetime
+  end: string // ISO datetime
+  location: string
+  note: string
+  cancelled: boolean
+  counts: Record<MeetingAnswer, number>
+  /** The current user's answer. */
+  myAnswer?: MeetingAnswer
+  /** Who answered what: only for admins and the group's leader. */
+  responses?: { personId: string; answer: MeetingAnswer }[]
+}
+
 export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
 
 export interface CalendarEvent {
@@ -327,6 +349,8 @@ export interface BootstrapData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  /** Admins: every group's. Members: only those of the groups they belong to. */
+  groupMeetings: GroupMeeting[]
   events: CalendarEvent[]
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */

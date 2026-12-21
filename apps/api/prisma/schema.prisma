@@ -79,6 +79,7 @@ model Person {
   unavailabilities Unavailability[]
   registrations    Registration[]
   announcements    Announcement[]
+  meetingResponses GroupMeetingResponse[]
 
   @@index([lastName])
   @@map("people")
@@ -197,6 +198,7 @@ model Group {
   location    String         @default("")
   members     GroupMember[]
   messages    GroupMessage[]
+  meetings    GroupMeeting[]
 
   @@map("groups")
 }
@@ -223,6 +225,42 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Rencontre datée d'un groupe. Une série crée des rencontres indépendantes.
+model GroupMeeting {
+  id        String                 @id @default(uuid())
+  groupId   String
+  group     Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  start     DateTime
+  end       DateTime
+  location  String                 @default("")
+  note      String                 @default("")
+  cancelled Boolean                @default(false)
+  createdAt DateTime               @default(now())
+  responses GroupMeetingResponse[]
+
+  @@index([groupId, start])
+  @@map("group_meetings")
+}
+
+enum MeetingAnswer {
+  yes
+  no
+  maybe
+}
+
+model GroupMeetingResponse {
+  meetingId String
+  meeting   GroupMeeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  answer    MeetingAnswer
+  updatedAt DateTime      @updatedAt
+
+  @@id([meetingId, personId])
+  @@index([personId])
+  @@map("group_meeting_responses")
 }
 
 // ─── Agenda & présences ───────────────────────────────────────────────────

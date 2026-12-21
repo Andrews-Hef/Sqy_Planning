@@ -5,6 +5,7 @@ import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, M
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { GROUP_INCLUDE, toGroup, toGroupMessage } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
 
 const CATEGORIES = ['maison', 'jeunes', 'etude', 'equipe', 'formation'] as const
 
@@ -76,12 +77,13 @@ export class GroupsService {
     return this.get(id)
   }
 
-  /** Admins remove anyone; a member may leave. */
+  /** Admins remove anyone; a member may leave. Their answers to upcoming meetings go too. */
   async removeMember(user: AuthUser, id: string, personId: string) {
     if (!isAdmin(user) && personId !== user.personId) throw new ForbiddenException('Action réservée aux administrateurs')
     const group = await this.get(id)
     await this.prisma.$transaction([
       this.prisma.groupMember.deleteMany({ where: { groupId: id, personId } }),
+      this.prisma.groupMeetingResponse.deleteMany({ where: { personId, meeting: { groupId: id, start: { gt: new Date() } } } }),
       ...(group.leaderId === personId ? [this.prisma.group.update({ where: { id }, data: { leaderId: null } })] : []),
     ])
     return this.get(id)
@@ -136,5 +138,5 @@ export class GroupsController {
   }
 }
 
-@Module({ controllers: [GroupsController], providers: [GroupsService] })
+@Module({ controllers: [GroupsController, GroupMeetingsController], providers: [GroupsService, GroupMeetingsService] })
 export class GroupsModule {}

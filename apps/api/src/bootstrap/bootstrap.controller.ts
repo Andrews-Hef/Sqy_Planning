@@ -4,12 +4,14 @@ import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
   GROUP_INCLUDE,
+  MEETING_INCLUDE,
   PLAN_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
   toDonation,
   toEvent,
   toGroup,
+  toGroupMeetingFor,
   toGroupMessage,
   toPerson,
   toPlan,
@@ -44,7 +46,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, groupMeetings] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -67,6 +69,12 @@ export class BootstrapService {
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
+      // Members only see the meetings of the groups they belong to.
+      this.prisma.groupMeeting.findMany({
+        where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
+        include: MEETING_INCLUDE,
+        orderBy: { start: 'asc' },
+      }),
     ])
 
     const counts = seatCounts(seats)
@@ -81,6 +89,7 @@ export class BootstrapService {
       unavailabilities: unavailabilities.map(toUnavailability),
       groups: groups.map(toGroup),
       groupMessages: groupMessages.map(toGroupMessage),
+      groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
       events: events.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),
       registrations: registrations.map(toRegistration),
