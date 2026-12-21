@@ -24,6 +24,7 @@ async function main() {
 
   console.log('Nettoyage des tables…')
   await prisma.$transaction([
+    prisma.journalEntry.deleteMany(),
     prisma.announcement.deleteMany(),
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
