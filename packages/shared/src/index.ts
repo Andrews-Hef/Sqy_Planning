@@ -251,11 +251,37 @@ export interface Donation {
   recurring: boolean
 }
 
-export type AnnouncementStatus = 'pending' | 'accepted' | 'rejected'
+export type RequestStatus = 'pending' | 'accepted' | 'rejected'
+
+/** What every request reviewed by an admin carries (announcement or event). */
+export interface ReviewedRequest {
+  status: RequestStatus
+  /** Only for the author and admins. */
+  rejectionReason?: string
+  /** Only for the author and admins. */
+  authorId?: string
+  /** Only for the author and admins (ISO datetime). */
+  createdAt?: string
+}
+
+/** An event proposed by a member. It joins the calendar only once accepted. */
+export interface EventRequest extends ReviewedRequest {
+  id: string
+  title: string
+  start: string // ISO datetime
+  durationMin: number
+  location: string
+  description: string
+  /** Room wished for (nothing is booked before the request is accepted). */
+  roomId?: string
+  /** The event created when it was accepted, unless deleted since. */
+  eventId?: string
+}
+
 export type AnnouncementChannel = 'culte' | 'portail' | 'site'
 
 /** An announcement proposed by a member (or created by an admin). */
-export interface Announcement {
+export interface Announcement extends ReviewedRequest {
   id: string
   title: string
   body: string
@@ -271,13 +297,6 @@ export interface Announcement {
   /** https:// link, or empty. */
   link: string
   channels: AnnouncementChannel[]
-  status: AnnouncementStatus
-  /** Only for the author and admins. */
-  rejectionReason?: string
-  /** Only for the author and admins. */
-  authorId?: string
-  /** Only for the author and admins (ISO datetime). */
-  createdAt?: string
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────
@@ -416,6 +435,8 @@ export interface BootstrapData {
   donations: Donation[]
   /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
   announcements: Announcement[]
+  /** Admins: all. Members: their own only. */
+  eventRequests: EventRequest[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */

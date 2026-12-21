@@ -4,6 +4,7 @@ import type {
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
   FundId,
   PaymentMethod,
   Group,
@@ -265,6 +266,7 @@ export interface DemoData {
   registrations: Registration[]
   donations: Donation[]
   announcements: Announcement[]
+  eventRequests: EventRequest[]
   households: Household[]
 }
 
@@ -515,6 +517,7 @@ export function createDemoData(): DemoData {
     registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
     announcements: createAnnouncements(byName),
+    eventRequests: createEventRequests(byName),
     households: [
       { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
@@ -685,6 +688,49 @@ function createDonations(people: Person[], rand: () => number): Donation[] {
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** Events proposed by members: two to review (the second wants a room already taken) and one refused. */
+function createEventRequests(byName: (first: string) => string): EventRequest[] {
+  const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString()
+  return [
+    {
+      id: 'evr-1',
+      title: 'Atelier couronnes de fleurs',
+      start: weekdayAt(3, 6, 14, 0).toISOString(),
+      durationMin: 120,
+      location: '',
+      description: 'Un après-midi pour décorer la salle avant le repas partagé.',
+      roomId: 'res-salle-2',
+      status: 'pending',
+      authorId: byName('Sophie'),
+      createdAt: daysAgo(1),
+    },
+    {
+      id: 'evr-2',
+      title: 'Tournoi de baby-foot',
+      start: weekdayAt(2, 5, 20, 0).toISOString(),
+      durationMin: 120,
+      location: '',
+      description: 'Par équipes de deux, inscriptions sur place.',
+      roomId: 'res-jeunes',
+      status: 'pending',
+      authorId: byName('Nathan'),
+      createdAt: daysAgo(2),
+    },
+    {
+      id: 'evr-3',
+      title: 'Projection d’un film',
+      start: weekdayAt(1, 6, 20, 0).toISOString(),
+      durationMin: 150,
+      location: 'Auditorium',
+      description: '',
+      status: 'rejected',
+      rejectionReason: 'L’auditorium est en travaux ce soir-là : proposez une autre date.',
+      authorId: byName('Sophie'),
+      createdAt: daysAgo(6),
+    },
+  ]
 }
 
 /** A few announcements in every state, around today (fictional content). */

@@ -65,13 +65,28 @@ export const PERSONAL_DATA_SELECT = {
     },
     orderBy: { createdAt: 'asc' },
   },
+  eventRequests: {
+    select: {
+      title: true,
+      start: true,
+      durationMin: true,
+      location: true,
+      description: true,
+      room: { select: { name: true } },
+      status: true,
+      rejectionReason: true,
+      createdAt: true,
+      reviewedAt: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  },
 } as const satisfies Prisma.PersonSelect
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
 
 const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
-const ANNOUNCEMENT = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
 
 export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
@@ -140,10 +155,22 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
       public: a.audience,
       lien: a.link,
       canaux: a.channels,
-      etat: ANNOUNCEMENT[a.status],
+      etat: REQUEST[a.status],
       motifDuRefus: a.rejectionReason,
       demandeeLe: instant(a.createdAt),
       traiteeLe: instant(a.reviewedAt),
+    })),
+    evenementsProposes: p.eventRequests.map((r) => ({
+      titre: r.title,
+      date: instant(r.start),
+      dureeEnMinutes: r.durationMin,
+      lieu: r.location,
+      description: r.description,
+      salleSouhaitee: r.room?.name ?? null,
+      etat: REQUEST[r.status],
+      motifDuRefus: r.rejectionReason,
+      demandeLe: instant(r.createdAt),
+      traiteLe: instant(r.reviewedAt),
     })),
   }
 }

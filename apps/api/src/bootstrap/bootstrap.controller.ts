@@ -26,7 +26,7 @@ import {
 } from '../common/mappers'
 import { announcementsWhere } from '../announcements/rules'
 import { today } from '../calendar/rules'
-import { toAnnouncementFor } from '../common/mappers'
+import { toAnnouncementFor, toEventRequest } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
@@ -47,7 +47,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, eventRequests] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -72,6 +72,8 @@ export class BootstrapService {
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
       // Members never receive households, not even their own.
       admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
+      // Members: their own only. A request is never in `events` before it is accepted.
+      this.prisma.eventRequest.findMany({ where: admin ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
     ])
 
     // Single row, admins only.
@@ -96,6 +98,7 @@ export class BootstrapService {
       checkIns: checkIns.map(toCheckIn),
       donations: donations.map(toDonation),
       announcements: announcements.map(toAnnouncementFor(user)),
+      eventRequests: eventRequests.map(toEventRequest),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),

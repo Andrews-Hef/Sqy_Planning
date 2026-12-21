@@ -93,6 +93,7 @@ model Person {
   unavailabilities Unavailability[]
   registrations    Registration[]
   announcements    Announcement[]
+  eventRequests    EventRequest[]
   household        HouseholdMember?
 
   @@index([lastName])
@@ -301,6 +302,7 @@ model CalendarEvent {
 
   bookings      ResourceBooking[]
   registrations Registration[]
+  request       EventRequest?
 
   @@index([start])
   @@map("events")
@@ -323,6 +325,7 @@ model Resource {
   quantity    Int               @default(1)
   createdAt   DateTime          @default(now())
   bookings    ResourceBooking[]
+  requests    EventRequest[]
 
   @@map("resources")
 }
@@ -484,10 +487,13 @@ model Unavailability {
 
 // ─── Annonces ─────────────────────────────────────────────────────────────
 
-enum AnnouncementStatus {
+/// État d'une demande relue par un admin (annonce ou événement). Le type SQL garde son premier nom.
+enum RequestStatus {
   pending
   accepted
   rejected
+
+  @@map("AnnouncementStatus")
 }
 
 enum AnnouncementChannel {
@@ -514,7 +520,7 @@ model Announcement {
   /// Lien https:// facultatif.
   link            String                @default("")
   channels        AnnouncementChannel[]
-  status          AnnouncementStatus    @default(pending)
+  status          RequestStatus         @default(pending)
   /// Motif de refus : visible seulement par l'auteur et les admins.
   rejectionReason String                @default("")
   /// Auteur, pris dans la session. Null si sa fiche a été supprimée.
@@ -526,4 +532,33 @@ model Announcement {
   @@index([status, startDate])
   @@index([authorId])
   @@map("announcements")
+}
+
+// ─── Demandes d'événements ────────────────────────────────────────────────
+
+/// Événement proposé par un membre. Rien n'apparaît dans l'agenda avant l'acceptation, qui crée l'événement.
+model EventRequest {
+  id              String         @id @default(uuid())
+  title           String
+  start           DateTime
+  durationMin     Int
+  location        String         @default("")
+  description     String         @default("")
+  /// Salle souhaitée : un vœu, pas une réservation.
+  roomId          String?
+  room            Resource?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  status          RequestStatus  @default(pending)
+  /// Motif de refus : visible seulement par l'auteur et les admins.
+  rejectionReason String         @default("")
+  /// Auteur, pris dans la session. Null si sa fiche a été supprimée.
+  authorId        String?
+  author          Person?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// Événement créé par l'acceptation. Null avant, ou s'il a été supprimé depuis.
+  eventId         String?        @unique
+  event           CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  reviewedAt      DateTime?
+
+  @@index([authorId, status])
+  @@map("event_requests")
 }
