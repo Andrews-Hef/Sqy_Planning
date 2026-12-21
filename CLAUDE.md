@@ -10,6 +10,14 @@ On s'inspire du style seulement. Ne jamais reprendre le nom, le logo, les textes
 
 Modules : Accueil, Personnes (`people`), Célébrations (`services`), Groupes (`groups`), Agenda & présences (`calendar`), Dons (`giving`), plus un Portail membre (`/portal`).
 
+## Priorités du groupe
+
+- `docs/priorites.md` : ce que le groupe veut, dans quel ordre, et l'état de chaque fonction. Le lire avant de développer une fonction, et le mettre à jour dans la même PR.
+- `docs/prochaines-taches.md` : tâches prêtes à prendre, avec leurs critères de fin.
+- `CONTRIBUTING.md` : guide pour les membres du groupe qui codent avec une IA.
+- Pas de paiement dans l'application : les dons passent par un lien SumUp. Ne pas étendre le module Dons.
+- Le dépôt est public : aucune vraie donnée de membre, aucune parole de chant protégée.
+
 ## Workflow git (obligatoire)
 
 - **`main` est protégée** : jamais de commit direct ni de force push. On y arrive seulement par une pull request `dev` → `main`, ouverte quand l'utilisateur le demande (pour une livraison).
