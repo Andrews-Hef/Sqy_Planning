@@ -4,6 +4,7 @@ import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
 import { AppLayout } from './components/layout/AppLayout'
+import { AnnouncementsPage } from './modules/announcements/AnnouncementsPage'
 import { CalendarPage } from './modules/calendar/CalendarPage'
 import { CheckInPage } from './modules/calendar/CheckInPage'
 import { EventRegistrationsPage } from './modules/calendar/EventRegistrationsPage'
@@ -23,6 +24,7 @@ import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
 import { PortalLayout } from './portal/PortalLayout'
+import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
 import { PortalSchedule } from './portal/PortalSchedule'
 import { useAppStore } from './store/useAppStore'
@@ -80,6 +82,7 @@ export default function App() {
             <Route path="calendar/resources" element={<ResourcesPage />} />
             <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
             <Route path="giving" element={<GivingPage />} />
+            <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="settings" element={<SettingsPage />} />
           </Route>
         </Route>
@@ -90,6 +93,7 @@ export default function App() {
           <Route path="groups" element={<PortalGroups />} />
           <Route path="groups/:groupId" element={<PortalGroup />} />
           <Route path="give" element={<PortalGive />} />
+          <Route path="announcements" element={<PortalAnnouncements />} />
         </Route>
         <Route path="*" element={<Navigate to={session.user.role === 'admin' ? '/' : '/portal'} replace />} />
       </Routes>

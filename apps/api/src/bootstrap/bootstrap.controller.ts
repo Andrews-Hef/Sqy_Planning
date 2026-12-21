@@ -22,6 +22,9 @@ import {
   toTeam,
   toUnavailability,
 } from '../common/mappers'
+import { announcementsWhere } from '../announcements/rules'
+import { today } from '../calendar/rules'
+import { toAnnouncementFor } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { PrismaService } from '../prisma/prisma.service'
@@ -41,7 +44,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -62,6 +65,8 @@ export class BootstrapService {
       this.prisma.checkIn.findMany({ where: mine }),
       this.prisma.donation.findMany({ where: mine, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
+      // Members: their own requests and what the portal shows today, never others' requests or refusals.
+      this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
     ])
 
     const counts = seatCounts(seats)
@@ -81,6 +86,7 @@ export class BootstrapService {
       registrations: registrations.map(toRegistration),
       checkIns: checkIns.map(toCheckIn),
       donations: donations.map(toDonation),
+      announcements: announcements.map(toAnnouncementFor(user)),
       ...(accounts && { accounts: accounts.map(toAccount) }),
     }
   }
