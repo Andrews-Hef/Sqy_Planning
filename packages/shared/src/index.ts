@@ -297,6 +297,19 @@ export interface InvitationInfo {
   kind: 'invite' | 'reset'
 }
 
+/** One's own calendar subscription (iCalendar address given to Google, Apple, Outlook…). */
+export interface CalendarSubscription {
+  active: boolean
+  /** When the current address was created (ISO datetime). */
+  createdAt?: string
+}
+
+/** The secret address's token, shown once when it is created or renewed. */
+export interface CalendarSubscriptionLink {
+  token: string
+  createdAt: string
+}
+
 /** Church information, edited by admins in Settings. */
 export interface Organization {
   name: string

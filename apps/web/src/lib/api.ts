@@ -3,6 +3,8 @@ import type {
   Account,
   AccountLink,
   AuthResponse,
+  CalendarSubscription,
+  CalendarSubscriptionLink,
   InvitationInfo,
   Role,
   Assignment,
@@ -177,6 +179,13 @@ export const api = {
     update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
+  },
+
+  calendarSubscription: {
+    get: () => get<CalendarSubscription>('/calendar/subscription'),
+    /** Creates the secret address, or replaces it (the previous one stops working). */
+    renew: () => post<CalendarSubscriptionLink>('/calendar/subscription'),
+    remove: () => del('/calendar/subscription'),
   },
 
   registrations: {
