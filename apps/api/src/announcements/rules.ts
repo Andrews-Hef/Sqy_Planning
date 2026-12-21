@@ -6,6 +6,12 @@ export function isShownOn(a: { status: string; channels: string[]; startDate: st
   return a.status === 'accepted' && a.channels.includes('portail') && a.startDate <= day && day <= a.endDate
 }
 
+/** Announcements the public page may show on `day`: accepted, for the website, first and last day included. */
+export function siteAnnouncementsWhere(day: string): Prisma.AnnouncementWhereInput {
+  const d = new Date(day)
+  return { status: 'accepted', channels: { has: 'site' }, startDate: { lte: d }, endDate: { gte: d } }
+}
+
 /**
  * Announcements a user may load. Admins: all. Members: their own requests,
  * plus the accepted portal announcements whose dates include `day` (the church's today).

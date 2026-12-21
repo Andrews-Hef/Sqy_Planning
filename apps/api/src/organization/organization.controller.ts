@@ -5,6 +5,7 @@ import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUrl, MaxLength, ValidateIf
 import { Public, Roles } from '../auth/decorators'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { PublicPageController, PublicPageService } from './public-page.controller'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
@@ -68,5 +69,5 @@ export class OrganizationController {
   }
 }
 
-@Module({ controllers: [OrganizationController], providers: [OrganizationService], exports: [OrganizationService] })
+@Module({ controllers: [OrganizationController, PublicPageController], providers: [OrganizationService, PublicPageService], exports: [OrganizationService] })
 export class OrganizationModule {}

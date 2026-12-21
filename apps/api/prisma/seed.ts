@@ -55,6 +55,16 @@ async function main() {
     address: '12 rue de la Paix, 69002 Lyon',
   }
   await prisma.organization.upsert({ where: { id: 1 }, create: { id: 1, ...organization }, update: organization })
+  // Texts are ready to try, but the public page stays off until an admin turns it on.
+  const publicPage = {
+    enabled: false,
+    intro: 'Bienvenue ! Nous sommes une communauté ouverte à tous, au cœur de Lyon.\nVenez comme vous êtes : quelqu’un vous accueillera à l’entrée.',
+    schedule: 'Dimanche à 10 h : culte\nMercredi à 19 h 30 : soirée de prière',
+    showDonation: false,
+    showAnnouncements: false,
+    links: [{ label: 'Notre site', url: 'https://exemple.fr' }],
+  }
+  await prisma.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...publicPage }, update: publicPage })
 
   console.log(`Personnes (${data.people.length})…`)
   await prisma.person.createMany({

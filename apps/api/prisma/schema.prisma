@@ -385,6 +385,25 @@ model Organization {
   @@map("organization")
 }
 
+/// Page publique /bienvenue, lisible sans connexion (une seule ligne, id = 1). Tout est désactivé par défaut.
+model PublicPage {
+  id                Int      @id @default(1)
+  enabled           Boolean  @default(false)
+  /// Texte de présentation, en texte brut.
+  intro             String   @default("")
+  /// Horaires habituels, en texte brut.
+  schedule          String   @default("")
+  /// Publier aussi le lien de don SumUp de l'église.
+  showDonation      Boolean  @default(false)
+  /// Publier les annonces acceptées prévues pour le site, pendant leurs dates.
+  showAnnouncements Boolean  @default(false)
+  /// Boutons dans l'ordre : [{ label, url }] (https seulement).
+  links             Json     @default("[]")
+  updatedAt         DateTime @updatedAt
+
+  @@map("public_page")
+}
+
 // ─── Chants ───────────────────────────────────────────────────────────────
 
 model Song {
