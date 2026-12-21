@@ -1,0 +1,315 @@
+/**
+ * Règles de l'import et de l'export des fiches. Fonctions pures : l'aperçu et
+ * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
+ */
+import type { ImportField, ImportMapping, ImportRow, MembershipStatus, Person } from '@rassemble/shared'
+import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
+
+export const MAX_ROWS = 1000
+export const MAX_BYTES = 1024 * 1024
+
+export const FIELDS: ImportField[] = ['firstName', 'lastName', 'gender', 'email', 'phone', 'address', 'city', 'birthdate', 'status', 'tags', 'joinedAt', 'notes']
+
+/** Column titles of the template and of the export. */
+export const FIELD_LABEL: Record<ImportField, string> = {
+  firstName: 'Prénom',
+  lastName: 'Nom',
+  gender: 'Genre',
+  email: 'E-mail',
+  phone: 'Téléphone',
+  address: 'Adresse',
+  city: 'Ville',
+  birthdate: 'Date de naissance',
+  status: 'Statut',
+  tags: 'Tags',
+  joinedAt: 'Arrivé(e) le',
+  notes: 'Notes',
+}
+
+/** Same limits as the person form (CreatePersonDto). */
+const MAX_LENGTH: Partial<Record<ImportField, number>> = { firstName: 80, lastName: 80, email: 200, phone: 40, address: 200, city: 100, notes: 2000 }
+
+const STATUS_LABEL: Record<MembershipStatus, string> = { membre: 'Membre', participant: 'Participant régulier', visiteur: 'Visiteur', inactif: 'Inactif' }
+
+/** Accent, case and punctuation-insensitive form, for headers and duplicate names. */
+export const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, ' ')
+    .trim()
+
+/** Header names recognised for each field (already folded). */
+const SYNONYMS: Record<ImportField, string[]> = {
+  firstName: ['prenom', 'prenoms', 'first name', 'firstname', 'given name'],
+  lastName: ['nom', 'nom de famille', 'last name', 'lastname', 'surname', 'family name'],
+  gender: ['genre', 'sexe', 'gender', 'sex', 'civilite'],
+  email: ['e mail', 'email', 'mail', 'courriel', 'adresse e mail', 'adresse mail', 'adresse email'],
+  phone: ['telephone', 'tel', 'portable', 'mobile', 'phone', 'numero de telephone', 'telephone portable'],
+  address: ['adresse', 'adresse postale', 'address', 'rue'],
+  city: ['ville', 'commune', 'city', 'localite'],
+  birthdate: ['date de naissance', 'naissance', 'ne le', 'ne e le', 'nee le', 'birthdate', 'birthday', 'date of birth', 'anniversaire'],
+  status: ['statut', 'status'],
+  tags: ['tags', 'tag', 'etiquettes', 'etiquette', 'roles', 'tags roles'],
+  joinedAt: ['arrive e le', 'arrive le', 'arrivee le', 'date d arrivee', 'arrivee', 'membre depuis', 'joined', 'date d inscription'],
+  notes: ['notes', 'note', 'remarques', 'remarque', 'commentaire', 'commentaires'],
+}
+
+/** Proposed column for each field, from the header names. Each column is used once. */
+export function suggestMapping(headers: string[]): ImportMapping {
+  const mapping: ImportMapping = {}
+  const used = new Set<number>()
+  const folded = headers.map(fold)
+  for (const field of FIELDS) {
+    const index = folded.findIndex((h, i) => !used.has(i) && SYNONYMS[field].includes(h))
+    if (index >= 0) {
+      mapping[field] = index
+      used.add(index)
+    }
+  }
+  return mapping
+}
+
+/** Errors in the mapping itself (unknown field, column used twice, names missing). */
+export function mappingErrors(mapping: ImportMapping, columns: number): string[] {
+  const errors: string[] = []
+  const seen = new Map<number, ImportField>()
+  for (const [key, index] of Object.entries(mapping)) {
+    if (!FIELDS.includes(key as ImportField)) {
+      errors.push(`Champ inconnu : ${key}.`)
+      continue
+    }
+    if (index === null || index === undefined) continue
+    if (!Number.isInteger(index) || index < 0 || index >= columns) {
+      errors.push(`Colonne invalide pour « ${FIELD_LABEL[key as ImportField]} ».`)
+      continue
+    }
+    const other = seen.get(index)
+    if (other) errors.push(`La même colonne est associée à « ${FIELD_LABEL[other]} » et à « ${FIELD_LABEL[key as ImportField]} ».`)
+    seen.set(index, key as ImportField)
+  }
+  if (mapping.firstName == null) errors.push('Associez une colonne au prénom.')
+  if (mapping.lastName == null) errors.push('Associez une colonne au nom.')
+  return errors
+}
+
+const isValidDay = (y: number, m: number, d: number) => {
+  if (m < 1 || m > 12 || d < 1) return false
+  const days = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return d <= days
+}
+
+/**
+ * "JJ/MM/AAAA" (French order, always) or "AAAA-MM-JJ" → "AAAA-MM-JJ".
+ * An impossible date is refused, never "fixed" by swapping day and month.
+ */
+export function parseDate(value: string): string | { error: string } {
+  const v = value.trim()
+  let y: number, m: number, d: number
+  let match = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v)
+  if (match) {
+    d = Number(match[1])
+    m = Number(match[2])
+    y = Number(match[3])
+  } else if ((match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v))) {
+    y = Number(match[1])
+    m = Number(match[2])
+    d = Number(match[3])
+  } else {
+    return { error: `format non reconnu (JJ/MM/AAAA ou AAAA-MM-JJ attendu)` }
+  }
+  if (!isValidDay(y, m, d)) return { error: 'cette date n’existe pas' }
+  if (y < 1900) return { error: 'année antérieure à 1900' }
+  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+}
+
+export function parseGender(value: string): 'F' | 'M' | null {
+  const v = fold(value)
+  if (['f', 'femme', 'feminin', 'mme', 'madame', 'mlle', 'w', 'woman', 'female'].includes(v)) return 'F'
+  if (['m', 'h', 'homme', 'masculin', 'mr', 'monsieur', 'man', 'male'].includes(v)) return 'M'
+  return null
+}
+
+export function parseStatus(value: string): MembershipStatus | null {
+  const v = fold(value)
+  for (const [status, label] of Object.entries(STATUS_LABEL) as [MembershipStatus, string][]) {
+    if (v === status || v === fold(label)) return status
+  }
+  if (v === 'participante' || v === 'participant e' || v === 'participante reguliere') return 'participant'
+  if (v === 'visiteuse') return 'visiteur'
+  if (v === 'inactive') return 'inactif'
+  return null
+}
+
+/** "Louange, Accueil" → ["Louange", "Accueil"] (also `;` or `|`), without repeats. */
+export function parseTags(value: string): string[] {
+  const tags = value.split(/[,;|]/).map((t) => t.trim()).filter(Boolean)
+  return [...new Set(tags)]
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export type PersonData = Omit<Person, 'id' | 'notes'> & { notes?: string }
+
+export interface ExistingPerson {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+}
+
+export interface AnalyzedRow extends ImportRow {
+  data?: PersonData
+}
+
+export interface ReadFile {
+  encoding: CsvEncoding
+  delimiter: CsvDelimiter
+  headers: string[]
+  rows: string[][]
+  lines: number[]
+}
+
+/** base64 → headers and data rows. Throws CsvError with a French message. */
+export function readFile(base64: string): ReadFile {
+  const bytes = Buffer.from(base64, 'base64')
+  if (bytes.length === 0) throw new CsvError('Le fichier est vide.')
+  if (bytes.length > MAX_BYTES) throw new CsvError('Le fichier dépasse 1 Mo.')
+  const { text, encoding } = decodeCsv(bytes)
+  const { delimiter, rows, lines } = parseCsv(text)
+  if (rows.length === 0) throw new CsvError('Le fichier est vide.')
+  const [headers, ...data] = rows
+  if (data.length === 0) throw new CsvError('Le fichier ne contient que la ligne de titres.')
+  if (data.length > MAX_ROWS) throw new CsvError(`Le fichier contient ${data.length} lignes : ${MAX_ROWS} au maximum par import.`)
+  return { encoding, delimiter, headers: headers.map((h) => h.trim()), rows: data, lines: lines.slice(1) }
+}
+
+const nameKey = (p: { firstName: string; lastName: string }) => `${fold(p.firstName)}|${fold(p.lastName)}`
+
+/**
+ * Validates every row and flags probable duplicates: same e-mail, or same first
+ * and last name ignoring accents and case, against existing fiches and earlier
+ * rows of the file. `today` is YYYY-MM-DD (default arrival date, birthdate limit).
+ */
+export function analyzeImport(
+  file: Pick<ReadFile, 'rows' | 'lines'>,
+  mapping: ImportMapping,
+  existing: ExistingPerson[],
+  options: { today: string; defaultGender?: 'F' | 'M' },
+): AnalyzedRow[] {
+  const byEmail = new Map<string, { name: string; line?: number }>()
+  const byName = new Map<string, { name: string; line?: number }>()
+  for (const p of existing) {
+    const name = `${p.firstName} ${p.lastName}`
+    if (p.email.trim()) byEmail.set(p.email.trim().toLowerCase(), { name })
+    byName.set(nameKey(p), { name })
+  }
+
+  return file.rows.map((cells, index) => {
+    const line = file.lines[index]
+    const cell = (field: ImportField) => {
+      const i = mapping[field]
+      return i == null ? '' : unneutralize((cells[i] ?? '').trim()).trim()
+    }
+    const errors: string[] = []
+    const label = (f: ImportField) => FIELD_LABEL[f]
+
+    for (const [field, max] of Object.entries(MAX_LENGTH) as [ImportField, number][]) {
+      if (cell(field).length > max) errors.push(`${label(field)} : ${max} caractères au maximum.`)
+    }
+
+    const firstName = cell('firstName')
+    const lastName = cell('lastName')
+    if (!firstName) errors.push('Prénom manquant.')
+    if (!lastName) errors.push('Nom manquant.')
+
+    const email = cell('email').toLowerCase()
+    if (email && !EMAIL_RE.test(email)) errors.push('E-mail invalide.')
+
+    let gender: 'F' | 'M' | undefined = options.defaultGender
+    const rawGender = cell('gender')
+    if (rawGender) {
+      const g = parseGender(rawGender)
+      if (g) gender = g
+      else errors.push('Genre non reconnu (F ou M).')
+    } else if (!gender) {
+      errors.push('Genre non renseigné : choisissez une valeur par défaut.')
+    }
+
+    let status: MembershipStatus = 'visiteur'
+    const rawStatus = cell('status')
+    if (rawStatus) {
+      const s = parseStatus(rawStatus)
+      if (s) status = s
+      else errors.push('Statut non reconnu (Membre, Participant régulier, Visiteur ou Inactif).')
+    }
+
+    const date = (field: 'birthdate' | 'joinedAt') => {
+      const raw = cell(field)
+      if (!raw) return undefined
+      const parsed = parseDate(raw)
+      if (typeof parsed !== 'string') {
+        errors.push(`${label(field)} : ${parsed.error}.`)
+        return undefined
+      }
+      if (parsed > options.today) {
+        errors.push(`${label(field)} : date dans le futur.`)
+        return undefined
+      }
+      return parsed
+    }
+    const birthdate = date('birthdate')
+    const joinedAt = date('joinedAt') ?? options.today
+
+    const tags = parseTags(cell('tags'))
+    if (tags.length > 20) errors.push('Tags : 20 au maximum.')
+    if (tags.some((t) => t.length > 50)) errors.push('Tags : 50 caractères au maximum chacun.')
+
+    const person = { firstName, lastName, email, phone: cell('phone'), city: cell('city'), birthdate }
+    if (errors.length) return { line, status: 'error' as const, errors, person }
+
+    const data: PersonData = {
+      ...person,
+      gender: gender!,
+      address: cell('address'),
+      status,
+      tags,
+      joinedAt,
+      ...(cell('notes') && { notes: cell('notes') }),
+    }
+
+    const key = nameKey(person)
+    const sameEmail = email ? byEmail.get(email) : undefined
+    const sameName = byName.get(key)
+    // Later rows are compared with this one too, whether or not it gets imported.
+    if (email && !sameEmail) byEmail.set(email, { name: `${firstName} ${lastName}`, line })
+    if (!sameName) byName.set(key, { name: `${firstName} ${lastName}`, line })
+
+    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, duplicateOf: { ...sameEmail, reason: 'email' as const } }
+    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, duplicateOf: { ...sameName, reason: 'name' as const } }
+    return { line, status: 'ready' as const, errors, person, data }
+  })
+}
+
+const frDate = (iso?: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
+
+/** The fiches as CSV, with the template's columns: re-importing it maps every column. */
+export function peopleCsv(people: Person[]): string {
+  const header = FIELDS.map((f) => FIELD_LABEL[f])
+  const rows = people.map((p) => [
+    p.firstName,
+    p.lastName,
+    p.gender,
+    p.email,
+    p.phone,
+    p.address,
+    p.city,
+    frDate(p.birthdate),
+    STATUS_LABEL[p.status],
+    p.tags.join(', '),
+    frDate(p.joinedAt),
+    p.notes ?? '',
+  ])
+  return toCsv([header, ...rows])
+}

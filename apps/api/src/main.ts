@@ -4,6 +4,7 @@ import { Logger, ValidationPipe } from '@nestjs/common'
 import { HttpAdapterHost, NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
+import { json, type NextFunction, type Request, type Response } from 'express'
 import { AppModule } from './app.module'
 import { PrismaExceptionFilter } from './common/prisma-exception.filter'
 
@@ -25,6 +26,12 @@ async function bootstrap() {
   // Behind Caddy (private Docker network): read the client IP from X-Forwarded-For.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')
   app.setGlobalPrefix('api')
+  // A CSV import (1 MB, 1 000 rows) travels as base64 in JSON: above the default 100 KB limit.
+  // Wrapped: Nest skips its global JSON parser if it finds a middleware named "jsonParser".
+  const importJson = json({ limit: '2mb' })
+  app.use('/api/people/import', function importBodyParser(req: Request, res: Response, next: NextFunction) {
+    importJson(req, res, next)
+  })
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
   app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter))
   app.enableShutdownHooks()

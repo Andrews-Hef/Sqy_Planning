@@ -291,3 +291,45 @@ export interface BootstrapData {
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
+
+// ─── Import des fiches (admin) ────────────────────────────────────────────
+
+/** Person fields a CSV column can be mapped to. */
+export type ImportField = 'firstName' | 'lastName' | 'gender' | 'email' | 'phone' | 'address' | 'city' | 'birthdate' | 'status' | 'tags' | 'joinedAt' | 'notes'
+
+/** Column index (0-based) chosen for each field; absent or null: not imported. */
+export type ImportMapping = Partial<Record<ImportField, number | null>>
+
+/** What the admin sends to preview or import a file. The file travels as base64, unchanged. */
+export interface ImportRequest {
+  file: string
+  mapping?: ImportMapping
+  /** Used for rows without a gender. */
+  defaultGender?: 'F' | 'M'
+  /** Line numbers of probable duplicates to create anyway (never overwrites a fiche). */
+  includeDuplicates?: number[]
+}
+
+export interface ImportRow {
+  /** Line number in the file (the header is line 1). */
+  line: number
+  status: 'ready' | 'error' | 'duplicate'
+  errors: string[]
+  /** For duplicates: who it looks like, and why. */
+  duplicateOf?: { name: string; reason: 'email' | 'name'; line?: number }
+  person: Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone' | 'city' | 'birthdate'>
+}
+
+export interface ImportPreview {
+  encoding: 'utf-8' | 'windows-1252' | 'utf-16'
+  delimiter: ',' | ';'
+  headers: string[]
+  mapping: ImportMapping
+  rows: ImportRow[]
+  counts: { ready: number; error: number; duplicate: number }
+}
+
+export interface ImportResult {
+  created: number
+  skippedDuplicates: number
+}
