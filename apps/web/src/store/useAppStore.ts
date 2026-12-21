@@ -147,7 +147,7 @@ export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] }
 
 const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   currentUserId: '',
-  organization: { name: '', city: '', email: '', phone: '', website: '', address: '' },
+  organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
   teams: [],
   serviceTypes: [],

@@ -1,7 +1,6 @@
 import { Body, Controller, Injectable, Module, Post } from '@nestjs/common'
-import type { AuthUser } from '@rassemble/shared'
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { Roles } from '../auth/decorators'
 import { toDonation } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -10,7 +9,7 @@ const METHODS = ['carte', 'virement', 'cheque', 'especes'] as const
 
 class CreateDonationDto {
   @IsOptional() @IsUUID() id?: string
-  /** Admins only: whose gift it is (omit for anonymous). Ignored for members. */
+  /** Whose gift it is (omit for anonymous). */
   @IsOptional() @IsString() personId?: string
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(1) @Max(100_000) amount: number
   @IsIn(FUNDS) fund: (typeof FUNDS)[number]
@@ -23,11 +22,11 @@ export class GivingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Simulated gift: recorded, nothing is charged. Members always give in
-   * their own name; the date is set by the server.
+   * Gift recorded by an admin (cash, cheque, transfer…): nothing is charged,
+   * the date is set by the server. Members give through the SumUp link.
    */
-  async create(user: AuthUser, dto: CreateDonationDto) {
-    const personId = isAdmin(user) ? dto.personId || null : user.personId
+  async create(dto: CreateDonationDto) {
+    const personId = dto.personId || null
     const donation = await this.prisma.donation.create({ data: { ...dto, personId, date: new Date() } })
     return toDonation(donation)
   }
@@ -37,9 +36,11 @@ export class GivingService {
 export class GivingController {
   constructor(private readonly service: GivingService) {}
 
+  /** Admins only: members cannot record a gift without paying. */
+  @Roles('admin')
   @Post()
-  create(@CurrentUser() user: AuthUser, @Body() dto: CreateDonationDto) {
-    return this.service.create(user, dto)
+  create(@Body() dto: CreateDonationDto) {
+    return this.service.create(dto)
   }
 }
 

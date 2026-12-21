@@ -7,7 +7,7 @@ import type {
   PaymentMethod,
   Group,
   GroupMessage,
-  Person,
+  Person as SharedPerson,
   Plan,
   PlanItem,
   Registration,
@@ -19,6 +19,9 @@ import type {
 } from '@rassemble/shared'
 import { initialStatus } from '../src/calendar/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
+
+/** Demo people always have every field (only the member view of others leaves some out). */
+type Person = SharedPerson & Required<Pick<SharedPerson, 'gender' | 'tags' | 'joinedAt'>>
 
 /**
  * Demo data. Dates are computed relative to "now" so the app always shows

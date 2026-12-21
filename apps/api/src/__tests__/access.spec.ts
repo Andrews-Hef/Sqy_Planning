@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { RolesGuard } from '../auth/guards'
+import { BootstrapService } from '../bootstrap/bootstrap.controller'
+import { GivingController } from '../giving/giving.controller'
 import { toDonation, toPerson, toPublicPerson } from '../common/mappers'
 import type * as db from '../generated/prisma/client'
+import type { OrganizationService } from '../organization/organization.controller'
+import type { PrismaService } from '../prisma/prisma.service'
 
 const ctx = (user: unknown) =>
   ({
@@ -25,6 +29,24 @@ describe('RolesGuard', () => {
 
   it('refuse un membre sur une route admin', () => {
     expect(() => new RolesGuard(reflectorFor(['admin'])).canActivate(ctx({ role: 'member' }))).toThrow(ForbiddenException)
+  })
+})
+
+describe('POST /donations', () => {
+  // Real metadata of the route, read like Nest does for the global guard.
+  const handlerCtx = (user: unknown) =>
+    ({
+      getHandler: () => GivingController.prototype.create,
+      getClass: () => GivingController,
+      switchToHttp: () => ({ getRequest: () => ({ user }) }),
+    }) as unknown as ExecutionContext
+
+  it('refuse un membre : seul un admin enregistre un don', () => {
+    expect(() => new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'member' }))).toThrow(ForbiddenException)
+  })
+
+  it('autorise un admin', () => {
+    expect(new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'admin' }))).toBe(true)
   })
 })
 
@@ -59,6 +81,16 @@ describe('mappers', () => {
     expect(p.notes).toBeUndefined()
   })
 
+  it('ne transmet ni le genre, ni les étiquettes, ni la date d’arrivée dans la vue publique', () => {
+    const p = toPublicPerson(person)
+    for (const field of ['gender', 'tags', 'joinedAt', 'birthdate', 'notes'] as const) expect(field in p, field).toBe(false)
+    expect(JSON.stringify(p)).not.toMatch(/Louange|2015-09-13|"F"/)
+  })
+
+  it('garde le nom et le statut dans la vue publique', () => {
+    expect(toPublicPerson(person)).toEqual({ id: 'p1', firstName: 'Sophie', lastName: 'Martin', email: '', phone: '', address: '', city: '', status: 'membre' })
+  })
+
   it('convertit un Decimal en nombre', () => {
     const d = toDonation({
       id: 'd1',
@@ -71,5 +103,53 @@ describe('mappers', () => {
     })
     expect(d.amount).toBe(12.5)
     expect(d.personId).toBeUndefined()
+  })
+})
+
+describe('GET /bootstrap : fiches des personnes', () => {
+  const row = (id: string, firstName: string, patch: Partial<db.Person> = {}): db.Person => ({
+    id,
+    firstName,
+    lastName: 'Test',
+    gender: 'M',
+    email: `${id}@exemple.fr`,
+    phone: '06 11 11 11 11',
+    address: '1 rue Y',
+    city: 'Lyon',
+    birthdate: new Date('1990-01-02T00:00:00Z'),
+    status: 'participant',
+    tags: ['Accueil'],
+    joinedAt: new Date('2020-03-04T00:00:00Z'),
+    notes: 'note admin',
+    ...patch,
+  })
+  const people = [row('moi', 'Sophie', { gender: 'F', tags: ['Louange'] }), row('autre', 'Marc')]
+
+  /** Prisma stub: people as above, every other list empty. */
+  const prisma = new Proxy(
+    {},
+    {
+      get: (_, model) => ({
+        findMany: async () => (model === 'person' ? people : []),
+        groupBy: async () => [],
+      }),
+    },
+  ) as unknown as PrismaService
+  const organization = { get: async () => ({ name: 'Église', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' }) } as unknown as OrganizationService
+  const load = (role: 'admin' | 'member') => new BootstrapService(prisma, organization).load({ id: 'u1', email: 'x@exemple.fr', role, personId: 'moi' })
+
+  it('un membre voit les autres sans genre, étiquettes, date d’arrivée ni coordonnées, mais avec le statut', async () => {
+    const other = (await load('member')).people.find((p) => p.id === 'autre')!
+    expect(other).toEqual({ id: 'autre', firstName: 'Marc', lastName: 'Test', email: '', phone: '', address: '', city: '', status: 'participant' })
+  })
+
+  it('un membre garde sa propre fiche complète', async () => {
+    const me = (await load('member')).people.find((p) => p.id === 'moi')!
+    expect(me).toMatchObject({ gender: 'F', tags: ['Louange'], joinedAt: '2020-03-04', email: 'moi@exemple.fr', birthdate: '1990-01-02' })
+  })
+
+  it('un admin voit toutes les fiches complètes', async () => {
+    const other = (await load('admin')).people.find((p) => p.id === 'autre')!
+    expect(other).toMatchObject({ gender: 'M', tags: ['Accueil'], joinedAt: '2020-03-04', email: 'autre@exemple.fr', notes: 'note admin' })
   })
 })

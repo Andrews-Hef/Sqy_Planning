@@ -8,7 +8,8 @@ import { cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Person } from '@rassemble/shared'
 
-export type PersonDraft = Omit<Person, 'id'>
+/** Admins always receive these fields, so the form treats them as required. */
+export type PersonDraft = Omit<Person, 'id'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>>
 
 const EMPTY: PersonDraft = {
   firstName: '',
@@ -39,12 +40,19 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const [draft, setDraft] = useState<PersonDraft>(() => {
     if (!initial) return { ...EMPTY, joinedAt: new Date().toISOString().slice(0, 10) }
     const { id: _id, ...rest } = initial
-    return { ...rest, birthdate: rest.birthdate ?? '', notes: rest.notes ?? '' }
+    return {
+      ...rest,
+      gender: rest.gender ?? EMPTY.gender,
+      tags: rest.tags ?? [],
+      joinedAt: rest.joinedAt ?? new Date().toISOString().slice(0, 10),
+      birthdate: rest.birthdate ?? '',
+      notes: rest.notes ?? '',
+    }
   })
   const [newTag, setNewTag] = useState('')
   const [errors, setErrors] = useState<Partial<Record<keyof PersonDraft, string>>>({})
 
-  const knownTags = useMemo(() => [...new Set(people.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
+  const knownTags = useMemo(() => [...new Set(people.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
   const tagChoices = [...new Set([...knownTags, ...draft.tags])]
 
   const set = <K extends keyof PersonDraft>(key: K, value: PersonDraft[K]) => setDraft((d) => ({ ...d, [key]: value }))
@@ -101,7 +109,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
           <Input type="date" value={draft.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
         </Field>
         <Field label="Genre">
-          <Select value={draft.gender} onChange={(e) => set('gender', e.target.value as Person['gender'])}>
+          <Select value={draft.gender} onChange={(e) => set('gender', e.target.value as PersonDraft['gender'])}>
             <option value="F">Femme</option>
             <option value="M">Homme</option>
           </Select>

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Injectable, Module, Patch } from '@nestjs/common'
 import type { Organization, PublicOrganization } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator'
+import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUrl, MaxLength, ValidateIf } from 'class-validator'
 import { Public, Roles } from '../auth/decorators'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -15,6 +15,14 @@ export class UpdateOrganizationDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(40) phone?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) website?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(300) address?: string
+  /** SumUp payment link: https only (no javascript:, no http://), or empty to turn online giving off. */
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(500)
+  @ValidateIf((_, v) => v !== '')
+  @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true }, { message: 'Le lien de don doit être une adresse https://.' })
+  donationUrl?: string
 }
 
 export const toOrganization = (o: db.Organization): Organization => ({
@@ -24,6 +32,7 @@ export const toOrganization = (o: db.Organization): Organization => ({
   phone: o.phone,
   website: o.website,
   address: o.address,
+  donationUrl: o.donationUrl,
 })
 
 @Injectable()
@@ -44,7 +53,7 @@ export class OrganizationService {
 export class OrganizationController {
   constructor(private readonly service: OrganizationService) {}
 
-  /** Shown on the login page, before anyone signs in: name and city only. */
+  /** Shown on the login page, before anyone signs in: name and city only (never the donation link). */
   @Public()
   @Get()
   async get(): Promise<PublicOrganization> {
