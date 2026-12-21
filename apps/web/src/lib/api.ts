@@ -24,6 +24,9 @@ import type {
   Song,
   Team,
   Unavailability,
+  ImportPreview,
+  ImportRequest,
+  ImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 
@@ -68,7 +71,9 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     const message = Array.isArray(data.message) ? data.message.join(' · ') : data.message
     throw new ApiError(message ?? `Erreur ${res.status}`, res.status)
   }
-  return (res.status === 204 ? undefined : await res.json()) as T
+  if (res.status === 204) return undefined as T
+  // CSV downloads come back as text.
+  return (res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text()) as T
 }
 
 const get = <T>(path: string) => request<T>('GET', path)
@@ -128,6 +133,11 @@ export const api = {
     create: (p: New<Person>) => post<Person>('/people', p),
     update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
+    exportCsv: () => get<string>('/people/export'),
+    importTemplate: () => get<string>('/people/import/template'),
+    /** Read-only: rows ready, in error, probable duplicates. */
+    previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
+    import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
   },
 
   plans: {

@@ -10,6 +10,8 @@ import type {
   Team,
   TemplateItem,
   Unavailability,
+  ImportRequest,
+  ImportResult,
   Assignment,
   AssignmentStatus,
   BootstrapData,
@@ -69,6 +71,8 @@ interface Actions {
   addPerson: (input: Omit<Person, 'id'>) => string
   updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>) => void
   removePerson: (id: string) => void
+  /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
+  importPeople: (request: ImportRequest) => Promise<ImportResult>
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -238,6 +242,11 @@ export const useAppStore = create<AppState>()((set, get) => {
         })),
       }))
       sync(api.people.remove(id))
+    },
+    importPeople: async (request) => {
+      const result = await api.people.import(request)
+      await get().load()
+      return result
     },
 
     // ── Plans ── (the server fills the order of service from its template)

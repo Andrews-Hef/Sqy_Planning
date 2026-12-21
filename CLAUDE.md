@@ -120,3 +120,4 @@ apps/api/
 - [x] Salles et matériel : réservation depuis un événement, conflits refusés, planning de la semaine
 - [x] Inscriptions aux événements : places, date limite, accompagnants, question, liste d'attente automatique, export CSV, page « Événements » du portail
 - [x] Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants, indisponibilités des bénévoles et avertissements de conflit
+- [x] Personnes : import CSV (aperçu, doublons, tout ou rien, 1 000 lignes) et export CSV protégé contre les formules ; lecteur CSV pur dans `apps/api/src/people/csv.ts`
