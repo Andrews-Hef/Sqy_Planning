@@ -1,7 +1,7 @@
 import { type ArgumentsHost, Catch, HttpStatus } from '@nestjs/common'
-import { BaseExceptionFilter } from '@nestjs/core'
 import type { Response } from 'express'
 import { Prisma } from '../generated/prisma/client'
+import { ApiExceptionFilter } from './api-exception.filter'
 
 /** Database errors caused by the request (unknown id, duplicate…) become 4xx instead of 500. */
 const KNOWN: Record<string, { status: number; message: string }> = {
@@ -13,7 +13,7 @@ const KNOWN: Record<string, { status: number; message: string }> = {
 }
 
 @Catch(Prisma.PrismaClientKnownRequestError)
-export class PrismaExceptionFilter extends BaseExceptionFilter {
+export class PrismaExceptionFilter extends ApiExceptionFilter {
   override catch(err: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
     const known = KNOWN[err.code]
     if (!known) return super.catch(err, host)

@@ -1,6 +1,7 @@
 import { X } from 'lucide-react'
 import { useEffect, useId, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useAccentStyle } from '../../lib/accent'
 import { cn } from '../../lib/format'
 import { IconButton } from './Button'
 
@@ -15,6 +16,8 @@ interface Props {
 
 export function Modal({ open, onClose, title, children, footer, size = 'md' }: Props) {
   const titleId = useId()
+  // Rendered in <body>, outside the layout that sets --accent.
+  const accent = useAccentStyle()
 
   useEffect(() => {
     if (!open) return
@@ -30,7 +33,11 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: P
   if (!open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px] sm:pt-[8vh]" onMouseDown={onClose}>
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px] sm:pt-[8vh]"
+      style={accent}
+      onMouseDown={onClose}
+    >
       <div
         role="dialog"
         aria-modal="true"

@@ -47,6 +47,8 @@ import type {
   SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
+import { useConnectionStore } from '../store/useConnectionStore'
+import { ConnectionError, readBody, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
@@ -54,14 +56,6 @@ export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'w
 /** What the API accepts for an event. */
 export type EventPayload = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationPayload | null }
 type RegistrationPayload = Omit<RegistrationInput, 'capacity' | 'deadline'> & { capacity?: number | null; deadline?: string | null }
-
-export class ApiError extends Error {
-  readonly status: number
-  constructor(message: string, status: number) {
-    super(message)
-    this.status = status
-  }
-}
 
 /** Socket.IO id of this tab: the API skips it when broadcasting changes. */
 let socketId: string | undefined
@@ -71,7 +65,8 @@ export const setSocketId = (id: string | undefined) => {
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const token = useAuthStore.getState().session?.accessToken
-  const res = await fetch(`/api${path}`, {
+  const { setInterrupted } = useConnectionStore.getState()
+  const res = await send(path, {
     method,
     headers: {
       ...(body !== undefined && { 'content-type': 'application/json' }),
@@ -79,19 +74,23 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
       ...(socketId && { 'x-socket-id': socketId }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((err: unknown) => {
+    setInterrupted(true)
+    throw err
   })
 
   // Expired access token: refresh once, then replay.
-  if (res.status === 401 && retry && (await useAuthStore.getState().refresh())) return request<T>(method, path, body, false)
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    const message = Array.isArray(data.message) ? data.message.join(' · ') : data.message
-    throw new ApiError(message ?? `Erreur ${res.status}`, res.status)
+  if (res.status === 401 && retry) {
+    const outcome = await useAuthStore.getState().refresh()
+    if (outcome === 'refreshed') return request<T>(method, path, body, false)
+    if (outcome === 'interrupted') throw new ConnectionError()
+  } else {
+    setInterrupted(false)
   }
+
+  if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
-  // CSV downloads come back as text.
-  return (res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text()) as T
+  return readBody<T>(res)
 }
 
 const get = <T>(path: string) => request<T>('GET', path)
