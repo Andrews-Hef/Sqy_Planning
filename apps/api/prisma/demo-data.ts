@@ -7,6 +7,7 @@ import type {
   FundId,
   PaymentMethod,
   Group,
+  GroupJoinRequest,
   GroupMessage,
   Household,
   MeetingAnswer,
@@ -273,6 +274,7 @@ export interface DemoData {
   groups: Group[]
   groupMessages: GroupMessage[]
   groupMeetings: DemoMeeting[]
+  groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
   registrations: Registration[]
@@ -360,7 +362,7 @@ function createGroupMeetings(byName: (first: string) => string): DemoMeeting[] {
   ]
 }
 
-function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
+function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[]; groupRequests: GroupJoinRequest[] } {
   const id = (first: string) => people.find((p) => p.firstName === first)!.id
   const ids = (...firsts: string[]) => firsts.map(id)
   const withTag = (tag: string) => people.filter((p) => p.tags.includes(tag) && p.status !== 'inactif').map((p) => p.id)
@@ -374,6 +376,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Julien'),
       schedule: 'Mardi · 20:00',
       location: 'Chez Julien & Claire, Lyon 4e',
+      access: 'open',
       memberIds: ids('Julien', 'Sophie', 'Paul', 'Claire', 'Samuel', 'Manon'),
     },
     {
@@ -384,6 +387,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Thomas'),
       schedule: 'Jeudi · 20:00',
       location: 'Chez Thomas, Villeurbanne',
+      access: 'request',
       memberIds: ids('Thomas', 'Emma', 'Élodie', 'Kevin', 'Aïcha'),
     },
     {
@@ -394,6 +398,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Antoine'),
       schedule: 'Vendredi · 19:30',
       location: 'Salle des jeunes',
+      access: 'open',
       memberIds: [id('Antoine'), ...withTag('Jeunes')],
     },
     {
@@ -404,6 +409,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Samuel'),
       schedule: 'Mercredi · 14:00',
       location: 'Salle 2',
+      access: 'open',
       memberIds: ids('Samuel', 'Paul', 'Chloé', 'Sarah', 'Camille'),
     },
     {
@@ -414,6 +420,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Sophie'),
       schedule: 'Samedi · 10:00 (répétition)',
       location: 'Auditorium',
+      access: 'open',
       memberIds: withTag('Louange'),
     },
     {
@@ -424,7 +431,19 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Sarah'),
       schedule: 'Dimanche · 12:30',
       location: 'Cafétéria',
+      access: 'open',
       memberIds: [id('Sarah'), ...people.filter((p) => p.status === 'visiteur').map((p) => p.id)],
+    },
+    {
+      id: 'g-ecoute',
+      name: 'Écoute et soutien',
+      category: 'etude',
+      description: 'Un petit groupe discret pour traverser un moment difficile.',
+      leaderId: id('Sarah'),
+      schedule: 'Lundi · 18:30',
+      location: 'Salle 3',
+      access: 'confidential',
+      memberIds: ids('Sarah', 'Samuel', 'Camille'),
     },
   ]
 
@@ -446,7 +465,10 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
     ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
   ]
   const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
-  return { groups, groupMessages }
+  const groupRequests: GroupJoinRequest[] = [
+    { id: 'gd1', groupId: 'g-maison-villeurbanne', personId: id('Paul'), message: 'Bonjour, j’habite maintenant tout près. Reste-t-il une place ?', status: 'pending', createdAt: ago(20) },
+  ]
+  return { groups, groupMessages, groupRequests }
 }
 
 export function createDemoData(): DemoData {

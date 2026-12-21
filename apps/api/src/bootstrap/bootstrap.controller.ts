@@ -15,6 +15,7 @@ import {
   toGroupMeetingFor,
   toGroupMessage,
   toHousehold,
+  toJoinRequest,
   toOpenPosition,
   toPerson,
   toPlanFor,
@@ -29,6 +30,7 @@ import {
 } from '../common/mappers'
 import { announcementsWhere } from '../announcements/rules'
 import { today } from '../calendar/rules'
+import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { toAnnouncementFor } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
@@ -51,7 +53,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, joinRequests] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -83,12 +85,14 @@ export class BootstrapService {
         orderBy: { start: 'asc' },
       }),
       this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
+      this.prisma.groupJoinRequest.findMany({ where: joinRequestsWhere(user), orderBy: { createdAt: 'asc' } }),
     ])
 
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
     const counts = seatCounts(seats)
+    const visibleGroups = groups.map(toGroup).filter((g) => canSeeGroup(user, g))
     const me = people.find((p) => p.id === user.personId)
     return {
       currentUserId: user.personId,
@@ -101,9 +105,10 @@ export class BootstrapService {
       openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSong),
       unavailabilities: unavailabilities.map(toUnavailability),
-      groups: groups.map(toGroup),
+      groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
+      groupRequests: joinRequests.filter((r) => visibleGroups.some((g) => g.id === r.groupId)).map(toJoinRequest),
       events: events.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),
       registrations: registrations.map(toRegistration),
