@@ -309,6 +309,21 @@ export interface CheckIn {
   checkedInAt?: string
 }
 
+/**
+ * Number of people present at an event or a service, without any name. Admins only.
+ * Separate from the check-ins (CheckIn), which name people: the two are never added up.
+ */
+export interface Headcount {
+  id: string
+  /** Exactly one of eventId and planId; one headcount at most for each. Deleted with it. */
+  eventId?: string
+  planId?: string
+  total: number
+  /** Optional detail, absent when not counted. When both are given they add up to the total. */
+  adults?: number
+  children?: number
+}
+
 export type FundId = 'offrandes' | 'missions' | 'batiment' | 'solidarite' | 'cotisation'
 export type PaymentMethod = 'carte' | 'virement' | 'cheque' | 'especes'
 
@@ -522,6 +537,8 @@ export interface BootstrapData {
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
+  /** Admins only. */
+  headcounts?: Headcount[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -586,6 +603,7 @@ export type JournalType =
   | 'event'
   | 'eventRequest'
   | 'group'
+  | 'headcount'
   | 'household'
   | 'meeting'
   | 'message'

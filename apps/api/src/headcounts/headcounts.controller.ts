@@ -1,0 +1,110 @@
+import { Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put } from '@nestjs/common'
+import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
+import { Roles } from '../auth/decorators'
+import { toHeadcount } from '../common/mappers'
+import { Prisma } from '../generated/prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import { headcountColumns, headcountsCsv, headcountTarget, type HeadcountLine, type HeadcountTarget } from './rules'
+
+const MAX_PEOPLE = 100_000
+
+export class HeadcountValuesDto {
+  @IsInt() @Min(0) @Max(MAX_PEOPLE) total: number
+  /** Null or absent: not counted. */
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_PEOPLE) adults?: number | null
+  @IsOptional() @IsInt() @Min(0) @Max(MAX_PEOPLE) children?: number | null
+}
+
+export class CreateHeadcountDto extends HeadcountValuesDto {
+  @IsOptional() @IsUUID() id?: string
+  /** Exactly one of the two. */
+  @IsOptional() @IsString() eventId?: string
+  @IsOptional() @IsString() planId?: string
+}
+
+/** Number of people present, without names. Never mixed with the check-ins (CheckIn), which name people. */
+@Injectable()
+export class HeadcountsService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(dto: CreateHeadcountDto) {
+    const target = headcountTarget(dto)
+    const columns = headcountColumns(dto)
+    try {
+      return await this.prisma.$transaction(async (tx) => {
+        const start = await this.lockedStart(tx, target)
+        if (!start) throw new NotFoundException('eventId' in target ? 'Événement introuvable' : 'Plan introuvable')
+        if (start > new Date()) throw new ConflictException('Impossible de compter les présents avant le début.')
+        return toHeadcount(await tx.headcount.create({ data: { id: dto.id, ...target, ...columns } }))
+      })
+    } catch (err) {
+      if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+        throw new ConflictException('Un comptage existe déjà pour cette date : modifiez-le.')
+      }
+      throw err
+    }
+  }
+
+  /** Start of what is counted. Its row stays locked so that its date cannot change meanwhile (see checkCountedDate). */
+  private async lockedStart(tx: Prisma.TransactionClient, target: HeadcountTarget): Promise<Date | undefined> {
+    if ('eventId' in target) {
+      await tx.$queryRaw`SELECT "id" FROM "events" WHERE "id" = ${target.eventId} FOR UPDATE`
+      return (await tx.calendarEvent.findUnique({ where: { id: target.eventId }, select: { start: true } }))?.start
+    }
+    await tx.$queryRaw`SELECT "id" FROM "plans" WHERE "id" = ${target.planId} FOR UPDATE`
+    return (await tx.plan.findUnique({ where: { id: target.planId }, select: { date: true } }))?.date
+  }
+
+  /** Replaces the three numbers: a detail left out is cleared. */
+  async update(id: string, dto: HeadcountValuesDto) {
+    const { count } = await this.prisma.headcount.updateMany({ where: { id }, data: headcountColumns(dto) })
+    if (!count) throw new NotFoundException('Comptage introuvable')
+    return toHeadcount(await this.prisma.headcount.findUniqueOrThrow({ where: { id } }))
+  }
+
+  async remove(id: string) {
+    const { count } = await this.prisma.headcount.deleteMany({ where: { id } })
+    if (!count) throw new NotFoundException('Comptage introuvable')
+  }
+
+  async exportCsv(): Promise<string> {
+    const rows = await this.prisma.headcount.findMany({ include: { event: { select: { title: true, start: true } }, plan: { select: { title: true, date: true } } } })
+    return headcountsCsv(
+      rows.flatMap(({ event, plan, ...values }): HeadcountLine[] => {
+        if (event) return [{ ...values, kind: 'event', title: event.title, start: event.start }]
+        return plan ? [{ ...values, kind: 'plan', title: plan.title, start: plan.date }] : []
+      }),
+    )
+  }
+}
+
+@Roles('admin')
+@Controller('headcounts')
+export class HeadcountsController {
+  constructor(private readonly service: HeadcountsService) {}
+
+  @Get('export')
+  @Header('content-type', 'text/csv; charset=utf-8')
+  @Header('cache-control', 'no-store')
+  exportCsv() {
+    return this.service.exportCsv()
+  }
+
+  @Post()
+  create(@Body() dto: CreateHeadcountDto) {
+    return this.service.create(dto)
+  }
+
+  @Put(':id')
+  update(@Param('id') id: string, @Body() dto: HeadcountValuesDto) {
+    return this.service.update(id, dto)
+  }
+
+  @Delete(':id') @HttpCode(204)
+  remove(@Param('id') id: string) {
+    return this.service.remove(id)
+  }
+}
+
+@Module({ controllers: [HeadcountsController], providers: [HeadcountsService] })
+export class HeadcountsModule {}

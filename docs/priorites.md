@@ -80,7 +80,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Groupes | Discussion de groupe | Fait |
 | Groupes | Partage de fichiers et de liens | À faire |
 | Groupes | Groupes confidentiels | Fait |
-| Agenda | Comptage simple, sans noms | À faire |
+| Agenda | Comptage simple, sans noms | Fait |
 | Agenda | Sortie sécurisée des enfants | À faire |
 | Agenda | Réservation de salles et de matériel | Fait |
 | Agenda | Demandes d'événement avec validation | Fait |

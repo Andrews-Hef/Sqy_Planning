@@ -19,6 +19,7 @@ import type {
   GroupJoinRequest,
   GroupMeeting,
   GroupMessage,
+  Headcount,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -117,6 +118,9 @@ export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?:
 
 /** What a member types to propose an event. */
 export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
+
+/** People counted: the total, and the optional detail. */
+export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
 
 /** Typed client for the REST API. */
 export const api = {
@@ -281,6 +285,15 @@ export const api = {
   checkIns: {
     create: (c: Omit<New<CheckIn>, 'checkedInAt'>) => post<CheckIn>('/check-ins', c),
     remove: (id: string) => del(`/check-ins/${id}`),
+  },
+
+  /** Admins only. */
+  headcounts: {
+    create: (h: New<Headcount>) => post<Headcount>('/headcounts', h),
+    /** Replaces the three numbers: a detail left out is cleared. */
+    update: (id: string, h: HeadcountValues) => request<Headcount>('PUT', `/headcounts/${id}`, h),
+    remove: (id: string) => del(`/headcounts/${id}`),
+    exportCsv: () => get<string>('/headcounts/export'),
   },
 
   announcements: {

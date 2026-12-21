@@ -30,6 +30,7 @@ async function main() {
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
+    prisma.headcount.deleteMany(),
     prisma.registration.deleteMany(),
     prisma.resourceBooking.deleteMany(),
     prisma.resource.deleteMany(),
@@ -161,6 +162,7 @@ async function main() {
       checkedInAt: c.checkedInAt ? date(c.checkedInAt) : null,
     })),
   })
+  await prisma.headcount.createMany({ data: data.headcounts })
   await prisma.donation.createMany({
     data: data.donations.map((d) => ({ ...d, personId: d.personId ?? null, date: date(d.date) })),
   })

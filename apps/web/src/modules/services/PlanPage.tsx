@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
+import { deletionNotice } from '../calendar/headcountUtils'
 import { OrderOfService } from './OrderOfService'
 import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
@@ -19,6 +20,7 @@ export function PlanPage() {
   const plan = useAppStore((s) => s.plans.find((p) => p.id === planId))
   const teams = useAppStore((s) => s.teams)
   const serviceType = useAppStore((s) => s.serviceTypes.find((t) => t.id === plan?.serviceTypeId))
+  const headcounts = useAppStore((s) => s.headcounts)
   const removePlan = useAppStore((s) => s.removePlan)
   const saveTemplate = useAppStore((s) => s.saveTemplate)
   const [tab, setTab] = useState<'order' | 'teams'>('order')
@@ -54,7 +56,7 @@ export function PlanPage() {
   }
 
   const remove = () => {
-    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?`)) {
+    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${deletionNotice(headcounts, plan.id)}`)) {
       removePlan(plan.id)
       navigate('/services')
     }

@@ -15,6 +15,7 @@ import {
   toGroup,
   toGroupMeetingFor,
   toGroupMessage,
+  toHeadcount,
   toHousehold,
   toJoinRequest,
   toOpenPosition,
@@ -91,6 +92,8 @@ export class BootstrapService {
       this.prisma.groupJoinRequest.findMany({ where: joinRequestsWhere(user), orderBy: { createdAt: 'asc' } }),
     ])
 
+    // Members never receive headcounts.
+    const headcounts = admin ? await this.prisma.headcount.findMany() : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -122,6 +125,7 @@ export class BootstrapService {
       eventRequests: eventRequests.map(toEventRequest),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
+      ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }

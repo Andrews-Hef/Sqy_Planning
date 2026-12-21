@@ -172,6 +172,7 @@ model Plan {
   items         PlanItem[]
   assignments   Assignment[]
   openPositions OpenPosition[]
+  headcount     Headcount?
 
   @@index([date])
   @@map("plans")
@@ -398,6 +399,7 @@ model CalendarEvent {
   bookings      ResourceBooking[]
   registrations Registration[]
   request       EventRequest?
+  headcount     Headcount?
 
   @@index([start])
   @@map("events")
@@ -473,6 +475,23 @@ model CheckIn {
   @@unique([personId, eventId])
   @@index([eventId])
   @@map("check_ins")
+}
+
+/// Nombre de présents, sans aucun nom. Distinct des CheckIn : les deux ne s'additionnent jamais.
+/// Un seul par événement ou par plan, supprimé avec lui. La migration ajoute des CHECK :
+/// une seule des deux références, nombres positifs, détail cohérent avec le total.
+model Headcount {
+  id       String         @id @default(uuid())
+  eventId  String?        @unique
+  event    CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  planId   String?        @unique
+  plan     Plan?          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  total    Int
+  /// Détail facultatif : null si non compté.
+  adults   Int?
+  children Int?
+
+  @@map("headcounts")
 }
 
 // ─── Dons ─────────────────────────────────────────────────────────────────

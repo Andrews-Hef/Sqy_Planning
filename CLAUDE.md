@@ -86,6 +86,7 @@ apps/api/
   src/common/mappers.ts # lignes Prisma → types partagés
   src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
   src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
+  src/headcounts/       # comptage des présents, sans noms (règles et CSV dans rules.ts)
   src/journal/          # journal des modifications : intercepteur global, règles par route (routes.ts), lecture admin
   src/realtime/         # passerelle Socket.IO + intercepteur qui émet « invalidate » après chaque écriture
   src/cli/create-admin.ts
@@ -137,3 +138,4 @@ apps/api/
 - [x] Arrangements et transposition : table `arrangements` (le premier par position est celui par défaut, jamais zéro ; `Song.key` et `Song.link` en viennent), choix du jour dans `PlanItem.arrangementId` / `songKey` ; supprimer un arrangement fige la tonalité dans les plans. Fonctions pures dans `chords.ts` (notes en quintes) et `chartText.ts` (un accord n'est lu que sur une ligne d'accords ou entre crochets)
 - [x] Groupes : entrée libre, sur demande ou confidentielle (`Group.access`). Demandes dans `GroupJoinRequest` (une par personne et par groupe, supprimée dès que la personne est membre), traitées par le responsable ou un admin. Un groupe confidentiel n'existe que pour ses membres et les admins : toute nouvelle route ou donnée liée à un groupe passe par `findVisibleGroup` (`apps/api/src/groups/access.ts`) ou `canSeeGroup` (`groups/rules.ts`), et répond 404 sinon
 - [x] Rapport d'utilisation des chants (admin, `/services/songs/report`) : règles dans `songReport.ts`, historique commun avec la page Chants dans `songUsage.ts` ; un chant compte une fois par célébration passée. Les jours sont ceux du fuseau de l'application (`timeZone` dans `/bootstrap`, `dayFormatter`). Tout CSV du front passe par `lib/csv.ts`, mêmes règles que `toCsv` de l'API
+- [x] Comptage des présents, sans noms (admin seulement : `headcounts` absent du `/bootstrap` d'un membre) : un seul par événement ou célébration déjà commencé, supprimé avec lui, jamais additionné aux check-ins. Un événement ou un plan compté ne peut pas passer dans le futur (`checkCountedDate`, `apps/api/src/headcounts/rules.ts`)

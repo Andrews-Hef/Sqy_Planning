@@ -9,6 +9,7 @@ import { CalendarPage } from './modules/calendar/CalendarPage'
 import { CheckInPage } from './modules/calendar/CheckInPage'
 import { EventRequestsPage } from './modules/calendar/EventRequestsPage'
 import { EventRegistrationsPage } from './modules/calendar/EventRegistrationsPage'
+import { HeadcountsPage } from './modules/calendar/HeadcountsPage'
 import { ResourcesPage } from './modules/calendar/ResourcesPage'
 import { GivingPage } from './modules/giving/GivingPage'
 import { GroupDetailPage } from './modules/groups/GroupDetailPage'
@@ -89,6 +90,7 @@ export default function App() {
             <Route path="groups/:groupId" element={<GroupDetailPage />} />
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="calendar/check-in" element={<CheckInPage />} />
+            <Route path="calendar/headcounts" element={<HeadcountsPage />} />
             <Route path="calendar/resources" element={<ResourcesPage />} />
             <Route path="calendar/requests" element={<EventRequestsPage />} />
             <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
