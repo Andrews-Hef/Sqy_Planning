@@ -1,8 +1,10 @@
-import { ArrowRight, CalendarDays, MapPin } from 'lucide-react'
+import { ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Card } from '../components/ui/Card'
 import { addMinutes, cn, formatLongDate, formatTime, isUpcoming } from '../lib/format'
+import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
+import { isShownOn, localToday } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
 import { ScheduleCard } from './ScheduleCard'
@@ -14,6 +16,8 @@ export function PortalHome() {
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const entries = useCalendarEntries()
   const { upcoming } = useMySchedule()
+  const announcements = useAppStore((s) => s.announcements)
+  const shown = announcements.filter((a) => isShownOn(a, localToday()))
 
   const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
   const pending = upcoming.filter((x) => x.assignment.status === 'pending')
@@ -29,6 +33,27 @@ export function PortalHome() {
             : 'Heureux de vous retrouver !'}
         </p>
       </div>
+
+      <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce" color="#db2777">
+        {shown.length === 0 ? (
+          <Link to="/portal/announcements">
+            <Card className="flex items-center gap-3 px-4 py-4 text-sm text-ink-soft transition hover:shadow-md">
+              <Megaphone className="size-4 text-(--accent)" /> Aucune annonce en ce moment. Vous avez une information à partager ?
+            </Card>
+          </Link>
+        ) : (
+          <div className="space-y-3">
+            {shown.slice(0, 3).map((a) => (
+              <AnnouncementCard key={a.id} announcement={a} />
+            ))}
+            {shown.length > 3 && (
+              <Link to="/portal/announcements" className="block text-center text-sm font-semibold text-(--accent) hover:underline">
+                Voir les {shown.length} annonces
+              </Link>
+            )}
+          </div>
+        )}
+      </Section>
 
       <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning" color="#16a34a">
         {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <Empty>Aucun service prévu pour le moment.</Empty>}

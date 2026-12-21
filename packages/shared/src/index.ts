@@ -223,6 +223,35 @@ export interface Donation {
   recurring: boolean
 }
 
+export type AnnouncementStatus = 'pending' | 'accepted' | 'rejected'
+export type AnnouncementChannel = 'culte' | 'portail' | 'site'
+
+/** An announcement proposed by a member (or created by an admin). */
+export interface Announcement {
+  id: string
+  title: string
+  body: string
+  /** First and last day it is shown (YYYY-MM-DD, both included). */
+  startDate: string
+  endDate: string
+  /** Who to contact, shown with the announcement. */
+  contact: string
+  eventDate?: string // YYYY-MM-DD
+  eventTime?: string // HH:mm
+  location: string
+  audience: string
+  /** https:// link, or empty. */
+  link: string
+  channels: AnnouncementChannel[]
+  status: AnnouncementStatus
+  /** Only for the author and admins. */
+  rejectionReason?: string
+  /** Only for the author and admins. */
+  authorId?: string
+  /** Only for the author and admins (ISO datetime). */
+  createdAt?: string
+}
+
 // ─── API ──────────────────────────────────────────────────────────────────
 
 export type Role = 'admin' | 'member'
@@ -303,6 +332,8 @@ export interface BootstrapData {
   /** Admins: every sign-up. Members: their own only (events carry the counts). */
   registrations: Registration[]
   donations: Donation[]
+  /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
+  announcements: Announcement[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
 }

@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Assignment,
   CalendarEvent,
   CheckIn,
@@ -262,6 +263,7 @@ export interface DemoData {
   resources: Resource[]
   registrations: Registration[]
   donations: Donation[]
+  announcements: Announcement[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -510,6 +512,7 @@ export function createDemoData(): DemoData {
     resources: RESOURCES,
     registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
+    announcements: createAnnouncements(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -676,6 +679,125 @@ function createDonations(people: Person[], rand: () => number): Donation[] {
     }
   }
   return out.sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** A few announcements in every state, around today (fictional content). */
+function createAnnouncements(byName: (first: string) => string): Announcement[] {
+  const inDays = (n: number) => localDay(new Date(Date.now() + n * 86_400_000))
+  const at = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString()
+  const base = { location: '', audience: '', link: '', rejectionReason: undefined, eventDate: undefined, eventTime: undefined }
+  return [
+    {
+      ...base,
+      id: 'ann-1',
+      title: 'Repas partagé de janvier',
+      body: 'Après le culte, chacun apporte un plat salé ou sucré. Les boissons sont offertes.\nInscription conseillée pour prévoir les tables.',
+      startDate: inDays(-3),
+      endDate: inDays(12),
+      contact: 'Chloé, à l’accueil',
+      eventDate: inDays(13),
+      eventTime: '12:30',
+      location: 'Salle 2',
+      audience: 'Tout le monde',
+      channels: ['culte', 'portail', 'site'],
+      status: 'accepted',
+      authorId: byName('Chloé'),
+      createdAt: at(-6),
+    },
+    {
+      ...base,
+      id: 'ann-2',
+      title: 'Collecte de vêtements chauds',
+      body: 'Déposez manteaux, gants et bonnets propres dans les cartons du hall. Ils seront remis à une association du quartier.',
+      startDate: inDays(0),
+      endDate: inDays(0),
+      contact: 'Équipe solidarité',
+      audience: 'Tout le monde',
+      channels: ['portail'],
+      status: 'accepted',
+      authorId: byName('Aïcha'),
+      createdAt: at(-4),
+    },
+    {
+      ...base,
+      id: 'ann-3',
+      title: 'Répétition de la chorale',
+      body: 'Nouvelle répétition pour préparer le culte de février. Partitions fournies.',
+      startDate: inDays(2),
+      endDate: inDays(9),
+      contact: 'Sophie Martin',
+      eventDate: inDays(10),
+      eventTime: '19:00',
+      location: 'Auditorium',
+      audience: 'Chanteurs et musiciens',
+      channels: ['culte', 'portail'],
+      status: 'pending',
+      authorId: byName('Sophie'),
+      createdAt: at(-1),
+    },
+    {
+      ...base,
+      id: 'ann-4',
+      title: 'Vente de gâteaux',
+      body: 'Vente de gâteaux au profit du camp d’été des jeunes.',
+      startDate: inDays(-1),
+      endDate: inDays(5),
+      contact: 'Sophie Martin',
+      channels: ['culte'],
+      status: 'rejected',
+      rejectionReason: 'Une vente est déjà prévue ce mois-ci : proposez-la pour mars.',
+      authorId: byName('Sophie'),
+      createdAt: at(-5),
+    },
+    {
+      ...base,
+      id: 'ann-5',
+      title: 'Soirée jeux de société',
+      body: 'Apportez vos jeux préférés, on s’occupe du goûter.',
+      startDate: inDays(1),
+      endDate: inDays(8),
+      contact: 'Nathan',
+      eventDate: inDays(8),
+      eventTime: '20:00',
+      location: 'Salle des jeunes',
+      audience: 'Jeunes de 15 à 25 ans',
+      link: 'https://exemple.fr/jeux',
+      channels: ['portail', 'site'],
+      status: 'pending',
+      authorId: byName('Nathan'),
+      createdAt: at(-2),
+    },
+    {
+      ...base,
+      id: 'ann-6',
+      title: 'Assemblée générale',
+      body: 'L’assemblée générale annuelle se tiendra après le culte. Ordre du jour disponible à l’accueil.',
+      startDate: inDays(20),
+      endDate: inDays(34),
+      contact: 'Paul Bonnet',
+      eventDate: inDays(35),
+      eventTime: '11:45',
+      location: 'Auditorium',
+      audience: 'Membres de l’association',
+      channels: ['culte', 'portail'],
+      status: 'accepted',
+      authorId: byName('Julien'),
+      createdAt: at(-3),
+    },
+    {
+      ...base,
+      id: 'ann-7',
+      title: 'Prière du mardi matin',
+      body: 'Un temps de prière court avant le travail, chaque mardi.',
+      startDate: inDays(-2),
+      endDate: inDays(20),
+      contact: 'Samuel Lambert',
+      channels: ['culte'],
+      status: 'accepted',
+      authorId: byName('Samuel'),
+      createdAt: at(-7),
+    },
+  ]
 }
 
 export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']

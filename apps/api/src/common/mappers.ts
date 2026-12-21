@@ -3,6 +3,8 @@
  * dates → chaînes ISO, Decimal → number, null → champ absent.
  */
 import type {
+  Announcement,
+  AuthUser,
   Assignment,
   CalendarEvent,
   CheckIn,
@@ -245,3 +247,34 @@ export const toDonation = (d: db.Donation): Donation => ({
   date: d.date.toISOString(),
   recurring: d.recurring,
 })
+
+export const toAnnouncement = (a: db.Announcement): Announcement => ({
+  id: a.id,
+  title: a.title,
+  body: a.body,
+  startDate: day(a.startDate),
+  endDate: day(a.endDate),
+  contact: a.contact,
+  eventDate: a.eventDate ? day(a.eventDate) : undefined,
+  eventTime: opt(a.eventTime),
+  location: a.location,
+  audience: a.audience,
+  link: a.link,
+  channels: a.channels,
+  status: a.status,
+  rejectionReason: a.rejectionReason || undefined,
+  authorId: opt(a.authorId),
+  createdAt: a.createdAt.toISOString(),
+})
+
+/** What a member sees of someone else's announcement: the published content, not who asked nor the review. */
+export const toPublicAnnouncement = (a: db.Announcement): Announcement => ({
+  ...toAnnouncement(a),
+  rejectionReason: undefined,
+  authorId: undefined,
+  createdAt: undefined,
+})
+
+/** Full view for admins and for the author; public view otherwise. */
+export const toAnnouncementFor = (user: AuthUser) => (a: db.Announcement) =>
+  user.role === 'admin' || a.authorId === user.personId ? toAnnouncement(a) : toPublicAnnouncement(a)

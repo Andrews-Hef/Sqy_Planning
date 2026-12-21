@@ -1,4 +1,5 @@
 import type {
+  Announcement,
   Account,
   AccountLink,
   AuthResponse,
@@ -82,6 +83,13 @@ const patch = <T>(path: string, body: unknown) => request<T>('PATCH', path, body
 const del = <T = void>(path: string) => request<T>('DELETE', path)
 
 type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string }
+
+/** What a member types in the announcement form (status and author are set by the server). */
+export type AnnouncementInput = Pick<
+  Announcement,
+  'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
+>
+type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTime'>> & { eventDate?: string | null; eventTime?: string | null }
 
 /** Typed client for the REST API. */
 export const api = {
@@ -184,6 +192,14 @@ export const api = {
   checkIns: {
     create: (c: Omit<New<CheckIn>, 'checkedInAt'>) => post<CheckIn>('/check-ins', c),
     remove: (id: string) => del(`/check-ins/${id}`),
+  },
+
+  announcements: {
+    /** `accept` (admins only) creates it already accepted. */
+    create: (a: AnnouncementInput & { id: string; accept?: boolean }) => post<Announcement>('/announcements', a),
+    update: (id: string, a: AnnouncementPatch) => patch<Announcement>(`/announcements/${id}`, a),
+    review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
+    remove: (id: string) => del(`/announcements/${id}`),
   },
 
   donations: {

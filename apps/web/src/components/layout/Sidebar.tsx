@@ -75,6 +75,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }) {
+  // Announcements: show how many requests wait for a review.
+  const pending = useAppStore((s) => (m.id === 'announcements' ? s.announcements.filter((a) => a.status === 'pending').length : 0))
   return (
     <NavLink
       to={m.path}
@@ -99,6 +101,11 @@ function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }
             <m.icon className="size-4" />
           </span>
           <span className="flex-1">{m.label}</span>
+          {pending > 0 && (
+            <span className="rounded-full bg-(--mod) px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums" aria-label={`${pending} demande(s) à traiter`}>
+              {pending}
+            </span>
+          )}
           {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
         </>
       )}
