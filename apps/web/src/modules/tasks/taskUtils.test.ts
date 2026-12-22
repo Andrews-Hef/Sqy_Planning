@@ -1,7 +1,7 @@
-import type { Account, Task } from '@rassemble/shared'
+import type { Account, PathwayFollowUp, Task } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { todayIn } from '../../lib/churchTime'
-import { assigneeLossNotice, groupTasks, isLate, openTasks, personRemovalNotice, withoutTaskPerson } from './taskUtils'
+import { assigneeLossNotice, groupTasks, isLate, openTasks, personRemovalNotice, withoutFollowed, withoutTaskPerson } from './taskUtils'
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({ id, title: id, details: '', createdAt: '2026-12-01T10:00:00.000Z', ...patch })
 const account = (id: string, personId: string): Account => ({ id, personId, email: `${id}@exemple.fr`, role: 'admin', status: 'active' })
@@ -58,6 +58,7 @@ describe('classement', () => {
 
 describe('fiche ou compte retiré', () => {
   const accounts = [account('u1', 'p1'), account('u2', 'p2')]
+  const followUp = (id: string, personId: string, assigneeId?: string): PathwayFollowUp => ({ id, pathwayId: 'v', personId, assigneeId, stepId: 's', enteredAt: '2026-12-01T10:00:00.000Z', events: [] })
   const tasks = [task('sur-p1', { personId: 'p1', assigneeId: 'u2' }), task('à-p1', { personId: 'p2', assigneeId: 'u1' })]
 
   it('la tâche reste, sans le lien perdu', () => {
@@ -67,11 +68,19 @@ describe('fiche ou compte retiré', () => {
     ])
   })
 
+  it('les suivis d’une fiche supprimée partent avec elle ; ceux qui lui étaient confiés restent', () => {
+    expect(withoutFollowed([followUp('de-p1', 'p1', 'u2'), followUp('à-p1', 'p2', 'u1')], 'p1', accounts)).toEqual([{ ...followUp('à-p1', 'p2'), assigneeId: undefined }])
+  })
+
   it('le dit avant, seulement s’il y a des tâches', () => {
-    expect(personRemovalNotice(tasks, accounts, 'p1')).toBe(
+    expect(personRemovalNotice({ tasks, accounts, pathwayFollowUps: [] }, 'p1')).toBe(
       ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. 1 tâche confiée à cette personne restera, sans responsable.',
     )
-    expect(assigneeLossNotice([...tasks, task('t', { assigneeId: 'u1' })], 'u1')).toBe(' 2 tâches confiées à cette personne resteront, sans responsable.')
-    expect(personRemovalNotice(tasks, accounts, 'p3')).toBe('')
+    expect(assigneeLossNotice({ tasks: [...tasks, task('t', { assigneeId: 'u1' })], pathwayFollowUps: [] }, 'u1')).toBe(' 2 tâches confiées à cette personne resteront, sans responsable.')
+    expect(personRemovalNotice({ tasks, accounts, pathwayFollowUps: [] }, 'p3')).toBe('')
+    const over = { ...followUp('fini', 'p2', 'u1'), outcome: 'completed' as const }
+    expect(personRemovalNotice({ tasks: [], accounts, pathwayFollowUps: [followUp('a', 'p1'), followUp('b', 'p2', 'u1'), over] }, 'p1')).toBe(
+      ' Ses parcours et leur historique seront effacés. 1 suivi de parcours confié à cette personne restera, sans responsable.',
+    )
   })
 })

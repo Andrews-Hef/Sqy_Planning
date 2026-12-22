@@ -21,6 +21,7 @@ import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
+import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
 
@@ -38,8 +39,6 @@ export function PersonDetailPage() {
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
   const allGroups = useAppStore((s) => s.groups)
-  const tasks = useAppStore((s) => s.tasks)
-  const accounts = useAppStore((s) => s.accounts)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const [editing, setEditing] = useState(false)
@@ -85,7 +84,7 @@ export function PersonDetailPage() {
   const attendedCount = past.filter((h) => h.kind === 'checkin').length
 
   const remove = () => {
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(tasks, accounts, person.id)}`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }
@@ -219,6 +218,8 @@ export function PersonDetailPage() {
           </div>
 
           <PersonTasksCard key={`taches-${person.id}`} person={person} />
+
+          <PersonPathwaysCard key={`parcours-${person.id}`} person={person} />
 
           {upcoming.length > 0 && (
             <Card>
