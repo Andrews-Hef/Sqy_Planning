@@ -20,7 +20,7 @@ interface Props {
 /** Someone enters a pathway. */
 export function PlacementModal({ open, onClose, ...known }: Props) {
   return (
-    <Modal open={open} onClose={onClose} title={known.person ? `Placer ${fullName(known.person)} dans un parcours` : `Placer une personne : ${known.pathway?.name}`}>
+    <Modal open={open} onClose={onClose} title={known.person ? `Placer ${fullName(known.person)} dans un parcours` : 'Placer une personne dans ce parcours'}>
       <PlacementForm onClose={onClose} {...known} />
     </Modal>
   )

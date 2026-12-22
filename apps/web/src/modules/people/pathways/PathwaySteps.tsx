@@ -44,7 +44,7 @@ export function PathwaySteps({ pathway }: { pathway: Pathway }) {
         if (filtering && !inside.length) return null
         return (
           <Card key={step.id}>
-            <CardHeader title={<span className="break-words">{`${i + 1}. ${step.name} (${inside.length})`}</span>} subtitle={step.days ? `Délai conseillé : ${plural(step.days, 'jour')}` : undefined} />
+            <CardHeader title={<span className="wrap-anywhere">{`${i + 1}. ${step.name} (${inside.length})`}</span>} subtitle={step.days ? `Délai conseillé : ${plural(step.days, 'jour')}` : undefined} />
             {inside.length ? <Rows followUps={inside} pathway={pathway} /> : <p className="px-5 py-4 text-sm text-ink-soft">Personne à cette étape.</p>}
           </Card>
         )
