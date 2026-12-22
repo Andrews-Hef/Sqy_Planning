@@ -1,6 +1,7 @@
-import { CircleAlert, LoaderCircle, WifiOff, X } from 'lucide-react'
+import { CircleAlert, WifiOff, X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
+import { Loading } from '../components/ui/Loading'
 import { cn } from '../lib/format'
 import { useRealtime } from '../lib/realtime'
 import { useReconnect } from '../lib/reconnect'
@@ -21,11 +22,7 @@ export function DataGate({ children }: { children: ReactNode }) {
   useRealtime(status === 'ready' && !interrupted)
 
   if (status === 'idle' || status === 'loading') {
-    return (
-      <div className="flex h-full items-center justify-center text-ink-soft">
-        <LoaderCircle className="mr-2 size-5 animate-spin" /> Chargement…
-      </div>
-    )
+    return <Loading />
   }
 
   if (status === 'error') {
