@@ -774,9 +774,9 @@ export function createDemoData(): DemoData {
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
     servicePreferences: [
-      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'] },
-      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [] },
-      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'] },
+      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'], withHousehold: true },
+      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [], withHousehold: false },
+      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'], withHousehold: false },
     ],
     checkIns,
     ...createGroups(people),

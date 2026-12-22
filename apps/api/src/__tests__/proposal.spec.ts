@@ -21,13 +21,16 @@ const person = (id: string, tags: string[], over: Partial<Volunteer> = {}): Volu
   services: [],
   maxPerMonth: null,
   preferredTypeIds: [],
+  householdId: null,
+  prefersHousehold: false,
   ...over,
 })
 const taken = (personId: string, position: string, status: 'confirmed' | 'pending' | 'declined' = 'confirmed', teamId = 'son') => ({ personId, teamId, position, status })
-const situation = (people: Volunteer[], over: Partial<Situation['plan']> = {}, teams = [team('son', ['Console'])]): Situation => ({
+const situation = (people: Volunteer[], over: Partial<Situation['plan']> = {}, teams = [team('son', ['Console'])], servingHouseholds: string[] = []): Situation => ({
   plan: { date: at('2027-03-14'), serviceTypeId: 'culte', assignments: [], openPositions: [], ...over },
   teams,
   people,
+  servingHouseholds,
 })
 const who = (s: Situation) => propose(s).lines.map((l) => `${l.position}:${l.personId}`)
 
@@ -139,6 +142,61 @@ describe('proposition', () => {
   })
 })
 
+describe('servir en famille', () => {
+  const wishes = { householdId: 'f1', prefersHousehold: true }
+  const son = [team('son', ['Console'])]
+  const both = [team('son', ['Console', 'Retours'])]
+  // « a » comes first without any wish: never served.
+  const a = person('a', ['son'])
+  const z = person('z', ['son'], { ...wishes, services: [at('2027-03-07')] })
+  const lines = (s: Situation) => propose(s).lines.map((l) => [l.personId, l.withHousehold])
+
+  it('passe devant quand le foyer sert ce jour-là, et le dit', () => {
+    expect(lines(situation([a, z], {}, son))).toEqual([['a', undefined]])
+    expect(lines(situation([a, z], {}, son, ['f1']))).toEqual([['z', 'serving']])
+    expect(lines(situation([a, z], {}, son, ['f2']))).toEqual([['a', undefined]])
+  })
+
+  it('sans ce souhait ou sans foyer, rien ne change et rien n’est dit', () => {
+    expect(lines(situation([a, { ...z, prefersHousehold: false }], {}, son, ['f1']))).toEqual([['a', undefined]])
+    expect(lines(situation([a, { ...z, householdId: null }], {}, son, ['f1']))).toEqual([['a', undefined]])
+    expect(lines(situation([z], {}, son))).toEqual([['z', undefined]])
+  })
+
+  it('suit une personne du foyer proposée sur la même célébration', () => {
+    const relative = person('b', ['son'], { householdId: 'f1' })
+    // Without the wish: a, then b, then c, then z.
+    const c = person('c', ['son'])
+    expect(lines(situation([a, relative, c, z], {}, [team('son', ['A', 'B', 'C'])]))).toEqual([['a', undefined], ['b', undefined], ['z', 'suggested']])
+  })
+
+  it('une seule personne du foyer proposée : rien à signaler', () => {
+    expect(lines(situation([z, person('y', ['accueil'], { ...wishes })], {}, both))).toEqual([['z', undefined]])
+  })
+
+  it('reste une préférence : indisponibilité, conflit, limite, refus et types préférés passent avant', () => {
+    for (const over of [{ unavailable: true }, { services: [at('2027-03-14')] }, { maxPerMonth: 1 }, { preferredTypeIds: ['jeunes'] }, { status: 'inactif' }]) {
+      expect(lines(situation([a, { ...z, ...over }], {}, son, ['f1'])), JSON.stringify(over)).toEqual([['a', undefined]])
+    }
+    expect(lines(situation([a, z], { assignments: [taken('z', 'Console', 'declined')] }, son, ['f1']))).toEqual([['a', undefined]])
+  })
+
+  it('ne laisse jamais un poste vide de plus', () => {
+    // z alone can hold the door; a and z the desk. z comes first and moves to leave the desk to a.
+    const s = situation([a, { ...z, tags: ['son', 'accueil'] }], {}, [...son, team('accueil', ['Porte'])], ['f1'])
+    expect(who(s)).toEqual(['Console:a', 'Porte:z'])
+    expect(propose(s).empty).toEqual([])
+  })
+
+  it('même résultat quel que soit l’ordre reçu, et accepté tel quel', () => {
+    const people = [a, z, person('b', ['son'], wishes), person('c', ['son'], { householdId: 'f2', prefersHousehold: true }), person('d', ['son'], { householdId: 'f2' })]
+    const teams = [team('son', ['A', 'B', 'C', 'D'])]
+    const s = situation(people, {}, teams)
+    expect(propose(situation([...people].reverse(), {}, teams))).toEqual(propose(s))
+    expect(lineProblems(propose(s).lines, s)).toEqual([])
+  })
+})
+
 describe('nouvelle vérification avant d’enregistrer', () => {
   const line = { personId: 'a', teamId: 'son', position: 'Console' }
   const check = (p: Volunteer, over = {}, lines = [line]) => lineProblems(lines, situation([p], over))
@@ -178,8 +236,8 @@ describe('ProposalService', () => {
     $transaction: <T>(fn: (tx: unknown) => Promise<T>) => fn(fake),
     plan: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === 'p' ? { ...row, date } : null), findUniqueOrThrow: async () => ({ ...row, date }) },
     team: { findMany: async () => [team('son', ['Console'])] },
-    person: { findMany: async () => [{ id: 'a', firstName: 'Ada', lastName: 'Exemple', status: 'membre', tags: ['son'], unavailabilities, assignments: [], servicePreference: null }] },
-    assignment: { createMany },
+    person: { findMany: async () => [{ id: 'a', firstName: 'Ada', lastName: 'Exemple', status: 'membre', tags: ['son'], unavailabilities, assignments: [], servicePreference: null, household: null }] },
+    assignment: { createMany, findMany: async () => [] },
   }
   const service = new ProposalService(fake as unknown as PrismaService)
   const lines = { assignments: [{ personId: 'a', teamId: 'son', position: 'Console' }] }
@@ -224,7 +282,7 @@ describe('ProposalService', () => {
 })
 
 describe('PreferencesService', () => {
-  const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null } }) => ({ ...create, serviceTypes: [{ id: 'culte' }] }))
+  const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null; withHousehold: boolean } }) => ({ ...create, serviceTypes: [{ id: 'culte' }] }))
   const deleteMany = vi.fn()
   const prisma = { person: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === 'inconnue' ? null : where) }, servicePreference: { upsert, deleteMany } }
   const service = new PreferencesService(prisma as unknown as PrismaService)
@@ -232,7 +290,7 @@ describe('PreferencesService', () => {
   beforeEach(() => void vi.clearAllMocks())
 
   it('un membre change les siennes, jamais celles d’un autre ; un admin, celles de tous', async () => {
-    expect(await service.save(member, 'sophie', wish)).toEqual({ personId: 'sophie', ...wish })
+    expect(await service.save(member, 'sophie', wish)).toEqual({ personId: 'sophie', ...wish, withHousehold: false })
     await expect(service.save(member, 'marc', wish)).rejects.toMatchObject({ status: 403 })
     expect(upsert).toHaveBeenCalledTimes(1)
     expect(await service.save(admin, 'marc', wish)).toMatchObject({ personId: 'marc' })
@@ -240,9 +298,16 @@ describe('PreferencesService', () => {
   })
 
   it('ne garde rien quand il n’y a plus de préférence', async () => {
-    expect(await service.save(member, 'sophie', { maxPerMonth: null, serviceTypeIds: [] })).toEqual({ personId: 'sophie', serviceTypeIds: [] })
+    expect(await service.save(member, 'sophie', { maxPerMonth: null, serviceTypeIds: [] })).toEqual({ personId: 'sophie', serviceTypeIds: [], withHousehold: false })
     expect(deleteMany).toHaveBeenCalledWith({ where: { personId: 'sophie' } })
     expect(upsert).not.toHaveBeenCalled()
+  })
+
+  it('servir en famille est une préférence à elle seule', async () => {
+    expect(await service.save(member, 'sophie', { serviceTypeIds: [], withHousehold: true })).toMatchObject({ withHousehold: true })
+    expect(deleteMany).not.toHaveBeenCalled()
+    expect(await refusal(ServicePreferenceDto, { ...wish, withHousehold: 'oui' })).toEqual(['Servir en famille : oui ou non attendu.'])
+    expect(await refusal(ServicePreferenceDto, { ...wish, withHousehold: null })).toHaveLength(1)
   })
 
   it('un membre ne charge que les siennes, un admin toutes', async () => {

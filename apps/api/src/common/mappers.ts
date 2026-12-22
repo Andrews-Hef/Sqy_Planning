@@ -206,6 +206,7 @@ export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { 
   personId: p.personId,
   maxPerMonth: opt(p.maxPerMonth),
   serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  withHousehold: p.withHousehold,
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({

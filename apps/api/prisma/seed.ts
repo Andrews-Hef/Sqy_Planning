@@ -151,8 +151,8 @@ async function main() {
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })
-  for (const { personId, maxPerMonth, serviceTypeIds } of data.servicePreferences)
-    await prisma.servicePreference.create({ data: { personId, maxPerMonth, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
+  for (const { serviceTypeIds, ...preference } of data.servicePreferences)
+    await prisma.servicePreference.create({ data: { ...preference, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({

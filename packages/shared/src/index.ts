@@ -324,6 +324,8 @@ export interface ServicePreference {
   maxPerMonth?: number
   /** Types of plan they prefer. Empty: all of them. */
   serviceTypeIds: string[]
+  /** They prefer to serve on the same day as their household. Members are never told who it is. */
+  withHousehold: boolean
 }
 
 export interface Assignment {
@@ -368,6 +370,11 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   servedCount: number
   /** They prefer other types of plan: only suggested when nobody else can. */
   prefersOtherTypes: boolean
+  /**
+   * They prefer to serve on the same day as their household, and someone from it already serves that
+   * day, or is suggested on this plan too. Absent: no such wish, or nobody from it.
+   */
+  withHousehold?: 'serving' | 'suggested'
 }
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
