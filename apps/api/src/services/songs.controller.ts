@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, InternalServerErrorException, Logger, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType, PickType } from '@nestjs/swagger'
 import type { SongImportResult } from '@rassemble/shared'
@@ -5,7 +6,7 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import type { Prisma } from '../generated/prisma/client'
-import { SECTION_TYPES, toSections, toSong } from '../common/mappers'
+import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong } from '../common/mappers'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -21,6 +22,9 @@ export class SongSectionDto {
 type Section = Pick<SongSectionDto, 'type' | 'number' | 'text'>
 
 const MAX_SECTIONS = 60
+
+/** Name of the arrangement every new song starts with (as in the migration that created them). */
+export const FIRST_ARRANGEMENT = 'Principal'
 
 const hasText = (s: Section) => s.text.trim() !== ''
 
@@ -87,18 +91,29 @@ export class SongsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateSongDto) {
-    const sections = this.sections(dto.sections)
-    return toSong(await this.prisma.song.create({ data: { ...dto, sections } }))
+    const { key, link, sections, ...data } = dto
+    return toSong(
+      await this.prisma.song.create({
+        data: { ...data, sections: this.sections(sections), arrangements: { create: { name: FIRST_ARRANGEMENT, key, link } } },
+        include: SONG_INCLUDE,
+      }),
+    )
   }
 
+  /** The key and the link belong to the default arrangement. */
   async update(id: string, dto: UpdateSongDto) {
-    const current = await this.prisma.song.findUnique({ where: { id }, select: { sections: true } })
+    const current = await this.prisma.song.findUnique({ where: { id }, include: SONG_INCLUDE })
     if (!current) throw new NotFoundException('Chant introuvable')
-    const { id: _id, sections, ...data } = dto
+    const { id: _id, sections, key, link, ...data } = dto
     return toSong(
       await this.prisma.song.update({
         where: { id },
-        data: { ...data, ...(sections && { sections: this.sections(sections, toSections(current.sections)) }) },
+        data: {
+          ...data,
+          ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
+          ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
+        },
+        include: SONG_INCLUDE,
       }),
     )
   }
@@ -110,7 +125,7 @@ export class SongsService {
       if ('error' in r) throw new BadRequestException(`« ${title} » : ${r.error} Aucun chant n’a été importé.`)
       // PostgreSQL cannot store this character.
       if (title.includes('\0') || r.sections.some((s) => s.text.includes('\0'))) throw new BadRequestException(`« ${title.replaceAll('\0', '')} » : texte illisible. Aucun chant n’a été importé.`)
-      return { title, sections: r.sections as unknown as Prisma.InputJsonValue }
+      return { id: randomUUID(), title, sections: r.sections as unknown as Prisma.InputJsonValue }
     })
     return this.prisma.$transaction(
       async (tx) => {
@@ -122,7 +137,9 @@ export class SongsService {
           throw new ConflictException(`Déjà dans la bibliothèque ou en double dans l’import : ${names}${taken.length > 5 ? '…' : ''}. Aucun chant n’a été importé.`)
         }
         try {
-          return { created: (await tx.song.createMany({ data })).count }
+          const { count } = await tx.song.createMany({ data })
+          await tx.arrangement.createMany({ data: data.map((s) => ({ songId: s.id, name: FIRST_ARRANGEMENT })) })
+          return { created: count }
         } catch (err) {
           // Prisma messages can quote the lyrics: log only the error code.
           this.logger.error(`Import des chants refusé par la base (${(err as { code?: string }).code ?? (err as Error).name})`)

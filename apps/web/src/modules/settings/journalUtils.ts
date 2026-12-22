@@ -17,6 +17,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   event: 'Événement',
   eventRequest: 'Événement proposé',
   group: 'Groupe',
+  headcount: 'Comptage des présents',
   household: 'Foyer',
   meeting: 'Rencontre de groupe',
   message: 'Message de groupe',

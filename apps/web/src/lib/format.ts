@@ -57,6 +57,12 @@ export const normalize = (s: string) =>
 
 export const isUpcoming = (iso: string) => new Date(iso).getTime() >= Date.now() - 3 * 3_600_000
 
+/** Day (YYYY-MM-DD) of an ISO datetime in a given time zone, whatever the zone of this device. */
+export function dayFormatter(timeZone: string) {
+  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  return (iso: string) => day.format(new Date(iso))
+}
+
 /** Join class names, letting later Tailwind classes override earlier conflicting ones. */
 export const cn = (...classes: (string | false | null | undefined)[]) => twMerge(classes.filter(Boolean).join(' '))
 

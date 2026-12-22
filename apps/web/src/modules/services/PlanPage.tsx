@@ -1,4 +1,4 @@
-import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Pencil, Trash2, Users } from 'lucide-react'
+import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Music, Pencil, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
@@ -6,7 +6,9 @@ import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
+import { deletionNotice } from '../calendar/headcountUtils'
 import { OrderOfService } from './OrderOfService'
+import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
 import { PlanLyricsModal } from './PlanLyricsModal'
 import { staffing, totalDuration } from './planUtils'
@@ -18,11 +20,13 @@ export function PlanPage() {
   const plan = useAppStore((s) => s.plans.find((p) => p.id === planId))
   const teams = useAppStore((s) => s.teams)
   const serviceType = useAppStore((s) => s.serviceTypes.find((t) => t.id === plan?.serviceTypeId))
+  const headcounts = useAppStore((s) => s.headcounts)
   const removePlan = useAppStore((s) => s.removePlan)
   const saveTemplate = useAppStore((s) => s.saveTemplate)
   const [tab, setTab] = useState<'order' | 'teams'>('order')
   const [editing, setEditing] = useState(false)
   const [lyrics, setLyrics] = useState(false)
+  const [charts, setCharts] = useState(false)
   const [templateSaved, setTemplateSaved] = useState(false)
 
   if (!plan) {
@@ -52,7 +56,7 @@ export function PlanPage() {
   }
 
   const remove = () => {
-    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?`)) {
+    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${deletionNotice(headcounts, plan.id)}`)) {
       removePlan(plan.id)
       navigate('/services')
     }
@@ -84,6 +88,9 @@ export function PlanPage() {
             </Button>
             <Button variant="secondary" onClick={() => setLyrics(true)}>
               <Download className="size-4" /> Paroles des chants
+            </Button>
+            <Button variant="secondary" onClick={() => setCharts(true)}>
+              <Music className="size-4" /> Accords
             </Button>
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
@@ -128,6 +135,7 @@ export function PlanPage() {
 
       <PlanFormModal open={editing} onClose={() => setEditing(false)} plan={plan} />
       <PlanLyricsModal open={lyrics} onClose={() => setLyrics(false)} plan={plan} />
+      <PlanChartsModal open={charts} onClose={() => setCharts(false)} plan={plan} />
     </>
   )
 }

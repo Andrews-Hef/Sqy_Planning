@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Account,
   AccountLink,
   AuthResponse,
@@ -15,8 +16,10 @@ import type {
   Donation,
   EventRequest,
   Group,
+  GroupJoinRequest,
   GroupMeeting,
   GroupMessage,
+  Headcount,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -44,6 +47,7 @@ import type {
   MergePreview,
   MergeRequest,
   SongImportInput,
+  SongInput,
   SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
@@ -115,6 +119,9 @@ export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?:
 /** What a member types to propose an event. */
 export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
 
+/** People counted: the total, and the optional detail. */
+export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
+
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
@@ -161,11 +168,19 @@ export const api = {
   },
 
   songs: {
-    create: (s: New<Song>) => post<Song>('/songs', s),
-    update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
+    create: (s: SongInput & { id?: string }) => post<Song>('/songs', s),
+    update: (id: string, s: Partial<SongInput>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
     /** All or nothing. */
     import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
+  },
+
+  /** Every call returns the whole song. */
+  arrangements: {
+    create: (songId: string, a: New<Arrangement>) => post<Song>(`/songs/${songId}/arrangements`, a),
+    /** `isDefault` makes it the song's default one. */
+    update: (songId: string, id: string, a: Partial<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<Song>(`/songs/${songId}/arrangements/${id}`, a),
+    remove: (songId: string, id: string) => del<Song>(`/songs/${songId}/arrangements/${id}`),
   },
 
   unavailabilities: {
@@ -231,7 +246,10 @@ export const api = {
     remove: (id: string) => del(`/groups/${id}`),
     addMembers: (id: string, personIds: string[]) => post<Group>(`/groups/${id}/members`, { personIds }),
     join: (id: string) => post<Group>(`/groups/${id}/join`),
-    removeMember: (id: string, personId: string) => del<Group>(`/groups/${id}/members/${personId}`),
+    requestJoin: (id: string, r: { id: string; message: string }) => post<GroupJoinRequest>(`/groups/${id}/requests`, r),
+    withdrawRequest: (id: string, requestId: string) => del(`/groups/${id}/requests/${requestId}`),
+    reviewRequest: (id: string, requestId: string, status: 'accepted' | 'rejected') => post<Group>(`/groups/${id}/requests/${requestId}/review`, { status }),
+    removeMember: (id: string, personId: string) => del(`/groups/${id}/members/${personId}`),
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
     addMeetings: (id: string, m: NewMeetingInput) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
     updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
@@ -267,6 +285,15 @@ export const api = {
   checkIns: {
     create: (c: Omit<New<CheckIn>, 'checkedInAt'>) => post<CheckIn>('/check-ins', c),
     remove: (id: string) => del(`/check-ins/${id}`),
+  },
+
+  /** Admins only. */
+  headcounts: {
+    create: (h: New<Headcount>) => post<Headcount>('/headcounts', h),
+    /** Replaces the three numbers: a detail left out is cleared. */
+    update: (id: string, h: HeadcountValues) => request<Headcount>('PUT', `/headcounts/${id}`, h),
+    remove: (id: string) => del(`/headcounts/${id}`),
+    exportCsv: () => get<string>('/headcounts/export'),
   },
 
   announcements: {

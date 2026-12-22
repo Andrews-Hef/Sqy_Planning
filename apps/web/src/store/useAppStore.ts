@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Account,
   AccountLink,
   Organization,
@@ -10,6 +11,7 @@ import type {
   ServiceType,
   Song,
   SongImportInput,
+  SongInput,
   SongImportResult,
   Team,
   TemplateItem,
@@ -24,6 +26,8 @@ import type {
   Donation,
   EventRequest,
   Group,
+  GroupJoinRequest,
+  Headcount,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -36,8 +40,10 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
+import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { ConnectionError } from '../lib/http'
 import { useConnectionStore } from './useConnectionStore'
@@ -137,11 +143,15 @@ interface Actions {
   removeTeam: (id: string) => void
 
   // Services: songs (admin)
-  addSong: (input: Omit<Song, 'id'>) => string
-  updateSong: (id: string, patch: Partial<Omit<Song, 'id'>>) => void
+  addSong: (input: SongInput) => string
+  updateSong: (id: string, patch: Partial<SongInput>) => void
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
+  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => string
+  updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => void
+  setDefaultArrangement: (songId: string, id: string) => void
+  removeArrangement: (songId: string, id: string) => void
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
@@ -152,10 +162,16 @@ interface Actions {
   updateGroup: (id: string, patch: Partial<Omit<Group, 'id'>>) => void
   removeGroup: (id: string) => void
   addGroupMembers: (groupId: string, personIds: string[]) => void
-  /** The current user joins a group (allowed for members). */
+  /** The current user joins an open group. */
   joinGroup: (groupId: string) => void
   removeGroupMember: (groupId: string, personId: string) => void
   sendGroupMessage: (groupId: string, text: string) => void
+  /** The current user asks to join; replaces an earlier refusal. */
+  requestToJoin: (groupId: string, message: string) => void
+  /** The author takes back their request. */
+  withdrawJoinRequest: (request: GroupJoinRequest) => void
+  /** The group's leader or an admin answers; accepting adds the person. */
+  reviewJoinRequest: (request: GroupJoinRequest, status: 'accepted' | 'rejected') => void
 
   // Group meetings: the group's leader and admins manage them, each member answers for themself
   /** Not optimistic: the server computes the dates of the series. */
@@ -182,6 +198,12 @@ interface Actions {
   cancelRegistration: (id: string) => void
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
+
+  // Headcounts, without names (admin)
+  /** Not optimistic: refused when someone else has just counted the same event. */
+  addHeadcount: (input: Omit<Headcount, 'id'>) => Promise<void>
+  updateHeadcount: (id: string, values: HeadcountValues) => Promise<void>
+  removeHeadcount: (id: string) => void
 
   // Giving
   addDonation: (input: Omit<Donation, 'id'>) => string
@@ -210,10 +232,11 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } = {
   currentUserId: '',
+  timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
   teams: [],
@@ -226,6 +249,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   groups: [],
   groupMessages: [],
   groupMeetings: [],
+  groupRequests: [],
   events: [],
   resources: [],
   registrations: [],
@@ -234,6 +258,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   eventRequests: [],
   accounts: [],
   households: [],
+  headcounts: [],
   publicPage: undefined,
 }
 
@@ -243,10 +268,15 @@ export const useAppStore = create<AppState>()((set, get) => {
   /** Apply `fn` to a single plan, leaving the others untouched. */
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
+  const patchArrangements = (songId: string, fn: (arrangements: Arrangement[]) => Arrangement[]) =>
+    set((s) => ({ songs: s.songs.map((x) => (x.id === songId ? withArrangements(x, fn(x.arrangements)) : x)) }))
+  const replaceSong = (song: Song) => set((s) => ({ songs: s.songs.map((x) => (x.id === song.id ? song : x)) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
-  const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
+  const replaceGroup = (group: Group) =>
+    set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
+  const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
   const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
 
   /**
@@ -275,7 +305,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       try {
         const data = await api.bootstrap()
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
@@ -314,6 +344,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
         groupMeetings: s.groupMeetings.map((m) => withoutPerson(m, id)),
+        groupRequests: s.groupRequests.filter((r) => r.personId !== id),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
@@ -378,7 +409,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.plans.update(id, patch), replacePlan)
     },
     removePlan: (id) => {
-      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id) }))
+      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
       sync(api.plans.remove(id))
     },
 
@@ -503,18 +534,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ── Songs ──
     addSong: (input) => {
       const id = uid()
-      set((s) => ({ songs: [...s.songs, { ...input, id }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.create({ ...input, id }))
+      set((s) => ({ songs: [...s.songs, { ...input, id, arrangements: [] }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.create({ ...input, id }), replaceSong)
       return id
     },
     updateSong: (id, patch) => {
-      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? { ...x, ...patch } : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.update(id, patch))
+      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? patchSong(x, patch) : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+      sync(api.songs.update(id, patch), replaceSong)
     },
     removeSong: (id) => {
       set((s) => ({
         songs: s.songs.filter((x) => x.id !== id),
-        plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined } : it)) })),
+        plans: s.plans.map((p) => ({ ...p, items: p.items.map((it) => (it.songId === id ? { ...it, songId: undefined, arrangementId: undefined } : it)) })),
       }))
       sync(api.songs.remove(id))
     },
@@ -525,6 +556,25 @@ export const useAppStore = create<AppState>()((set, get) => {
         // Also after a refusal: another admin may have just added the same song.
         await get().load()
       }
+    },
+    addArrangement: (songId, input) => {
+      const id = uid()
+      patchArrangements(songId, (list) => [...list, { ...input, id }])
+      sync(api.arrangements.create(songId, { ...input, id }), replaceSong)
+      return id
+    },
+    updateArrangement: (songId, id, patch) => {
+      patchArrangements(songId, (list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
+      sync(api.arrangements.update(songId, id, nullify(patch)), replaceSong)
+    },
+    setDefaultArrangement: (songId, id) => {
+      patchArrangements(songId, (list) => [...list].sort((a, b) => Number(b.id === id) - Number(a.id === id)))
+      sync(api.arrangements.update(songId, id, { isDefault: true }), replaceSong)
+    },
+    removeArrangement: (songId, id) => {
+      patchArrangements(songId, (list) => list.filter((a) => a.id !== id))
+      // The server also writes the key in the plans that used it.
+      sync(api.arrangements.remove(songId, id), () => void get().load())
     },
 
     // ── Unavailabilities ──
@@ -560,7 +610,12 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.update(id, nullify(rest)), replaceGroup)
     },
     removeGroup: (id) => {
-      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id), groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id) }))
+      set((s) => ({
+        groups: s.groups.filter((g) => g.id !== id),
+        groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
+        groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
+        groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
+      }))
       sync(api.groups.remove(id))
     },
     addGroupMembers: (groupId, personIds) => {
@@ -586,6 +641,21 @@ export const useAppStore = create<AppState>()((set, get) => {
       const id = uid()
       set((s) => ({ groupMessages: [...s.groupMessages, { id, groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }] }))
       sync(api.groups.send(groupId, { id, text }), (msg) => set((s) => ({ groupMessages: s.groupMessages.map((m) => (m.id === msg.id ? msg : m)) })))
+    },
+    requestToJoin: (groupId, message) => {
+      const id = uid()
+      const personId = get().currentUserId
+      const request: GroupJoinRequest = { id, groupId, personId, message, status: 'pending', createdAt: new Date().toISOString() }
+      set((s) => ({ groupRequests: [...s.groupRequests.filter((r) => !(r.groupId === groupId && r.personId === personId)), request] }))
+      sync(api.groups.requestJoin(groupId, { id, message }), (saved) => set((s) => ({ groupRequests: s.groupRequests.map((r) => (r.id === id ? saved : r)) })))
+    },
+    withdrawJoinRequest: (request) => {
+      dropRequest(request.id)
+      sync(api.groups.withdrawRequest(request.groupId, request.id))
+    },
+    reviewJoinRequest: (request, status) => {
+      dropRequest(request.id)
+      sync(api.groups.reviewRequest(request.groupId, request.id, status), replaceGroup)
     },
 
     // ── Group meetings ──
@@ -631,6 +701,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({
         events: s.events.filter((e) => e.id !== id),
         registrations: s.registrations.filter((r) => r.eventId !== id),
+        headcounts: s.headcounts.filter((h) => h.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
       sync(api.events.remove(id))
@@ -721,6 +792,19 @@ export const useAppStore = create<AppState>()((set, get) => {
     undoCheckIn: (checkInId) => {
       set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) }))
       sync(api.checkIns.remove(checkInId))
+    },
+    addHeadcount: async (input) => {
+      const created = await api.headcounts.create({ ...input, id: uid() })
+      // The realtime reload may have brought it already.
+      set((s) => ({ headcounts: [...s.headcounts.filter((h) => h.id !== created.id), created] }))
+    },
+    updateHeadcount: async (id, values) => {
+      const updated = await api.headcounts.update(id, values)
+      set((s) => ({ headcounts: s.headcounts.map((h) => (h.id === id ? updated : h)) }))
+    },
+    removeHeadcount: (id) => {
+      set((s) => ({ headcounts: s.headcounts.filter((h) => h.id !== id) }))
+      sync(api.headcounts.remove(id))
     },
 
     // ── Giving ── (the server sets the date, and the giver for members)

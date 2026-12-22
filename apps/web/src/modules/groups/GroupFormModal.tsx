@@ -1,11 +1,11 @@
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { fullName } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import type { Group, GroupCategory } from '@rassemble/shared'
-import { GROUP_CATEGORIES } from './groupMeta'
+import type { Group, GroupAccess, GroupCategory } from '@rassemble/shared'
+import { GROUP_ACCESS, GROUP_CATEGORIES } from './groupMeta'
 
 interface Props {
   open: boolean
@@ -26,6 +26,7 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
   const people = useAppStore((s) => s.people)
   const addGroup = useAppStore((s) => s.addGroup)
   const updateGroup = useAppStore((s) => s.updateGroup)
+  const accessHintId = useId()
 
   const [name, setName] = useState(group?.name ?? '')
   const [category, setCategory] = useState<GroupCategory>(group?.category ?? 'maison')
@@ -33,6 +34,7 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
   const [leaderId, setLeaderId] = useState(group?.leaderId ?? '')
   const [schedule, setSchedule] = useState(group?.schedule ?? '')
   const [location, setLocation] = useState(group?.location ?? '')
+  const [access, setAccess] = useState<GroupAccess>(group?.access ?? 'open')
   const [error, setError] = useState('')
 
   const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
@@ -50,6 +52,7 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       leaderId: leaderId || undefined,
       schedule: schedule.trim(),
       location: location.trim(),
+      access,
     }
     if (group) {
       updateGroup(group.id, input)
@@ -91,6 +94,20 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
         <Field label="Lieu">
           <Input value={location} onChange={(e) => setLocation(e.target.value)} placeholder="Salle 2" />
         </Field>
+      </div>
+      <div>
+        <Field label="Entrée dans le groupe">
+          <Select value={access} onChange={(e) => setAccess(e.target.value as GroupAccess)} aria-describedby={accessHintId}>
+            {Object.entries(GROUP_ACCESS).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v.label}
+              </option>
+            ))}
+          </Select>
+        </Field>
+        <p id={accessHintId} className="mt-1 text-xs text-ink-soft">
+          {GROUP_ACCESS[access].hint}
+        </p>
       </div>
       <Field label="Description">
         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />

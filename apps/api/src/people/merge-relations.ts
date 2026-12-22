@@ -6,7 +6,7 @@
 import { APP_TIME_ZONE } from '../calendar/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { removeIfEmpty } from './households.controller'
-import { combineAnswers, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, type MergeIds, type Pair } from './merge'
+import { combineAnswers, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -203,6 +203,33 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
         }
         await tx.groupMeetingResponse.deleteMany({ where: { personId: absorbed, meetingId: { in: keysOf(pairs) } } })
         await tx.groupMeetingResponse.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
+  /** One request per person and group, and none once the merged person is a member of it. */
+  joinRequests: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const [rows, memberships] = await Promise.all([
+      tx.groupJoinRequest.findMany({ where: both(ctx) }),
+      tx.groupMember.findMany({ where: both(ctx) }),
+    ])
+    const joined = new Set(memberships.map((m) => m.groupId))
+    const settled = rows.filter((r) => joined.has(r.groupId))
+    const { pairs, alone } = pairRows(rows.filter((r) => !joined.has(r.groupId)), ctx, (r) => r.groupId)
+    return {
+      label: 'Demandes pour rejoindre un groupe',
+      moved: alone.length,
+      merged: pairs.length,
+      warnings: settled.length ? ['Une demande pour rejoindre un groupe est effacée : la personne en fait déjà partie.'] : [],
+      apply: async () => {
+        await tx.groupJoinRequest.deleteMany({ where: { id: { in: settled.map((r) => r.id) } } })
+        for (const p of pairs) {
+          const { message, status, createdAt, reviewedAt } = pendingOrLatest(p.kept, p.absorbed)
+          await tx.groupJoinRequest.update({ where: { id: p.kept.id }, data: { message, status, createdAt, reviewedAt } })
+        }
+        await tx.groupJoinRequest.deleteMany({ where: { personId: absorbed, groupId: { in: keysOf(pairs) } } })
+        await tx.groupJoinRequest.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
       },
     }
   },

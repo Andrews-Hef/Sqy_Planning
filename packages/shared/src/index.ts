@@ -72,6 +72,10 @@ export interface PlanItem {
   personId?: string
   /** Song from the library, for 'song' items. */
   songId?: string
+  /** Arrangement chosen for that day; absent: the song's default one. */
+  arrangementId?: string
+  /** Key for that day, e.g. "La"; absent: the arrangement's key. */
+  songKey?: string
 }
 
 /** A plan item without its id or person: what a service type's template stores. */
@@ -81,14 +85,33 @@ export interface Song {
   id: string
   title: string
   author: string
-  /** Usual key, e.g. "Sol". */
+  /** Key of the default arrangement, e.g. "Sol". */
   key: string
   /** CCLI / SongSelect number, for copyright reporting. */
   ccli: string
-  /** Video, chart or recording. */
+  /** Link of the default arrangement. */
   link: string
   /** Lyrics, in order. Songs created before sections existed may have none. */
   sections: SongSection[]
+  /** Never empty. The first one is the default. */
+  arrangements: Arrangement[]
+}
+
+/** What the song form edits: the key and link go to the default arrangement. */
+export type SongInput = Omit<Song, 'id' | 'arrangements'>
+
+/** One way of playing a song. */
+export interface Arrangement {
+  id: string
+  name: string
+  /** Free text, e.g. "Sol", "F#m". */
+  key: string
+  /** Beats per minute. */
+  tempo?: number
+  /** Video, chart or recording. */
+  link: string
+  /** Chord chart as typed (chords above the words or in [brackets]); may be empty. */
+  chart: string
 }
 
 export type SongSectionType = 'couplet' | 'pre-refrain' | 'refrain' | 'pont' | 'intro' | 'fin' | 'autre'
@@ -152,6 +175,12 @@ export interface OpenPosition {
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
 
+/**
+ * open: anyone joins. request: the leader or an admin accepts each request.
+ * confidential: only its members and admins know it exists; the leader or an admin adds people.
+ */
+export type GroupAccess = 'open' | 'request' | 'confidential'
+
 export interface Group {
   id: string
   name: string
@@ -161,7 +190,18 @@ export interface Group {
   /** Free text, e.g. "Mardi · 20:00". */
   schedule: string
   location: string
+  access: GroupAccess
   memberIds: string[]
+}
+
+/** Request to join a group. It disappears once the person is a member. */
+export interface GroupJoinRequest {
+  id: string
+  groupId: string
+  personId: string
+  message: string
+  status: 'pending' | 'rejected'
+  createdAt: string // ISO datetime
 }
 
 export interface GroupMessage {
@@ -267,6 +307,21 @@ export interface CheckIn {
   date: string
   /** When the person actually arrived (ISO). */
   checkedInAt?: string
+}
+
+/**
+ * Number of people present at an event or a service, without any name. Admins only.
+ * Separate from the check-ins (CheckIn), which name people: the two are never added up.
+ */
+export interface Headcount {
+  id: string
+  /** Exactly one of eventId and planId; one headcount at most for each. Deleted with it. */
+  eventId?: string
+  planId?: string
+  total: number
+  /** Optional detail, absent when not counted. When both are given they add up to the total. */
+  adults?: number
+  children?: number
 }
 
 export type FundId = 'offrandes' | 'missions' | 'batiment' | 'solidarite' | 'cotisation'
@@ -449,6 +504,8 @@ export type PublicPage =
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
+  /** The church's time zone (IANA name), e.g. "Europe/Paris". */
+  timeZone: string
   organization: Organization
   people: Person[]
   teams: Team[]
@@ -465,6 +522,8 @@ export interface BootstrapData {
   groupMessages: GroupMessage[]
   /** Admins: every group's. Members: only those of the groups they belong to. */
   groupMeetings: GroupMeeting[]
+  /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
+  groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */
@@ -478,6 +537,8 @@ export interface BootstrapData {
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
+  /** Admins only. */
+  headcounts?: Headcount[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -542,6 +603,7 @@ export type JournalType =
   | 'event'
   | 'eventRequest'
   | 'group'
+  | 'headcount'
   | 'household'
   | 'meeting'
   | 'message'

@@ -1,5 +1,5 @@
 /** Fusion de deux fiches : règles pures. La lecture et l'écriture en base sont dans merge-relations.ts. */
-import type { AssignmentStatus, MeetingAnswer, MergeChoices, MergeSource, RegistrationStatus } from '@rassemble/shared'
+import type { AssignmentStatus, GroupJoinRequest, MeetingAnswer, MergeChoices, MergeSource, RegistrationStatus } from '@rassemble/shared'
 import type { Person } from '../generated/prisma/client'
 
 /** Longest follow-up notes accepted on a fiche. */
@@ -66,6 +66,11 @@ export function combineAnswers(a: AssignmentStatus, b: AssignmentStatus): Assign
 /** Two answers to the same group meeting: being present wins, otherwise the latest one. */
 export function latestOrPresent<T extends { answer: MeetingAnswer; updatedAt: Date }>(kept: T, absorbed: T): T {
   return [kept, absorbed].find((r) => r.answer === 'yes') ?? (kept.updatedAt >= absorbed.updatedAt ? kept : absorbed)
+}
+
+/** Two requests to join the same group: the one still waiting wins, otherwise the latest one. */
+export function pendingOrLatest<T extends { status: GroupJoinRequest['status']; createdAt: Date }>(kept: T, absorbed: T): T {
+  return [kept, absorbed].find((r) => r.status === 'pending') ?? (kept.createdAt >= absorbed.createdAt ? kept : absorbed)
 }
 
 export const earliest = (a: Date, b: Date) => (a <= b ? a : b)

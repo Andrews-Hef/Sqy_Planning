@@ -96,6 +96,7 @@ model Person {
   eventRequests    EventRequest[]
   household        HouseholdMember?
   meetingResponses GroupMeetingResponse[]
+  joinRequests     GroupJoinRequest[]
 
   @@index([lastName])
   @@map("people")
@@ -171,6 +172,7 @@ model Plan {
   items         PlanItem[]
   assignments   Assignment[]
   openPositions OpenPosition[]
+  headcount     Headcount?
 
   @@index([date])
   @@map("plans")
@@ -197,6 +199,11 @@ model PlanItem {
   person      Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
   songId      String?
   song        Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
+  /// Arrangement choisi pour ce jour-là (vide : l'arrangement par défaut du chant).
+  arrangementId String?
+  arrangement Arrangement? @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
+  /// Tonalité de ce jour-là (vide : celle de l'arrangement).
+  songKey     String?
 
   @@index([planId, position])
   @@map("plan_items")
@@ -248,6 +255,15 @@ enum GroupCategory {
   formation
 }
 
+enum GroupAccess {
+  /// Chacun peut rejoindre le groupe.
+  open
+  /// Une demande, acceptée par le responsable ou un admin.
+  request
+  /// Invisible hors de ses membres et des admins ; le responsable ou un admin ajoute les membres.
+  confidential
+}
+
 model Group {
   id          String         @id @default(uuid())
   name        String
@@ -260,8 +276,33 @@ model Group {
   members     GroupMember[]
   messages    GroupMessage[]
   meetings    GroupMeeting[]
+  access      GroupAccess    @default(open)
+  requests    GroupJoinRequest[]
 
   @@map("groups")
+}
+
+enum JoinRequestStatus {
+  pending
+  rejected
+}
+
+/// Demande pour rejoindre un groupe, supprimée dès que la personne en devient membre.
+/// Une seule par personne et par groupe : une nouvelle demande remplace un refus.
+model GroupJoinRequest {
+  id         String            @id @default(uuid())
+  groupId    String
+  group      Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  message    String            @default("")
+  status     JoinRequestStatus @default(pending)
+  createdAt  DateTime          @default(now())
+  reviewedAt DateTime?
+
+  @@unique([groupId, personId])
+  @@index([personId])
+  @@map("group_join_requests")
 }
 
 model GroupMember {
@@ -358,6 +399,7 @@ model CalendarEvent {
   bookings      ResourceBooking[]
   registrations Registration[]
   request       EventRequest?
+  headcount     Headcount?
 
   @@index([start])
   @@map("events")
@@ -433,6 +475,23 @@ model CheckIn {
   @@unique([personId, eventId])
   @@index([eventId])
   @@map("check_ins")
+}
+
+/// Nombre de présents, sans aucun nom. Distinct des CheckIn : les deux ne s'additionnent jamais.
+/// Un seul par événement ou par plan, supprimé avec lui. La migration ajoute des CHECK :
+/// une seule des deux références, nombres positifs, détail cohérent avec le total.
+model Headcount {
+  id       String         @id @default(uuid())
+  eventId  String?        @unique
+  event    CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  planId   String?        @unique
+  plan     Plan?          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  total    Int
+  /// Détail facultatif : null si non compté.
+  adults   Int?
+  children Int?
+
+  @@map("headcounts")
 }
 
 // ─── Dons ─────────────────────────────────────────────────────────────────
@@ -511,18 +570,36 @@ model Song {
   id        String     @id @default(uuid())
   title     String
   author    String     @default("")
-  /// Tonalité habituelle (ex. « Sol », « Ré »).
-  key       String     @default("")
   /// Numéro CCLI / SongSelect, pour les déclarations de droits.
   ccli      String     @default("")
-  /// Lien vers une vidéo, une partition ou un enregistrement.
-  link      String     @default("")
   /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
   sections  Json       @default("[]")
   createdAt DateTime   @default(now())
   planItems PlanItem[]
+  arrangements Arrangement[]
 
   @@map("songs")
+}
+
+/// Façon de jouer un chant. Un chant en a toujours au moins un ; le premier (position la plus basse) est celui par défaut.
+model Arrangement {
+  id        String     @id @default(uuid())
+  songId    String
+  song      Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  name      String
+  /// Tonalité, texte libre (ex. « Sol », « Ré », « F#m »).
+  key       String     @default("")
+  /// Battements par minute.
+  tempo     Int?
+  /// Lien vers une vidéo, une partition ou un enregistrement.
+  link      String     @default("")
+  /// Grille d'accords, texte libre.
+  chart     String     @default("")
+  position  Int        @default(0)
+  planItems PlanItem[]
+
+  @@index([songId, position])
+  @@map("arrangements")
 }
 
 // ─── Disponibilités ───────────────────────────────────────────────────────

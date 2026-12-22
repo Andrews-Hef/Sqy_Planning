@@ -152,4 +152,8 @@ describe('GET /bootstrap : fiches des personnes', () => {
     const other = (await load('admin')).people.find((p) => p.id === 'autre')!
     expect(other).toMatchObject({ gender: 'M', tags: ['Accueil'], joinedAt: '2020-03-04', email: 'autre@exemple.fr', notes: 'note admin' })
   })
+
+  it('donne le fuseau de l’application, dont dépendent les bornes du rapport des chants', async () => {
+    expect((await load('admin')).timeZone).toBe('Europe/Paris')
+  })
 })

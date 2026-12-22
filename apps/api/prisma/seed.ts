@@ -30,6 +30,7 @@ async function main() {
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
+    prisma.headcount.deleteMany(),
     prisma.registration.deleteMany(),
     prisma.resourceBooking.deleteMany(),
     prisma.resource.deleteMany(),
@@ -95,7 +96,8 @@ async function main() {
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
-  await prisma.song.createMany({ data: data.songs.map((x) => ({ ...x, sections: x.sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, sections }) => ({ id, title, author, ccli, sections: sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.arrangement.createMany({ data: data.songs.flatMap((x) => x.arrangements.map((a, position) => ({ ...a, songId: x.id, position }))) })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
   })
@@ -111,6 +113,8 @@ async function main() {
         description: it.description ?? null,
         personId: it.personId ?? null,
         songId: it.songId ?? null,
+        arrangementId: it.arrangementId ?? null,
+        songKey: it.songKey ?? null,
       })),
     ),
   })
@@ -128,6 +132,7 @@ async function main() {
     data: data.groups.flatMap((g) => [...new Set(g.memberIds)].map((personId) => ({ groupId: g.id, personId }))),
   })
   await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
+  await prisma.groupJoinRequest.createMany({ data: data.groupRequests.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.groupMeeting.createMany({ data: data.groupMeetings.map(({ responses: _r, ...m }) => m) })
   await prisma.groupMeetingResponse.createMany({ data: data.groupMeetings.flatMap((m) => m.responses.map((r) => ({ ...r, meetingId: m.id }))) })
 
@@ -157,6 +162,7 @@ async function main() {
       checkedInAt: c.checkedInAt ? date(c.checkedInAt) : null,
     })),
   })
+  await prisma.headcount.createMany({ data: data.headcounts })
   await prisma.donation.createMany({
     data: data.donations.map((d) => ({ ...d, personId: d.personId ?? null, date: date(d.date) })),
   })

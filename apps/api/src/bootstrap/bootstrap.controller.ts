@@ -7,6 +7,7 @@ import {
   HOUSEHOLD_INCLUDE,
   MEETING_INCLUDE,
   PLAN_INCLUDE,
+  SONG_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
   toDonation,
@@ -14,7 +15,9 @@ import {
   toGroup,
   toGroupMeetingFor,
   toGroupMessage,
+  toHeadcount,
   toHousehold,
+  toJoinRequest,
   toOpenPosition,
   toPerson,
   toPlanFor,
@@ -28,8 +31,9 @@ import {
   toUnavailability,
 } from '../common/mappers'
 import { announcementsWhere } from '../announcements/rules'
-import { today } from '../calendar/rules'
+import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { toAnnouncementFor, toEventRequest } from '../common/mappers'
+import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
@@ -51,13 +55,13 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests, joinRequests] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
-      this.prisma.song.findMany({ orderBy: { title: 'asc' } }),
+      this.prisma.song.findMany({ include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
       // Members only read the chat of the groups they belong to.
@@ -85,15 +89,20 @@ export class BootstrapService {
       this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
       // Members: their own only. A request is never in `events` before it is accepted.
       this.prisma.eventRequest.findMany({ where: admin ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.groupJoinRequest.findMany({ where: joinRequestsWhere(user), orderBy: { createdAt: 'asc' } }),
     ])
 
+    // Members never receive headcounts.
+    const headcounts = admin ? await this.prisma.headcount.findMany() : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
     const counts = seatCounts(seats)
+    const visibleGroups = groups.map(toGroup).filter((g) => canSeeGroup(user, g))
     const me = people.find((p) => p.id === user.personId)
     return {
       currentUserId: user.personId,
+      timeZone: APP_TIME_ZONE,
       organization,
       // The follow-up notes are written for the admins: members don't get them, not even their own.
       people: people.map((p) => (admin ? toPerson(p) : p.id === user.personId ? { ...toPerson(p), notes: undefined } : toPublicPerson(p))),
@@ -103,9 +112,10 @@ export class BootstrapService {
       openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSong),
       unavailabilities: unavailabilities.map(toUnavailability),
-      groups: groups.map(toGroup),
+      groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
+      groupRequests: joinRequests.filter((r) => visibleGroups.some((g) => g.id === r.groupId)).map(toJoinRequest),
       events: events.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),
       registrations: registrations.map(toRegistration),
@@ -115,6 +125,7 @@ export class BootstrapService {
       eventRequests: eventRequests.map(toEventRequest),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
+      ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }

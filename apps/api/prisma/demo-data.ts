@@ -1,5 +1,6 @@
 import type {
   Announcement,
+  Arrangement,
   Assignment,
   CalendarEvent,
   CheckIn,
@@ -8,7 +9,9 @@ import type {
   FundId,
   PaymentMethod,
   Group,
+  GroupJoinRequest,
   GroupMessage,
+  Headcount,
   Household,
   MeetingAnswer,
   OpenPosition,
@@ -143,6 +146,15 @@ const DEMO_LYRICS: Record<string, Song['sections']> = {
   'Rien ne nous séparera': [{ type: 'refrain', text: 'Ni hauteur ni profondeur\nRien ne nous séparera' }],
 }
 
+/** Invented chords, above the words or in brackets. */
+const DEMO_CHARTS: Record<string, string> = {
+  'Grâce infinie': 'Intro : Sol | Do/Mi | Ré4 Ré\n\nCouplet 1\nSol          Do/Mi\nTa grâce est là chaque matin\nMim7            Ré/Fa#\nElle me tient par la main',
+  'Tu es fidèle': 'Refrain\n[Ré]Tu es fidèle, [La/Do#]jour après [Sim]jour\n[Sol]Si la nuit vient, je [La7]chante encore',
+}
+const DEMO_EXTRA_ARRANGEMENTS: Record<string, Omit<Arrangement, 'id'>[]> = {
+  'Grâce infinie': [{ name: 'Acoustique', key: 'Mi', tempo: 68, link: '', chart: 'Couplet 1\nMi           La\nTa grâce est là chaque matin\nDo#m7           Si\nElle me tient par la main' }],
+}
+
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
 export const SONGS: Song[] = (
   [
@@ -155,7 +167,12 @@ export const SONGS: Song[] = (
     ['Rien ne nous séparera', 'Collectif Rassemble', 'Ré'],
     ['Saint est ton nom', 'Élise Garnier', 'Fa'],
   ] as const
-).map(([title, author, key], i) => ({ id: `song-${i + 1}`, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [] }))
+).map(([title, author, key], i) => {
+  const id = `song-${i + 1}`
+  const arrangements = [{ name: 'Principal', key, link: '', chart: DEMO_CHARTS[title] ?? '' }, ...(DEMO_EXTRA_ARRANGEMENTS[title] ?? [])]
+  return { id, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
+})
+
 const SERMONS = [
   ['Marcher dans la lumière', 'Jean 8.12'],
   ['La joie qui demeure', 'Philippiens 4.4-7'],
@@ -199,7 +216,7 @@ function sundayItems(index: number, preacherId: string, hostId: string, leaderId
   const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
   const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
     const s = song(k)
-    return item('song', s.title, durationMin, { songId: s.id, description: `Tonalité : ${s.key}`, personId: leaderId, ...extra })
+    return item('song', s.title, durationMin, { songId: s.id, personId: leaderId, ...extra })
   }
   return [
     item('header', 'Accueil', 0),
@@ -208,7 +225,7 @@ function sundayItems(index: number, preacherId: string, hostId: string, leaderId
     item('header', 'Louange', 0),
     songItem(0, 5),
     songItem(1, 5),
-    songItem(2, 6, { description: `Tonalité : ${song(2).key} — reprise du refrain x2` }),
+    songItem(2, 6, { description: 'Reprise du refrain x2' }),
     item('item', 'Prière', 3, { personId: hostId }),
     item('header', 'Message', 0),
     item('item', `Lecture biblique — ${ref}`, 4),
@@ -274,6 +291,7 @@ export interface DemoData {
   groups: Group[]
   groupMessages: GroupMessage[]
   groupMeetings: DemoMeeting[]
+  groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
   registrations: Registration[]
@@ -281,6 +299,7 @@ export interface DemoData {
   announcements: Announcement[]
   eventRequests: EventRequest[]
   households: Household[]
+  headcounts: Headcount[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -362,7 +381,7 @@ function createGroupMeetings(byName: (first: string) => string): DemoMeeting[] {
   ]
 }
 
-function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
+function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[]; groupRequests: GroupJoinRequest[] } {
   const id = (first: string) => people.find((p) => p.firstName === first)!.id
   const ids = (...firsts: string[]) => firsts.map(id)
   const withTag = (tag: string) => people.filter((p) => p.tags.includes(tag) && p.status !== 'inactif').map((p) => p.id)
@@ -376,6 +395,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Julien'),
       schedule: 'Mardi · 20:00',
       location: 'Chez Julien & Claire, Lyon 4e',
+      access: 'open',
       memberIds: ids('Julien', 'Sophie', 'Paul', 'Claire', 'Samuel', 'Manon'),
     },
     {
@@ -386,6 +406,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Thomas'),
       schedule: 'Jeudi · 20:00',
       location: 'Chez Thomas, Villeurbanne',
+      access: 'request',
       memberIds: ids('Thomas', 'Emma', 'Élodie', 'Kevin', 'Aïcha'),
     },
     {
@@ -396,6 +417,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Antoine'),
       schedule: 'Vendredi · 19:30',
       location: 'Salle des jeunes',
+      access: 'open',
       memberIds: [id('Antoine'), ...withTag('Jeunes')],
     },
     {
@@ -406,6 +428,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Samuel'),
       schedule: 'Mercredi · 14:00',
       location: 'Salle 2',
+      access: 'open',
       memberIds: ids('Samuel', 'Paul', 'Chloé', 'Sarah', 'Camille'),
     },
     {
@@ -416,6 +439,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Sophie'),
       schedule: 'Samedi · 10:00 (répétition)',
       location: 'Auditorium',
+      access: 'open',
       memberIds: withTag('Louange'),
     },
     {
@@ -426,7 +450,19 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       leaderId: id('Sarah'),
       schedule: 'Dimanche · 12:30',
       location: 'Cafétéria',
+      access: 'open',
       memberIds: [id('Sarah'), ...people.filter((p) => p.status === 'visiteur').map((p) => p.id)],
+    },
+    {
+      id: 'g-ecoute',
+      name: 'Écoute et soutien',
+      category: 'etude',
+      description: 'Un petit groupe discret pour traverser un moment difficile.',
+      leaderId: id('Sarah'),
+      schedule: 'Lundi · 18:30',
+      location: 'Salle 3',
+      access: 'confidential',
+      memberIds: ids('Sarah', 'Samuel', 'Camille'),
     },
   ]
 
@@ -448,7 +484,10 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
     ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
   ]
   const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
-  return { groups, groupMessages }
+  const groupRequests: GroupJoinRequest[] = [
+    { id: 'gd1', groupId: 'g-maison-villeurbanne', personId: id('Paul'), message: 'Bonjour, j’habite maintenant tout près. Reste-t-il une place ?', status: 'pending', createdAt: ago(20) },
+  ]
+  return { groups, groupMessages, groupRequests }
 }
 
 export function createDemoData(): DemoData {
@@ -576,6 +615,7 @@ export function createDemoData(): DemoData {
       { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
     ],
+    headcounts: createHeadcounts(plans, events, now, rand),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -587,6 +627,22 @@ export function createDemoData(): DemoData {
     ...createGroups(people),
     groupMeetings: createGroupMeetings(byName),
   }
+}
+
+/** Past services and youth evenings, except the latest one, left to count. */
+function createHeadcounts(plans: Plan[], events: CalendarEvent[], now: Date, rand: () => number): Headcount[] {
+  const past = [
+    ...plans.map((p) => ({ planId: p.id, start: p.date, usual: p.serviceTypeId === 'st-dimanche' ? 110 : 25 })),
+    ...events.filter((e) => e.category === 'jeunes').map((e) => ({ eventId: e.id, start: e.start, usual: 20 })),
+  ]
+    .filter((x) => new Date(x.start) <= now)
+    .sort((a, b) => a.start.localeCompare(b.start))
+  return past.slice(0, -1).map(({ start: _s, usual, ...target }, i) => {
+    const total = Math.round(usual * (0.8 + rand() * 0.4))
+    const children = Math.round(total * 0.2)
+    // The detail is optional: missing on some of them.
+    return { id: `hc-${i}`, ...target, total, ...(i % 3 !== 2 && { adults: total - children, children }) }
+  })
 }
 
 function createEvents(): CalendarEvent[] {

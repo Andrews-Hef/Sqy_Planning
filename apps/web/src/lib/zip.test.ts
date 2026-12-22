@@ -11,7 +11,7 @@ import { readSongFile, splitSong } from '../modules/services/songImport'
 
 // All lyrics below are invented for the tests.
 
-const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections })
+const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections, arrangements: [] })
 const item = (songId: string): PlanItem => ({ id: crypto.randomUUID(), kind: 'song', title: '', durationMin: 4, songId })
 
 const matin = song('a', 'Où va l’été ?', [

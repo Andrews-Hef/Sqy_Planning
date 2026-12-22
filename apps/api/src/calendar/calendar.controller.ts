@@ -21,6 +21,7 @@ import {
 import { Roles } from '../auth/decorators'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
+import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
@@ -169,6 +170,7 @@ export class CalendarService {
           ...(bookings && { bookings: { create: checked } }),
         },
       })
+      await checkCountedDate(tx, { eventId: id }, startDate)
       // More seats may now be available for people on the waiting list.
       await this.registrations.promote(tx, id)
       return this.load(tx, id)

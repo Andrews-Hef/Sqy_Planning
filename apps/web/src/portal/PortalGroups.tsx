@@ -1,19 +1,27 @@
-import { ArrowLeft, ChevronRight, Clock, MapPin } from 'lucide-react'
-import { Link, useParams } from 'react-router-dom'
+import { ArrowLeft, ChevronRight, Clock, LogOut, MapPin } from 'lucide-react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/ui/Avatar'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { cn, formatRelative } from '../lib/format'
+import { AddMembersButton } from '../modules/groups/AddMembersButton'
+import { GroupBadges } from '../modules/groups/GroupBadges'
 import { GroupChat } from '../modules/groups/GroupChat'
 import { GroupMeetings } from '../modules/groups/GroupMeetings'
+import { GroupRequests } from '../modules/groups/GroupRequests'
 import { GROUP_CATEGORIES } from '../modules/groups/groupMeta'
+import { groupsToDiscover, leaveWarning } from '../modules/groups/groupUtils'
+import { useCanManageGroup } from '../modules/groups/useCanManageGroup'
 import { useAppStore, usePeopleById } from '../store/useAppStore'
+import { JoinGroup } from './JoinGroup'
 
 export function PortalGroups() {
   const me = useAppStore((s) => s.currentUserId)
   const groups = useAppStore((s) => s.groups)
   const messages = useAppStore((s) => s.groupMessages)
+  const requests = useAppStore((s) => s.groupRequests)
   const mine = groups.filter((g) => g.memberIds.includes(me))
-  const others = groups.filter((g) => !g.memberIds.includes(me) && g.category !== 'equipe')
+  const others = groupsToDiscover(groups, requests, me)
 
   const lastMessage = (groupId: string) =>
     messages.filter((m) => m.groupId === groupId).sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0]
@@ -29,7 +37,9 @@ export function PortalGroups() {
             <Link key={g.id} to={`/portal/groups/${g.id}`} className="block">
               <Card className="flex items-center gap-3 p-4 transition hover:shadow-md">
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold">{g.name}</div>
+                  <div className="flex flex-wrap items-center gap-2 font-semibold">
+                    {g.name} <GroupBadges group={g} />
+                  </div>
                   <div className="truncate text-sm text-ink-soft">{last ? `${formatRelative(last.sentAt)} · ${last.text}` : g.schedule}</div>
                 </div>
                 <ChevronRight className="size-4 text-slate-300" />
@@ -49,7 +59,7 @@ export function PortalGroups() {
                 <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', GROUP_CATEGORIES[g.category].className)}>{GROUP_CATEGORIES[g.category].label}</span>
                 <div className="mt-2 font-semibold">{g.name}</div>
                 <div className="mt-0.5 text-sm text-ink-soft">{g.schedule}</div>
-                <JoinButton groupId={g.id} />
+                <JoinGroup group={g} />
               </Card>
             ))}
           </div>
@@ -59,20 +69,14 @@ export function PortalGroups() {
   )
 }
 
-function JoinButton({ groupId }: { groupId: string }) {
-  const joinGroup = useAppStore((s) => s.joinGroup)
-  return (
-    <button type="button" onClick={() => joinGroup(groupId)} className="mt-3 text-sm font-semibold text-(--accent) hover:underline">
-      Rejoindre ce groupe
-    </button>
-  )
-}
-
 export function PortalGroup() {
   const { groupId } = useParams()
   const me = useAppStore((s) => s.currentUserId)
+  const navigate = useNavigate()
   const group = useAppStore((s) => s.groups.find((g) => g.id === groupId))
+  const removeGroupMember = useAppStore((s) => s.removeGroupMember)
   const peopleById = usePeopleById()
+  const canManage = useCanManageGroup(group)
 
   if (!group) {
     return (
@@ -86,6 +90,11 @@ export function PortalGroup() {
   }
 
   const isMember = group.memberIds.includes(me)
+  const leave = () => {
+    if (!confirm(leaveWarning(group, me))) return
+    removeGroupMember(group.id, me)
+    navigate('/portal/groups')
+  }
   const members = group.memberIds.map((id) => peopleById.get(id)).filter((p) => p !== undefined)
 
   return (
@@ -109,7 +118,16 @@ export function PortalGroup() {
           ))}
           {members.length > 8 && <span className="pl-3 text-xs text-ink-soft">+{members.length - 8}</span>}
         </div>
+        {isMember && (
+          <div className="mt-4 flex flex-wrap gap-2">
+            {group.access === 'confidential' && canManage && <AddMembersButton group={group} />}
+            <Button size="sm" variant="danger" onClick={leave}>
+              <LogOut className="size-4" /> Quitter le groupe
+            </Button>
+          </div>
+        )}
       </Card>
+      <GroupRequests group={group} />
       {isMember && <GroupMeetings group={group} />}
       <Card className="flex h-[60vh] min-h-96 flex-col">
         <GroupChat groupId={group.id} canPost={isMember} className="flex-1" />

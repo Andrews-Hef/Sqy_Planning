@@ -8,10 +8,12 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { downloadCsv } from '../../lib/download'
 import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
+import { registrationsCsv } from './registrationsCsv'
 
 /** Admin view of an event's sign-ups: who is coming, who waits, add or remove people, export. */
 export function EventRegistrationsPage() {
@@ -42,28 +44,8 @@ export function EventRegistrationsPage() {
   const cat = EVENT_CATEGORIES[event.category]
 
   const exportCsv = () => {
-    const cells = (values: (string | number)[]) => values.map((v) => `"${String(v).replaceAll('"', '""')}"`).join(';')
-    const rows = registrations.map((r) => {
-      const p = peopleById.get(r.personId)
-      return cells([
-        p?.lastName ?? '',
-        p?.firstName ?? '',
-        p?.email ?? '',
-        p?.phone ?? '',
-        r.seats,
-        r.status === 'confirmed' ? 'Confirmé' : 'Liste d’attente',
-        r.answer,
-        new Date(r.createdAt).toLocaleString('fr-FR'),
-      ])
-    })
-    const header = cells(['Nom', 'Prénom', 'E-mail', 'Téléphone', 'Places', 'Statut', settings?.question || 'Réponse', 'Inscrit le'])
-    // BOM so that Excel reads the accents correctly.
-    const blob = new Blob(['\uFEFF' + [header, ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = `inscriptions-${event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()}-${event.start.slice(0, 10)}.csv`
-    a.click()
-    URL.revokeObjectURL(a.href)
+    const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
+    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${event.start.slice(0, 10)}.csv`)
   }
 
   return (

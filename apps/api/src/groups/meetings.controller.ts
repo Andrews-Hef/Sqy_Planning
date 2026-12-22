@@ -17,9 +17,10 @@ import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { CurrentUser } from '../auth/decorators'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { checkGroupManager, findVisibleGroup } from './access'
 import { isRealDay, seriesDates, wallClock, zonedInstant } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -66,12 +67,10 @@ function slot(date: string, startTime: string, endTime: string) {
 export class GroupMeetingsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Admins and the group's leader (Group.leaderId) manage its meetings. */
   private async checkManager(user: AuthUser, groupId: string) {
-    const group = await this.prisma.group.findUnique({ where: { id: groupId }, select: { leaderId: true } })
-    if (!group) throw new NotFoundException('Groupe introuvable')
-    if (!isAdmin(user) && group.leaderId !== user.personId) throw new ForbiddenException('Action réservée au responsable du groupe et aux administrateurs')
-    return group
+    const group = await findVisibleGroup(this.prisma, user, groupId)
+    checkGroupManager(user, group)
+    return { leaderId: group.leaderId ?? null }
   }
 
   private async get(groupId: string, id: string) {
@@ -128,8 +127,8 @@ export class GroupMeetingsService {
 
   /** A member of the group answers for themself, admins included. */
   async respond(user: AuthUser, groupId: string, id: string, answer: MeetingResponseDto['answer']) {
-    const member = await this.prisma.groupMember.findUnique({ where: { groupId_personId: { groupId, personId: user.personId } } })
-    if (!member) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
+    const group = await findVisibleGroup(this.prisma, user, groupId)
+    if (!group.memberIds.includes(user.personId)) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
     const meeting = await this.get(groupId, id)
     if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
     if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')

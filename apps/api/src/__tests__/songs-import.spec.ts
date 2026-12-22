@@ -11,18 +11,24 @@ const refrain = { type: 'refrain' as const, text: 'Chantons ensemble\nÀ pleine 
 
 function service(titles: string[] = []) {
   const createMany = vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
-  const tx = { song: { findMany: vi.fn(async () => titles.map((title) => ({ title }))), createMany }, $executeRaw: vi.fn(async () => 1) }
+  const createArrangements = vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
+  const tx = { arrangement: { createMany: createArrangements }, song: { findMany: vi.fn(async () => titles.map((title) => ({ title }))), createMany }, $executeRaw: vi.fn(async () => 1) }
   const prisma = { ...tx, $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) }
-  return { svc: new SongsService(prisma as unknown as PrismaService), createMany, prisma }
+  return { svc: new SongsService(prisma as unknown as PrismaService), createMany, createArrangements, prisma }
 }
 
 describe('import de chants', () => {
-  it('crée tous les chants en une seule écriture', async () => {
-    const { svc, createMany, prisma } = service(['Autre chant'])
+  it('crée tous les chants en une seule écriture, chacun avec son arrangement', async () => {
+    const { svc, createMany, createArrangements, prisma } = service(['Autre chant'])
     expect(await svc.import({ songs: [{ title: 'Été clair', sections: [refrain, { type: 'pont', text: ' ' }] }, { title: 'Joie', sections: [refrain] }] })).toEqual({ created: 2 })
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
     expect(createMany).toHaveBeenCalledTimes(1)
-    expect(createMany.mock.calls[0][0].data).toEqual([{ title: 'Été clair', sections: [refrain] }, { title: 'Joie', sections: [refrain] }])
+    expect(createMany.mock.calls[0][0].data).toEqual([
+      { id: expect.any(String), title: 'Été clair', sections: [refrain] },
+      { id: expect.any(String), title: 'Joie', sections: [refrain] },
+    ])
+    const ids = createMany.mock.calls[0][0].data.map((s) => (s as { id: string }).id)
+    expect(createArrangements.mock.calls[0][0].data).toEqual(ids.map((songId) => ({ songId, name: 'Principal' })))
   })
 
   it('n’écrit rien si un chant n’a pas de paroles, est illisible ou existe déjà', async () => {

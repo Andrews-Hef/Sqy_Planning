@@ -9,6 +9,7 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { cn, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Group, GroupCategory } from '@rassemble/shared'
+import { GroupBadges } from './GroupBadges'
 import { GroupFormModal } from './GroupFormModal'
 import { GROUP_CATEGORIES } from './groupMeta'
 
@@ -88,7 +89,10 @@ function GroupCard({ group }: { group: Group }) {
   return (
     <Link to={`/groups/${group.id}`} className="group block">
       <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:shadow-md">
-        <span className={cn('self-start rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+          <GroupBadges group={group} />
+        </div>
         <h3 className="mt-3 font-semibold">{group.name}</h3>
         <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{group.description}</p>
         <div className="mt-3 space-y-1 text-sm text-ink-soft">

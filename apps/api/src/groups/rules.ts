@@ -1,6 +1,20 @@
+import type { AuthUser, Group } from '@rassemble/shared'
 import { APP_TIME_ZONE } from '../calendar/rules'
+import type { Prisma } from '../generated/prisma/client'
 
 const DAY_MS = 24 * 3_600_000
+
+/** Admins and the group's leader (Group.leaderId) manage its meetings and requests. */
+export const canManageGroup = (user: AuthUser, g: Pick<Group, 'leaderId'>) => user.role === 'admin' || g.leaderId === user.personId
+
+/** A confidential group exists only for its members and those who manage it. */
+export const canSeeGroup = (user: AuthUser, g: Pick<Group, 'access' | 'leaderId' | 'memberIds'>) =>
+  g.access !== 'confidential' || canManageGroup(user, g) || g.memberIds.includes(user.personId)
+
+/** Requests a user may load: their own, and the pending ones of the groups they manage. */
+export const joinRequestsWhere = (user: AuthUser): Prisma.GroupJoinRequestWhereInput => ({
+  OR: [{ personId: user.personId }, { status: 'pending', ...(user.role !== 'admin' && { group: { leaderId: user.personId } }) }],
+})
 
 const wallFormat = new Intl.DateTimeFormat('en-CA', {
   timeZone: APP_TIME_ZONE,
