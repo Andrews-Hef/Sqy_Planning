@@ -35,8 +35,8 @@ const EMAIL_TAKEN = 'Cette adresse e-mail est déjà utilisée par un autre comp
 /** Maps unique-constraint violations to a readable 409. */
 function rethrowConflict(err: unknown): never {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
-    const fields = String((err.meta as { target?: unknown } | undefined)?.target ?? '')
-    throw new ConflictException(fields.includes('personId') ? 'Cette personne a déjà un accès' : EMAIL_TAKEN)
+    // The database only names the constraint: users_personId_key or users_email_key.
+    throw new ConflictException(JSON.stringify(err.meta)?.includes('personId') ? 'Cette personne a déjà un accès' : EMAIL_TAKEN)
   }
   throw err
 }
