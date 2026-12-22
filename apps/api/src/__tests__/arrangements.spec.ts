@@ -111,6 +111,8 @@ describe('arrangement et tonalité d’un élément du déroulé', () => {
     const update = vi.fn(async (_: { data: object }) => ({}))
     const create = vi.fn(async (_: { data: object }) => ({}))
     const prisma = {
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> => fn(prisma),
+      $queryRaw: async () => [{ id: 'p1' }],
       plan: { findUnique: async () => ({ id: 'p1', serviceTypeId: 't', title: '', series: null, date: new Date(0), items: [], assignments: [] }) },
       planItem: { findUnique: async () => ({ planId: 'p1', ...item }), aggregate: async () => ({ _max: { position: null } }), update, create },
       arrangement: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === 'a1' ? { songId: 's1' } : null) },
