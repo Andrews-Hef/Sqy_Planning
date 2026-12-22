@@ -22,9 +22,10 @@ import { CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { checkGroupManager, findVisibleGroup } from './access'
+import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { seriesDates, wallClock, zonedInstant } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -32,7 +33,6 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const ANSWERS = ['yes', 'no', 'maybe'] as const
 /** Half a year of weekly meetings, a year of fortnightly ones. */
 export const MAX_OCCURRENCES = 26
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateMeetingDto {
   /** Id of the first meeting of the series. */
@@ -85,8 +85,8 @@ export class GroupMeetingsService {
     return { leaderId: group.leaderId ?? null }
   }
 
-  private async get(groupId: string, id: string) {
-    const meeting = await this.prisma.groupMeeting.findFirst({ where: { id, groupId }, include: MEETING_INCLUDE })
+  private async get(db: Pick<Prisma.TransactionClient, 'groupMeeting'>, groupId: string, id: string) {
+    const meeting = await db.groupMeeting.findFirst({ where: { id, groupId }, include: MEETING_INCLUDE })
     if (!meeting) throw new NotFoundException('Rencontre introuvable')
     return meeting
   }
@@ -116,7 +116,7 @@ export class GroupMeetingsService {
   /** Changes this meeting only. A new day clears the answers: they were given for another date. */
   async update(user: AuthUser, groupId: string, id: string, dto: UpdateMeetingDto) {
     await this.checkManager(user, groupId)
-    const current = await this.get(groupId, id)
+    const current = await this.get(this.prisma, groupId, id)
     const now = new Date()
     const from = wallClock(current.start)
     const date = dto.date ?? from.date
@@ -136,7 +136,7 @@ export class GroupMeetingsService {
       }),
       ...(date !== from.date ? [this.prisma.groupMeetingResponse.deleteMany({ where: { meetingId: id } })] : []),
     ])
-    return toGroupMeetingFor(user)(await this.get(groupId, id))
+    return toGroupMeetingFor(user)(await this.get(this.prisma, groupId, id))
   }
 
   async remove(user: AuthUser, groupId: string, id: string) {
@@ -145,19 +145,21 @@ export class GroupMeetingsService {
     if (!count) throw new NotFoundException('Rencontre introuvable')
   }
 
-  /** A member of the group answers for themself, admins included. */
-  async respond(user: AuthUser, groupId: string, id: string, answer: MeetingResponseDto['answer']) {
-    const group = await findVisibleGroup(this.prisma, user, groupId)
-    if (!group.memberIds.includes(user.personId)) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
-    const meeting = await this.get(groupId, id)
-    if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
-    if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')
-    await this.prisma.groupMeetingResponse.upsert({
-      where: { meetingId_personId: { meetingId: id, personId: user.personId } },
-      create: { meetingId: id, personId: user.personId, answer },
-      update: { answer },
+  /** A member of the group answers for themself, admins included. The group is held: leaving it at the same moment would keep the answer. */
+  respond(user: AuthUser, groupId: string, id: string, answer: MeetingResponseDto['answer']) {
+    return this.prisma.$transaction(async (tx) => {
+      const group = await lockVisibleGroup(tx, user, groupId)
+      if (!group.memberIds.includes(user.personId)) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
+      const meeting = await this.get(tx, groupId, id)
+      if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
+      if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')
+      await tx.groupMeetingResponse.upsert({
+        where: { meetingId_personId: { meetingId: id, personId: user.personId } },
+        create: { meetingId: id, personId: user.personId, answer },
+        update: { answer },
+      })
+      return toGroupMeetingFor(user)(await this.get(tx, groupId, id))
     })
-    return toGroupMeetingFor(user)(await this.get(groupId, id))
   }
 }
 

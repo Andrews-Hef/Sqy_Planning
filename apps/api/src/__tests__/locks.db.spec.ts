@@ -10,6 +10,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { GroupsService } from '../groups/groups.controller'
+import { GroupMeetingsService } from '../groups/meetings.controller'
 import { HouseholdsService } from '../people/households.controller'
 import { MergeService } from '../people/merge.controller'
 import { PeopleService } from '../people/people.controller'
@@ -153,6 +154,20 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       }
     } finally {
       await prisma.household.deleteMany({ where: { name: RUN } })
+    }
+  })
+
+  it('quitter un groupe pendant qu’on répond à ses rencontres : aucune réponse ne reste', async () => {
+    const meetings = new GroupMeetingsService(prisma)
+    for (let i = 0; i < ROUNDS; i++) {
+      const member: AuthUser = { ...admin, role: 'member', personId: await person() }
+      const start = new Date('2030-01-06T09:00:00Z')
+      const { id, meetings: rows } = await prisma.group.create({
+        data: { name: RUN, category: 'maison', members: { create: { personId: member.personId } }, meetings: { create: Array.from({ length: 4 }, () => ({ start, end: new Date('2030-01-06T10:00:00Z') })) } },
+        include: { meetings: true },
+      })
+      await together(...rows.map((m) => meetings.respond(member, id, m.id, 'yes')), groups.removeMember(member, id, member.personId))
+      expect(await prisma.groupMeetingResponse.count({ where: { personId: member.personId } })).toBe(0)
     }
   })
 
