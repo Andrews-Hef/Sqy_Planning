@@ -56,14 +56,15 @@ function ConditionDetails({ field, criterion, onChange }: { field: CustomField; 
       return <Input aria-label={`${field.name} : texte à chercher`} value={criterion.contains} maxLength={TEXT_MAX} placeholder="Texte à chercher" onChange={(e) => set({ contains: e.target.value })} />
     case 'period':
       return (
-        <div className="grid grid-cols-2 gap-2">
+        <fieldset className="grid min-w-0 grid-cols-2 gap-2">
+          <legend className="sr-only">{field.name} : période recherchée</legend>
           <Field label="À partir du" className="min-w-0">
             <Input type="date" value={criterion.from ?? ''} min={DAY_MIN} max={criterion.to || DAY_MAX} onChange={(e) => set({ from: e.target.value })} />
           </Field>
           <Field label="Jusqu’au" className="min-w-0">
             <Input type="date" value={criterion.to ?? ''} min={criterion.from || DAY_MIN} max={DAY_MAX} onChange={(e) => set({ to: e.target.value })} />
           </Field>
-        </div>
+        </fieldset>
       )
     case 'options': {
       const chosen = criterion.options ?? []
