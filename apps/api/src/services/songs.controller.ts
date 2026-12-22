@@ -107,7 +107,8 @@ export class SongsService {
   /** The key and the link belong to the default arrangement. */
   async update(id: string, dto: UpdateSongDto) {
     const current = await this.prisma.song.findUnique({ where: { id }, include: SONG_INCLUDE })
-    if (!current) throw new NotFoundException('Chant introuvable')
+    // A song always has an arrangement: without one, it is being deleted.
+    if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
     const { id: _id, sections, key, link, ...data } = dto
     checkNewLink(link, current.arrangements[0]?.link ?? '', 'http', 'https')
     return toSong(
