@@ -793,12 +793,14 @@ export interface BootstrapData {
   unavailabilities: Unavailability[]
   /** Admins: everyone's. Members: their own only. */
   servicePreferences: ServicePreference[]
+  /** The user's own. */
   checkIns: CheckIn[]
   groups: Group[]
+  /** Of the groups the user belongs to. */
   groupMessages: GroupMessage[]
   /** Admins only: every group's. */
   messageCounts?: MessageCount[]
-  /** Admins: every group's. Members: only those of the groups they belong to. */
+  /** Of the groups the user belongs to. */
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
   groupLinks: GroupLink[]
@@ -808,6 +810,7 @@ export interface BootstrapData {
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */
   registrations: Registration[]
+  /** The user's own. */
   donations: Donation[]
   /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
   announcements: Announcement[]
@@ -840,7 +843,10 @@ export interface BootstrapData {
   publicPage?: PublicPageSettings
 }
 
-/** What grows year after year: an admin's page reads the part it shows with GET /history/<HistoryScope>. */
+/**
+ * What grows year after year. /bootstrap gives everyone their own part only; an admin's page reads the
+ * part it shows when it opens, with GET /history/<HistoryScope>.
+ */
 export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations'>
 
 /** Every donation, the check-ins of an event (or a plan) or of a person, the messages and meetings of a group. */

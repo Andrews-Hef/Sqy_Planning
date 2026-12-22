@@ -60,12 +60,15 @@ export class BootstrapService {
   ) {}
 
   /**
-   * Admins get everything. Members get the shared data (plans, groups, events…),
-   * other people's names only, and only their own check-ins and gifts.
+   * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
+   * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
+   * Of the history, both get their own part: their check-ins and gifts, the messages and meetings of their groups.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
-    const mine = admin ? {} : { personId: user.personId }
+    const own = { personId: user.personId }
+    const mine = admin ? {} : own
+    const ofMyGroups = { group: { members: { some: own } } }
 
     const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests, joinRequests, personLists] = await Promise.all([
       this.organization.get(),
@@ -78,28 +81,19 @@ export class BootstrapService {
       this.prisma.song.findMany({ where: songsWhere(user), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
-      // Members only read the chat of the groups they belong to.
-      this.prisma.groupMessage.findMany({
-        where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
-        orderBy: { sentAt: 'asc' },
-      }),
+      this.prisma.groupMessage.findMany({ where: ofMyGroups, orderBy: { sentAt: 'asc' } }),
       this.prisma.calendarEvent.findMany({ include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
       this.prisma.registration.groupBy({ by: ['eventId', 'status'], _sum: { seats: true } }),
       this.prisma.resource.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),
       this.prisma.registration.findMany({ where: mine, orderBy: { createdAt: 'asc' } }),
-      this.prisma.checkIn.findMany({ where: mine }),
-      this.prisma.donation.findMany({ where: mine, orderBy: { date: 'desc' } }),
+      this.prisma.checkIn.findMany({ where: own }),
+      this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
       // Members never receive households, not even their own.
       admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
-      // Members only see the meetings of the groups they belong to.
-      this.prisma.groupMeeting.findMany({
-        where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
-        include: MEETING_INCLUDE,
-        orderBy: { start: 'asc' },
-      }),
+      this.prisma.groupMeeting.findMany({ where: ofMyGroups, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
       this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
       // Members: their own only. A request is never in `events` before it is accepted.
       this.prisma.eventRequest.findMany({ where: admin ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
@@ -112,9 +106,9 @@ export class BootstrapService {
     // Members never receive headcounts.
     const headcounts = admin ? await this.prisma.headcount.findMany() : null
     const messageCounts = admin ? await this.prisma.groupMessage.groupBy({ by: ['groupId'], _count: true }) : null
-    // Same readers as the meetings: members of the group, and admins.
+    // Members only see the links of the groups they belong to.
     const groupLinks = await this.prisma.groupLink.findMany({
-      where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
+      where: admin ? {} : ofMyGroups,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
     // Members never receive tasks, not even those about them.

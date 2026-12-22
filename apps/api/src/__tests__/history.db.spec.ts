@@ -87,6 +87,17 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     for (const scope of ['donations', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
   })
 
+  it('/bootstrap : chacun, admin compris, y reçoit sa part seulement, en entier', async () => {
+    for (const who of ['admin', 'member'] as const) {
+      const data = await load(who)
+      const me = api.ids[who]
+      expect(data.checkIns.map((c) => c.personId)).toEqual([me, me])
+      expect(data.donations.map((d) => d.personId)).toEqual([me, me, me])
+      expect(data.groupMessages.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+      expect(data.groupMeetings.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+    }
+  })
+
   it('/bootstrap : le nombre de messages de chaque groupe, pour un admin seulement', async () => {
     const counts = (await load('admin')).messageCounts
     expect(counts?.find((c) => c.groupId === groups.theirs)).toEqual({ groupId: groups.theirs, messages: 3 })
