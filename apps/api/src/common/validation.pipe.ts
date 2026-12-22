@@ -1,4 +1,4 @@
-import { BadRequestException, ValidationPipe } from '@nestjs/common'
+import { type ArgumentMetadata, BadRequestException, ValidationPipe } from '@nestjs/common'
 import { getMetadataStorage, IS_OPTIONAL, ValidationTypes, type ValidationError, type ValidatorOptions } from 'class-validator'
 import { isClearable } from './clearable'
 
@@ -245,7 +245,29 @@ function withNulls(target: object, property: string, item: unknown): ValidationE
   return children.length ? [{ target, property, value: item, children }] : []
 }
 
+/** Deeper than anything the app sends. Beyond a few thousand levels, reading the body would overflow the stack. */
+const MAX_DEPTH = 20
+
+/**
+ * Refuses, in any text of the request, what PostgreSQL cannot store: the NUL character, and half of
+ * a two-part character (an emoji cut in the middle). Runs before the DTO rules, on addresses too.
+ */
+function checkReadable(value: unknown, depth = 0) {
+  if (typeof value === 'string') {
+    if (value.includes('\0') || /\p{Surrogate}/u.test(value)) throw new BadRequestException('Un texte contient un caractère illisible : effacez-le et retapez-le.')
+  } else if (typeof value === 'object' && value !== null) {
+    if (depth === MAX_DEPTH) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
+    for (const item of Object.values(value)) checkReadable(item, depth + 1)
+  }
+}
+
 class NullSafeValidationPipe extends ValidationPipe {
+  override async transform(value: unknown, metadata: ArgumentMetadata) {
+    // 'custom' is the signed-in user, not something the request contains.
+    if (metadata.type !== 'custom') checkReadable(value)
+    return super.transform(value, metadata)
+  }
+
   protected override async validate(dto: object, options?: ValidatorOptions) {
     return [...(await super.validate(dto, options)), ...forbiddenNulls(dto)]
   }

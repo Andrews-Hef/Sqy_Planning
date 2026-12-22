@@ -1,4 +1,4 @@
-import { Body, Controller, ForbiddenException, Get, Post, type INestApplication } from '@nestjs/common'
+import { Body, Controller, ForbiddenException, Get, Param, Post, Query, type INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import { getMetadataStorage } from 'class-validator'
@@ -22,6 +22,11 @@ class ProbeController {
   @Post('songs/edit')
   editSong(@Body() dto: UpdateSongDto) {
     return dto
+  }
+
+  @Get('songs/:id')
+  readSong(@Param('id') id: string, @Query('list') list?: string) {
+    return { id, list }
   }
 
   @Post('service-types')
@@ -96,6 +101,20 @@ describe('messages de validation', () => {
   it('signale un champ inconnu et une requête qui n’est pas un objet', async () => {
     expect((await post('/songs', { title: 'Été', sections: [], lyrics: 'x' })).message).toEqual(['Champ non reconnu : « lyrics ».'])
     expect(await post('/songs/edit', [])).toEqual({ status: 400, message: ['Requête invalide : données manquantes ou mal formées.'] })
+  })
+
+  it('refuse un caractère que la base ne peut pas garder, où qu’il soit', async () => {
+    const refused = { status: 400, message: 'Un texte contient un caractère illisible : effacez-le et retapez-le.' }
+    const song = (text: string) => ({ title: 'Été', sections: [{ type: 'couplet', text }] })
+    for (const text of ['Ô\0 joie', 'Ô joie \ud83d']) expect(await post('/songs', song(text))).toEqual(refused)
+    expect(await call('/songs/a%00b')).toEqual(refused)
+    expect(await call('/songs/a?list=%00')).toEqual(refused)
+    expect((await post('/songs', song('Ô joie 🎵\tà\u0001 tous'))).status).toBe(201)
+  })
+
+  it('refuse des données imbriquées sans fin', async () => {
+    const message = 'Requête invalide : données manquantes ou mal formées.'
+    expect(await call('/songs', `{"sections":${'['.repeat(20_000)}${']'.repeat(20_000)}}`)).toEqual({ status: 400, message })
   })
 
   it('résume au-delà de cinq erreurs', async () => {

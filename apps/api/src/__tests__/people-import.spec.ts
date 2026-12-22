@@ -69,6 +69,10 @@ const analyze = (csv: string, existing: ExistingPerson[] = [], defaultGender?: '
 }
 
 describe('analyse des lignes', () => {
+  it('refuse un fichier abîmé, que la base ne pourrait pas garder', () => {
+    expect(() => read('Nom;Prénom\nLe\0roy;Anne\n')).toThrow('caractères illisibles')
+  })
+
   it('propose les colonnes d’après les titres, accents et casse ignorés', () => {
     expect(suggestMapping(['NOM', 'prenom', 'Courriel', 'Tél', 'Date de naissance', 'Inconnue'])).toEqual({ lastName: 0, firstName: 1, email: 2, phone: 3, birthdate: 4 })
   })

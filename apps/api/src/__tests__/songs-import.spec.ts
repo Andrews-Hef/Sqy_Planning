@@ -31,11 +31,10 @@ describe('import de chants', () => {
     expect(createArrangements.mock.calls[0][0].data).toEqual(ids.map((songId) => ({ songId, name: 'Principal' })))
   })
 
-  it('n’écrit rien si un chant n’a pas de paroles, est illisible ou existe déjà', async () => {
+  it('n’écrit rien si un chant n’a pas de paroles ou existe déjà', async () => {
     const { svc, createMany } = service(['Cœur léger'])
     const ok = { title: 'Joie', sections: [refrain] }
     await expect(svc.import({ songs: [ok, { title: 'Vide', sections: [] }] })).rejects.toThrow('« Vide » : Ajoutez au moins une section')
-    await expect(svc.import({ songs: [ok, { title: 'Nul', sections: [{ type: 'autre', text: 'a\0b' }] }] })).rejects.toThrow('« Nul » : texte illisible')
     await expect(svc.import({ songs: [ok, { title: 'COEUR  leger !', sections: [refrain] }] })).rejects.toThrow('« COEUR  leger ! »')
     expect(createMany).not.toHaveBeenCalled()
   })

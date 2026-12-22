@@ -128,8 +128,6 @@ export class SongsService {
     const data = songs.map(({ title, sections }) => {
       const r = checkSections(sections)
       if ('error' in r) throw new BadRequestException(`« ${title} » : ${r.error} Aucun chant n’a été importé.`)
-      // PostgreSQL cannot store this character.
-      if (title.includes('\0') || r.sections.some((s) => s.text.includes('\0'))) throw new BadRequestException(`« ${title.replaceAll('\0', '')} » : texte illisible. Aucun chant n’a été importé.`)
       return { id: randomUUID(), title, sections: r.sections as unknown as Prisma.InputJsonValue }
     })
     return this.prisma.$transaction(
