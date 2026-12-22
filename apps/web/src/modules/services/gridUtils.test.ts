@@ -63,6 +63,14 @@ describe('buildGrid', () => {
     ])
   })
 
+  it('indique les places libres d’un poste ouvert, sur sa seule célébration', () => {
+    const plans = [plan('a', '2026-12-27T09:00:00Z', [{}, { status: 'declined' }]), plan('b', '2027-01-03T09:00:00Z')]
+    const open = { id: 'o', planId: 'a', teamId: 'louange', position: 'Chant', seats: 3 }
+    const [chant, piano] = buildGrid(plans, [louange], [open])[0].rows
+    expect(chant.cells.map((c) => c.openSeats)).toEqual([2, undefined])
+    expect(piano.cells.map((c) => c.openSeats)).toEqual([undefined, undefined])
+  })
+
   it('montre un poste retiré seulement là où quelqu’un y est encore prévu', () => {
     const plans = [plan('a', '2026-12-27T09:00:00Z', [{ position: 'Flûte' }]), plan('b', '2027-01-03T09:00:00Z')]
     const row = buildGrid(plans, [louange])[0].rows[2]

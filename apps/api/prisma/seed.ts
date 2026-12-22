@@ -24,7 +24,9 @@ async function main() {
 
   console.log('Nettoyage des tables…')
   await prisma.$transaction([
+    prisma.journalEntry.deleteMany(),
     prisma.announcement.deleteMany(),
+    prisma.eventRequest.deleteMany(),
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
     prisma.checkIn.deleteMany(),
@@ -37,6 +39,7 @@ async function main() {
     prisma.groupMember.deleteMany(),
     prisma.group.deleteMany(),
     prisma.assignment.deleteMany(),
+    prisma.openPosition.deleteMany(),
     prisma.planItem.deleteMany(),
     prisma.plan.deleteMany(),
     prisma.song.deleteMany(),
@@ -112,6 +115,7 @@ async function main() {
     ),
   })
   await prisma.assignment.createMany({ data: data.plans.flatMap((p) => p.assignments.map((a) => ({ ...a, planId: p.id }))) })
+  await prisma.openPosition.createMany({ data: data.openPositions })
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })
@@ -157,7 +161,7 @@ async function main() {
     data: data.donations.map((d) => ({ ...d, personId: d.personId ?? null, date: date(d.date) })),
   })
 
-  console.log('Annonces…')
+  console.log('Annonces et événements proposés…')
   await prisma.announcement.createMany({
     data: data.announcements.map((a) => ({
       ...a,
@@ -170,6 +174,10 @@ async function main() {
       createdAt: date(a.createdAt!),
       reviewedAt: a.status === 'pending' ? null : date(a.createdAt!),
     })),
+  })
+
+  await prisma.eventRequest.createMany({
+    data: data.eventRequests.map((r) => ({ ...r, start: date(r.start), createdAt: date(r.createdAt!), reviewedAt: r.status === 'pending' ? null : date(r.createdAt!) })),
   })
 
   const users = await prisma.user.count()

@@ -75,8 +75,11 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
 }
 
 function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }) {
-  // Announcements: show how many requests wait for a review.
-  const pending = useAppStore((s) => (m.id === 'announcements' ? s.announcements.filter((a) => a.status === 'pending').length : 0))
+  // Show how many requests wait for a review.
+  const pending = useAppStore((s) => {
+    const requests = m.id === 'announcements' ? s.announcements : m.id === 'calendar' ? s.eventRequests : []
+    return requests.filter((r) => r.status === 'pending').length
+  })
   return (
     <NavLink
       to={m.path}

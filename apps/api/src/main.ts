@@ -1,12 +1,14 @@
 import 'dotenv/config'
 import 'reflect-metadata'
-import { Logger, ValidationPipe } from '@nestjs/common'
+import { Logger } from '@nestjs/common'
 import { HttpAdapterHost, NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { json, type NextFunction, type Request, type Response } from 'express'
 import { AppModule } from './app.module'
+import { ApiExceptionFilter } from './common/api-exception.filter'
 import { PrismaExceptionFilter } from './common/prisma-exception.filter'
+import { createValidationPipe } from './common/validation.pipe'
 
 /** Fail fast on missing or placeholder secrets. */
 function checkEnv() {
@@ -33,8 +35,10 @@ async function bootstrap() {
   app.use(['/api/people/import', '/api/songs/import'], function importBodyParser(req: Request, res: Response, next: NextFunction) {
     importJson(req, res, next)
   })
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
-  app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter))
+  app.useGlobalPipes(createValidationPipe())
+  const { httpAdapter } = app.get(HttpAdapterHost)
+  // Nest tries the last filter first: the catch-all one comes first.
+  app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))
   app.enableShutdownHooks()
 
   // Only needed when the front is served from another origin than the API.

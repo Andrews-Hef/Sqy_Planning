@@ -140,6 +140,16 @@ export interface Plan {
   assignments: Assignment[]
 }
 
+/** A position of a plan that team members may take themselves. Absent: the position is closed. */
+export interface OpenPosition {
+  id: string
+  planId: string
+  teamId: string
+  position: string
+  /** People wanted in total, including those an admin scheduled. Someone who declined takes no seat. */
+  seats: number
+}
+
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
 
 export interface Group {
@@ -273,11 +283,37 @@ export interface Donation {
   recurring: boolean
 }
 
-export type AnnouncementStatus = 'pending' | 'accepted' | 'rejected'
+export type RequestStatus = 'pending' | 'accepted' | 'rejected'
+
+/** What every request reviewed by an admin carries (announcement or event). */
+export interface ReviewedRequest {
+  status: RequestStatus
+  /** Only for the author and admins. */
+  rejectionReason?: string
+  /** Only for the author and admins. */
+  authorId?: string
+  /** Only for the author and admins (ISO datetime). */
+  createdAt?: string
+}
+
+/** An event proposed by a member. It joins the calendar only once accepted. */
+export interface EventRequest extends ReviewedRequest {
+  id: string
+  title: string
+  start: string // ISO datetime
+  durationMin: number
+  location: string
+  description: string
+  /** Room wished for (nothing is booked before the request is accepted). */
+  roomId?: string
+  /** The event created when it was accepted, unless deleted since. */
+  eventId?: string
+}
+
 export type AnnouncementChannel = 'culte' | 'portail' | 'site'
 
 /** An announcement proposed by a member (or created by an admin). */
-export interface Announcement {
+export interface Announcement extends ReviewedRequest {
   id: string
   title: string
   body: string
@@ -293,13 +329,6 @@ export interface Announcement {
   /** https:// link, or empty. */
   link: string
   channels: AnnouncementChannel[]
-  status: AnnouncementStatus
-  /** Only for the author and admins. */
-  rejectionReason?: string
-  /** Only for the author and admins. */
-  authorId?: string
-  /** Only for the author and admins (ISO datetime). */
-  createdAt?: string
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────
@@ -424,7 +453,10 @@ export interface BootstrapData {
   people: Person[]
   teams: Team[]
   serviceTypes: ServiceType[]
+  /** Members: other people's refusals are left out of the assignments. */
   plans: Plan[]
+  /** Upcoming plans only. Members: those of the teams they belong to. */
+  openPositions: OpenPosition[]
   songs: Song[]
   /** Admins: everyone's. Members: their own only. */
   unavailabilities: Unavailability[]
@@ -440,6 +472,8 @@ export interface BootstrapData {
   donations: Donation[]
   /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
   announcements: Announcement[]
+  /** Admins: all. Members: their own only. */
+  eventRequests: EventRequest[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */
@@ -491,4 +525,95 @@ export interface ImportPreview {
 export interface ImportResult {
   created: number
   skippedDuplicates: number
+}
+
+// ─── Journal des modifications (admin) ────────────────────────────────────
+
+export type JournalAction = 'create' | 'update' | 'delete' | 'export'
+
+/** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
+export type JournalType =
+  | 'account'
+  | 'announcement'
+  | 'assignment'
+  | 'calendarSubscription'
+  | 'checkIn'
+  | 'donation'
+  | 'event'
+  | 'eventRequest'
+  | 'group'
+  | 'household'
+  | 'meeting'
+  | 'message'
+  | 'openPosition'
+  | 'organization'
+  | 'person'
+  | 'plan'
+  | 'planItem'
+  | 'publicPage'
+  | 'registration'
+  | 'resource'
+  | 'serviceType'
+  | 'song'
+  | 'team'
+  | 'unavailability'
+
+/** Who did what, when, on which object. Never what the object contained. */
+export interface JournalEntry {
+  id: number
+  at: string // ISO
+  action: JournalAction
+  type: JournalType
+  /** Absent when the write concerns several objects (an import) or a single settings row. */
+  objectId?: string
+  /** Absent for a write made without an account. The name is absent once the account is deleted. */
+  author?: { id: string; name?: string }
+}
+
+export interface JournalPage {
+  /** Most recent first. */
+  entries: JournalEntry[]
+  /** Send it back as `cursor` for the following page; absent on the last one. */
+  nextCursor?: number
+}
+
+export interface JournalFilters {
+  type?: JournalType
+  /** Account id, or `deleted` for every account that no longer exists. */
+  author?: string
+  /** ISO instants: `from` included, `to` excluded. */
+  from?: string
+  to?: string
+}
+
+// ─── Fusion de deux fiches (admin) ────────────────────────────────────────
+
+/** Which fiche a value comes from: the one that stays, or the one that disappears. */
+export type MergeSource = 'kept' | 'absorbed'
+
+/** One choice per field, all required. 'both': tags united, notes put end to end. */
+export type MergeChoices = Record<Exclude<keyof Person, 'id' | 'tags' | 'notes'>, MergeSource> & Record<'tags' | 'notes', MergeSource | 'both'>
+
+export interface MergeRequest {
+  absorbedId: string
+  choices: MergeChoices
+}
+
+/** What the absorbed fiche brings, counted by the server without changing anything. */
+export interface MergePreview {
+  /** Only the kinds of data the absorbed fiche has. */
+  relations: {
+    key: string
+    label: string
+    /** Attached to the kept fiche as they are. */
+    moved: number
+    /** Already on both fiches (same group, same event…): the two become one. */
+    merged: number
+    /** E.g. the total amount of the gifts. */
+    detail?: string
+  }[]
+  /** What the admin should know before confirming. */
+  warnings: string[]
+  /** Reasons why the merge is refused, empty when it is possible. */
+  blockers: string[]
 }

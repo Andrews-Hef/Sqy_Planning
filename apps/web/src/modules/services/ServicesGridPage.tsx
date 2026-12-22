@@ -1,5 +1,5 @@
 import type { AssignmentStatus, Plan } from '@rassemble/shared'
-import { CalendarX, Check, CircleDashed, Clock, TriangleAlert, X, type LucideIcon } from 'lucide-react'
+import { CalendarX, Check, CircleDashed, Clock, DoorOpen, TriangleAlert, X, type LucideIcon } from 'lucide-react'
 import { useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ASSIGNMENT_LABEL } from '../../components/ui/Badge'
@@ -9,7 +9,7 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { cn, formatLongDate, formatTime, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { buildGrid, GRID_WEEKS, plansWithin, vacancies, type GridCell } from './gridUtils'
-import { conflictFor, conflictLabel, staffing } from './planUtils'
+import { conflictFor, conflictLabel, seatsLeftLabel, staffing } from './planUtils'
 import { ServicesNav } from './ServicesNav'
 
 /** Icon and text style of each status: the shape alone is enough to tell them apart. */
@@ -26,6 +26,7 @@ export function ServicesGridPage() {
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const openPositions = useAppStore((s) => s.openPositions)
   // Kept in the address, so that coming back from a plan finds the same view.
   const [params, setParams] = useSearchParams()
   const weeks = GRID_WEEKS.find((w) => String(w) === params.get('semaines')) ?? GRID_WEEKS[0]
@@ -44,7 +45,7 @@ export function ServicesGridPage() {
     )
 
   const columns = useMemo(() => plansWithin(plans, weeks, typeId), [plans, weeks, typeId])
-  const grid = useMemo(() => buildGrid(columns, teams), [columns, teams])
+  const grid = useMemo(() => buildGrid(columns, teams, openPositions), [columns, teams, openPositions])
   const missing = useMemo(() => vacancies(grid), [grid])
 
   return (
@@ -146,7 +147,7 @@ function PlanHeader({ plan, toFill, typeName }: { plan: Plan; toFill: number; ty
   )
 }
 
-function Cell({ cell: { plan, applicable, assignments, vacant } }: { cell: GridCell }) {
+function Cell({ cell: { plan, applicable, assignments, vacant, openSeats } }: { cell: GridCell }) {
   const plans = useAppStore((s) => s.plans)
   const unavailabilities = useAppStore((s) => s.unavailabilities)
   const peopleById = usePeopleById()
@@ -189,6 +190,11 @@ function Cell({ cell: { plan, applicable, assignments, vacant } }: { cell: GridC
           <CircleDashed aria-hidden className="size-4 shrink-0" /> À pourvoir
         </span>
       )}
+      {openSeats !== undefined && (
+        <span className="flex items-start gap-1.5 text-xs font-medium text-(--accent)">
+          <DoorOpen aria-hidden className="mx-px size-3.5 shrink-0" /> Ouvert, {seatsLeftLabel(openSeats)}
+        </span>
+      )}
     </Link>
   )
 }
@@ -206,6 +212,9 @@ function Legend() {
       })}
       <li className="flex items-center gap-1">
         <CircleDashed aria-hidden className="size-3.5" /> À pourvoir
+      </li>
+      <li className="flex items-center gap-1">
+        <DoorOpen aria-hidden className="size-3.5 text-(--accent)" /> Ouvert aux inscriptions
       </li>
       <li className="flex items-center gap-1">
         <TriangleAlert aria-hidden className="size-3.5 text-amber-800" /> Conflit

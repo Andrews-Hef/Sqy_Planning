@@ -9,15 +9,18 @@ import type {
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
   Group,
   GroupMeeting,
   GroupMessage,
   Household,
+  OpenPosition,
   Person,
   Plan,
   PlanItem,
   Registration,
   Resource,
+  ReviewedRequest,
   ServiceType,
   Song,
   SongSection,
@@ -159,6 +162,12 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   assignments: p.assignments.map(toAssignment),
 })
 
+/** Members do not learn who else declined; admins see every answer. */
+export const toPlanFor = (user: AuthUser) => (p: Parameters<typeof toPlan>[0]): Plan =>
+  toPlan(user.role === 'admin' ? p : { ...p, assignments: p.assignments.filter((a) => a.status !== 'declined' || a.personId === user.personId) })
+
+export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })
+
 /** Prisma include to load a plan in the shape toPlan expects. */
 export const PLAN_INCLUDE = { items: { orderBy: { position: 'asc' } }, assignments: true } as const
 
@@ -285,6 +294,25 @@ export const toDonation = (d: db.Donation): Donation => ({
   recurring: d.recurring,
 })
 
+const reviewFields = (r: Pick<db.Announcement, 'status' | 'rejectionReason' | 'authorId' | 'createdAt'>): ReviewedRequest => ({
+  status: r.status,
+  rejectionReason: r.rejectionReason || undefined,
+  authorId: opt(r.authorId),
+  createdAt: r.createdAt.toISOString(),
+})
+
+export const toEventRequest = (r: db.EventRequest): EventRequest => ({
+  id: r.id,
+  title: r.title,
+  start: r.start.toISOString(),
+  durationMin: r.durationMin,
+  location: r.location,
+  description: r.description,
+  roomId: opt(r.roomId),
+  eventId: opt(r.eventId),
+  ...reviewFields(r),
+})
+
 export const toAnnouncement = (a: db.Announcement): Announcement => ({
   id: a.id,
   title: a.title,
@@ -298,10 +326,7 @@ export const toAnnouncement = (a: db.Announcement): Announcement => ({
   audience: a.audience,
   link: a.link,
   channels: a.channels,
-  status: a.status,
-  rejectionReason: a.rejectionReason || undefined,
-  authorId: opt(a.authorId),
-  createdAt: a.createdAt.toISOString(),
+  ...reviewFields(a),
 })
 
 /** What a member sees of someone else's announcement: the published content, not who asked nor the review. */

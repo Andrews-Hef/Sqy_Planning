@@ -1,4 +1,4 @@
-import { ArrowLeft, Cake, CalendarCheck, HandHeart, Mail, MapPin, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
+import { ArrowLeft, Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -13,6 +13,7 @@ import type { AssignmentStatus } from '@rassemble/shared'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { AccessCard } from './AccessCard'
 import { HouseholdCard } from './HouseholdCard'
+import { MergePeopleModal } from './MergePeopleModal'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
 
@@ -39,6 +40,7 @@ export function PersonDetailPage() {
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const [editing, setEditing] = useState(false)
+  const [merging, setMerging] = useState(false)
 
   const history = useMemo<HistoryEntry[]>(() => {
     if (!personId) return []
@@ -106,9 +108,12 @@ export function PersonDetailPage() {
               ))}
             </div>
           </div>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
+            </Button>
+            <Button variant="secondary" onClick={() => setMerging(true)}>
+              <Merge className="size-4" /> Fusionner
             </Button>
             <Button variant="danger" onClick={remove} aria-label="Supprimer">
               <Trash2 className="size-4" />
@@ -186,7 +191,7 @@ export function PersonDetailPage() {
               <CardHeader title="Notes" />
               <p className="flex gap-2 px-5 py-4 text-sm text-ink-soft">
                 <StickyNote className="mt-0.5 size-4 shrink-0 text-amber-500" />
-                {person.notes}
+                <span className="min-w-0 break-words whitespace-pre-line">{person.notes}</span>
               </p>
             </Card>
           )}
@@ -266,6 +271,8 @@ export function PersonDetailPage() {
           </Card>
         </div>
       </div>
+
+      <MergePeopleModal key={`fusion-${person.id}`} person={person} open={merging} onClose={() => setMerging(false)} />
 
       <Modal open={editing} onClose={() => setEditing(false)} title={`Modifier ${fullName(person)}`} size="lg">
         <PersonForm

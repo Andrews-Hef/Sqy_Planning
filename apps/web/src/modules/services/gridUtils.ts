@@ -1,6 +1,6 @@
-import type { Assignment, Plan, Team } from '@rassemble/shared'
+import type { Assignment, OpenPosition, Plan, Team } from '@rassemble/shared'
 import { isUpcoming } from '../../lib/format'
-import { positionsFor, teamsForPlan } from './planUtils'
+import { openPositionOf, positionsFor, seatsLeft, teamsForPlan } from './planUtils'
 
 export const GRID_WEEKS = [4, 8, 12] as const
 
@@ -19,6 +19,8 @@ export interface GridCell {
   assignments: Assignment[]
   /** Nobody scheduled, or everyone declined. */
   vacant: boolean
+  /** Seats left when members may sign up for this position; absent when it is closed. */
+  openSeats?: number
 }
 
 export interface GridRow {
@@ -29,7 +31,7 @@ export interface GridRow {
 }
 
 /** One group per team serving on at least one plan, one row per position, one cell per plan. */
-export function buildGrid(plans: Plan[], teams: Team[]): { team: Team; rows: GridRow[] }[] {
+export function buildGrid(plans: Plan[], teams: Team[], openPositions: OpenPosition[] = []): { team: Team; rows: GridRow[] }[] {
   const teamsOf = new Map(plans.map((p) => [p.id, new Set(teamsForPlan(p, teams).map((t) => t.id))]))
   return teams
     .filter((team) => plans.some((p) => teamsOf.get(p.id)?.has(team.id)))
@@ -43,7 +45,14 @@ export function buildGrid(plans: Plan[], teams: Team[]): { team: Team; rows: Gri
           cells: plans.map((plan, i) => {
             const applicable = needed[i].includes(position)
             const assignments = plan.assignments.filter((a) => a.teamId === team.id && a.position === position)
-            return { plan, applicable, assignments, vacant: applicable && assignments.every((a) => a.status === 'declined') }
+            const open = applicable ? openPositionOf(openPositions, plan, team, position) : undefined
+            return {
+              plan,
+              applicable,
+              assignments,
+              vacant: applicable && assignments.every((a) => a.status === 'declined'),
+              ...(open && { openSeats: seatsLeft(open, plan) }),
+            }
           }),
         })),
       }

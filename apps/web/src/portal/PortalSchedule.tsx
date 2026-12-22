@@ -2,6 +2,7 @@ import { Card } from '../components/ui/Card'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
+import { OpenPositions } from './OpenPositions'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
 
@@ -27,6 +28,11 @@ export function PortalSchedule() {
           ))}
           {upcoming.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun service prévu.</Card>}
         </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Postes ouverts dans mes équipes</h2>
+        <OpenPositions />
       </section>
 
       <section>

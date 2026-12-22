@@ -65,7 +65,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 |---|---|---|
 | Personnes | Champs personnalisés sur les fiches | À faire |
 | Personnes | Listes enregistrées à partir de critères | Partiel : filtres par statut et étiquette |
-| Personnes | Fusion des fiches en double | À faire |
+| Personnes | Fusion des fiches en double | Fait |
 | Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | À faire |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
@@ -73,7 +73,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
 | Célébrations | Affectation automatique des bénévoles | À faire |
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
-| Célébrations | Inscription libre sur les postes ouverts | À faire |
+| Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Partiel : numéro et historique, sans rapport |
 | Groupes | Recherche de groupe et demande pour rejoindre | Partiel : on rejoint directement, sans demande |
@@ -83,11 +83,11 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Agenda | Comptage simple, sans noms | À faire |
 | Agenda | Sortie sécurisée des enfants | À faire |
 | Agenda | Réservation de salles et de matériel | Fait |
-| Agenda | Demandes d'événement avec validation | À faire |
+| Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Places limitées et liste d'attente | Fait |
 | Général | Tâches à faire et tableau de bord | Partiel : tableau de bord, sans tâches |
-| Général | Journal des modifications | À faire |
+| Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |
 

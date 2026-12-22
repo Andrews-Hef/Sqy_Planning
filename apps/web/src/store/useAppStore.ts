@@ -16,26 +16,31 @@ import type {
   Unavailability,
   ImportRequest,
   ImportResult,
+  MergeRequest,
   Assignment,
   AssignmentStatus,
   BootstrapData,
   CalendarEvent,
   Donation,
+  EventRequest,
   Group,
   Household,
   HouseholdMember,
   HouseholdRole,
   GroupMeeting,
   MeetingAnswer,
+  OpenPosition,
   Person,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
+import { ConnectionError } from '../lib/http'
+import { useConnectionStore } from './useConnectionStore'
 
 const uid = () => crypto.randomUUID()
 
@@ -86,6 +91,8 @@ interface Actions {
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
+  /** Not optimistic: all or nothing on the server, then everything is reloaded. */
+  mergePeople: (id: string, request: MergeRequest) => Promise<void>
 
   // Households (admin). A household without members disappears; fiches are never deleted.
   addHousehold: (input: Omit<Household, 'id'>) => void
@@ -110,6 +117,13 @@ interface Actions {
   assign: (planId: string, input: AssignmentInput) => void
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
+
+  // Services: open positions (admins open and close, members sign themselves up)
+  openPosition: (input: Omit<OpenPosition, 'id'>) => void
+  setOpenSeats: (id: string, seats: number) => void
+  closePosition: (id: string) => void
+  /** The current user takes a seat (confirmed at once, replacing an earlier refusal on this plan). */
+  signUp: (openPositionId: string) => void
 
   // Services: setup (admin)
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[]) => string
@@ -181,6 +195,14 @@ interface Actions {
   reviewAnnouncement: (id: string, status: 'accepted' | 'rejected', reason?: string) => void
   removeAnnouncement: (id: string) => void
 
+  // Events proposed by members
+  /** Not optimistic: refused when too many requests are already waiting. */
+  proposeEvent: (input: EventRequestInput) => Promise<void>
+  /** Admin. Not optimistic: a room may be taken, and the request then stays pending. */
+  acceptEventRequest: (id: string, event: EventInput) => Promise<void>
+  rejectEventRequest: (id: string, reason: string) => void
+  removeEventRequest: (id: string) => void
+
   // Accounts (admin). Not optimistic: the server creates the one-time link.
   createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
@@ -197,6 +219,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   teams: [],
   serviceTypes: [],
   plans: [],
+  openPositions: [],
   songs: [],
   unavailabilities: [],
   checkIns: [],
@@ -208,6 +231,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Accoun
   registrations: [],
   donations: [],
   announcements: [],
+  eventRequests: [],
   accounts: [],
   households: [],
   publicPage: undefined,
@@ -220,6 +244,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
   const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
@@ -232,7 +257,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     request.then(
       (result) => reconcile?.(result),
       (err: Error) => {
-        set({ error: err.message || 'La modification n’a pas pu être enregistrée.' })
+        const lost = err instanceof ConnectionError
+        set({ error: lost ? 'Connexion interrompue : la modification n’est peut-être pas enregistrée.' : err.message || 'La modification n’a pas pu être enregistrée.' })
         void get().load()
       },
     )
@@ -244,12 +270,16 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
 
     load: async () => {
-      if (get().status !== 'ready') set({ status: 'loading' })
+      // Automatic retries keep the current screen instead of blinking.
+      if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready' })
+        // The first load has just succeeded: forget why the previous attempts failed.
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
-        set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
+        if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
+        // An interruption has its own notice (DataGate) and the reload is automatic.
+        else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })
       }
     },
     clear: () => set({ ...EMPTY, status: 'idle', error: null }),
@@ -302,6 +332,10 @@ export const useAppStore = create<AppState>()((set, get) => {
       await get().load()
       return result
     },
+    mergePeople: async (id, request) => {
+      await api.people.merge(id, request)
+      await get().load()
+    },
 
     // ── Households ──
     addHousehold: (input) => {
@@ -344,7 +378,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.plans.update(id, patch), replacePlan)
     },
     removePlan: (id) => {
-      set((s) => ({ plans: s.plans.filter((p) => p.id !== id) }))
+      set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id) }))
       sync(api.plans.remove(id))
     },
 
@@ -385,6 +419,33 @@ export const useAppStore = create<AppState>()((set, get) => {
     unassign: (planId, assignmentId) => {
       patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
       sync(api.plans.unassign(planId, assignmentId), replacePlan)
+    },
+
+    // ── Open positions ──
+    openPosition: (input) => {
+      const open = { ...input, id: uid() }
+      set((s) => ({ openPositions: [...s.openPositions, open] }))
+      sync(api.openPositions.create(open))
+    },
+    setOpenSeats: (id, seats) => {
+      set((s) => ({ openPositions: s.openPositions.map((o) => (o.id === id ? { ...o, seats } : o)) }))
+      sync(api.openPositions.setSeats(id, seats))
+    },
+    closePosition: (id) => {
+      set((s) => ({ openPositions: s.openPositions.filter((o) => o.id !== id) }))
+      sync(api.openPositions.remove(id))
+    },
+    signUp: (openPositionId) => {
+      const { openPositions, plans, currentUserId: personId } = get()
+      const open = openPositions.find((o) => o.id === openPositionId)
+      if (!open) return
+      const { planId, teamId, position } = open
+      const id = plans.find((p) => p.id === planId)?.assignments.find((a) => a.personId === personId)?.id ?? uid()
+      patchPlan(planId, (p) => ({
+        ...p,
+        assignments: [...p.assignments.filter((a) => a.id !== id), { id, personId, teamId, position, status: 'confirmed' }],
+      }))
+      sync(api.openPositions.signUp(openPositionId, id), replacePlan)
     },
 
     // ── Services setup ──
@@ -431,7 +492,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeTeam: (id) => {
       // Its assignments are deleted with it (server cascade).
-      set((s) => ({ teams: s.teams.filter((t) => t.id !== id), plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })) }))
+      set((s) => ({
+        teams: s.teams.filter((t) => t.id !== id),
+        plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })),
+        openPositions: s.openPositions.filter((o) => o.teamId !== id),
+      }))
       sync(api.teams.remove(id))
     },
 
@@ -563,7 +628,11 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.events.update(id, eventPayload(patch)), () => void get().load())
     },
     removeEvent: (id) => {
-      set((s) => ({ events: s.events.filter((e) => e.id !== id), registrations: s.registrations.filter((r) => r.eventId !== id) }))
+      set((s) => ({
+        events: s.events.filter((e) => e.id !== id),
+        registrations: s.registrations.filter((r) => r.eventId !== id),
+        eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
+      }))
       sync(api.events.remove(id))
     },
 
@@ -584,6 +653,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({
         resources: s.resources.filter((r) => r.id !== id),
         events: s.events.map((e) => ({ ...e, bookings: e.bookings.filter((b) => b.resourceId !== id) })),
+        eventRequests: s.eventRequests.map((r) => (r.roomId === id ? { ...r, roomId: undefined } : r)),
       }))
       sync(api.resources.remove(id))
     },
@@ -690,6 +760,26 @@ export const useAppStore = create<AppState>()((set, get) => {
     removeAnnouncement: (id) => {
       set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))
       sync(api.announcements.remove(id))
+    },
+
+    // ── Events proposed by members ──
+    proposeEvent: async (input) => {
+      const request = await api.eventRequests.create({ ...input, id: uid() })
+      set((s) => ({ eventRequests: [...s.eventRequests.filter((r) => r.id !== request.id), request] }))
+    },
+    acceptEventRequest: async (id, input) => {
+      const { request, event } = await api.eventRequests.accept(id, { ...(eventPayload(input) as EventPayload), id: uid() })
+      replaceEventRequest(request)
+      // A reload may have brought the event already.
+      set((s) => ({ events: [...s.events.filter((e) => e.id !== event.id), event].sort((a, b) => a.start.localeCompare(b.start)) }))
+    },
+    rejectEventRequest: (id, reason) => {
+      set((s) => ({ eventRequests: s.eventRequests.map((r) => (r.id === id ? { ...r, status: 'rejected', rejectionReason: reason } : r)) }))
+      sync(api.eventRequests.reject(id, reason), replaceEventRequest)
+    },
+    removeEventRequest: (id) => {
+      set((s) => ({ eventRequests: s.eventRequests.filter((r) => r.id !== id) }))
+      sync(api.eventRequests.remove(id))
     },
 
     // ── Accounts ──

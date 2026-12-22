@@ -7,6 +7,7 @@ import { AppLayout } from './components/layout/AppLayout'
 import { AnnouncementsPage } from './modules/announcements/AnnouncementsPage'
 import { CalendarPage } from './modules/calendar/CalendarPage'
 import { CheckInPage } from './modules/calendar/CheckInPage'
+import { EventRequestsPage } from './modules/calendar/EventRequestsPage'
 import { EventRegistrationsPage } from './modules/calendar/EventRegistrationsPage'
 import { ResourcesPage } from './modules/calendar/ResourcesPage'
 import { GivingPage } from './modules/giving/GivingPage'
@@ -20,6 +21,7 @@ import { ServicesGridPage } from './modules/services/ServicesGridPage'
 import { ServicesPage } from './modules/services/ServicesPage'
 import { ServicesSetupPage } from './modules/services/ServicesSetupPage'
 import { SongsPage } from './modules/services/SongsPage'
+import { JournalPage } from './modules/settings/JournalPage'
 import { SettingsPage } from './modules/settings/SettingsPage'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
@@ -86,10 +88,12 @@ export default function App() {
             <Route path="calendar" element={<CalendarPage />} />
             <Route path="calendar/check-in" element={<CheckInPage />} />
             <Route path="calendar/resources" element={<ResourcesPage />} />
+            <Route path="calendar/requests" element={<EventRequestsPage />} />
             <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
             <Route path="giving" element={<GivingPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
             <Route path="settings" element={<SettingsPage />} />
+            <Route path="settings/journal" element={<JournalPage />} />
           </Route>
         </Route>
         <Route path="portal" element={<PortalLayout />}>

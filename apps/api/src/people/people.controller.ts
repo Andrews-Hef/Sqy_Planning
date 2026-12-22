@@ -2,10 +2,13 @@ import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundExcepti
 import { PartialType } from '@nestjs/swagger'
 import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { CalendarModule } from '../calendar/calendar.controller'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
+import { NOTES_MAX } from './merge'
+import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
 
 const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
@@ -24,7 +27,7 @@ class CreatePersonDto {
   @IsIn(STATUSES) status: (typeof STATUSES)[number]
   @IsArray() @IsString({ each: true }) tags: string[]
   @IsDateString() joinedAt: string
-  @IsOptional() @IsString() @MaxLength(2000) notes?: string
+  @IsOptional() @IsString() @MaxLength(NOTES_MAX) notes?: string
 }
 
 class UpdatePersonDto extends PartialType(CreatePersonDto) {}
@@ -94,7 +97,8 @@ export class PeopleController {
 }
 
 @Module({
-  controllers: [PeopleImportController, PersonalDataController, HouseholdsController, PeopleController],
-  providers: [PeopleService, PeopleImportService, PersonalDataService, HouseholdsService],
+  imports: [CalendarModule],
+  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PeopleController],
+  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService],
 })
 export class PeopleModule {}

@@ -24,35 +24,60 @@ interface Props {
 }
 
 export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
+  const addEvent = useAppStore((s) => s.addEvent)
+  const updateEvent = useAppStore((s) => s.updateEvent)
   return (
     <Modal open={open} onClose={onClose} title={event ? 'Modifier l’événement' : 'Nouvel événement'} size="lg">
-      {open && <EventForm onClose={onClose} defaultDate={defaultDate ?? new Date()} event={event} />}
+      <EventForm
+        defaultDate={defaultDate}
+        initial={event}
+        event={event}
+        submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
+        onClose={onClose}
+        onSubmit={(input) => {
+          if (event) updateEvent(event.id, input)
+          else addEvent(input)
+          onClose()
+        }}
+      />
     </Modal>
   )
 }
 
-function EventForm({ onClose, defaultDate, event }: { onClose: () => void; defaultDate: Date; event?: CalendarEvent }) {
-  const addEvent = useAppStore((s) => s.addEvent)
-  const updateEvent = useAppStore((s) => s.updateEvent)
+interface FormProps {
+  defaultDate?: Date
+  /** Values to start from: the event being edited, or a member's request. */
+  initial?: EventInput
+  /** Event being edited: its own bookings are not conflicts. */
+  event?: CalendarEvent
+  submitLabel: string
+  /** If it fails, the message is shown and the form stays open. */
+  onSubmit: (input: EventInput) => void | Promise<void>
+  onClose: () => void
+}
+
+/** The event form, to create, edit, or accept a member's request. */
+export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, onClose }: FormProps) {
   const events = useAppStore((s) => s.events)
   const resources = useAppStore((s) => s.resources)
-  const start0 = event ? new Date(event.start) : undefined
+  const start0 = initial ? new Date(initial.start) : undefined
 
-  const [title, setTitle] = useState(event?.title ?? '')
-  const [category, setCategory] = useState<EventCategory>(event?.category ?? 'communaute')
-  const [date, setDate] = useState(toDateInput(start0 ?? defaultDate))
+  const [title, setTitle] = useState(initial?.title ?? '')
+  const [category, setCategory] = useState<EventCategory>(initial?.category ?? 'communaute')
+  const [date, setDate] = useState(() => toDateInput(start0 ?? defaultDate ?? new Date()))
   const [time, setTime] = useState(start0 ? toTimeInput(start0) : '19:00')
-  const [duration, setDuration] = useState(event?.durationMin ?? 90)
-  const [location, setLocation] = useState(event?.location ?? '')
-  const [description, setDescription] = useState(event?.description ?? '')
-  const [checkInEnabled, setCheckInEnabled] = useState(event?.checkInEnabled ?? true)
-  const [bookings, setBookings] = useState<ResourceBooking[]>(event?.bookings ?? [])
-  const [registrationOn, setRegistrationOn] = useState(!!event?.registration)
+  const [duration, setDuration] = useState(initial?.durationMin ?? 90)
+  const [location, setLocation] = useState(initial?.location ?? '')
+  const [description, setDescription] = useState(initial?.description ?? '')
+  const [checkInEnabled, setCheckInEnabled] = useState(initial?.checkInEnabled ?? true)
+  const [bookings, setBookings] = useState<ResourceBooking[]>(initial?.bookings ?? [])
+  const [registrationOn, setRegistrationOn] = useState(!!initial?.registration)
   const [registration, setRegistration] = useState<RegistrationInput>(() => {
-    const r = event?.registration
+    const r = initial?.registration
     return { capacity: r?.capacity, deadline: r?.deadline, maxPerSignup: r?.maxPerSignup ?? 1, question: r?.question ?? '' }
   })
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const startIso = date && time ? new Date(`${date}T${time}`).toISOString() : ''
   const slot = { start: startIso, durationMin: Math.max(0, duration) }
@@ -69,7 +94,7 @@ function EventForm({ onClose, defaultDate, event }: { onClose: () => void; defau
     return a && b.quantity > a.free
   })
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !date || !time) return setError('Le titre, la date et l’heure sont requis.')
     if (conflicts.length) return setError('Certaines salles ou certains matériels ne sont plus disponibles sur ce créneau.')
@@ -88,9 +113,13 @@ function EventForm({ onClose, defaultDate, event }: { onClose: () => void; defau
       bookings,
       registration: registrationOn ? { ...registration, question: registration.question.trim() } : undefined,
     }
-    if (event) updateEvent(event.id, input)
-    else addEvent(input)
-    onClose()
+    setSaving(true)
+    try {
+      await onSubmit(input)
+    } catch (err) {
+      setError((err as Error).message)
+      setSaving(false)
+    }
   }
 
   const busyLabel = (takenBy: CalendarEvent[]) =>
@@ -255,12 +284,18 @@ function EventForm({ onClose, defaultDate, event }: { onClose: () => void; defau
         )}
       </fieldset>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && (
+        <p className="text-sm text-red-600" role="alert">
+          {error}
+        </p>
+      )}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">{event ? 'Enregistrer' : 'Créer l’événement'}</Button>
+        <Button type="submit" disabled={saving}>
+          {submitLabel}
+        </Button>
       </div>
     </form>
   )

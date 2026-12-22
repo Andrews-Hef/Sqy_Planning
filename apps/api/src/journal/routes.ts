@@ -1,0 +1,158 @@
+/**
+ * Règles du journal des modifications : quelles routes laissent une ligne, et de quel type.
+ * Règles pures : l'écriture en base est dans journal.interceptor.ts.
+ */
+import { RequestMethod, type Type } from '@nestjs/common'
+import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants'
+import type { AuthResponse, AuthUser, JournalAction, JournalType } from '@rassemble/shared'
+
+/**
+ * Which id a line keeps.
+ * `parent`: the first one of the address, for a write that only changes a link of the parent (a member of a group).
+ * `account`: the account of the person acting. Default: the object itself.
+ */
+interface RouteRule {
+  type: JournalType
+  /** Default: from the HTTP method. */
+  action?: JournalAction
+  target?: 'parent' | 'account'
+}
+
+/**
+ * Written routes, by address without parameters ("plans/:id/items/:itemId" → "plans/items").
+ * A new route is journaled even if it is missing here, with its address as type; a test then
+ * fails until it has a readable type, or a reason in NOT_JOURNALED.
+ */
+export const JOURNALED: Record<string, RouteRule> = {
+  accounts: { type: 'account' },
+  'accounts/link': { type: 'account', action: 'update' },
+  announcements: { type: 'announcement' },
+  'announcements/review': { type: 'announcement', action: 'update' },
+  // New password, from the settings or from an invitation link.
+  'auth/password': { type: 'account', action: 'update', target: 'account' },
+  'auth/links': { type: 'account', action: 'update', target: 'account' },
+  'calendar/subscription': { type: 'calendarSubscription', target: 'account' },
+  'check-ins': { type: 'checkIn' },
+  donations: { type: 'donation' },
+  events: { type: 'event' },
+  'event-requests': { type: 'eventRequest' },
+  // Also creates the event: found from the request.
+  'event-requests/accept': { type: 'eventRequest', action: 'update' },
+  'event-requests/reject': { type: 'eventRequest', action: 'update' },
+  'events/registrations': { type: 'registration' },
+  registrations: { type: 'registration' },
+  groups: { type: 'group' },
+  'groups/join': { type: 'group', action: 'update', target: 'parent' },
+  'groups/members': { type: 'group', action: 'update', target: 'parent' },
+  'groups/messages': { type: 'message' },
+  'groups/meetings': { type: 'meeting' },
+  'groups/meetings/response': { type: 'meeting', action: 'update' },
+  households: { type: 'household' },
+  'households/members': { type: 'household', action: 'update', target: 'parent' },
+  'open-positions': { type: 'openPosition' },
+  // Answers the plan, not the new assignment: the line keeps the position taken.
+  'open-positions/sign-up': { type: 'openPosition', action: 'update' },
+  organization: { type: 'organization' },
+  people: { type: 'person' },
+  'people/import': { type: 'person' },
+  // The kept fiche; the absorbed one leaves no line of its own.
+  'people/merge': { type: 'person', action: 'update', target: 'parent' },
+  plans: { type: 'plan' },
+  'plans/items': { type: 'planItem' },
+  'plans/items/move': { type: 'planItem', action: 'update' },
+  'plans/assignments': { type: 'assignment' },
+  'plans/open-positions': { type: 'openPosition' },
+  'public-page': { type: 'publicPage' },
+  resources: { type: 'resource' },
+  'service-types': { type: 'serviceType' },
+  songs: { type: 'song' },
+  'songs/import': { type: 'song' },
+  teams: { type: 'team' },
+  unavailabilities: { type: 'unavailability' },
+}
+
+/** Requests that are not GET but leave no line, with the reason. */
+export const NOT_JOURNALED: Record<string, string> = {
+  'auth/login': 'connexion',
+  'auth/refresh': 'connexion',
+  'people/import/preview': 'lecture seule : aperçu avant import',
+}
+
+/** The only reads that leave a line: an admin taking personal data out of the app. */
+export const EXPORTS: Record<string, JournalType> = {
+  'people/data': 'person',
+  'people/export': 'person',
+}
+
+const READS = ['GET', 'HEAD', 'OPTIONS']
+const ACTION_BY_METHOD: Record<string, JournalAction> = { POST: 'create', DELETE: 'delete' }
+
+export interface Route {
+  method: string
+  /** As declared on the controller, without the global prefix: "plans/:id/items". */
+  path: string
+}
+
+/** The address a controller method answers to, read from its decorators; null for a method that is not a route. */
+export function routeOf(controller: Type, handler: object): Route | null {
+  const method: RequestMethod | undefined = Reflect.getMetadata(METHOD_METADATA, handler)
+  if (method === undefined) return null
+  const parts = [Reflect.getMetadata(PATH_METADATA, controller), Reflect.getMetadata(PATH_METADATA, handler)]
+  return { method: RequestMethod[method], path: parts.flatMap((p) => String(p).split('/')).filter(Boolean).join('/') }
+}
+
+export const routeKey = (path: string) =>
+  path
+    .split('/')
+    .filter((part) => !part.startsWith(':'))
+    .join('/')
+
+export interface JournalLine {
+  authorId: string | null
+  action: JournalAction
+  /** A JournalType, or the address of a route missing from JOURNALED. */
+  type: string
+  objectId: string | null
+}
+
+interface Outcome {
+  params: Record<string, string>
+  /** Only its `id` is read: the app generates the ids of what it creates. */
+  body: unknown
+  /** What the handler returned: only ids are read. */
+  result: unknown
+  user?: AuthUser
+}
+
+const field = (value: unknown, key: string): unknown => (typeof value === 'object' && value !== null ? (value as Record<string, unknown>)[key] : undefined)
+/** Ids only: anything with a space, an accent, an @… is not one, and is dropped. */
+const asId = (value: unknown) => (typeof value === 'string' && /^[\w-]{1,64}$/.test(value) ? value : null)
+
+/** The line to write for a request that succeeded, or null when it leaves none. */
+export function journalLine(route: Route, { params, body, result, user }: Outcome): JournalLine | null {
+  const key = routeKey(route.path)
+  // Parameters named like an id only: never a token.
+  const ids = [...route.path.matchAll(/:(\w*id)\b/gi)].map(([, name]) => params[name])
+
+  if (READS.includes(route.method)) {
+    const type = route.method === 'GET' ? EXPORTS[key] : undefined
+    return type ? { authorId: user?.id ?? null, action: 'export', type, objectId: asId(ids.at(-1)) } : null
+  }
+  if (key in NOT_JOURNALED) return null
+
+  const rule: Omit<RouteRule, 'type'> & { type: string } = JOURNALED[key] ?? { type: key }
+  const action = rule.action ?? ACTION_BY_METHOD[route.method] ?? 'update'
+  // An invitation link is opened without a session: the account is in the answer.
+  const authorId = user?.id ?? (rule.target === 'account' ? asId((result as AuthResponse | undefined)?.user?.id) : null)
+
+  let objectId: unknown
+  if (rule.target === 'account') objectId = authorId
+  else if (rule.target === 'parent') objectId = ids[0]
+  else if (action === 'create') {
+    // Some routes answer { account, link }, others the whole parent (a plan after adding an item).
+    const created = field(field(result, rule.type), 'id') ?? field(result, 'id')
+    objectId = ids.includes(created as string) ? field(body, 'id') : created
+  } else objectId = ids.at(-1)
+
+  return { authorId, action, type: rule.type, objectId: asId(objectId) }
+}

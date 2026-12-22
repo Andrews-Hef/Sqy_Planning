@@ -31,7 +31,7 @@ const CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as c
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 /** Longest event allowed; also how far back we look for overlapping bookings. */
-const MAX_DURATION_MIN = 24 * 60
+export const MAX_DURATION_MIN = 24 * 60
 
 export class BookingDto {
   @IsString() resourceId: string
@@ -134,16 +134,19 @@ export class CalendarService {
     return normalized
   }
 
-  async createEvent(dto: CreateEventDto) {
+  createEvent(dto: CreateEventDto) {
+    return this.prisma.$transaction((tx) => this.createEventIn(tx, dto))
+  }
+
+  /** Creates the event inside the caller's transaction, after checking its bookings. */
+  async createEventIn(tx: Tx, dto: CreateEventDto) {
     const { bookings = [], registration, start, ...rest } = dto
     const startDate = new Date(start)
-    return this.prisma.$transaction(async (tx) => {
-      const checked = await this.checkBookings(tx, null, startDate, dto.durationMin, bookings)
-      const created = await tx.calendarEvent.create({
-        data: { ...rest, start: startDate, ...registrationColumns(registration), bookings: { create: checked } },
-      })
-      return this.load(tx, created.id)
+    const checked = await this.checkBookings(tx, null, startDate, dto.durationMin, bookings)
+    const created = await tx.calendarEvent.create({
+      data: { ...rest, start: startDate, ...registrationColumns(registration), bookings: { create: checked } },
     })
+    return this.load(tx, created.id)
   }
 
   async updateEvent(id: string, dto: UpdateEventDto) {
@@ -225,5 +228,6 @@ export class CalendarController {
 @Module({
   controllers: [CalendarController, ResourcesController, RegistrationsController, SubscriptionController],
   providers: [CalendarService, ResourcesService, RegistrationsService, SubscriptionService],
+  exports: [CalendarService, RegistrationsService],
 })
 export class CalendarModule {}

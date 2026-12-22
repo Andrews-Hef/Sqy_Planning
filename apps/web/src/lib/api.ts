@@ -13,6 +13,7 @@ import type {
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
   Group,
   GroupMeeting,
   GroupMessage,
@@ -20,6 +21,9 @@ import type {
   HouseholdMember,
   HouseholdRole,
   MeetingAnswer,
+  OpenPosition,
+  JournalFilters,
+  JournalPage,
   Organization,
   Person,
   PublicOrganization,
@@ -37,10 +41,14 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  MergePreview,
+  MergeRequest,
   SongImportInput,
   SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
+import { useConnectionStore } from '../store/useConnectionStore'
+import { ConnectionError, readBody, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
@@ -48,14 +56,6 @@ export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'w
 /** What the API accepts for an event. */
 export type EventPayload = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationPayload | null }
 type RegistrationPayload = Omit<RegistrationInput, 'capacity' | 'deadline'> & { capacity?: number | null; deadline?: string | null }
-
-export class ApiError extends Error {
-  readonly status: number
-  constructor(message: string, status: number) {
-    super(message)
-    this.status = status
-  }
-}
 
 /** Socket.IO id of this tab: the API skips it when broadcasting changes. */
 let socketId: string | undefined
@@ -65,7 +65,8 @@ export const setSocketId = (id: string | undefined) => {
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
   const token = useAuthStore.getState().session?.accessToken
-  const res = await fetch(`/api${path}`, {
+  const { setInterrupted } = useConnectionStore.getState()
+  const res = await send(path, {
     method,
     headers: {
       ...(body !== undefined && { 'content-type': 'application/json' }),
@@ -73,19 +74,23 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
       ...(socketId && { 'x-socket-id': socketId }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
+  }).catch((err: unknown) => {
+    setInterrupted(true)
+    throw err
   })
 
   // Expired access token: refresh once, then replay.
-  if (res.status === 401 && retry && (await useAuthStore.getState().refresh())) return request<T>(method, path, body, false)
-
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}))
-    const message = Array.isArray(data.message) ? data.message.join(' · ') : data.message
-    throw new ApiError(message ?? `Erreur ${res.status}`, res.status)
+  if (res.status === 401 && retry) {
+    const outcome = await useAuthStore.getState().refresh()
+    if (outcome === 'refreshed') return request<T>(method, path, body, false)
+    if (outcome === 'interrupted') throw new ConnectionError()
+  } else {
+    setInterrupted(false)
   }
+
+  if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
-  // CSV downloads come back as text.
-  return (res.headers.get('content-type')?.includes('json') ? await res.json() : await res.text()) as T
+  return readBody<T>(res)
 }
 
 const get = <T>(path: string) => request<T>('GET', path)
@@ -106,6 +111,9 @@ type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTim
 export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
 /** A new meeting, repeated or not. */
 export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
+
+/** What a member types to propose an event. */
+export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
 
 /** Typed client for the REST API. */
 export const api = {
@@ -128,6 +136,10 @@ export const api = {
     get: () => get<PublicPage>('/public-page'),
     update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
+
+  /** Admins only. One page, most recent first; `cursor` comes from the previous one. */
+  journal: (filters: JournalFilters, cursor?: number) =>
+    get<JournalPage>(`/journal?${new URLSearchParams({ ...filters, ...(cursor && { cursor: String(cursor) }) })}`),
 
   accounts: {
     create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),
@@ -170,6 +182,10 @@ export const api = {
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
     import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
+    /** Read-only: what merging `absorbedId` into `id` would do. */
+    mergePreview: (id: string, absorbedId: string) => get<MergePreview>(`/people/${id}/merge/${absorbedId}`),
+    /** Irreversible: `id` stays, the other fiche is deleted. */
+    merge: (id: string, r: MergeRequest) => post<Person>(`/people/${id}/merge`, r),
     /** Everything the app keeps about someone (admins), to save as a file. */
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
@@ -196,6 +212,17 @@ export const api = {
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
     unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+  },
+
+  openPositions: {
+    create: (o: OpenPosition) => {
+      const { planId, ...rest } = o
+      return post<OpenPosition>(`/plans/${planId}/open-positions`, rest)
+    },
+    setSeats: (id: string, seats: number) => patch<OpenPosition>(`/open-positions/${id}`, { seats }),
+    remove: (id: string) => del(`/open-positions/${id}`),
+    /** Always for the signed-in user; returns the plan with the new assignment. */
+    signUp: (id: string, assignmentId: string) => post<Plan>(`/open-positions/${id}/sign-up`, { id: assignmentId }),
   },
 
   groups: {
@@ -248,6 +275,14 @@ export const api = {
     update: (id: string, a: AnnouncementPatch) => patch<Announcement>(`/announcements/${id}`, a),
     review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
     remove: (id: string) => del(`/announcements/${id}`),
+  },
+
+  eventRequests: {
+    create: (r: EventRequestInput & { id: string }) => post<EventRequest>('/event-requests', r),
+    /** Creates the event `e`: the request, corrected if needed. */
+    accept: (id: string, e: EventPayload & { id: string }) => post<{ request: EventRequest; event: CalendarEvent }>(`/event-requests/${id}/accept`, e),
+    reject: (id: string, reason: string) => post<EventRequest>(`/event-requests/${id}/reject`, { reason }),
+    remove: (id: string) => del(`/event-requests/${id}`),
   },
 
   donations: {

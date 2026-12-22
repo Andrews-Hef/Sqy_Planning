@@ -1,0 +1,70 @@
+import type { Assignment, OpenPosition, Person, Plan, Team } from '@rassemble/shared'
+import { describe, expect, it } from 'vitest'
+import { canOpen, isInTeam, offersFor, seatsLeft, seatsLeftLabel } from './planUtils'
+
+const team: Team = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['culte'], leaderId: 'chef' }
+const person = (over: Partial<Person> = {}): Person => ({ id: 'moi', firstName: 'A', lastName: 'B', email: '', phone: '', address: '', city: '', status: 'membre', tags: ['Louange'], ...over })
+const plan = (id: string, date: string, assignments: Partial<Assignment>[] = []): Plan => ({
+  id,
+  serviceTypeId: 'culte',
+  title: id,
+  date,
+  items: [],
+  assignments: assignments.map((a, i) => ({ id: `${id}-${i}`, personId: `p${i}`, teamId: 'louange', position: 'Chant', status: 'confirmed', ...a })),
+})
+const open = (planId: string, seats = 2): OpenPosition => ({ id: `o-${planId}`, planId, teamId: 'louange', position: 'Chant', seats })
+
+describe('canOpen', () => {
+  const now = new Date('2026-12-21T12:00:00Z')
+  const next = plan('a', '2026-12-27T09:00:00Z')
+
+  it('accepte un poste de l’équipe sur une célébration à venir', () => {
+    expect(canOpen(next, team, 'Chant', now)).toBe(true)
+  })
+
+  it('refuse une célébration passée, un poste retiré ou une équipe d’un autre type', () => {
+    expect(canOpen(plan('a', '2026-12-20T09:00:00Z'), team, 'Chant', now)).toBe(false)
+    expect(canOpen(next, team, 'Flûte', now)).toBe(false)
+    expect(canOpen(next, { ...team, serviceTypeIds: ['jeunes'] }, 'Chant', now)).toBe(false)
+  })
+})
+
+describe('seatsLeft', () => {
+  it('compte les confirmés et les demandes en attente, pas les refus ni les autres postes', () => {
+    const p = plan('a', '2026-12-27T09:00:00Z', [{}, { status: 'pending' }, { status: 'declined' }, { position: 'Piano' }])
+    expect(seatsLeft(open('a', 3), p)).toBe(1)
+    expect(seatsLeft(open('a', 1), p)).toBe(0)
+  })
+
+  it('s’écrit en français', () => {
+    expect([0, 1, 2].map(seatsLeftLabel)).toEqual(['complet', '1 place libre', '2 places libres'])
+  })
+})
+
+describe('isInTeam', () => {
+  it('retient l’étiquette de l’équipe ou son responsable, jamais une fiche inactive', () => {
+    expect(isInTeam(person(), team)).toBe(true)
+    expect(isInTeam(person({ id: 'chef', tags: [] }), team)).toBe(true)
+    expect(isInTeam(person({ tags: ['Accueil'] }), team)).toBe(false)
+    expect(isInTeam(person({ status: 'inactif' }), team)).toBe(false)
+  })
+})
+
+describe('offersFor', () => {
+  it('range par date et laisse de côté les célébrations où la personne sert déjà', () => {
+    const plans = [
+      plan('déjà', '2026-12-27T09:00:00Z', [{ personId: 'moi', position: 'Piano', status: 'pending' }]),
+      plan('tard', '2027-01-10T09:00:00Z'),
+      plan('refusé', '2027-01-03T09:00:00Z', [{ personId: 'moi', status: 'declined' }]),
+    ]
+    const offers = offersFor(person(), [open('déjà'), open('tard'), open('refusé'), open('inconnu')], plans, [team])
+    expect(offers.map((o) => [o.plan.id, o.left])).toEqual([
+      ['refusé', 2],
+      ['tard', 2],
+    ])
+  })
+
+  it('ne propose rien des autres équipes', () => {
+    expect(offersFor(person({ tags: [] }), [open('a')], [plan('a', '2027-01-03T09:00:00Z')], [team])).toEqual([])
+  })
+})

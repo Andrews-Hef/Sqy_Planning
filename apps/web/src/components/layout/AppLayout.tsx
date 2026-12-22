@@ -1,8 +1,9 @@
 import { Menu, Smartphone } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { moduleForPath } from '../../app/modules'
 import { useAppStore } from '../../store/useAppStore'
+import { AccentZone } from '../ui/AccentZone'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/Button'
 import { Logo, Sidebar } from './Sidebar'
@@ -15,7 +16,7 @@ export function AppLayout() {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
-    <div className="flex h-full" style={{ '--accent': mod.color } as CSSProperties}>
+    <AccentZone color={mod.color} className="flex h-full">
       {/* Desktop sidebar */}
       <div className="hidden lg:block">
         <Sidebar />
@@ -65,6 +66,6 @@ export function AppLayout() {
           </div>
         </main>
       </div>
-    </div>
+    </AccentZone>
   )
 }
