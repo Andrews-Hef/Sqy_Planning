@@ -11,6 +11,7 @@ import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
+import { changesSince } from '../../lib/changes'
 import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize, plural } from '../../lib/format'
 import { cleanLinks, linkError, newLink, type LinkDraft } from '../../lib/links'
@@ -220,6 +221,8 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
   const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft), links: song.links.map(newLink) } : emptyDraft()))
+  /** As it was when the form opened: `song` follows what others save meanwhile. */
+  const [opened] = useState(song)
   const { error, setError, saving, save } = useSave()
   const set = (k: keyof Omit<Draft, 'sections' | 'links'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
@@ -235,7 +238,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
     const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), links: cleanLinks(draft.links), sections }
-    if (await save((id) => (song ? updateSong(song.id, clean) : addSong(clean, id)))) onDone()
+    if (await save((id) => (opened ? updateSong(opened.id, changesSince(opened, clean)) : addSong(clean, id)))) onDone()
   }
 
   const remove = () => {

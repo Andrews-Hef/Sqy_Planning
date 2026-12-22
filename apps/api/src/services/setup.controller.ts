@@ -9,6 +9,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -22,7 +23,9 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { EVENT_CATEGORIES } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import { lockRow } from '../common/locks'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -48,7 +51,10 @@ export class CreateServiceTypeDto {
   /** Teams serving on this type (replaces the current list). */
   @IsOptional() @IsArray() @ArrayUnique() @IsString({ each: true }) teamIds?: string[]
 }
-class UpdateServiceTypeDto extends PartialType(CreateServiceTypeDto) {}
+class UpdateServiceTypeDto extends PartialType(CreateServiceTypeDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 export class CreateTeamDto {
   @IsOptional() @IsUUID() id?: string
@@ -68,6 +74,8 @@ export class CreateTeamDto {
   @Clearable() @IsString() leaderId?: string | null
 }
 class UpdateTeamDto extends PartialType(CreateTeamDto) {}
+
+const TYPE_NOT_FOUND = 'Type de célébration introuvable'
 
 @Injectable()
 export class SetupService {
@@ -100,17 +108,22 @@ export class SetupService {
   }
 
   async updateType(id: string, dto: UpdateServiceTypeDto) {
-    await this.ensureType(id)
-    const { id: _id, teamIds, template, ...rest } = dto
-    const type = await this.prisma.serviceType.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(template && { template: template as unknown as Prisma.InputJsonValue }),
-        ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
-      },
+    const { id: _id, previous, teamIds, template, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'service_types', id)
+      const current = await tx.serviceType.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException(TYPE_NOT_FOUND)
+      checkPrevious(previous, toServiceType(current))
+      const type = await tx.serviceType.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(template && { template: template as unknown as Prisma.InputJsonValue }),
+          ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
+        },
+      })
+      return toServiceType(updated(type))
     })
-    return toServiceType(updated(type))
   }
 
   async removeType(id: string) {
@@ -121,7 +134,7 @@ export class SetupService {
   }
 
   private async ensureType(id: string) {
-    if (!(await this.prisma.serviceType.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Type de célébration introuvable')
+    if (!(await this.prisma.serviceType.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException(TYPE_NOT_FOUND)
   }
 
   // ── Teams ──

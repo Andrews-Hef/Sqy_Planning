@@ -1,0 +1,100 @@
+/**
+ * Deux admins modifient la même chose, contre une vraie base et par les routes (common/previous.ts).
+ * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test change est remis ou effacé.
+ *
+ *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run edits.db
+ */
+import 'reflect-metadata'
+import { randomUUID } from 'node:crypto'
+import type { CustomField, PublicPageSettings, ServiceType, Song } from '@rassemble/shared'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { PublicPage } from '../generated/prisma/client'
+import { startApi } from './live-api'
+
+const url = process.env.TEST_DATABASE_URL
+const RUN = `essai-${randomUUID().slice(0, 8)}`
+const text = (t: string) => ({ type: 'couplet', text: `Paroles inventées ${t}` })
+const step = (title: string) => ({ kind: 'item', title, durationMin: 5 })
+
+describe.skipIf(!url)('modifications croisées, vraie base', () => {
+  let api: Awaited<ReturnType<typeof startApi>>
+  let page: PublicPage | null
+  const send = <T>(method: string, path: string, body?: unknown) => api.call<T>('admin', method, path, body)
+
+  beforeAll(async () => {
+    api = await startApi(url!, RUN)
+    page = await api.prisma.publicPage.findUnique({ where: { id: 1 } })
+  })
+  afterAll(async () => {
+    await api.prisma.song.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
+    if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { schedule: page.schedule, links: page.links as object[] } })
+    else await api.prisma.publicPage.deleteMany()
+    await api.stop()
+  })
+
+  /** Each case: what is edited, a list and what two admins make of it, and another field changed meanwhile. */
+  const cases: [string, () => Promise<{ path: string; opened: object }>, string, unknown[], unknown[], object][] = [
+    ['paroles d’un chant', async () => song(), 'sections', [text('A'), text('B')], [text('A corrigé')], { author: 'Auteur inventé' }],
+    ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
+    ['modèle de déroulé', async () => type(), 'template', [step('Accueil'), step('Prière')], [step('Accueil')], { defaultTime: '18:00' }],
+    ['choix d’un champ personnalisé', async () => field(), 'options', [{ name: 'Rouge' }, { name: 'Vert' }], [{ name: 'Rouge' }, { name: 'Bleu' }], { name: `${RUN} renommé` }],
+    ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
+  ]
+  const song = async () => {
+    const { data } = await send<Song>('POST', '/songs', { title: `${RUN} chant`, sections: [text('A')] })
+    return { path: `/songs/${data.id}`, opened: data }
+  }
+  const type = async () => {
+    const { data } = await send<ServiceType>('POST', '/service-types', { name: `${RUN} type`, defaultTime: '10:00', template: [step('Accueil')] })
+    return { path: `/service-types/${data.id}`, opened: data }
+  }
+  const field = async () => {
+    const { data } = await send<CustomField>('POST', '/custom-fields', { name: `${RUN} couleur`, type: 'choice', options: [{ name: 'Rouge' }] })
+    return { path: `/custom-fields/${data.id}`, opened: data }
+  }
+  const publicPage = async () => ({ path: '/public-page', opened: (await send<PublicPageSettings>('PATCH', '/public-page', { links: [] })).data })
+
+  it.each(cases)('%s : le second enregistrement est refusé, le premier reste entier', async (_, create, list, first, second, other) => {
+    const { path, opened } = await create()
+    const previous = { [list]: (opened as Record<string, unknown>)[list] }
+    const saved = await send<Record<string, unknown>>('PATCH', path, { [list]: first, previous })
+    expect(saved.status).toBe(200)
+
+    const late = await send<{ message: string }>('PATCH', path, { [list]: second, previous })
+    expect(late).toMatchObject({ status: 409, data: { message: expect.stringContaining('Quelqu’un d’autre') } })
+
+    // Another field, from the same old screen: both changes are kept.
+    const [field] = Object.keys(other)
+    const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: { [field]: (opened as Record<string, unknown>)[field] } })
+    expect(merged).toMatchObject({ status: 200, data: other })
+    expect(merged.data[list]).toEqual(saved.data[list])
+    // Opened again, the form can replace the list.
+    expect((await send('PATCH', path, { [list]: second, previous: { [list]: saved.data[list] } })).status).toBe(200)
+  })
+
+  it('grille d’un arrangement : même règle', async () => {
+    const { path, opened } = await song()
+    const arrangement = (opened as Song).arrangements[0]
+    const edit = (body: object) => send<Song>('PATCH', `${path}/arrangements/${arrangement.id}`, body)
+    expect((await edit({ chart: 'Sol Ré', previous: { chart: '' } })).status).toBe(200)
+    expect((await edit({ chart: 'La Mi', previous: { chart: '' } })).status).toBe(409)
+    const merged = await edit({ tempo: 80, previous: { tempo: null } })
+    expect(merged.data.arrangements[0]).toMatchObject({ chart: 'Sol Ré', tempo: 80 })
+  })
+
+  it('deux enregistrements au même instant : un seul passe', async () => {
+    for (let round = 0; round < 10; round++) {
+      const { path } = await song()
+      const answers = await Promise.all(['B', 'C', 'D'].map((t) => send('PATCH', path, { sections: [text(t)], previous: { sections: [text('A')] } })))
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+    }
+  })
+
+  it('sans `previous`, la liste est remplacée ; un `previous` illisible est refusé', async () => {
+    const { path } = await song()
+    expect((await send('PATCH', path, { sections: [text('B')] })).status).toBe(200)
+    for (const previous of [null, 'texte', 3]) expect((await send('PATCH', path, { title: `${RUN} x`, previous })).status).toBe(400)
+  })
+})

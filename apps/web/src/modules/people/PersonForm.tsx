@@ -159,7 +159,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
               placeholder="Nouveau tag"
               className="h-7 w-32 rounded-full py-0 text-xs"
             />
-            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
+            <Button size="sm" variant="ghost" className="min-h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
               <Plus className="size-3.5" />
             </Button>
           </span>

@@ -2,11 +2,12 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, HttpC
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, CustomField, CustomFieldType, CustomValue, CustomValueInput } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockFields } from '../common/locks'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -29,7 +30,10 @@ export class CreateCustomFieldDto {
 }
 
 /** Without the type: it never changes. */
-export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomFieldDto, ['id', 'type'])) {}
+export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomFieldDto, ['id', 'type'])) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 export class MoveCustomFieldDto {
   @IsIn([-1, 1]) direction: -1 | 1
@@ -75,9 +79,10 @@ export class CustomFieldsService {
     })
   }
 
-  update(id: string, { name, options }: UpdateCustomFieldDto): Promise<CustomField> {
+  update(id: string, { name, options, previous }: UpdateCustomFieldDto): Promise<CustomField> {
     return this.change(async (tx, fields) => {
       const field = this.find(fields, id)
+      checkPrevious(previous, field)
       if (name !== undefined) this.checkName(name, fields.filter((f) => f.id !== id))
       if (options) await this.replaceOptions(tx, field, options)
       return toCustomField(await tx.customField.update({ where: { id }, data: { name }, include: FIELD_INCLUDE }))
