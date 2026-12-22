@@ -1,20 +1,39 @@
-import type { CalendarEvent } from '@rassemble/shared'
+import type { CalendarEvent, Plan } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { localDay } from '../../lib/format'
-import { registrationOpen } from './calendarUtils'
+import { calendarEntries, registrationOpen } from './calendarUtils'
+
+const event: CalendarEvent = {
+  id: 'e',
+  title: 'Repas inventé',
+  category: 'communaute',
+  start: '2027-01-10T11:00:00Z',
+  durationMin: 60,
+  location: '',
+  checkInEnabled: false,
+  bookings: [],
+  registration: { deadline: '2026-12-23', maxPerSignup: 1, question: '', confirmedSeats: 0, waitlistSeats: 0 },
+}
+
+describe('calendarEntries', () => {
+  const plan: Plan = { id: 'p', serviceTypeId: 'st-priere', title: 'Soirée inventée', date: '2026-12-23T18:30:00Z', items: [], assignments: [] }
+
+  it('n’invente ni lieu ni catégorie pour une célébration', () => {
+    const [prayer, other] = calendarEntries([], [plan, { ...plan, id: 'q', serviceTypeId: 'autre', date: '2026-12-27T09:00:00Z' }])
+    expect(prayer).toMatchObject({ kind: 'plan', location: '', category: 'culte' })
+    expect(other).toMatchObject({ kind: 'plan', location: '', category: 'culte' })
+  })
+
+  it('garde le lieu et la catégorie d’un événement, et trie par date', () => {
+    const entries = calendarEntries([{ ...event, location: 'Salle 2', category: 'priere' }], [{ ...plan, date: '2027-02-01T18:30:00Z' }])
+    expect(entries.map((e) => [e.id, e.location, e.category])).toEqual([
+      ['e', 'Salle 2', 'priere'],
+      ['p', '', 'culte'],
+    ])
+  })
+})
 
 describe('registrationOpen', () => {
-  const event: CalendarEvent = {
-    id: 'e',
-    title: 'Repas inventé',
-    category: 'communaute',
-    start: '2027-01-10T11:00:00Z',
-    durationMin: 60,
-    location: '',
-    checkInEnabled: false,
-    bookings: [],
-    registration: { deadline: '2026-12-23', maxPerSignup: 1, question: '', confirmedSeats: 0, waitlistSeats: 0 },
-  }
   afterEach(() => vi.unstubAllEnvs())
 
   it('ferme à la fin du dernier jour à l’église, pas sur l’appareil', () => {
