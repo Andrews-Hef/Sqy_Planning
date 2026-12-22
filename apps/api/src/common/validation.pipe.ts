@@ -76,6 +76,7 @@ export const FIELD_LABELS: Record<string, string> = {
   household: 'Foyer',
   id: 'Identifiant',
   includeDuplicates: 'Doublons à créer',
+  keepDoubtful: 'Garder les valeurs douteuses',
   intro: 'Présentation',
   isDefault: 'Arrangement par défaut',
   joinedAt: 'Date d’arrivée',

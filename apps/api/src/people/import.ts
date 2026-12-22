@@ -120,10 +120,12 @@ export function mappingErrors(mapping: ImportMapping, columns: number, custom: C
   return errors
 }
 
+const pad = (n: number, length = 2) => String(n).padStart(length, '0')
+
 const isValidDay = (y: number, m: number, d: number) => {
   if (m < 1 || m > 12 || d < 1) return false
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate()
-  return d <= days
+  const iso = `${pad(y, 4)}-${pad(m)}-${pad(d)}`
+  return new Date(iso).toISOString().startsWith(iso)
 }
 
 /**
@@ -145,9 +147,8 @@ export function parseDate(value: string): string | { error: string } {
   } else {
     return { error: `format non reconnu (JJ/MM/AAAA ou AAAA-MM-JJ attendu)` }
   }
-  if (!isValidDay(y, m, d)) return { error: 'cette date n’existe pas' }
-  if (y < 1900) return { error: 'année antérieure à 1900' }
-  return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+  if (y < 1 || !isValidDay(y, m, d)) return { error: 'cette date n’existe pas' }
+  return `${pad(y, 4)}-${pad(m)}-${pad(d)}`
 }
 
 export function parseGender(value: string): 'F' | 'M' | null {
@@ -196,6 +197,8 @@ export interface AnalyzedRow extends ImportRow {
   data?: PersonData
   /** Custom fields filled in on this row. */
   custom?: { fieldId: string; columns: ValueColumns }[]
+  /** Holds a value a file should not, but a fiche may: refused, unless `keepDoubtful`. */
+  doubtful: boolean
 }
 
 export interface ReadFile {
@@ -228,12 +231,13 @@ const nameKey = (p: { firstName: string; lastName: string }) => `${fold(p.firstN
  * Validates every row and flags probable duplicates: same e-mail, or same first
  * and last name ignoring accents and case, against existing fiches and earlier
  * rows of the file. `today` is YYYY-MM-DD (default arrival date, birthdate limit).
+ * `keepDoubtful`: for an export of the app, whose fiches must all come back as they were.
  */
 export function analyzeImport(
   file: Pick<ReadFile, 'rows' | 'lines'>,
   mapping: ImportMapping,
   existing: ExistingPerson[],
-  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[] },
+  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[]; keepDoubtful?: boolean },
 ): AnalyzedRow[] {
   const byEmail = new Map<string, { name: string; line?: number }>()
   const byName = new Map<string, { name: string; line?: number }>()
@@ -247,9 +251,14 @@ export function analyzeImport(
     const line = file.lines[index]
     const cell = (target: ImportTarget) => {
       const i = mapping[target]
-      return i == null ? '' : unneutralize((cells[i] ?? '').trim()).trim()
+      return i == null ? '' : unneutralize(cells[i] ?? '').trim()
     }
     const errors: string[] = []
+    let doubtful = false
+    const doubt = (reason: string) => {
+      doubtful = true
+      if (!options.keepDoubtful) errors.push(reason)
+    }
     const label = (f: ImportField) => FIELD_LABEL[f]
 
     for (const [field, max] of Object.entries(MAX_LENGTH) as [ImportField, number][]) {
@@ -261,8 +270,8 @@ export function analyzeImport(
     if (!firstName) errors.push('Prénom manquant.')
     if (!lastName) errors.push('Nom manquant.')
 
-    const email = cell('email').toLowerCase()
-    if (email && !EMAIL_RE.test(email)) errors.push('E-mail invalide.')
+    const email = cell('email')
+    if (email && !EMAIL_RE.test(email)) doubt('E-mail invalide.')
 
     let gender: 'F' | 'M' | undefined = options.defaultGender
     const rawGender = cell('gender')
@@ -290,18 +299,16 @@ export function analyzeImport(
         errors.push(`${label(field)} : ${parsed.error}.`)
         return undefined
       }
-      if (parsed > options.today) {
-        errors.push(`${label(field)} : date dans le futur.`)
-        return undefined
-      }
+      if (parsed < '1900') doubt(`${label(field)} : année antérieure à 1900.`)
+      if (parsed > options.today) doubt(`${label(field)} : date dans le futur.`)
       return parsed
     }
     const birthdate = date('birthdate')
     const joinedAt = date('joinedAt') ?? options.today
 
     const tags = parseTags(cell('tags'))
-    if (tags.length > 20) errors.push('Tags : 20 au maximum.')
-    if (tags.some((t) => t.length > 50)) errors.push('Tags : 50 caractères au maximum chacun.')
+    if (tags.length > 20) doubt('Tags : 20 au maximum.')
+    if (tags.some((t) => t.length > 50)) doubt('Tags : 50 caractères au maximum chacun.')
 
     const custom = (options.custom ?? []).flatMap(({ key, fieldId, read }) => {
       const raw = cell(key)
@@ -312,7 +319,7 @@ export function analyzeImport(
     })
 
     const person = { firstName, lastName, email, phone: cell('phone'), city: cell('city'), birthdate }
-    if (errors.length) return { line, status: 'error' as const, errors, person }
+    if (errors.length) return { line, status: 'error' as const, errors, person, doubtful }
 
     const data: PersonData = {
       ...person,
@@ -325,15 +332,16 @@ export function analyzeImport(
     }
 
     const key = nameKey(person)
-    const sameEmail = email ? byEmail.get(email) : undefined
+    const emailKey = email.toLowerCase()
+    const sameEmail = email ? byEmail.get(emailKey) : undefined
     const sameName = byName.get(key)
     // Later rows are compared with this one too, whether or not it gets imported.
-    if (email && !sameEmail) byEmail.set(email, { name: `${firstName} ${lastName}`, line })
+    if (email && !sameEmail) byEmail.set(emailKey, { name: `${firstName} ${lastName}`, line })
     if (!sameName) byName.set(key, { name: `${firstName} ${lastName}`, line })
 
-    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, custom, duplicateOf: { ...sameEmail, reason: 'email' as const } }
-    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, custom, duplicateOf: { ...sameName, reason: 'name' as const } }
-    return { line, status: 'ready' as const, errors, person, data, custom }
+    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, custom, doubtful, duplicateOf: { ...sameEmail, reason: 'email' as const } }
+    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, custom, doubtful, duplicateOf: { ...sameName, reason: 'name' as const } }
+    return { line, status: 'ready' as const, errors, person, data, custom, doubtful }
   })
 }
 

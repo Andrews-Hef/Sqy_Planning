@@ -97,6 +97,24 @@ describe('analyse des lignes', () => {
     expect(rows[2].errors).toEqual(['Date de naissance : date dans le futur.'])
   })
 
+  it('une valeur douteuse est refusée, sauf pour un export de l’application ; une valeur illisible l’est toujours', () => {
+    const csv = 'Prénom;Nom;Genre;E-mail;Arrivé(e) le\nAnne;Leroy;F;anne@;01/01/2030\nMarc;Durand;M;;05/03/1850\nLéa;Roux;F;lea@;31/02/2030\n'
+    const file = read(csv)
+    const rows = (keepDoubtful: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, keepDoubtful })
+    expect(rows(false).map((r) => r.errors)).toEqual([['E-mail invalide.', 'Arrivé(e) le : date dans le futur.'], ['Arrivé(e) le : année antérieure à 1900.'], ['E-mail invalide.', 'Arrivé(e) le : cette date n’existe pas.']])
+    expect(rows(true).map((r) => [r.status, r.data?.email, r.data?.joinedAt, r.errors])).toEqual([
+      ['ready', 'anne@', '2030-01-01', []],
+      ['ready', '', '1850-03-05', []],
+      ['error', undefined, undefined, ['Arrivé(e) le : cette date n’existe pas.']],
+    ])
+    expect(rows(true).every((r) => r.doubtful)).toBe(true)
+  })
+
+  it('garde l’e-mail comme il est écrit, et l’apostrophe d’un texte précédé d’une espace', () => {
+    const [row] = analyze('Prénom;Nom;Genre;E-mail;Ville\nAnne;Leroy;F;Anne@Exemple.fr;" \'=x"\n')
+    expect(row.data).toMatchObject({ email: 'Anne@Exemple.fr', city: "'=x" })
+  })
+
   it('demande un genre par défaut quand il manque', () => {
     expect(analyze('Prénom;Nom\nAnne;Leroy\n')[0].errors).toEqual(['Genre non renseigné : choisissez une valeur par défaut.'])
     expect(analyze('Prénom;Nom\nAnne;Leroy\n', [], 'F')[0]).toMatchObject({ status: 'ready', data: { gender: 'F', status: 'visiteur', joinedAt: TODAY } })
