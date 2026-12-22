@@ -49,6 +49,7 @@ async function main() {
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.task.deleteMany(),
+    prisma.creation.deleteMany(),
     prisma.pathway.deleteMany(),
     prisma.form.deleteMany(),
     prisma.user.deleteMany(),
