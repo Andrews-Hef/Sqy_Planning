@@ -145,6 +145,49 @@ export interface Task {
   doneAt?: string // ISO
 }
 
+/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Admins only, like the tasks. */
+export interface Pathway {
+  id: string
+  name: string
+  /** In order, 20 at most. */
+  steps: PathwayStep[]
+}
+
+export interface PathwayStep {
+  id: string
+  name: string
+  /** Suggested number of days before moving on. Absent: no limit. */
+  days?: number
+}
+
+/** `completed`: went to the end. `stopped`: left before. */
+export type PathwayOutcome = 'completed' | 'stopped'
+
+/** Someone in a pathway: once at a time in each. Once over, it stays with its dates. */
+export interface PathwayFollowUp {
+  id: string
+  pathwayId: string
+  personId: string
+  /** Current step, or the last one once over. Absent only when over and the step was removed since. */
+  stepId?: string
+  /** When the person entered that step. */
+  enteredAt: string // ISO
+  /** Account of the admin in charge, same rules as for a task. */
+  assigneeId?: string
+  /** Absent while it goes on. */
+  outcome?: PathwayOutcome
+  endedAt?: string // ISO
+  /** Every step entered and every end, oldest first. */
+  events: PathwayEvent[]
+}
+
+export interface PathwayEvent {
+  kind: 'entered' | PathwayOutcome
+  /** Step entered; absent for an end, or when the step was removed. */
+  stepId?: string
+  at: string // ISO
+}
+
 /** A draft is never sent to a member; it is opened once ready, then closed and reopened at will. */
 export type FormStatus = 'draft' | 'open' | 'closed'
 
@@ -773,6 +816,10 @@ export interface BootstrapData {
   personLists?: PersonList[]
   /** Admins only. */
   tasks?: Task[]
+  /** Admins only, by name. */
+  pathways?: Pathway[]
+  /** Admins only: those over included. */
+  pathwayFollowUps?: PathwayFollowUp[]
   /** Admins only, in display order. */
   customFields?: CustomField[]
   /** Admins only: every fiche's. */
@@ -855,6 +902,10 @@ export type JournalType =
   | 'message'
   | 'openPosition'
   | 'organization'
+  | 'pathway'
+  | 'pathwayEntry'
+  | 'pathwayExit'
+  | 'pathwayFollowUp'
   | 'person'
   | 'personList'
   | 'plan'

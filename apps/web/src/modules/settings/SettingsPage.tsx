@@ -118,7 +118,6 @@ function ChurchCard() {
 
 function AdminsCard() {
   const accounts = useAppStore((s) => s.accounts)
-  const tasks = useAppStore((s) => s.tasks)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const peopleById = usePeopleById()
   const me = useAuthStore((s) => s.session?.user.id)
@@ -145,7 +144,7 @@ function AdminsCard() {
   }
 
   const demote = (id: string, personId: string) => {
-    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.${assigneeLossNotice(tasks, id)}`)) return
+    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.${assigneeLossNotice(useAppStore.getState(), id)}`)) return
     void run(() => updateAccount(id, { role: 'member' }))
   }
 

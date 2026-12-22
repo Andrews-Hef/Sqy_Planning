@@ -1,4 +1,4 @@
-import type { Account, Announcement, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, CalendarEvent, PathwayFollowUp, Plan, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -95,14 +95,16 @@ describe('écritures d’un formulaire', () => {
   })
 })
 
-describe('tâches d’un admin rétrogradé', () => {
+describe('tâches et suivis d’un admin rétrogradé', () => {
   it('restent à l’écran, sans responsable', async () => {
     const account: Account = { id: 'u', personId: 'x', email: 'x@exemple.fr', role: 'admin', status: 'active' }
     const task: Task = { id: 't', title: 'Appeler', details: '', assigneeId: 'u', createdAt: '2026-12-01T10:00:00.000Z' }
     vi.spyOn(api.accounts, 'update').mockResolvedValue({ ...account, role: 'member' })
-    useAppStore.setState({ accounts: [account], tasks: [task] })
+    const followUp: PathwayFollowUp = { id: 'f', pathwayId: 'v', personId: 'y', stepId: 's', assigneeId: 'u', enteredAt: '2026-12-01T10:00:00.000Z', events: [] }
+    useAppStore.setState({ accounts: [account], tasks: [task], pathwayFollowUps: [followUp] })
     await useAppStore.getState().updateAccount('u', { role: 'member' })
     expect(useAppStore.getState().tasks).toEqual([{ ...task, assigneeId: undefined }])
+    expect(useAppStore.getState().pathwayFollowUps).toEqual([{ ...followUp, assigneeId: undefined }])
   })
 })
 

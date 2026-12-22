@@ -29,6 +29,10 @@ const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pathway: 'Parcours',
+  pathwayEntry: 'Entrée dans un parcours',
+  pathwayExit: 'Sortie d’un parcours',
+  pathwayFollowUp: 'Suivi dans un parcours',
   person: 'Fiche personne',
   personList: 'Liste de fiches',
   plan: 'Célébration',
@@ -58,6 +62,7 @@ export const authorLabel = ({ author }: Pick<JournalEntry, 'author'>) => (author
 const PAGES: Partial<Record<JournalType, string>> = {
   person: '/people/',
   personList: '/people?list=',
+  pathway: '/people/pathways?parcours=',
   plan: '/services/plans/',
   group: '/groups/',
   event: '/calendar/events/',

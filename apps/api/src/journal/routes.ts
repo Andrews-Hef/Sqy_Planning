@@ -62,6 +62,13 @@ export const JOURNALED: Record<string, RouteRule> = {
   // Answers the plan, not the new assignment: the line keeps the position taken.
   'open-positions/sign-up': { type: 'openPosition', action: 'update' },
   organization: { type: 'organization' },
+  pathways: { type: 'pathway' },
+  // Entering and leaving have their own types; the lines keep the id of the follow-up.
+  'pathways/follow-ups': { type: 'pathwayEntry' },
+  'pathway-follow-ups': { type: 'pathwayFollowUp' },
+  'pathway-follow-ups/move': { type: 'pathwayFollowUp', action: 'update' },
+  'pathway-follow-ups/end': { type: 'pathwayExit', action: 'update' },
+  'pathway-follow-ups/resume': { type: 'pathwayEntry', action: 'update' },
   people: { type: 'person' },
   'people/import': { type: 'person' },
   // The kept fiche; the absorbed one leaves no line of its own.
@@ -116,6 +123,10 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pathway: 'Parcours',
+  pathwayEntry: 'Entrée dans un parcours',
+  pathwayExit: 'Sortie d’un parcours',
+  pathwayFollowUp: 'Suivi dans un parcours',
   person: 'Fiche personne',
   personList: 'Liste de fiches',
   plan: 'Célébration',

@@ -221,6 +221,28 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     apply: () => tx.task.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
   }),
 
+  /**
+   * Every follow-up is kept. Both fiches in the same pathway: a person follows it once at a time, so the one
+   * at the furthest step goes on (same step: the kept fiche's) and the other one is stopped, with its dates.
+   */
+  pathwayFollowUps: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const rows = await tx.pathwayFollowUp.findMany({ where: both(ctx), include: { pathway: { select: { name: true } }, step: { select: { position: true } } } })
+    const { pairs } = pairRows(rows.filter((r) => r.active), ctx, (r) => r.pathwayId)
+    const place = (r: (typeof rows)[number]) => r.step?.position ?? -1
+    const stopped = pairs.map((p) => (place(p.absorbed) > place(p.kept) ? p.kept : p.absorbed))
+    return {
+      label: 'Parcours suivis',
+      moved: rows.filter((r) => r.personId === absorbed).length,
+      warnings: stopped.map((r) => `« ${r.pathway.name} » : les deux fiches suivent ce parcours. Le suivi le plus avancé continue, avec son responsable ; l’autre est arrêté et reste dans l’historique.`),
+      apply: async () => {
+        const endedAt = new Date()
+        for (const { id } of stopped) await tx.pathwayFollowUp.update({ where: { id }, data: { active: null, outcome: 'stopped', endedAt, events: { create: { kind: 'stopped', at: endedAt } } } })
+        await tx.pathwayFollowUp.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
   /** Filled in on one fiche: kept. On both with different values: the admin chooses, or the merge is refused. */
   customValues: async (ctx) => {
     const { tx, kept, absorbed, customChoices } = ctx
