@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { chartNotation, renderChart, transposeChart } from './chartText'
+import { chartNotation, renderChart, type ChartOptions } from './chartText'
 import { keyChoices, parseChord, parseKey, pitch } from './chords'
 
 // Every chart and lyric below is invented for the tests.
 
 const key = (text: string) => parseKey(text)!
+/** The text of the chart as it is displayed. */
+const transposeChart = (chart: string, options: ChartOptions) => renderChart(chart, options).map((line) => line.map((p) => p.text).join('')).join('\n')
 const move = (chart: string, from: string, to: string) => transposeChart(chart, { from: key(from), to: key(to) })
 const chordsOf = (chart: string) => renderChart(chart).flatMap((line) => line.filter((p) => p.isChord).map((p) => p.text))
 /** What is heard: root, quality and bass, whatever the spelling. */

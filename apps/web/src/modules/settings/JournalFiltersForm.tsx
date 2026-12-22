@@ -1,7 +1,7 @@
 import type { JournalType } from '@rassemble/shared'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select } from '../../components/ui/Field'
-import { fullName } from '../../lib/format'
+import { byName, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { DELETED_AUTHORS, NO_FILTER, TYPE_OPTIONS, type FilterForm } from './journalUtils'
 
@@ -13,7 +13,7 @@ export function JournalFiltersForm({ value, onChange }: { value: FilterForm; onC
       const person = peopleById.get(a.personId)
       return { id: a.id, name: person ? fullName(person) : a.email }
     })
-    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+    .sort(byName)
   const set = (patch: Partial<FilterForm>) => onChange({ ...value, ...patch })
 
   return (

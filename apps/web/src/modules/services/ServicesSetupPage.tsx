@@ -9,7 +9,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { fullName, plural } from '../../lib/format'
+import { byLastName, fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { ServicesNav } from './ServicesNav'
@@ -273,7 +273,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
   const { error, setError, saving, save } = useSave()
 
-  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

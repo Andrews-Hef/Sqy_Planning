@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
+import { byLastName, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -39,5 +39,12 @@ describe('dates en toutes lettres', () => {
     vi.setSystemTime(new Date('2027-01-20T12:00:00Z'))
     expect(formatRelative('2027-01-01T12:00:00Z')).toBe('1er janv.')
     expect(formatRelative('2027-01-19T12:00:00Z')).toBe('hier')
+  })
+})
+
+describe('byLastName', () => {
+  it('range par nom puis par prénom, sans tenir compte des accents', () => {
+    const people = ['Zoé Etienne', 'Marc Ézan', 'Ana Étienne', 'Luc Dubois'].map((full) => ({ firstName: full.split(' ')[0], lastName: full.split(' ')[1] }))
+    expect(people.sort(byLastName).map((p) => p.firstName)).toEqual(['Luc', 'Zoé', 'Ana', 'Marc'])
   })
 })

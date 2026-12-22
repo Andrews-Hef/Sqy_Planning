@@ -53,7 +53,7 @@ import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
-import { setDisplayZone } from '../lib/format'
+import { byName, setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
@@ -359,7 +359,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceTask = (task: Task) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? task : t)) }))
   const putPersonList = (list: PersonList) => {
-    set((s) => ({ personLists: put(s.personLists, list).sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
+    set((s) => ({ personLists: put(s.personLists, list).sort(byName) }))
     return list.id
   }
   /** The latest first. */

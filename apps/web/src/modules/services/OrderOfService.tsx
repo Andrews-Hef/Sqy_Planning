@@ -6,7 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
+import { addMinutes, byLastName, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
@@ -193,7 +193,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
 
   // Suggest people serving on this plan first.
   const serving = new Set(plan.assignments.map((a) => a.personId))
-  const sorted = [...people].sort((a, b) => Number(serving.has(b.id)) - Number(serving.has(a.id)) || a.lastName.localeCompare(b.lastName, 'fr'))
+  const sorted = [...people].sort((a, b) => Number(serving.has(b.id)) - Number(serving.has(a.id)) || byLastName(a, b))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

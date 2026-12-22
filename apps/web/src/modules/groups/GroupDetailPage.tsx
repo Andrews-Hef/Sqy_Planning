@@ -7,7 +7,7 @@ import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { cn, fullName } from '../../lib/format'
+import { byLastName, cn, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { AddMembersButton } from './AddMembersButton'
 import { GroupBadges } from './GroupBadges'
@@ -43,7 +43,7 @@ export function GroupDetailPage() {
   const members = group.memberIds
     .map((id) => peopleById.get(id))
     .filter((p) => p !== undefined)
-    .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || a.lastName.localeCompare(b.lastName, 'fr'))
+    .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || byLastName(a, b))
 
   const remove = () => {
     if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres et ses liens ?`)) {

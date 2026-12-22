@@ -1,4 +1,4 @@
-import { CalendarX, Check, RotateCcw, Search, UserPlus } from 'lucide-react'
+import { CalendarX, Check, RotateCcw, UserPlus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Input, Select } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
@@ -125,23 +126,19 @@ export function CheckInPage() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <Card className="p-5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute top-1/2 left-4 size-5 -translate-y-1/2 text-slate-400" />
-              <Input
-                autoFocus
-                type="search"
-                aria-label="Rechercher une personne à pointer"
-                placeholder="Tapez un nom pour pointer une arrivée…"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => {
-                  // Enter checks in the first not-yet-present match.
-                  const first = results.find((p) => !present.has(p.id))
-                  if (e.key === 'Enter' && first) doCheckIn(first.id)
-                }}
-                className="h-14 rounded-2xl pl-12 text-lg"
-              />
-            </div>
+            <SearchInput
+              large
+              autoFocus
+              aria-label="Rechercher une personne à pointer"
+              placeholder="Tapez un nom pour pointer une arrivée…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                // Enter checks in the first not-yet-present match.
+                const first = results.find((p) => !present.has(p.id))
+                if (e.key === 'Enter' && first) doCheckIn(first.id)
+              }}
+            />
             {query.trim() && (
               <ul className="mt-3 divide-y divide-line">
                 {results.map((p) => {

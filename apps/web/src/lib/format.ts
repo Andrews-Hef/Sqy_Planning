@@ -97,6 +97,12 @@ export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 
 
 export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`
 
+/** Order of a list of people: last name, then first name. */
+export const byLastName = (a: { firstName: string; lastName: string }, b: { firstName: string; lastName: string }) =>
+  a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr')
+
+export const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, 'fr')
+
 export const initials = (p: { firstName: string; lastName: string }) =>
   `${p.firstName.charAt(0)}${p.lastName.charAt(0)}`.toUpperCase()
 

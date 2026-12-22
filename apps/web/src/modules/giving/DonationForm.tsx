@@ -2,7 +2,7 @@ import { CircleCheck, HandCoins } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select } from '../../components/ui/Field'
-import { cn, formatEuroExact, fullName } from '../../lib/format'
+import { byLastName, cn, formatEuroExact, fullName } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { FundId, PaymentMethod } from '@rassemble/shared'
 import { FUNDS, METHODS } from './givingMeta'
@@ -58,7 +58,7 @@ export function DonationForm({ personId, compact }: Props) {
     )
   }
 
-  const sortedPeople = [...people].sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].sort(byLastName)
 
   return (
     <form onSubmit={submit} className="space-y-4">
