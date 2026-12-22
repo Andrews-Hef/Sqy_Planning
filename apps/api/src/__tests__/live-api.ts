@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { HttpAdapterHost } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
+import * as argon2 from 'argon2'
 import { vi } from 'vitest'
 import { AppModule } from '../app.module'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
@@ -32,9 +33,12 @@ export async function startApi(databaseUrl: string, run: string) {
   const newPerson = async (firstName = 'Test', id: string = randomUUID()) =>
     (await prisma.person.create({ data: { id, firstName, lastName: run, gender: 'F', status: 'membre', tags: [], joinedAt: new Date('2026-01-01') } })).id
 
-  /** Gives an account to a fiche, and returns its session. Without /auth/login, which is limited per minute. */
+  // keepAnAdmin needs a working admin even in an empty database. Hash once per test server.
+  const passwordHash = await argon2.hash(randomUUID())
+
+  /** Gives an active account to a fiche, and returns its session. Without /auth/login, which is limited per minute. */
   async function signIn(personId: string, role: Who): Promise<string> {
-    const user = await prisma.user.create({ data: { email: `${run}-${personId}@exemple.fr`, role, personId } })
+    const user = await prisma.user.create({ data: { email: `${run}-${personId}@exemple.fr`, role, personId, passwordHash } })
     return new JwtService().signAsync({ sub: user.id, ver: user.tokenVersion }, { secret: SECRET })
   }
 

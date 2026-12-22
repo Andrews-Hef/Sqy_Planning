@@ -28,6 +28,19 @@ Comptes de démo (mot de passe `rassemble`) : `julien.roux@exemple.fr` (administ
 
 Relancer `npm run seed -w @rassemble/api` remet les données de démo à zéro.
 
+## Tests sur PostgreSQL
+
+Les tests ordinaires se lancent avec `npm test`. Pour inclure les scénarios sur une vraie base, réserver une base PostgreSQL vide à ces tests et définir `TEST_DATABASE_URL` avec son adresse. Les tests y créent, modifient et suppriment des données fictives. Ne jamais utiliser une base de production.
+
+Depuis la racine du dépôt, sur macOS ou Linux, avec Node 24 et les dépendances installées :
+
+```sh
+DATABASE_URL="${TEST_DATABASE_URL:?Définir TEST_DATABASE_URL pour la base de test}" npm run prisma:deploy -w @rassemble/api
+npm test
+```
+
+Exporter la variable avant les deux commandes. Aucune donnée de démonstration n’est nécessaire. Les fichiers de tests qui partagent cette base passent les uns après les autres.
+
 ## Déployer sur un serveur (Docker + Caddy)
 
 Sur le serveur, dans un clone du dépôt :
