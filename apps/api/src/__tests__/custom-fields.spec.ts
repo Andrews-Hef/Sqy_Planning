@@ -123,8 +123,11 @@ describe('requête', () => {
   })
 
   it('une valeur est un texte, oui, non ou null', async () => {
-    for (const value of ['x', true, false, null]) expect(await messages(CustomValueDto, { fieldId: 'c1', value })).toBeUndefined()
-    for (const value of [3, {}, ['x'], 'x'.repeat(201)]) expect(await messages(CustomValueDto, { fieldId: 'c1', value })).toHaveLength(1)
+    for (const value of ['x', true, false, null]) expect(await messages(CustomValueDto, { fieldId: 'c1', value, previous: value })).toBeUndefined()
+    for (const value of [3, {}, ['x'], 'x'.repeat(201)]) {
+      expect(await messages(CustomValueDto, { fieldId: 'c1', value })).toHaveLength(1)
+      expect(await messages(CustomValueDto, { fieldId: 'c1', value: 'x', previous: value })).toHaveLength(1)
+    }
     expect(await messages(CustomValueDto, { fieldId: 'c\u0000', value: 'x' })).toMatch('caractère illisible')
   })
 })
