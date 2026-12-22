@@ -6,12 +6,12 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 const HOUSEHOLD_ROLES = ['adulte', 'enfant'] as const
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class HouseholdMemberDto {
   @IsString() @IsNotEmpty() personId: string

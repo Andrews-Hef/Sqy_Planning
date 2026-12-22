@@ -6,6 +6,7 @@ import { CurrentUser, isAdmin } from '../auth/decorators'
 import { lockEvent } from '../common/locks'
 import { toRegistration } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { initialStatus, toPromote, today } from './rules'
@@ -15,7 +16,7 @@ export class CreateRegistrationDto {
   /** Admins only: who is signed up. Members always sign themselves up. */
   @IsOptional() @IsString() personId?: string
   @IsInt() @Min(1) @Max(100) seats: number
-  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MaxLength(500) answer?: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) answer?: string
 }
 
 type Tx = Prisma.TransactionClient

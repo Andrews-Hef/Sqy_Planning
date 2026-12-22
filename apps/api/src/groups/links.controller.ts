@@ -6,13 +6,13 @@ import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-valid
 import { CurrentUser } from '../auth/decorators'
 import { toGroupLink } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkGroupManager, lockVisibleGroup } from './access'
 
 export const MAX_GROUP_LINKS = 20
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateGroupLinkDto {
   @IsOptional() @IsUUID() id?: string

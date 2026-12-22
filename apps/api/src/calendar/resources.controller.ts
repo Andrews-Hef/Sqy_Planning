@@ -8,9 +8,9 @@ import { Clearable } from '../common/clearable'
 import { lockBookings } from '../common/locks'
 import { toResource } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateResourceDto {
   @IsOptional() @IsUUID() id?: string

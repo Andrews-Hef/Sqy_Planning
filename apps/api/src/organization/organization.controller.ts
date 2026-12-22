@@ -3,12 +3,12 @@ import type { Organization, PublicOrganization } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator'
 import { Public, Roles } from '../auth/decorators'
+import { trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { PublicPageController, PublicPageService } from './public-page.controller'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class UpdateOrganizationDto {
   @IsOptional() @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom de l’église est obligatoire.' }) @MaxLength(120) name?: string
