@@ -10,7 +10,9 @@ import type {
   CheckIn,
   Donation,
   Group,
+  GroupMeeting,
   GroupMessage,
+  Household,
   Person,
   Plan,
   PlanItem,
@@ -24,6 +26,7 @@ import type {
   Unavailability,
 } from '@rassemble/shared'
 import type * as db from '../generated/prisma/client'
+import { wallClock } from '../groups/rules'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
@@ -58,6 +61,14 @@ export const toPublicPerson = (p: db.Person): Person => ({
   address: '',
   city: '',
   status: p.status,
+})
+
+export const HOUSEHOLD_INCLUDE = { members: { select: { personId: true, role: true }, orderBy: { role: 'asc' } } } as const
+
+export const toHousehold = (h: db.Household & { members: { personId: string; role: db.HouseholdRole }[] }): Household => ({
+  id: h.id,
+  name: h.name,
+  members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
 })
 
 /** Teams are always loaded with the ids of their service types. */
@@ -171,6 +182,32 @@ export const toGroupMessage = (m: db.GroupMessage): GroupMessage => ({
   text: m.text,
   sentAt: m.sentAt.toISOString(),
 })
+
+export const MEETING_INCLUDE = { responses: { select: { personId: true, answer: true } }, group: { select: { leaderId: true } } } as const
+type MeetingRow = db.GroupMeeting & { responses: { personId: string; answer: db.MeetingAnswer }[]; group: { leaderId: string | null } }
+
+/** Everyone gets the totals and their own answer; only admins and the group's leader get the names. */
+export const toGroupMeetingFor = (user: AuthUser) => (m: MeetingRow): GroupMeeting => {
+  const start = wallClock(m.start)
+  const count = (answer: db.MeetingAnswer) => m.responses.filter((r) => r.answer === answer).length
+  return {
+    id: m.id,
+    groupId: m.groupId,
+    date: start.date,
+    startTime: start.time,
+    endTime: wallClock(m.end).time,
+    start: m.start.toISOString(),
+    end: m.end.toISOString(),
+    location: m.location,
+    note: m.note,
+    cancelled: m.cancelled,
+    counts: { yes: count('yes'), no: count('no'), maybe: count('maybe') },
+    myAnswer: m.responses.find((r) => r.personId === user.personId)?.answer,
+    ...((user.role === 'admin' || m.group.leaderId === user.personId) && {
+      responses: m.responses.map((r) => ({ personId: r.personId, answer: r.answer })),
+    }),
+  }
+}
 
 export const EVENT_INCLUDE = { bookings: { select: { resourceId: true, quantity: true } } } as const
 type EventRow = db.CalendarEvent & { bookings: { resourceId: string; quantity: number }[] }

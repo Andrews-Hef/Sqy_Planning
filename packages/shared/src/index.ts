@@ -23,6 +23,22 @@ export interface Person {
   notes?: string
 }
 
+export type HouseholdRole = 'adulte' | 'enfant'
+
+/** People living together. Admins only: members never receive households. */
+export interface Household {
+  id: string
+  name: string
+  /** Never empty: a household without members is deleted. */
+  members: HouseholdMember[]
+}
+
+export interface HouseholdMember {
+  /** A person belongs to one household at most. */
+  personId: string
+  role: HouseholdRole
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -76,6 +92,18 @@ export interface Song {
 }
 
 export type SongSectionType = 'couplet' | 'pre-refrain' | 'refrain' | 'pont' | 'intro' | 'fin' | 'autre'
+
+/** A song read from a text file and checked by the admin (POST /songs/import). */
+export interface SongImportInput {
+  title: string
+  sections: SongSection[]
+  /** Create it even if a song already has this title. */
+  allowDuplicate?: boolean
+}
+
+export interface SongImportResult {
+  created: number
+}
 
 /** One part of a song's lyrics, e.g. "Couplet 2" or "Refrain". */
 export interface SongSection {
@@ -132,6 +160,28 @@ export interface GroupMessage {
   personId: string
   text: string
   sentAt: string // ISO datetime
+}
+
+export type MeetingAnswer = 'yes' | 'no' | 'maybe'
+
+/** A dated meeting of a group. */
+export interface GroupMeeting {
+  id: string
+  groupId: string
+  /** Date (YYYY-MM-DD) and times (HH:mm) on the church's clock: show these as they are. */
+  date: string
+  startTime: string
+  endTime: string
+  start: string // ISO datetime
+  end: string // ISO datetime
+  location: string
+  note: string
+  cancelled: boolean
+  counts: Record<MeetingAnswer, number>
+  /** The current user's answer. */
+  myAnswer?: MeetingAnswer
+  /** Who answered what: only for admins and the group's leader. */
+  responses?: { personId: string; answer: MeetingAnswer }[]
 }
 
 export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
@@ -297,6 +347,19 @@ export interface InvitationInfo {
   kind: 'invite' | 'reset'
 }
 
+/** One's own calendar subscription (iCalendar address given to Google, Apple, Outlook…). */
+export interface CalendarSubscription {
+  active: boolean
+  /** When the current address was created (ISO datetime). */
+  createdAt?: string
+}
+
+/** The secret address's token, shown once when it is created or renewed. */
+export interface CalendarSubscriptionLink {
+  token: string
+  createdAt: string
+}
+
 /** Church information, edited by admins in Settings. */
 export interface Organization {
   name: string
@@ -313,6 +376,47 @@ export interface Organization {
 /** What the login page may show before anyone signs in. */
 export type PublicOrganization = Pick<Organization, 'name' | 'city'>
 
+/** A button of the public page: a name and an https:// link. */
+export interface PublicLink {
+  label: string
+  url: string
+}
+
+/** Settings of the public page /bienvenue (admins only). Everything is off by default. */
+export interface PublicPageSettings {
+  enabled: boolean
+  /** Plain text, line breaks kept. */
+  intro: string
+  /** Usual service times, plain text, line breaks kept. */
+  schedule: string
+  /** Publishes the SumUp link (Organization.donationUrl), which is otherwise for signed-in people only. */
+  showDonation: boolean
+  /** Publishes the accepted announcements meant for the website, while their dates include today. */
+  showAnnouncements: boolean
+  /** In display order. */
+  links: PublicLink[]
+}
+
+/** What anyone may read of an announcement: never who to contact, who asked, nor the review. */
+export type PublicAnnouncement = Pick<Announcement, 'title' | 'body' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link'>
+
+/** GET /api/public-page, without signing in. Nothing else is sent while the page is off. */
+export type PublicPage =
+  | { enabled: false }
+  | {
+      enabled: true
+      name: string
+      city: string
+      address: string
+      intro: string
+      schedule: string
+      links: PublicLink[]
+      /** Absent unless the admin publishes it. */
+      donationUrl?: string
+      /** Absent unless the admin publishes them. */
+      announcements?: PublicAnnouncement[]
+    }
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   currentUserId: string
@@ -327,6 +431,8 @@ export interface BootstrapData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  /** Admins: every group's. Members: only those of the groups they belong to. */
+  groupMeetings: GroupMeeting[]
   events: CalendarEvent[]
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */
@@ -336,6 +442,10 @@ export interface BootstrapData {
   announcements: Announcement[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
+  /** Admins only. */
+  households?: Household[]
+  /** Admins only: settings of the public page. */
+  publicPage?: PublicPageSettings
 }
 
 /** Socket.IO event name sent after any change: clients reload their data. */

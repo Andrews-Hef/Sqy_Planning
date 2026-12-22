@@ -1,0 +1,158 @@
+import 'reflect-metadata'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common'
+import { HEADERS_METADATA } from '@nestjs/common/constants'
+import { Reflector } from '@nestjs/core'
+import { describe, expect, it } from 'vitest'
+import { RolesGuard } from '../auth/guards'
+import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
+import { NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, type PersonalDataRow } from '../people/personal-data'
+import type { PrismaService } from '../prisma/prisma.service'
+
+const d = new Date('2026-01-02T10:00:00Z')
+
+/** Every relation filled, with a marker in each one, plus columns that must never come out. */
+const row = {
+  id: 'p1',
+  firstName: 'Zoé',
+  lastName: 'Exemple',
+  gender: 'F',
+  email: 'zoe@exemple.fr',
+  phone: '06 00 00 00 00',
+  address: '1 rue Inventée',
+  city: 'Lyon',
+  birthdate: d,
+  status: 'membre',
+  tags: ['Accueil'],
+  joinedAt: d,
+  notes: 'NOTE-PRIVEE',
+  user: { email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
+  assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
+  planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
+  teamsLed: [{ name: 'M-teamsLed' }],
+  unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
+  groupsLed: [{ name: 'M-groupsLed' }],
+  memberships: [{ joinedAt: d, group: { name: 'M-memberships' } }],
+  meetingResponses: [{ answer: 'maybe', updatedAt: d, meeting: { start: d, group: { name: 'M-meetingResponses' } } }],
+  messages: [{ text: 'M-messages', sentAt: d, group: { name: 'Groupe' } }],
+  registrations: [{ seats: 2, answer: 'M-registrations', status: 'waitlist', createdAt: d, event: { title: 'Repas', start: d, registrationQuestion: 'Allergies ?' } }],
+  checkIns: [{ eventName: 'M-checkIns', date: d, checkedInAt: null }],
+  donations: [{ amount: { toString: () => '12.50' }, fund: 'missions', method: 'cheque', date: d, recurring: false }],
+  announcements: [
+    { title: 'M-announcements', body: 'Texte', startDate: d, endDate: d, contact: 'Zoé', eventDate: null, eventTime: null, location: '', audience: '', link: '', channels: ['portail'], status: 'rejected', rejectionReason: 'Motif', createdAt: d, reviewedAt: d },
+  ],
+} as unknown as PersonalDataRow
+
+/** What proves that each relation reaches the file. */
+const PROOF: Record<string, string> = { user: 'zoe.compte@exemple.fr', donations: '"montantEnEuros":12.5' }
+
+/** Fields of a model in schema.prisma, with their type. */
+const schema = readFileSync(join(process.cwd(), 'prisma/schema.prisma'), 'utf8')
+const fieldsOf = (model: string) =>
+  [...(schema.match(new RegExp(`^model ${model} \\{$([\\s\\S]*?)^\\}`, 'm'))?.[1] ?? '').matchAll(/^ {2}(\w+)\s+(\w+)/gm)].map(([, name, type]) => ({ name, type }))
+const models = new Set([...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]))
+
+describe('données d’une personne : rien n’est oublié', () => {
+  const fields = fieldsOf('Person')
+  const relations = fields.filter((f) => models.has(f.type)).map((f) => f.name)
+
+  it('toutes les colonnes et relations de Person dans schema.prisma sont lues', () => {
+    expect(relations.length).toBeGreaterThanOrEqual(12)
+    // Une nouvelle relation ? L'ajouter à PERSONAL_DATA_SELECT et à personalData().
+    expect(Object.keys(PERSONAL_DATA_SELECT).sort()).toEqual(fields.map((f) => f.name).sort())
+  })
+
+  it.each(relations)('la relation %s figure dans le fichier', (relation) => {
+    expect(JSON.stringify(personalData(row, 'admin'))).toContain(PROOF[relation] ?? `M-${relation}`)
+  })
+
+  it('toutes les colonnes de la fiche figurent dans le fichier', () => {
+    const file = personalData(row, 'admin')
+    expect(file.fiche).toEqual({
+      identifiant: 'p1',
+      prenom: 'Zoé',
+      nom: 'Exemple',
+      genre: 'F',
+      email: 'zoe@exemple.fr',
+      telephone: '06 00 00 00 00',
+      adresse: '1 rue Inventée',
+      ville: 'Lyon',
+      dateDeNaissance: '2026-01-02',
+      statut: 'membre',
+      etiquettes: ['Accueil'],
+      arriveeLe: '2026-01-02',
+    })
+    expect(file.notesDeSuivi).toBe('NOTE-PRIVEE')
+  })
+
+  it('accepte une fiche sans compte, sans foyer et sans activité', () => {
+    const empty = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Array.isArray(v) ? [] : v]))
+    expect(personalData({ ...empty, user: null, household: null, birthdate: null, notes: null } as unknown as PersonalDataRow, 'admin')).toMatchObject({ compte: null, foyer: null, notesDeSuivi: null, dons: [] })
+  })
+})
+
+describe('données d’une personne : aucun secret, aucune donnée d’autrui', () => {
+  it('ne lit pas les secrets du compte en base', () => {
+    for (const column of ['passwordHash', 'inviteTokenHash', 'tokenVersion']) expect(JSON.stringify(PERSONAL_DATA_SELECT)).not.toContain(column)
+  })
+
+  it.each(['admin', 'self'] as const)('n’écrit aucun secret (%s), même si la base en renvoyait', (audience) => {
+    expect(JSON.stringify(personalData(row, audience))).not.toMatch(/SECRET|987654|hash|token/i)
+  })
+
+  it('ne lit d’un groupe, d’une équipe, d’un plan ou d’un foyer que le nom et la date', () => {
+    const s = PERSONAL_DATA_SELECT
+    for (const group of [s.memberships, s.messages]) expect(group.select.group).toEqual({ select: { name: true } })
+    for (const plan of [s.assignments, s.planItems]) expect(plan.select.plan).toEqual({ select: { title: true, date: true } })
+    expect(s.assignments.select.team).toEqual({ select: { name: true } })
+    expect(s.household.select.household).toEqual({ select: { name: true } })
+    expect(s.registrations.select.event).toEqual({ select: { title: true, start: true, registrationQuestion: true } })
+  })
+})
+
+describe('données d’une personne : droits', () => {
+  const asked: string[] = []
+  const prisma = {
+    person: {
+      findUnique: async ({ where }: { where: { id: string } }) => {
+        asked.push(where.id)
+        return where.id === 'p1' ? row : null
+      },
+    },
+  } as unknown as PrismaService
+  const controller = new PersonalDataController(new PersonalDataService(prisma))
+  const can = (handler: 'forPerson' | 'mine', role: string) =>
+    new RolesGuard(new Reflector()).canActivate({
+      getHandler: () => PersonalDataController.prototype[handler],
+      getClass: () => PersonalDataController,
+      switchToHttp: () => ({ getRequest: () => ({ user: { role } }) }),
+    } as unknown as ExecutionContext)
+
+  it('un membre ne peut pas demander les données par identifiant de fiche', () => {
+    expect(() => can('forPerson', 'member')).toThrow(ForbiddenException)
+    expect(can('forPerson', 'admin')).toBe(true)
+    expect(can('mine', 'member')).toBe(true)
+  })
+
+  it('un membre reçoit les siennes, d’après sa session, sans les notes mais avec leur mention', async () => {
+    const file = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
+    expect(asked.at(-1)).toBe('p1')
+    expect(file.notesDeSuivi).toBe(NOTES_HIDDEN)
+    expect(JSON.stringify(file)).not.toContain('NOTE-PRIVEE')
+  })
+
+  it('ne dit pas que des notes existent quand il n’y en a pas', () => {
+    for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes }, 'self').notesDeSuivi).toBe(NOTES_NONE)
+  })
+
+  it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {
+    expect((await controller.forPerson('p1')).notesDeSuivi).toBe('NOTE-PRIVEE')
+    await expect(controller.forPerson('inconnue')).rejects.toThrow(NotFoundException)
+  })
+
+  it.each(['forPerson', 'mine'] as const)('%s : réponse jamais mise en cache', (handler) => {
+    expect(Reflect.getMetadata(HEADERS_METADATA, PersonalDataController.prototype[handler])).toEqual([{ name: 'cache-control', value: 'no-store' }])
+  })
+})

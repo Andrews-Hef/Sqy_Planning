@@ -3,6 +3,8 @@ import type {
   Account,
   AccountLink,
   AuthResponse,
+  CalendarSubscription,
+  CalendarSubscriptionLink,
   InvitationInfo,
   Role,
   Assignment,
@@ -12,10 +14,17 @@ import type {
   CheckIn,
   Donation,
   Group,
+  GroupMeeting,
   GroupMessage,
+  Household,
+  HouseholdMember,
+  HouseholdRole,
+  MeetingAnswer,
   Organization,
   Person,
   PublicOrganization,
+  PublicPage,
+  PublicPageSettings,
   Plan,
   PlanItem,
   Registration,
@@ -28,6 +37,8 @@ import type {
   ImportPreview,
   ImportRequest,
   ImportResult,
+  SongImportInput,
+  SongImportResult,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 
@@ -91,6 +102,11 @@ export type AnnouncementInput = Pick<
 >
 type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTime'>> & { eventDate?: string | null; eventTime?: string | null }
 
+/** What the group's leader types: date and times on the church's clock. */
+export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
+/** A new meeting, repeated or not. */
+export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
+
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
@@ -105,6 +121,12 @@ export const api = {
     /** Public: name and city, for the login page. */
     getPublic: () => get<PublicOrganization>('/organization'),
     update: (o: Partial<Organization>) => patch<Organization>('/organization', o),
+  },
+
+  publicPage: {
+    /** Public: only `{ enabled: false }` while the page is off. */
+    get: () => get<PublicPage>('/public-page'),
+    update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
 
   accounts: {
@@ -130,6 +152,8 @@ export const api = {
     create: (s: New<Song>) => post<Song>('/songs', s),
     update: (id: string, s: Partial<Omit<Song, 'id'>>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
+    /** All or nothing. */
+    import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
   },
 
   unavailabilities: {
@@ -146,6 +170,19 @@ export const api = {
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
     import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
+    /** Everything the app keeps about someone (admins), to save as a file. */
+    data: (id: string) => get<object>(`/people/${id}/data`),
+    /** The same for the signed-in person, without the admins' notes. */
+    myData: () => get<object>('/me/data'),
+  },
+
+  households: {
+    create: (h: New<Household>) => post<Household>('/households', h),
+    rename: (id: string, name: string) => patch<Household>(`/households/${id}`, { name }),
+    remove: (id: string) => del(`/households/${id}`),
+    addMembers: (id: string, members: HouseholdMember[]) => post<Household>(`/households/${id}/members`, { members }),
+    setRole: (id: string, personId: string, role: HouseholdRole) => patch<Household>(`/households/${id}/members/${personId}`, { role }),
+    removeMember: (id: string, personId: string) => del(`/households/${id}/members/${personId}`),
   },
 
   plans: {
@@ -169,6 +206,10 @@ export const api = {
     join: (id: string) => post<Group>(`/groups/${id}/join`),
     removeMember: (id: string, personId: string) => del<Group>(`/groups/${id}/members/${personId}`),
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
+    addMeetings: (id: string, m: NewMeetingInput) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
+    updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
+    removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
+    answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
   },
 
   events: {
@@ -177,6 +218,13 @@ export const api = {
     update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
+  },
+
+  calendarSubscription: {
+    get: () => get<CalendarSubscription>('/calendar/subscription'),
+    /** Creates the secret address, or replaces it (the previous one stops working). */
+    renew: () => post<CalendarSubscriptionLink>('/calendar/subscription'),
+    remove: () => del('/calendar/subscription'),
   },
 
   registrations: {

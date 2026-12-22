@@ -1,0 +1,137 @@
+import type { PublicPageSettings } from '@rassemble/shared'
+import { Check, ExternalLink, Eye } from 'lucide-react'
+import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { Badge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { Field, Textarea } from '../../components/ui/Field'
+import { Modal } from '../../components/ui/Modal'
+import { PublicPageView } from '../../public/PublicPageView'
+import { useAppStore } from '../../store/useAppStore'
+import { localToday } from '../announcements/announcementUtils'
+import { changedSettings, cleanSettings, LIMITS, linkError, newLink, previewPage, type LinkDraft } from './publicPageForm'
+import { PublicLinksEditor } from './PublicLinksEditor'
+
+type Draft = Omit<PublicPageSettings, 'links'> & { links: LinkDraft[] }
+
+const toDraft = (s: PublicPageSettings): Draft => ({ ...s, links: s.links.map((l) => newLink(l)) })
+
+/** Settings of the public page /bienvenue. */
+export function PublicPageCard() {
+  const settings = useAppStore((s) => s.publicPage)
+  return settings ? <PublicPageForm settings={settings} /> : null
+}
+
+function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
+  const organization = useAppStore((s) => s.organization)
+  const announcements = useAppStore((s) => s.announcements)
+  const updatePublicPage = useAppStore((s) => s.updatePublicPage)
+  const [draft, setDraft] = useState(() => toDraft(settings))
+  const [preview, setPreview] = useState(false)
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const closePreview = useCallback(() => setPreview(false), [])
+
+  const set = (patch: Partial<Draft>) => {
+    setDraft((d) => ({ ...d, ...patch }))
+    setSaved(false)
+    setError('')
+  }
+  const changes = changedSettings(cleanSettings(draft), settings)
+  const dirty = Object.keys(changes).length > 0
+  const invalid = draft.links.some(linkError)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!dirty || invalid || busy) return
+    setBusy(true)
+    setError('')
+    try {
+      await updatePublicPage(changes)
+      setSaved(true)
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader
+        title="Page publique"
+        subtitle="Une page de présentation que tout le monde peut lire sans se connecter."
+        action={<Badge tone={settings.enabled ? 'green' : 'slate'}>{settings.enabled ? 'En ligne' : 'Désactivée'}</Badge>}
+      />
+      <form onSubmit={submit} className="space-y-5 p-5">
+        <Option checked={draft.enabled} onChange={(enabled) => set({ enabled })} label="Activer la page publique">
+          Elle montre le nom, la ville et l’adresse postale de l’église, avec les textes et les liens ci-dessous. L’e-mail et le téléphone n’y sont pas.
+        </Option>
+        {settings.enabled && (
+          <Link to="/bienvenue" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--accent) hover:underline">
+            Ouvrir la page /bienvenue <ExternalLink className="size-4" aria-hidden />
+            <span className="sr-only">(nouvel onglet)</span>
+          </Link>
+        )}
+
+        <Field label="Texte de présentation">
+          <Textarea rows={4} value={draft.intro} onChange={(e) => set({ intro: e.target.value })} maxLength={LIMITS.intro} />
+        </Field>
+        <Field label="Horaires habituels">
+          <Textarea rows={3} value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })} maxLength={LIMITS.schedule} placeholder="Dimanche à 10 h : culte" />
+        </Field>
+
+        <PublicLinksEditor links={draft.links} onChange={(links) => set({ links })} />
+
+        <Option checked={draft.showDonation} onChange={(showDonation) => set({ showDonation })} label="Publier le lien de don">
+          Un bouton « Faire un don » ouvre le lien SumUp réglé plus haut. Sans cette case, seules les personnes connectées le voient.
+          {draft.showDonation && !organization.donationUrl && <b className="block text-amber-800">Aucun lien de don n’est réglé : le bouton n’apparaîtra pas.</b>}
+        </Option>
+        <Option checked={draft.showAnnouncements} onChange={(showAnnouncements) => set({ showAnnouncements })} label="Publier les annonces prévues pour le site">
+          Les annonces acceptées et à diffuser « Sur le site » s’affichent pendant leurs dates. La personne à contacter n’est pas publiée, mais le titre et le texte le sont tels
+          quels : vérifiez qu’ils ne contiennent ni nom ni numéro.
+        </Option>
+
+        {error && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+            {error}
+          </p>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-3">
+          {saved && !dirty && (
+            <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
+              <Check className="size-4" /> Enregistré
+            </span>
+          )}
+          <Button variant="secondary" onClick={() => setPreview(true)}>
+            <Eye className="size-4" /> Aperçu
+          </Button>
+          <Button type="submit" disabled={!dirty || invalid || busy}>
+            {busy ? 'Enregistrement…' : 'Enregistrer'}
+          </Button>
+        </div>
+      </form>
+
+      <Modal open={preview} onClose={closePreview} title="Aperçu de la page publique" size="lg">
+        <PublicPageView page={previewPage(draft, organization, announcements, localToday())} preview />
+      </Modal>
+    </Card>
+  )
+}
+
+function Option({ checked, onChange, label, children }: { checked: boolean; onChange: (checked: boolean) => void; label: string; children: ReactNode }) {
+  const hintId = useId()
+  return (
+    <div className="text-sm">
+      <label className="flex items-start gap-2.5 font-medium">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={hintId} className="mt-0.5 size-4 shrink-0 accent-(--accent)" />
+        {label}
+      </label>
+      <p id={hintId} className="mt-0.5 pl-6.5 text-xs text-ink-soft">
+        {children}
+      </p>
+    </div>
+  )
+}

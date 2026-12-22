@@ -11,6 +11,7 @@ import { PeoplePicker } from '../../components/ui/PeoplePicker'
 import { cn, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { GroupChat } from './GroupChat'
+import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
 import { GROUP_CATEGORIES } from './groupMeta'
 
@@ -44,7 +45,7 @@ export function GroupDetailPage() {
     .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || a.lastName.localeCompare(b.lastName, 'fr'))
 
   const remove = () => {
-    if (confirm(`Supprimer le groupe « ${group.name} » et sa discussion ?`)) {
+    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion et ses rencontres ?`)) {
       removeGroup(group.id)
       navigate('/groups')
     }
@@ -85,6 +86,8 @@ export function GroupDetailPage() {
           </div>
         </div>
       </Card>
+
+      <GroupMeetings group={group} className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">

@@ -1,6 +1,7 @@
 import { Card } from '../components/ui/Card'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
+import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
 
@@ -33,6 +34,11 @@ export function PortalSchedule() {
         <Card className="p-4">
           <Unavailabilities personId={me} intro="Indiquez les jours où vous ne pouvez pas servir : les responsables le verront au moment de faire le planning." />
         </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mon agenda externe</h2>
+        <CalendarSubscriptionCard />
       </section>
 
       {past.length > 0 && (

@@ -1,6 +1,6 @@
 # Priorités
 
-Liste établie par le groupe en décembre 2026, à partir d'une comparaison de Planning Center et de B1 Church (92 fonctions). L'état a été relevé dans le code de la branche `dev` le 21/12/2026, sans essayer l'application.
+Liste établie par le groupe en décembre 2026, à partir d'une comparaison de Planning Center et de B1 Church (92 fonctions). L'état a été relevé dans le code de la branche `dev` le 21/12/2026, sans essayer l'application. Les lignes des fonctions ajoutées ensuite ont été mises à jour et essayées, en admin et en membre, avec les données de démonstration.
 
 **Mettre à jour ce fichier dans la même pull request que la fonction.**
 
@@ -24,12 +24,12 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
-| Personnes | Fiches des membres et des foyers | Partiel | Les fiches existent. Pas de lien entre les membres d'un foyer |
-| Personnes | Import et export des données | À faire | Seul l'export des inscrits à un événement existe |
+| Personnes | Fiches des membres et des foyers | Fait | Une personne a un seul foyer. Visible des admins seulement |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | À faire | |
 | Célébrations | Équipes, postes et responsables | Fait | |
 | Célébrations | Planning des bénévoles par date | Fait | |
-| Célébrations | Vue de plusieurs semaines en une grille | À faire | |
+| Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
 | Célébrations | Dates d'indisponibilité | Fait | |
 | Célébrations | Réponse accepter ou refuser | Fait | |
 | Célébrations | Rappels automatiques aux bénévoles | À faire | L'application n'envoie aucun message pour l'instant |
@@ -37,27 +37,27 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Célébrations | Déroulé du culte, élément par élément | Fait | |
 | Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
 | Chants | Bibliothèque de chants | Fait | |
-| Chants | Reprise des chants déjà présents dans ProPresenter | À faire | |
-| Chants | Création d'un chant complet | Partiel | Seul le titre est obligatoire. Les paroles sont un texte libre, sans strophes |
+| Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. À essayer avec de vrais fichiers sortis de ProPresenter |
+| Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Partiel | Une tonalité par chant, pas de transposition |
 | Chants | Fichiers audio et partitions pour répéter | Partiel | Un seul lien par chant |
-| Chants | Envoi du déroulé et des chants vers ProPresenter | À faire | |
+| Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Les paroles d'un chant, ou de tous les chants d'un déroulé (.zip), se téléchargent en texte. Essai dans ProPresenter à faire (tâche 2.1) |
 | Groupes | Création et gestion de groupes | Fait | |
-| Groupes | Calendrier du groupe et réponses de présence | À faire | L'horaire est un texte libre |
+| Groupes | Calendrier du groupe et réponses de présence | Fait | Seuls le responsable et les admins voient les noms |
 | Agenda | Suivi des présences | Fait | |
 | Agenda | Calendrier commun | Fait | |
-| Agenda | Synchronisation avec un agenda externe | À faire | |
+| Agenda | Synchronisation avec un agenda externe | Fait | Adresse secrète par personne, en lecture seule. À essayer avec Google, Apple et Outlook une fois en ligne |
 | Agenda | Inscription aux événements | Fait | |
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | À faire | |
-| Communication | Annonces dans le portail et sur le site | À faire | |
-| Communication | Formulaire pour proposer une annonce | À faire | |
-| Portail | Application pour les membres | Partiel | Le portail est prévu pour le téléphone, mais ne s'installe pas comme une application |
-| Portail | Page vitrine avec les liens vers SumUp et les autres sites | À faire | |
+| Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
+| Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant |
+| Portail | Application pour les membres | Fait | S'installe depuis le navigateur, en HTTPS. À essayer sur un vrai iPhone et un vrai Android |
+| Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |
 | Général | Interface en français | Fait | |
 | Général | Rôles et droits d'accès | Partiel | Deux rôles seulement : un admin voit tout, dons et notes compris |
-| Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Manquent le statut et les étiquettes à masquer, l'export des données d'une personne et la durée de conservation |
-| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes. Mise en ligne et restauration d'une sauvegarde à essayer |
+| Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre et date d'arrivée ne sont plus envoyés aux autres membres ; le statut l'est encore. L'export des données d'une personne est fait. Manque la durée de conservation, à décider |
+| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde et restauration essayées en local. Reste un vrai serveur ([étapes](mise-en-ligne.md)) |
 
 ## 2. Ensuite (27)
 
@@ -106,4 +106,6 @@ Pas de paiement dans l'application : les dons passent par un lien SumUp et la tr
 
 Sont donc écartés : dons en ligne, saisie des espèces et des chèques, campagnes et promesses, relevés annuels, rapports sur les dons, export QuickBooks, paiement des inscriptions, tarifs par catégorie.
 
-**À décider :** le module Dons existe déjà et enregistre des dons simulés. Voir la première tâche.
+Le lien SumUp se règle dans Réglages. Un membre ne peut plus enregistrer de don ; sans lien, l'onglet Don est masqué, et son historique avec.
+
+**À décider :** le module Dons reste-t-il visible pour les admins ?

@@ -33,6 +33,7 @@ async function main() {
     prisma.resource.deleteMany(),
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
+    prisma.groupMeeting.deleteMany(),
     prisma.groupMember.deleteMany(),
     prisma.group.deleteMany(),
     prisma.assignment.deleteMany(),
@@ -42,6 +43,7 @@ async function main() {
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.household.deleteMany(),
     prisma.person.deleteMany(),
   ])
 
@@ -55,6 +57,16 @@ async function main() {
     address: '12 rue de la Paix, 69002 Lyon',
   }
   await prisma.organization.upsert({ where: { id: 1 }, create: { id: 1, ...organization }, update: organization })
+  // Texts are ready to try, but the public page stays off until an admin turns it on.
+  const publicPage = {
+    enabled: false,
+    intro: 'Bienvenue ! Nous sommes une communauté ouverte à tous, au cœur de Lyon.\nVenez comme vous êtes : quelqu’un vous accueillera à l’entrée.',
+    schedule: 'Dimanche à 10 h : culte\nMercredi à 19 h 30 : soirée de prière',
+    showDonation: false,
+    showAnnouncements: false,
+    links: [{ label: 'Notre site', url: 'https://exemple.fr' }],
+  }
+  await prisma.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...publicPage }, update: publicPage })
 
   console.log(`Personnes (${data.people.length})…`)
   await prisma.person.createMany({
@@ -65,6 +77,9 @@ async function main() {
       notes: p.notes ?? null,
     })),
   })
+
+  await prisma.household.createMany({ data: data.households.map(({ id, name }) => ({ id, name })) })
+  await prisma.householdMember.createMany({ data: data.households.flatMap((h) => h.members.map((m) => ({ ...m, householdId: h.id }))) })
 
   console.log('Comptes…')
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')
@@ -109,6 +124,8 @@ async function main() {
     data: data.groups.flatMap((g) => [...new Set(g.memberIds)].map((personId) => ({ groupId: g.id, personId }))),
   })
   await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
+  await prisma.groupMeeting.createMany({ data: data.groupMeetings.map(({ responses: _r, ...m }) => m) })
+  await prisma.groupMeetingResponse.createMany({ data: data.groupMeetings.flatMap((m) => m.responses.map((r) => ({ ...r, meetingId: m.id }))) })
 
   console.log('Agenda, présences, dons…')
   await prisma.resource.createMany({ data: data.resources.map((r) => ({ ...r, capacity: r.capacity ?? null })) })

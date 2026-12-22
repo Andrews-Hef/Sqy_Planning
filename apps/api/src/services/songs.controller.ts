@@ -1,10 +1,12 @@
-import { BadRequestException, Body, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import { PartialType } from '@nestjs/swagger'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, InternalServerErrorException, Logger, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType, PickType } from '@nestjs/swagger'
+import type { SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { IsArray, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import type { Prisma } from '../generated/prisma/client'
 import { SECTION_TYPES, toSections, toSong } from '../common/mappers'
+import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
@@ -47,8 +49,41 @@ export class CreateSongDto {
 }
 export class UpdateSongDto extends PartialType(CreateSongDto) {}
 
+const MAX_IMPORT = 100
+
+export class ImportSongDto extends PickType(CreateSongDto, ['title', 'sections'] as const) {
+  /** The admin saw that a song already has this title and wants another one. */
+  @IsOptional() @IsBoolean() allowDuplicate?: boolean
+}
+export class ImportSongsDto {
+  @IsArray({ message: 'Aucun chant à importer.' })
+  @ArrayMinSize(1, { message: 'Aucun chant à importer.' })
+  @ArrayMaxSize(MAX_IMPORT, { message: `${MAX_IMPORT} chants au maximum par import.` })
+  @ValidateNested({ each: true }) @Type(() => ImportSongDto) songs: ImportSongDto[]
+}
+
+/** Same title once accents, case and punctuation are ignored (œ = oe). Empty for a title without letters or digits. */
+export const titleKey = (title: string) => fold(title).replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+
+/** Titles of `songs` already taken by the library or by an earlier song of the list, unless allowed. */
+export function takenTitles(songs: Pick<ImportSongDto, 'title' | 'allowDuplicate'>[], library: string[]): string[] {
+  const seen = new Set(library.map(titleKey))
+  const taken: string[] = []
+  for (const { title, allowDuplicate } of songs) {
+    const key = titleKey(title)
+    if (key && seen.has(key) && !allowDuplicate) taken.push(title)
+    seen.add(key)
+  }
+  return taken
+}
+
+/** Lock held while an import checks titles then writes, so two imports can't cross (people import: …001). */
+const IMPORT_LOCK = 4_742_002
+
 @Injectable()
 export class SongsService {
+  private readonly logger = new Logger(SongsService.name)
+
   constructor(private readonly prisma: PrismaService) {}
 
   async create(dto: CreateSongDto) {
@@ -65,6 +100,36 @@ export class SongsService {
         where: { id },
         data: { ...data, ...(sections && { sections: this.sections(sections, toSections(current.sections)) }) },
       }),
+    )
+  }
+
+  /** Creates every song in one transaction, or none. Existing songs are never modified. */
+  async import({ songs }: ImportSongsDto): Promise<SongImportResult> {
+    const data = songs.map(({ title, sections }) => {
+      const r = checkSections(sections)
+      if ('error' in r) throw new BadRequestException(`« ${title} » : ${r.error} Aucun chant n’a été importé.`)
+      // PostgreSQL cannot store this character.
+      if (title.includes('\0') || r.sections.some((s) => s.text.includes('\0'))) throw new BadRequestException(`« ${title.replaceAll('\0', '')} » : texte illisible. Aucun chant n’a été importé.`)
+      return { title, sections: r.sections as unknown as Prisma.InputJsonValue }
+    })
+    return this.prisma.$transaction(
+      async (tx) => {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
+        const library = await tx.song.findMany({ select: { title: true } })
+        const taken = takenTitles(songs, library.map((s) => s.title))
+        if (taken.length) {
+          const names = taken.slice(0, 5).map((t) => `« ${t} »`).join(', ')
+          throw new ConflictException(`Déjà dans la bibliothèque ou en double dans l’import : ${names}${taken.length > 5 ? '…' : ''}. Aucun chant n’a été importé.`)
+        }
+        try {
+          return { created: (await tx.song.createMany({ data })).count }
+        } catch (err) {
+          // Prisma messages can quote the lyrics: log only the error code.
+          this.logger.error(`Import des chants refusé par la base (${(err as { code?: string }).code ?? (err as Error).name})`)
+          throw new InternalServerErrorException('L’import a échoué : aucun chant n’a été importé.')
+        }
+      },
+      { timeout: 30_000 },
     )
   }
 
@@ -93,6 +158,11 @@ export class SongsController {
   @Post()
   create(@Body() dto: CreateSongDto) {
     return this.service.create(dto)
+  }
+
+  @Post('import')
+  importSongs(@Body() dto: ImportSongsDto) {
+    return this.service.import(dto)
   }
 
   @Patch(':id')

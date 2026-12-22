@@ -11,12 +11,14 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église et administrateurs" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique et administrateurs" />
       <ChurchCard />
+      <PublicPageCard />
       <AdminsCard />
     </div>
   )

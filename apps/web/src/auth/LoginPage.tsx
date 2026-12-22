@@ -1,5 +1,6 @@
 import { LogIn } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
 import { Field, Input } from '../components/ui/Field'
@@ -14,10 +15,12 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [church, setChurch] = useState('')
+  const [publicPage, setPublicPage] = useState(false)
 
   // Public endpoint: the church's name, before anyone signs in. Purely cosmetic, so errors are ignored.
   useEffect(() => {
     api.organization.getPublic().then((o) => setChurch(churchLabel(o)), () => {})
+    api.publicPage.get().then((p) => setPublicPage(p.enabled), () => {})
   }, [])
 
   const submit = async (e: FormEvent) => {
@@ -64,6 +67,13 @@ export function LoginPage() {
             <LogIn className="size-4" /> {busy ? 'Connexion…' : 'Se connecter'}
           </Button>
         </form>
+        {publicPage && (
+          <p className="mt-4 text-center text-sm">
+            <Link to="/bienvenue" className="font-semibold text-(--accent) hover:underline">
+              Découvrir l’église
+            </Link>
+          </p>
+        )}
         {import.meta.env.DEV && (
           <p className="mt-4 text-center text-xs text-ink-soft">
             Démo : <b>julien.roux@exemple.fr</b> (admin) ou <b>sophie.martin@exemple.fr</b> (membre), mot de passe <b>rassemble</b>

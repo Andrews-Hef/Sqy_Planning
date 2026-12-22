@@ -1,0 +1,152 @@
+/**
+ * Tout ce que l'application conserve sur une personne, en JSON lisible (clés en français).
+ * Règles pures : la lecture en base est dans personal-data.controller.ts.
+ */
+import type { Prisma } from '../generated/prisma/client'
+
+const day = (d: Date | null) => d && d.toISOString().slice(0, 10)
+const instant = (d: Date | null) => d && d.toISOString()
+
+/**
+ * Columns read for the file, listed one by one: secrets (password hash, invitation token hash,
+ * token version) are never read, and other people's data is limited to the name of a group,
+ * team, plan or event. A new relation of Person must be added here AND in personalData();
+ * a test compares this list with schema.prisma.
+ */
+export const PERSONAL_DATA_SELECT = {
+  id: true,
+  firstName: true,
+  lastName: true,
+  gender: true,
+  email: true,
+  phone: true,
+  address: true,
+  city: true,
+  birthdate: true,
+  status: true,
+  tags: true,
+  joinedAt: true,
+  notes: true,
+  user: { select: { email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true } },
+  household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
+  assignments: {
+    select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
+    orderBy: { plan: { date: 'asc' } },
+  },
+  planItems: { select: { title: true, plan: { select: { title: true, date: true } } }, orderBy: { plan: { date: 'asc' } } },
+  teamsLed: { select: { name: true }, orderBy: { name: 'asc' } },
+  unavailabilities: { select: { startDate: true, endDate: true, reason: true }, orderBy: { startDate: 'asc' } },
+  groupsLed: { select: { name: true }, orderBy: { name: 'asc' } },
+  memberships: { select: { joinedAt: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
+  meetingResponses: { select: { answer: true, updatedAt: true, meeting: { select: { start: true, group: { select: { name: true } } } } }, orderBy: { meeting: { start: 'asc' } } },
+  messages: { select: { text: true, sentAt: true, group: { select: { name: true } } }, orderBy: { sentAt: 'asc' } },
+  registrations: {
+    select: { seats: true, answer: true, status: true, createdAt: true, event: { select: { title: true, start: true, registrationQuestion: true } } },
+    orderBy: { createdAt: 'asc' },
+  },
+  checkIns: { select: { eventName: true, date: true, checkedInAt: true }, orderBy: { date: 'asc' } },
+  donations: { select: { amount: true, fund: true, method: true, date: true, recurring: true }, orderBy: { date: 'asc' } },
+  announcements: {
+    select: {
+      title: true,
+      body: true,
+      startDate: true,
+      endDate: true,
+      contact: true,
+      eventDate: true,
+      eventTime: true,
+      location: true,
+      audience: true,
+      link: true,
+      channels: true,
+      status: true,
+      rejectionReason: true,
+      createdAt: true,
+      reviewedAt: true,
+    },
+    orderBy: { createdAt: 'asc' },
+  },
+} as const satisfies Prisma.PersonSelect
+
+export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
+
+const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
+const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
+const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
+const ANNOUNCEMENT = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const ROLE = { admin: 'administrateur', member: 'membre' } as const
+
+export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
+export const NOTES_NONE = 'Aucune note de suivi n’est enregistrée à votre sujet.'
+
+/** `admin`: includes the follow-up notes. `self`: only says whether there are any. */
+export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now = new Date()) {
+  return {
+    fichier: { contenu: 'Données conservées par Rassemble sur cette personne', genereLe: now.toISOString() },
+    fiche: {
+      identifiant: p.id,
+      prenom: p.firstName,
+      nom: p.lastName,
+      genre: p.gender,
+      email: p.email,
+      telephone: p.phone,
+      adresse: p.address,
+      ville: p.city,
+      dateDeNaissance: day(p.birthdate),
+      statut: p.status,
+      etiquettes: p.tags,
+      arriveeLe: day(p.joinedAt),
+    },
+    notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() ? NOTES_HIDDEN : NOTES_NONE,
+    compte: p.user && {
+      email: p.user.email,
+      role: ROLE[p.user.role],
+      creeLe: instant(p.user.createdAt),
+      derniereConnexion: instant(p.user.lastLoginAt),
+      lienEnCoursValableJusquAu: instant(p.user.inviteExpiresAt),
+    },
+    foyer: p.household && { nom: p.household.household.name, role: p.household.role, ajouteLe: instant(p.household.createdAt) },
+    affectations: p.assignments.map((a) => ({
+      celebration: a.plan.title,
+      date: instant(a.plan.date),
+      equipe: a.team.name,
+      poste: a.position,
+      reponse: ASSIGNMENT[a.status],
+    })),
+    elementsDeDeroule: p.planItems.map((it) => ({ celebration: it.plan.title, date: instant(it.plan.date), element: it.title })),
+    equipesDirigees: p.teamsLed.map((t) => t.name),
+    indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
+    groupes: p.memberships.map((m) => ({ nom: m.group.name, inscritLe: instant(m.joinedAt) })),
+    groupesDiriges: p.groupsLed.map((g) => g.name),
+    reponsesAuxRencontres: p.meetingResponses.map((r) => ({ groupe: r.meeting.group.name, date: instant(r.meeting.start), reponse: MEETING[r.answer], repondueLe: instant(r.updatedAt) })),
+    messages: p.messages.map((m) => ({ groupe: m.group.name, envoyeLe: instant(m.sentAt), texte: m.text })),
+    inscriptions: p.registrations.map((r) => ({
+      evenement: r.event.title,
+      date: instant(r.event.start),
+      places: r.seats,
+      question: r.event.registrationQuestion,
+      reponse: r.answer,
+      etat: REGISTRATION[r.status],
+      inscritLe: instant(r.createdAt),
+    })),
+    presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt) })),
+    dons: p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })),
+    annonces: p.announcements.map((a) => ({
+      titre: a.title,
+      texte: a.body,
+      diffusionDu: day(a.startDate),
+      diffusionAu: day(a.endDate),
+      contact: a.contact,
+      dateEvenement: day(a.eventDate),
+      heureEvenement: a.eventTime,
+      lieu: a.location,
+      public: a.audience,
+      lien: a.link,
+      canaux: a.channels,
+      etat: ANNOUNCEMENT[a.status],
+      motifDuRefus: a.rejectionReason,
+      demandeeLe: instant(a.createdAt),
+      traiteeLe: instant(a.reviewedAt),
+    })),
+  }
+}

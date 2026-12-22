@@ -44,7 +44,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </div>
       </nav>
 
-      <div className="flex items-center gap-2.5 border-t border-line p-3">
+      <div className="flex items-center gap-2.5 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {me && <Avatar person={me} size="sm" />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{me ? `${me.firstName} ${me.lastName}` : email}</p>

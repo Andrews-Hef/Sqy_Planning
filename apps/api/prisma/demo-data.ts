@@ -8,6 +8,8 @@ import type {
   PaymentMethod,
   Group,
   GroupMessage,
+  Household,
+  MeetingAnswer,
   Person as SharedPerson,
   Plan,
   PlanItem,
@@ -19,6 +21,7 @@ import type {
   Unavailability,
 } from '@rassemble/shared'
 import { initialStatus } from '../src/calendar/rules'
+import { zonedInstant } from '../src/groups/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
 /** Demo people always have every field (only the member view of others leaves some out). */
@@ -259,11 +262,13 @@ export interface DemoData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  groupMeetings: DemoMeeting[]
   events: CalendarEvent[]
   resources: Resource[]
   registrations: Registration[]
   donations: Donation[]
   announcements: Announcement[]
+  households: Household[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -302,6 +307,47 @@ function createRegistrations(events: CalendarEvent[], people: Person[], byName: 
   signUp('ev-retraite', others.slice(0, 21), () => 1, ['', 'Végétarien', 'Sans gluten', '', 'Allergie aux fruits à coque', ''])
   signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
   return out
+}
+
+export interface DemoMeeting {
+  id: string
+  groupId: string
+  start: Date
+  end: Date
+  location: string
+  note: string
+  cancelled: boolean
+  responses: { personId: string; answer: MeetingAnswer }[]
+}
+
+/** Dated meetings of two groups: one past, the next ones, one cancelled. */
+function createGroupMeetings(byName: (first: string) => string): DemoMeeting[] {
+  const day = (w: number, weekday: number) => {
+    const d = weekdayAt(w, weekday, 12, 0)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const meeting = (id: string, groupId: string, date: string, from: string, to: string, location: string, extra: { note?: string; cancelled?: boolean; answers?: Record<string, MeetingAnswer> } = {}): DemoMeeting => ({
+    id,
+    groupId,
+    start: zonedInstant(date, from),
+    end: zonedInstant(date, to),
+    location,
+    note: extra.note ?? '',
+    cancelled: extra.cancelled ?? false,
+    responses: Object.entries(extra.answers ?? {}).map(([first, answer]) => ({ personId: byName(first), answer })),
+  })
+  const maison = (n: number, w: number, extra?: Parameters<typeof meeting>[6]) =>
+    meeting(`gr-maison-${n}`, 'g-maison-croix-rousse', day(w, 2), '20:00', '22:00', 'Chez Julien & Claire, Lyon 4e', extra)
+  const louange = (n: number, w: number, extra?: Parameters<typeof meeting>[6]) =>
+    meeting(`gr-louange-${n}`, 'g-louange', day(w, 6), '10:00', '12:00', 'Auditorium', extra)
+  return [
+    maison(1, -2, { answers: { Julien: 'yes', Claire: 'yes', Sophie: 'yes', Paul: 'no' } }),
+    maison(2, 1, { note: 'Chacun apporte un plat à partager.', answers: { Julien: 'yes', Claire: 'yes', Manon: 'maybe', Paul: 'no' } }),
+    maison(3, 3, { cancelled: true, note: 'Julien et Claire sont absents.' }),
+    maison(4, 5),
+    louange(1, 1, { answers: { Antoine: 'yes', Inès: 'maybe' } }),
+    louange(2, 2),
+  ]
 }
 
 function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[] } {
@@ -513,6 +559,10 @@ export function createDemoData(): DemoData {
     registrations: createRegistrations(events, people, byName, rand),
     donations: createDonations(people, rand),
     announcements: createAnnouncements(byName),
+    households: [
+      { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
+      { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
+    ],
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -521,6 +571,7 @@ export function createDemoData(): DemoData {
     unavailabilities: createUnavailabilities(byName),
     checkIns,
     ...createGroups(people),
+    groupMeetings: createGroupMeetings(byName),
   }
 }
 

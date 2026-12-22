@@ -3,11 +3,14 @@ import type {
   Account,
   AccountLink,
   Organization,
+  PublicPageSettings,
   Registration,
   Resource,
   Role,
   ServiceType,
   Song,
+  SongImportInput,
+  SongImportResult,
   Team,
   TemplateItem,
   Unavailability,
@@ -19,13 +22,20 @@ import type {
   CalendarEvent,
   Donation,
   Group,
+  Household,
+  HouseholdMember,
+  HouseholdRole,
+  GroupMeeting,
+  MeetingAnswer,
   Person,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
+import { withoutHouseholdMember } from '../modules/people/householdUtils'
 
 const uid = () => crypto.randomUUID()
 
@@ -67,6 +77,8 @@ interface Actions {
 
   // Church information (admin)
   updateOrganization: (patch: Partial<Organization>) => void
+  /** Not optimistic: what is public must match what the screen says. */
+  updatePublicPage: (patch: Partial<PublicPageSettings>) => Promise<void>
 
   // People
   addPerson: (input: Omit<Person, 'id'>) => string
@@ -74,6 +86,14 @@ interface Actions {
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
+
+  // Households (admin). A household without members disappears; fiches are never deleted.
+  addHousehold: (input: Omit<Household, 'id'>) => void
+  renameHousehold: (id: string, name: string) => void
+  removeHousehold: (id: string) => void
+  addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
+  setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
+  removeHouseholdMember: (id: string, personId: string) => void
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -106,6 +126,8 @@ interface Actions {
   addSong: (input: Omit<Song, 'id'>) => string
   updateSong: (id: string, patch: Partial<Omit<Song, 'id'>>) => void
   removeSong: (id: string) => void
+  /** Not optimistic: all or nothing on the server, then everything is reloaded. */
+  importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
@@ -120,6 +142,15 @@ interface Actions {
   joinGroup: (groupId: string) => void
   removeGroupMember: (groupId: string, personId: string) => void
   sendGroupMessage: (groupId: string, text: string) => void
+
+  // Group meetings: the group's leader and admins manage them, each member answers for themself
+  /** Not optimistic: the server computes the dates of the series. */
+  addGroupMeetings: (groupId: string, input: NewMeetingInput) => Promise<void>
+  /** Not optimistic: the server checks the new time. */
+  updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
+  cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
+  removeGroupMeeting: (meeting: GroupMeeting) => void
+  answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
 
   // Calendar & check-ins
   addEvent: (input: EventInput) => string
@@ -157,9 +188,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts'> & { accounts: Account[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households'> & { accounts: Account[]; households: Household[] } = {
   currentUserId: '',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
   people: [],
@@ -171,12 +202,15 @@ const EMPTY: Omit<BootstrapData, 'accounts'> & { accounts: Account[] } = {
   checkIns: [],
   groups: [],
   groupMessages: [],
+  groupMeetings: [],
   events: [],
   resources: [],
   registrations: [],
   donations: [],
   announcements: [],
   accounts: [],
+  households: [],
+  publicPage: undefined,
 }
 
 const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
@@ -186,7 +220,9 @@ export const useAppStore = create<AppState>()((set, get) => {
   const patchPlan = (planId: string, fn: (plan: Plan) => Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === planId ? fn(p) : p)) }))
   const replacePlan = (plan: Plan) => set((s) => ({ plans: s.plans.map((p) => (p.id === plan.id ? plan : p)).sort(byDate) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceGroup = (group: Group) => set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)) }))
+  const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
 
   /**
    * The local state is already updated (optimistic). Send the change; adopt the
@@ -211,7 +247,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       if (get().status !== 'ready') set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
-        set({ ...data, accounts: data.accounts ?? [], status: 'ready' })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready' })
       } catch (err) {
         set({ status: get().status === 'ready' ? 'ready' : 'error', error: (err as Error).message })
       }
@@ -223,6 +259,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     updateOrganization: (patch) => {
       set((s) => ({ organization: { ...s.organization, ...patch } }))
       sync(api.organization.update(patch), (organization) => set({ organization }))
+    },
+    updatePublicPage: async (patch) => {
+      const publicPage = await api.publicPage.update(patch)
+      set({ publicPage })
     },
 
     // ── People ──
@@ -243,8 +283,10 @@ export const useAppStore = create<AppState>()((set, get) => {
         registrations: s.registrations.filter((r) => r.personId !== id),
         groups: s.groups.map((g) => ({ ...g, memberIds: g.memberIds.filter((m) => m !== id), leaderId: g.leaderId === id ? undefined : g.leaderId })),
         groupMessages: s.groupMessages.filter((m) => m.personId !== id),
+        groupMeetings: s.groupMeetings.map((m) => withoutPerson(m, id)),
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
+        households: withoutHouseholdMember(s.households, id),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
@@ -259,6 +301,35 @@ export const useAppStore = create<AppState>()((set, get) => {
       const result = await api.people.import(request)
       await get().load()
       return result
+    },
+
+    // ── Households ──
+    addHousehold: (input) => {
+      const id = uid()
+      set((s) => ({ households: [...s.households, { ...input, id }] }))
+      sync(api.households.create({ ...input, id }), replaceHousehold)
+    },
+    renameHousehold: (id, name) => {
+      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, name } : h)) }))
+      sync(api.households.rename(id, name), replaceHousehold)
+    },
+    removeHousehold: (id) => {
+      set((s) => ({ households: s.households.filter((h) => h.id !== id) }))
+      sync(api.households.remove(id))
+    },
+    addHouseholdMembers: (id, members) => {
+      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, members: [...h.members, ...members] } : h)) }))
+      sync(api.households.addMembers(id, members), replaceHousehold)
+    },
+    setHouseholdRole: (id, personId, role) => {
+      set((s) => ({
+        households: s.households.map((h) => (h.id === id ? { ...h, members: h.members.map((m) => (m.personId === personId ? { ...m, role } : m)) } : h)),
+      }))
+      sync(api.households.setRole(id, personId, role), replaceHousehold)
+    },
+    removeHouseholdMember: (id, personId) => {
+      set((s) => ({ households: withoutHouseholdMember(s.households, personId) }))
+      sync(api.households.removeMember(id, personId))
     },
 
     // ── Plans ── (the server fills the order of service from its template)
@@ -382,6 +453,14 @@ export const useAppStore = create<AppState>()((set, get) => {
       }))
       sync(api.songs.remove(id))
     },
+    importSongs: async (songs) => {
+      try {
+        return await api.songs.import(songs)
+      } finally {
+        // Also after a refusal: another admin may have just added the same song.
+        await get().load()
+      }
+    },
 
     // ── Unavailabilities ──
     addUnavailability: (input) => {
@@ -416,7 +495,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.update(id, nullify(rest)), replaceGroup)
     },
     removeGroup: (id) => {
-      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id) }))
+      set((s) => ({ groups: s.groups.filter((g) => g.id !== id), groupMessages: s.groupMessages.filter((m) => m.groupId !== id), groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id) }))
       sync(api.groups.remove(id))
     },
     addGroupMembers: (groupId, personIds) => {
@@ -435,12 +514,34 @@ export const useAppStore = create<AppState>()((set, get) => {
           g.id === groupId ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId } : g,
         ),
       }))
-      sync(api.groups.removeMember(groupId, personId), replaceGroup)
+      // Their answers to upcoming meetings are removed too: reload to get the new totals.
+      sync(api.groups.removeMember(groupId, personId), () => void get().load())
     },
     sendGroupMessage: (groupId, text) => {
       const id = uid()
       set((s) => ({ groupMessages: [...s.groupMessages, { id, groupId, personId: s.currentUserId, text, sentAt: new Date().toISOString() }] }))
       sync(api.groups.send(groupId, { id, text }), (msg) => set((s) => ({ groupMessages: s.groupMessages.map((m) => (m.id === msg.id ? msg : m)) })))
+    },
+
+    // ── Group meetings ──
+    addGroupMeetings: async (groupId, input) => {
+      const created = await api.groups.addMeetings(groupId, input)
+      set((s) => ({ groupMeetings: [...s.groupMeetings.filter((m) => !created.some((c) => c.id === m.id)), ...created] }))
+    },
+    updateGroupMeeting: async (meeting, patch) => {
+      replaceMeeting(await api.groups.updateMeeting(meeting.groupId, meeting.id, patch))
+    },
+    cancelGroupMeeting: (meeting, cancelled) => {
+      replaceMeeting({ ...meeting, cancelled })
+      sync(api.groups.updateMeeting(meeting.groupId, meeting.id, { cancelled }), replaceMeeting)
+    },
+    removeGroupMeeting: (meeting) => {
+      set((s) => ({ groupMeetings: s.groupMeetings.filter((m) => m.id !== meeting.id) }))
+      sync(api.groups.removeMeeting(meeting.groupId, meeting.id))
+    },
+    answerGroupMeeting: (meeting, answer) => {
+      replaceMeeting(withAnswer(meeting, get().currentUserId, answer))
+      sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
     },
 
     // ── Calendar & check-ins ──

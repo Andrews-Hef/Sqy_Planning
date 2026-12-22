@@ -4,6 +4,7 @@ import { Avatar } from '../components/ui/Avatar'
 import { Card } from '../components/ui/Card'
 import { cn, formatRelative } from '../lib/format'
 import { GroupChat } from '../modules/groups/GroupChat'
+import { GroupMeetings } from '../modules/groups/GroupMeetings'
 import { GROUP_CATEGORIES } from '../modules/groups/groupMeta'
 import { useAppStore, usePeopleById } from '../store/useAppStore'
 
@@ -109,6 +110,7 @@ export function PortalGroup() {
           {members.length > 8 && <span className="pl-3 text-xs text-ink-soft">+{members.length - 8}</span>}
         </div>
       </Card>
+      {isMember && <GroupMeetings group={group} />}
       <Card className="flex h-[60vh] min-h-96 flex-col">
         <GroupChat groupId={group.id} canPost={isMember} className="flex-1" />
         {!isMember && <p className="border-t border-line p-3 text-center text-sm text-ink-soft">Rejoignez le groupe pour participer à la discussion.</p>}

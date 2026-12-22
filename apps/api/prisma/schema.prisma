@@ -35,7 +35,21 @@ model User {
   person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
   createdAt       DateTime  @default(now())
 
+  calendarSubscription CalendarSubscription?
+
   @@map("users")
+}
+
+/// Adresse secrète d'abonnement à l'agenda (iCalendar), une par compte et supprimée avec lui.
+model CalendarSubscription {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Hash SHA-256 du jeton : l'adresse n'est montrée qu'à sa création.
+  tokenHash String   @unique
+  /// Date de création de l'adresse actuelle (remise à jour quand elle est renouvelée).
+  createdAt DateTime @default(now())
+
+  @@map("calendar_subscriptions")
 }
 
 // ─── Personnes ────────────────────────────────────────────────────────────
@@ -79,9 +93,39 @@ model Person {
   unavailabilities Unavailability[]
   registrations    Registration[]
   announcements    Announcement[]
+  household        HouseholdMember?
+  meetingResponses GroupMeetingResponse[]
 
   @@index([lastName])
   @@map("people")
+}
+
+enum HouseholdRole {
+  adulte
+  enfant
+}
+
+/// Foyer : relie des fiches entre elles. Visible des admins seulement. Un foyer sans membre est supprimé par l'API.
+model Household {
+  id        String            @id @default(uuid())
+  name      String
+  createdAt DateTime          @default(now())
+  members   HouseholdMember[]
+
+  @@map("households")
+}
+
+/// La clé primaire sur personId garantit qu'une personne a au plus un foyer.
+model HouseholdMember {
+  personId    String        @id
+  person      Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  householdId String
+  household   Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  role        HouseholdRole
+  createdAt   DateTime      @default(now())
+
+  @@index([householdId])
+  @@map("household_members")
 }
 
 // ─── Célébrations ─────────────────────────────────────────────────────────
@@ -197,6 +241,7 @@ model Group {
   location    String         @default("")
   members     GroupMember[]
   messages    GroupMessage[]
+  meetings    GroupMeeting[]
 
   @@map("groups")
 }
@@ -223,6 +268,42 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Rencontre datée d'un groupe. Une série crée des rencontres indépendantes.
+model GroupMeeting {
+  id        String                 @id @default(uuid())
+  groupId   String
+  group     Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  start     DateTime
+  end       DateTime
+  location  String                 @default("")
+  note      String                 @default("")
+  cancelled Boolean                @default(false)
+  createdAt DateTime               @default(now())
+  responses GroupMeetingResponse[]
+
+  @@index([groupId, start])
+  @@map("group_meetings")
+}
+
+enum MeetingAnswer {
+  yes
+  no
+  maybe
+}
+
+model GroupMeetingResponse {
+  meetingId String
+  meeting   GroupMeeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  answer    MeetingAnswer
+  updatedAt DateTime      @updatedAt
+
+  @@id([meetingId, personId])
+  @@index([personId])
+  @@map("group_meeting_responses")
 }
 
 // ─── Agenda & présences ───────────────────────────────────────────────────
@@ -383,6 +464,25 @@ model Organization {
   updatedAt DateTime @updatedAt
 
   @@map("organization")
+}
+
+/// Page publique /bienvenue, lisible sans connexion (une seule ligne, id = 1). Tout est désactivé par défaut.
+model PublicPage {
+  id                Int      @id @default(1)
+  enabled           Boolean  @default(false)
+  /// Texte de présentation, en texte brut.
+  intro             String   @default("")
+  /// Horaires habituels, en texte brut.
+  schedule          String   @default("")
+  /// Publier aussi le lien de don SumUp de l'église.
+  showDonation      Boolean  @default(false)
+  /// Publier les annonces acceptées prévues pour le site, pendant leurs dates.
+  showAnnouncements Boolean  @default(false)
+  /// Boutons dans l'ordre : [{ label, url }] (https seulement).
+  links             Json     @default("[]")
+  updatedAt         DateTime @updatedAt
+
+  @@map("public_page")
 }
 
 // ─── Chants ───────────────────────────────────────────────────────────────

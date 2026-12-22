@@ -4,13 +4,17 @@ import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
   GROUP_INCLUDE,
+  HOUSEHOLD_INCLUDE,
+  MEETING_INCLUDE,
   PLAN_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
   toDonation,
   toEvent,
   toGroup,
+  toGroupMeetingFor,
   toGroupMessage,
+  toHousehold,
   toPerson,
   toPlan,
   toPublicPerson,
@@ -27,6 +31,7 @@ import { today } from '../calendar/rules'
 import { toAnnouncementFor } from '../common/mappers'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
+import { toPublicPageSettings } from '../organization/public-page.controller'
 import { PrismaService } from '../prisma/prisma.service'
 
 @Injectable()
@@ -44,7 +49,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -67,7 +72,18 @@ export class BootstrapService {
       admin ? this.prisma.user.findMany() : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
+      // Members never receive households, not even their own.
+      admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
+      // Members only see the meetings of the groups they belong to.
+      this.prisma.groupMeeting.findMany({
+        where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
+        include: MEETING_INCLUDE,
+        orderBy: { start: 'asc' },
+      }),
     ])
+
+    // Single row, admins only.
+    const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
     const counts = seatCounts(seats)
     return {
@@ -82,6 +98,7 @@ export class BootstrapService {
       unavailabilities: unavailabilities.map(toUnavailability),
       groups: groups.map(toGroup),
       groupMessages: groupMessages.map(toGroupMessage),
+      groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
       events: events.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),
       registrations: registrations.map(toRegistration),
@@ -89,6 +106,8 @@ export class BootstrapService {
       donations: donations.map(toDonation),
       announcements: announcements.map(toAnnouncementFor(user)),
       ...(accounts && { accounts: accounts.map(toAccount) }),
+      ...(households && { households: households.map(toHousehold) }),
+      ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }
 }

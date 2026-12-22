@@ -1,9 +1,10 @@
-import { CalendarDays, Music, Settings2 } from 'lucide-react'
+import { CalendarDays, Grid3x3, Music, Settings2 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
 const LINKS = [
   { to: '/services', label: 'Plans', icon: CalendarDays, end: true },
+  { to: '/services/grid', label: 'Grille', icon: Grid3x3, end: false },
   { to: '/services/songs', label: 'Chants', icon: Music, end: false },
   { to: '/services/setup', label: 'Équipes et types', icon: Settings2, end: false },
 ]

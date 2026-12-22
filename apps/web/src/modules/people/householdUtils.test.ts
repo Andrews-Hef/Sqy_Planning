@@ -1,0 +1,36 @@
+import type { Household, Person } from '@rassemble/shared'
+import { describe, expect, it } from 'vitest'
+import { householdMembers, suggestedRole, withoutHouseholdMember } from './householdUtils'
+
+const person = (id: string, firstName: string): Person => ({ id, firstName, lastName: 'Test', email: '', phone: '', address: '', city: '', status: 'membre' })
+const households: Household[] = [
+  { id: 'f1', name: 'Un', members: [{ personId: 'a', role: 'enfant' }, { personId: 'b', role: 'adulte' }, { personId: 'c', role: 'adulte' }] },
+  { id: 'f2', name: 'Deux', members: [{ personId: 'd', role: 'adulte' }] },
+]
+
+describe('suggestedRole', () => {
+  it('propose enfant jusqu’à la veille des 18 ans', () => {
+    expect(suggestedRole('2008-12-22', '2026-12-21')).toBe('enfant')
+    expect(suggestedRole('2008-12-21', '2026-12-21')).toBe('adulte')
+  })
+  it('propose adulte sans date de naissance', () => {
+    expect(suggestedRole(undefined, '2026-12-21')).toBe('adulte')
+  })
+})
+
+describe('householdMembers', () => {
+  it('place les adultes d’abord, par prénom, et ignore une fiche absente', () => {
+    const people = new Map([person('a', 'Anna'), person('b', 'Zoé'), person('c', 'Élie')].map((p) => [p.id, p]))
+    expect(householdMembers(households[0], people).map((m) => m.person.firstName)).toEqual(['Élie', 'Zoé', 'Anna'])
+    expect(householdMembers(households[1], people)).toEqual([])
+  })
+})
+
+describe('withoutHouseholdMember', () => {
+  it('retire la personne et garde les autres', () => {
+    expect(withoutHouseholdMember(households, 'a').map((h) => h.members.map((m) => m.personId))).toEqual([['b', 'c'], ['d']])
+  })
+  it('fait disparaître un foyer vide', () => {
+    expect(withoutHouseholdMember(households, 'd').map((h) => h.id)).toEqual(['f1'])
+  })
+})

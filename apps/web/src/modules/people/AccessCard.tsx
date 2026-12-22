@@ -1,9 +1,10 @@
 import type { AccountLink, Person, Role } from '@rassemble/shared'
-import { Check, Copy, KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
+import { KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { CopyField } from '../../components/ui/CopyField'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { formatDateYear, formatRelative } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
@@ -146,14 +147,7 @@ export function AccessCard({ person }: { person: Person }) {
 
 /** The one-time link, shown once: copy it or send it from the admin's own mail app. */
 function LinkBox({ person, email, link, kind, onDone }: { person: Person; email: string; link: AccountLink; kind: 'invite' | 'reset'; onDone: () => void }) {
-  const [copied, setCopied] = useState(false)
   const url = `${window.location.origin}/invitation/${link.token}`
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(url)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const subject = kind === 'invite' ? 'Votre accès à Rassemble' : 'Réinitialisation de votre mot de passe Rassemble'
   const body =
@@ -164,12 +158,7 @@ function LinkBox({ person, email, link, kind, onDone }: { person: Person; email:
   return (
     <div className="space-y-3 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
       <p className="font-semibold">{kind === 'invite' ? 'Lien d’invitation prêt' : 'Lien de réinitialisation prêt'}</p>
-      <div className="flex gap-2">
-        <Input readOnly value={url} aria-label="Lien" onFocus={(e) => e.target.select()} className="font-mono text-xs" />
-        <Button variant="secondary" onClick={() => void copy()} aria-label="Copier le lien">
-          {copied ? <Check className="size-4 text-green-600" /> : <Copy className="size-4" />}
-        </Button>
-      </div>
+      <CopyField value={url} label="Lien" copyLabel="Copier le lien" />
       <a
         href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
         className="inline-flex items-center gap-1.5 font-semibold text-(--accent) hover:underline"

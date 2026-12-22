@@ -1,5 +1,5 @@
 import type { Plan, Song } from '@rassemble/shared'
-import { AlertTriangle, Download, ExternalLink, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { AlertTriangle, Download, ExternalLink, FileUp, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
@@ -8,8 +8,10 @@ import { Card } from '../../components/ui/Card'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
+import { ImportSongsModal } from './ImportSongsModal'
 import { ServicesNav } from './ServicesNav'
 import { SongSectionsEditor } from './SongSectionsEditor'
 import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
@@ -50,6 +52,7 @@ export function SongsPage() {
   const [open, setOpen] = useState<{ id: string | 'new'; edit: boolean } | null>(null)
   const current = open && open.id !== 'new' ? songs.find((x) => x.id === open.id) : undefined
   const close = () => setOpen(null)
+  const [importing, setImporting] = useState(false)
 
   const visible = useMemo(() => {
     const q = normalize(query.trim())
@@ -63,9 +66,14 @@ export function SongsPage() {
         title="Chants"
         subtitle="La bibliothèque des chants de l’église, et quand ils ont été joués"
         actions={
-          <Button onClick={() => setOpen({ id: 'new', edit: true })}>
-            <Plus className="size-4" /> Nouveau chant
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              <FileUp className="size-4" /> Importer
+            </Button>
+            <Button onClick={() => setOpen({ id: 'new', edit: true })}>
+              <Plus className="size-4" /> Nouveau chant
+            </Button>
+          </div>
         }
       />
 
@@ -131,18 +139,14 @@ export function SongsPage() {
         {current && open?.edit && <SongForm song={current} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id, edit: false })} onRemoved={close} />}
         {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} onEdit={() => setOpen({ id: current.id, edit: true })} />}
       </Modal>
+
+      <ImportSongsModal open={importing} onClose={() => setImporting(false)} />
     </>
   )
 }
 
 function downloadLyrics(song: Song) {
-  const blob = new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = lyricsFileName(song.title)
-  a.click()
-  URL.revokeObjectURL(url)
+  downloadBlob(new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' }), lyricsFileName(song.title))
 }
 
 function History({ uses }: { uses: Usage[] }) {

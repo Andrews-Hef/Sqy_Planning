@@ -57,13 +57,21 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Renseigner l'église** : une fois connecté, menu **Réglages** → « Informations de l'église » (nom, ville, contact). Le nom et la ville s'affichent dans la barre latérale et sur la page de connexion.
 
+**Page publique** : Réglages → « Page publique » pour mettre en ligne `/bienvenue`, lisible sans connexion (présentation, horaires, adresse, liens). Elle est désactivée par défaut ; le lien de don et les annonces du site se publient chacun par une case à part.
+
 **Administrateurs** : Réglages → « Administrateurs » liste les admins et permet de donner ou retirer le rôle à un compte existant. Gardez-en au moins deux.
 
-**Préparer les célébrations** : Célébrations → « Équipes et types ». Une installation neuve contient trois types et quatre équipes d’exemple, à renommer ou supprimer. Pour chaque type : l'heure habituelle et les équipes qui y servent. Pour chaque équipe : ses postes et son responsable. Le modèle de déroulé d'un type se crée depuis un plan déjà préparé (« Enregistrer comme modèle ») ; les plans créés ensuite partent de ce modèle. L'onglet « Chants » contient la bibliothèque des chants. Les paroles d'un chant se saisissent en sections (couplet, refrain, pont…) ; « Coller les paroles » les découpe aux lignes vides, à vérifier avant d'enregistrer. La fiche d'un chant propose « Télécharger les paroles » (texte brut .txt).
+**Préparer les célébrations** : Célébrations → « Équipes et types ». Une installation neuve contient trois types et quatre équipes d’exemple, à renommer ou supprimer. Pour chaque type : l'heure habituelle et les équipes qui y servent. Pour chaque équipe : ses postes et son responsable. Le modèle de déroulé d'un type se crée depuis un plan déjà préparé (« Enregistrer comme modèle ») ; les plans créés ensuite partent de ce modèle. L'onglet « Chants » contient la bibliothèque des chants. Les paroles d'un chant se saisissent en sections (couplet, refrain, pont…) ; « Coller les paroles » les découpe aux lignes vides, à vérifier avant d'enregistrer. La fiche d'un chant propose « Télécharger les paroles » (texte brut .txt). L'onglet « Grille » montre toutes les équipes sur 4, 8 ou 12 semaines : confirmations, refus, postes à pourvoir et conflits. « Importer » lit plusieurs fichiers .txt (un par chant), à vérifier avant d'enregistrer ; sur un plan, « Paroles des chants » télécharge les paroles du déroulé, numérotées, dans une archive .zip.
 
 **Salles et inscriptions** : Agenda → « Salles et matériel » pour enregistrer les salles et le matériel prêté. On les réserve ensuite en modifiant un événement ; une salle déjà prise sur le créneau est refusée. Dans le même formulaire, « Inscriptions » ouvre l'inscription depuis le portail (places, date limite, question) ; la liste des inscrits et l'export CSV sont sur la fiche de l'événement. Le fuseau horaire utilisé pour les dates limites est `Europe/Paris` (variable `APP_TIME_ZONE` pour le changer).
 
+**Agenda externe** : dans le portail, Planning → « Mon agenda externe », chacun crée une adresse secrète à ajouter dans Google Agenda, Apple Calendrier ou Outlook (ses services et les événements). L'adresse n'est affichée qu'une fois ; la renouveler ou la supprimer coupe l'ancienne, tout comme le retrait de l'accès, mais pas un changement de mot de passe. Le serveur doit être accessible depuis Internet.
+
+**Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
+
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
+
+**Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
 
@@ -73,9 +81,32 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 ```sh
 docker compose -f docker-compose.prod.yml exec -T db pg_dump -U rassemble -Fc rassemble > sauvegarde-$(date +%F).dump
-# restaurer :
-docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --clean < sauvegarde.dump
 ```
+
+Ce fichier contient les données des membres : le ranger hors du serveur, jamais dans le dépôt (`*.dump` est ignoré par git).
+
+**Restaurer** une sauvegarde. Les données actuelles sont **remplacées** : en faire d'abord une sauvegarde. Sur un serveur neuf, commencer par `up -d --build`.
+
+```sh
+docker compose -f docker-compose.prod.yml stop web api
+docker compose -f docker-compose.prod.yml exec -T db dropdb -U rassemble --force rassemble
+docker compose -f docker-compose.prod.yml exec -T db createdb -U rassemble rassemble
+docker compose -f docker-compose.prod.yml exec -T db pg_restore -U rassemble -d rassemble --single-transaction --exit-on-error < sauvegarde.dump
+docker compose -f docker-compose.prod.yml up -d     # applique les migrations plus récentes que la sauvegarde
+```
+
+**Données de démonstration**, sur un serveur d'essai seulement : cette commande **vide toutes les tables**, et le mot de passe des comptes de démo est public.
+
+```sh
+docker build --target build -f apps/api/Dockerfile -t rassemble-demo .
+docker run --rm --network rassemble_default \
+  -e DATABASE_URL="$(docker compose -f docker-compose.prod.yml exec -T api printenv DATABASE_URL)" \
+  rassemble-demo npm run seed -w @rassemble/api
+```
+
+**Sur téléphone** : le portail s'installe depuis le navigateur (une aide s'affiche sur l'accueil du portail). Il faut le HTTPS. Sans connexion, une page l'indique ; aucune donnée n'est gardée hors ligne.
+
+Liste des étapes, et ce qui a déjà été essayé : [docs/mise-en-ligne.md](docs/mise-en-ligne.md).
 
 ## Publier une version
 
