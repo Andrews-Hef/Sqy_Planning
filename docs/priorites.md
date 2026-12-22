@@ -71,7 +71,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
-| Célébrations | Affectation automatique des bénévoles | À faire |
+| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |

@@ -7,6 +7,7 @@ import {
   HOUSEHOLD_INCLUDE,
   MEETING_INCLUDE,
   PLAN_INCLUDE,
+  PREFERENCE_INCLUDE,
   SONG_INCLUDE,
   TEAM_INCLUDE,
   toCheckIn,
@@ -27,6 +28,7 @@ import {
   toRegistration,
   toResource,
   seatCounts,
+  toServicePreference,
   toServiceType,
   toSong,
   toTask,
@@ -96,6 +98,8 @@ export class BootstrapService {
       admin ? this.prisma.personList.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
 
+    // Members: their own only.
+    const servicePreferences = await this.prisma.servicePreference.findMany({ where: mine, include: PREFERENCE_INCLUDE })
     // Members never receive headcounts.
     const headcounts = admin ? await this.prisma.headcount.findMany() : null
     // Same readers as the meetings: members of the group, and admins.
@@ -123,6 +127,7 @@ export class BootstrapService {
       openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSong),
       unavailabilities: unavailabilities.map(toUnavailability),
+      servicePreferences: servicePreferences.map(toServicePreference),
       groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),

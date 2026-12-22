@@ -27,6 +27,7 @@ import type {
   Registration,
   Resource,
   ReviewedRequest,
+  ServicePreference,
   ServiceType,
   Song,
   SongSection,
@@ -166,6 +167,14 @@ export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   startDate: day(u.startDate),
   endDate: day(u.endDate),
   reason: u.reason,
+})
+
+export const PREFERENCE_INCLUDE = { serviceTypes: { select: { id: true } } } as const
+
+export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { id: string }[] }): ServicePreference => ({
+  personId: p.personId,
+  maxPerMonth: opt(p.maxPerMonth),
+  serviceTypeIds: p.serviceTypes.map((t) => t.id),
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({

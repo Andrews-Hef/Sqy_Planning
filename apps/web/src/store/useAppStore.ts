@@ -8,6 +8,7 @@ import type {
   Registration,
   Resource,
   Role,
+  ServicePreference,
   ServiceType,
   Song,
   SongImportInput,
@@ -139,6 +140,8 @@ interface Actions {
   assign: (planId: string, input: AssignmentInput) => void
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
+  /** Schedules the lines kept from a proposal. Not optimistic: the server checks them again, all or nothing. */
+  acceptProposal: (planId: string, lines: AssignmentInput[]) => Promise<void>
 
   // Services: open positions (admins open and close, members sign themselves up)
   openPosition: (input: Omit<OpenPosition, 'id'>) => void
@@ -172,6 +175,8 @@ interface Actions {
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
   removeUnavailability: (id: string) => void
+  /** Replaces a volunteer's preferences (members: their own). */
+  saveServicePreference: (preference: ServicePreference) => void
 
   // Groups
   addGroup: (input: Omit<Group, 'id'>) => string
@@ -267,6 +272,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'per
   openPositions: [],
   songs: [],
   unavailabilities: [],
+  servicePreferences: [],
   checkIns: [],
   groups: [],
   groupMessages: [],
@@ -381,6 +387,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         households: withoutHouseholdMember(s.households, id),
         tasks: withoutTaskPerson(s.tasks, id, s.accounts),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
+        servicePreferences: s.servicePreferences.filter((p) => p.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
           ...plan,
@@ -513,6 +520,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
       sync(api.plans.unassign(planId, assignmentId), replacePlan)
     },
+    acceptProposal: async (planId, lines) => {
+      replacePlan(await api.proposals.accept(planId, lines.map(({ personId, teamId, position }) => ({ personId, teamId, position }))))
+    },
 
     // ── Open positions ──
     openPosition: (input) => {
@@ -567,7 +577,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeServiceType: async (id) => {
       await api.serviceTypes.remove(id)
-      set((s) => ({ serviceTypes: s.serviceTypes.filter((t) => t.id !== id), teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })) }))
+      set((s) => ({
+        serviceTypes: s.serviceTypes.filter((t) => t.id !== id),
+        teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })),
+        servicePreferences: s.servicePreferences.map((p) => ({ ...p, serviceTypeIds: p.serviceTypeIds.filter((x) => x !== id) })),
+      }))
     },
     saveTemplate: (serviceTypeId, items) => get().updateServiceType(serviceTypeId, { template: items }),
     addTeam: (input) => {
@@ -648,6 +662,10 @@ export const useAppStore = create<AppState>()((set, get) => {
     removeUnavailability: (id) => {
       set((s) => ({ unavailabilities: s.unavailabilities.filter((u) => u.id !== id) }))
       sync(api.unavailabilities.remove(id))
+    },
+    saveServicePreference: (preference) => {
+      set((s) => ({ servicePreferences: [...s.servicePreferences.filter((p) => p.personId !== preference.personId), preference] }))
+      sync(api.servicePreferences.save(preference))
     },
 
     // ── Groups ──

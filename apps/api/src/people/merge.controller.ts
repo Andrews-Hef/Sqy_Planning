@@ -99,8 +99,8 @@ export class MergeService {
 
   /** Deleting the fiche would silently delete (or detach) whatever is still linked to it: refuse instead. */
   private async ensureNothingLeft(tx: Tx, id: string) {
-    const { _count, user, household } = await tx.person.findUniqueOrThrow({ where: { id }, select: { _count: true, user: { select: { id: true } }, household: { select: { personId: true } } } })
-    if (user || household || Object.values(_count).some((n) => n > 0)) throw new InternalServerErrorException('La fusion a échoué : des données n’ont pas pu être rattachées. Rien n’a été modifié.')
+    const { _count, user, household, servicePreference } = await tx.person.findUniqueOrThrow({ where: { id }, select: { _count: true, user: { select: { id: true } }, household: { select: { personId: true } }, servicePreference: { select: { personId: true } } } })
+    if (user || household || servicePreference || Object.values(_count).some((n) => n > 0)) throw new InternalServerErrorException('La fusion a échoué : des données n’ont pas pu être rattachées. Rien n’a été modifié.')
   }
 
   /** All or nothing: everything is checked again, attached to the kept fiche, then the absorbed one is deleted. */

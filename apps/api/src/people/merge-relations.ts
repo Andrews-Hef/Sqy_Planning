@@ -4,9 +4,10 @@
  * reads the plans; the merge runs them. So what is announced is what is done.
  */
 import { APP_TIME_ZONE } from '../calendar/rules'
+import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { removeIfEmpty } from './households.controller'
-import { combineAnswers, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, type MergeIds, type Pair } from './merge'
+import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -174,6 +175,28 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     moved: await tx.unavailability.count({ where: { personId: absorbed } }),
     apply: () => tx.unavailability.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
   }),
+
+  /** One per person: see combinePreferences. */
+  servicePreference: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const rows = await tx.servicePreference.findMany({ where: both(ctx), include: PREFERENCE_INCLUDE })
+    const mine = rows.find((r) => r.personId === kept)
+    const theirs = rows.find((r) => r.personId === absorbed)
+    const label = 'Préférences de service'
+    if (!theirs) return { label, moved: 0, apply: async () => {} }
+    if (!mine) return { label, moved: 1, apply: () => tx.servicePreference.update({ where: { personId: absorbed }, data: { personId: kept } }) }
+    return {
+      label,
+      moved: 0,
+      merged: 1,
+      warnings: ['Les deux fiches ont des préférences de service : la limite par mois la plus basse et tous les types préférés sont gardés.'],
+      apply: async () => {
+        const { maxPerMonth, serviceTypes } = combinePreferences(mine, theirs)
+        await tx.servicePreference.update({ where: { personId: kept }, data: { maxPerMonth, serviceTypes: { set: serviceTypes } } })
+        await tx.servicePreference.delete({ where: { personId: absorbed } })
+      },
+    }
+  },
 
   announcements: async ({ tx, kept, absorbed }) => ({
     label: 'Annonces',

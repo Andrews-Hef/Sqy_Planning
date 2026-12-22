@@ -33,6 +33,7 @@ const row = {
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
+  servicePreference: { maxPerMonth: 2, serviceTypes: [{ name: 'M-servicePreference' }] },
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
   joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],
@@ -94,7 +95,7 @@ describe('données d’une personne : rien n’est oublié', () => {
 
   it('accepte une fiche sans compte, sans foyer et sans activité', () => {
     const empty = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Array.isArray(v) ? [] : v]))
-    expect(personalData({ ...empty, user: null, household: null, birthdate: null, notes: null } as unknown as PersonalDataRow, 'admin')).toMatchObject({ compte: null, foyer: null, notesDeSuivi: null, dons: [] })
+    expect(personalData({ ...empty, user: null, household: null, servicePreference: null, birthdate: null, notes: null } as unknown as PersonalDataRow, 'admin')).toMatchObject({ compte: null, foyer: null, preferencesDeService: null, notesDeSuivi: null, dons: [] })
   })
 })
 

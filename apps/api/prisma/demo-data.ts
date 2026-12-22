@@ -22,6 +22,7 @@ import type {
   PlanItem,
   Registration,
   Resource,
+  ServicePreference,
   ServiceType,
   Song,
   Task,
@@ -290,6 +291,7 @@ export interface DemoData {
   openPositions: OpenPosition[]
   songs: Song[]
   unavailabilities: Unavailability[]
+  servicePreferences: ServicePreference[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
@@ -658,6 +660,11 @@ export function createDemoData(): DemoData {
     openPositions: OPEN_POSITIONS,
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
+    servicePreferences: [
+      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'] },
+      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [] },
+      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'] },
+    ],
     checkIns,
     ...createGroups(people),
     groupMeetings: createGroupMeetings(byName),

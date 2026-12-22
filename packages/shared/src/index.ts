@@ -197,6 +197,15 @@ export interface Unavailability {
   reason: string
 }
 
+/** What a volunteer wishes, seen by them and the admins only. No entry: no preference. */
+export interface ServicePreference {
+  personId: string
+  /** At most, per calendar month. Absent: no limit. */
+  maxPerMonth?: number
+  /** Types of plan they prefer. Empty: all of them. */
+  serviceTypeIds: string[]
+}
+
 export interface Assignment {
   id: string
   personId: string
@@ -223,6 +232,22 @@ export interface OpenPosition {
   position: string
   /** People wanted in total, including those an admin scheduled. Someone who declined takes no seat. */
   seats: number
+}
+
+/** Volunteers the API suggests for the empty seats of a plan (admins only). Nothing is saved until an admin confirms the lines. */
+export interface PlanProposal {
+  lines: ProposedAssignment[]
+  /** Seats nobody can take, with the reason in French. */
+  empty: { teamId: string; position: string; seats: number; reason: string }[]
+}
+
+export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamId' | 'position'> {
+  /** Day of their latest service before this plan, YYYY-MM-DD. Absent: never served. */
+  lastServedOn?: string
+  /** Services in the year before this plan. */
+  servedCount: number
+  /** They prefer other types of plan: only suggested when nobody else can. */
+  prefersOtherTypes: boolean
 }
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
@@ -578,6 +603,8 @@ export interface BootstrapData {
   songs: Song[]
   /** Admins: everyone's. Members: their own only. */
   unavailabilities: Unavailability[]
+  /** Admins: everyone's. Members: their own only. */
+  servicePreferences: ServicePreference[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
@@ -683,6 +710,7 @@ export type JournalType =
   | 'publicPage'
   | 'registration'
   | 'resource'
+  | 'servicePreference'
   | 'serviceType'
   | 'song'
   | 'task'
