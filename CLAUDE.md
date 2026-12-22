@@ -45,6 +45,8 @@ npm run prisma:migrate -w @rassemble/api   # nouvelle migration après un change
 npm run seed -w @rassemble/api             # remet les données de démo (mot de passe : rassemble)
 npm run lint                               # oxlint (web) + tsc (api)
 npm test                                   # vitest (api)
+# Tests en vraie base (base migrée, ignorés en CI), depuis apps/api :
+TEST_DATABASE_URL=… npx vitest run db.spec
 npm run build                              # build de tous les workspaces
 ```
 
