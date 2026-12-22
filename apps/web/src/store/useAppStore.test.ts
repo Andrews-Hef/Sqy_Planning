@@ -62,7 +62,7 @@ describe('écritures d’un formulaire', () => {
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team)],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
     ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' })],
-    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [] })],
+    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [], withHousehold: false })],
     ['addGroup', () => vi.spyOn(api.groups, 'create'), () => store.addGroup(group)],
     ['updateGroup', () => vi.spyOn(api.groups, 'update'), () => store.updateGroup('g', group)],
     ['sendGroupMessage', () => vi.spyOn(api.groups, 'send'), () => store.sendGroupMessage('g', 'Bonjour')],
