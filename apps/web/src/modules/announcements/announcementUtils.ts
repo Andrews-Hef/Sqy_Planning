@@ -34,3 +34,19 @@ export function announcementText(a: Announcement, target: 'culte' | 'site') {
   if (target === 'site' && safeLink(a.link)) lines.push(a.link)
   return lines.join('\n')
 }
+
+/** Plain text for projection, in presentation order, without contact details or links. */
+export function projectionText(announcements: Announcement[], day: string) {
+  if (!day) return ''
+  return announcements
+    .filter((a) => isShownOn(a, day, 'culte'))
+    .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, 'fr'))
+    .map((a) => {
+      const lines = [a.title, a.body]
+      const event = eventLine(a)
+      if (event) lines.push(event)
+      if (a.audience) lines.push(`Pour : ${a.audience}`)
+      return lines.join('\n')
+    })
+    .join('\n\n')
+}

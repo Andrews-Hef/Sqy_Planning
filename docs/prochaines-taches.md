@@ -42,6 +42,12 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [ ] Les cinq chants exportés importés dans Rassemble.
 - [ ] Les fichiers d'essai ne sont pas publiés dans ce dépôt : les paroles sont protégées.
 
+### 2.4 Essayer la projection des annonces (mission 45)
+
+- [x] Dans Annonces → Préparer la projection, choisir la date du culte. Seules les annonces acceptées pour le culte entre leur premier et leur dernier jour de diffusion sont retenues.
+- [x] Copier l’aperçu ou télécharger le texte. Les champs Contact et Lien sont omis. Relire le texte libre avant de le projeter.
+- [ ] Sur une copie de la bibliothèque ProPresenter, vérifier les accents et la séparation des annonces avec deux annonces fictives. Noter la version et les réglages utilisés.
+
 ### 2.5 Étudier la playlist automatique (essai)
 
 Aucune méthode officielle n'a été trouvée pour créer une playlist depuis un autre outil. Il existe un [projet non officiel](https://github.com/greyshirtguy/ProPresenter7-Proto) qui décrit les fichiers de ProPresenter 7.

@@ -1,19 +1,21 @@
 import type { Announcement } from '@rassemble/shared'
-import { Check, Copy, Megaphone, Pencil, Plus, Trash2, X } from 'lucide-react'
+import { Check, Copy, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { RefuseModal } from '../../components/requests/RefuseModal'
 import { RequestAuthor } from '../../components/requests/RequestAuthor'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
 import { todayIn } from '../../lib/churchTime'
+import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
-import { announcementText } from './announcementUtils'
+import { announcementText, projectionText } from './announcementUtils'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
 
@@ -24,6 +26,7 @@ export function AnnouncementsPage() {
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
   const [creating, setCreating] = useState(false)
+  const [preparingProjection, setPreparingProjection] = useState(false)
 
   const lists = useMemo(() => {
     const today = todayIn(timeZone)
@@ -55,9 +58,14 @@ export function AnnouncementsPage() {
             : 'Aucune demande en attente'
         }
         actions={
-          <Button onClick={() => setCreating(true)}>
-            <Plus className="size-4" /> Nouvelle annonce
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setPreparingProjection(true)}>
+              <Projector className="size-4" /> Préparer la projection
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <Plus className="size-4" /> Nouvelle annonce
+            </Button>
+          </div>
         }
       />
 
@@ -89,7 +97,47 @@ export function AnnouncementsPage() {
           }}
         />
       </Modal>
+      {preparingProjection && (
+        <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
+      )}
     </>
+  )
+}
+
+function ProjectionModal({ announcements, timeZone, onClose }: { announcements: Announcement[]; timeZone: string; onClose: () => void }) {
+  const [day, setDay] = useState(() => todayIn(timeZone))
+  const text = projectionText(announcements, day)
+
+  const download = () => {
+    downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `annonces-${day}.txt`)
+  }
+
+  return (
+    <Modal open onClose={onClose} title="Préparer la projection" size="lg">
+      <div className="space-y-4">
+        <Field label="Date du culte">
+          <Input type="date" autoFocus required value={day} onChange={(e) => setDay(e.target.value)} />
+        </Field>
+        <p className="text-sm text-ink-soft">
+          Seules les annonces acceptées pour ce culte sont incluses. Les champs Contact et Lien sont masqués. Vérifiez le texte avant de le projeter.
+        </p>
+        {text ? (
+          <Field label="Aperçu du texte à projeter">
+            <Textarea value={text} readOnly rows={12} />
+          </Field>
+        ) : (
+          <p role="status" className="rounded-lg border border-line p-4 text-sm text-ink-soft">
+            {day ? 'Aucune annonce à projeter à cette date.' : 'Sélectionnez la date du culte.'}
+          </p>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <CopyButton key={day} text={text} label="Copier le texte" disabled={!text} />
+          <Button size="sm" disabled={!text} onClick={download}>
+            <Download className="size-4" /> Télécharger (.txt)
+          </Button>
+        </div>
+      </div>
+    </Modal>
   )
 }
 
@@ -155,27 +203,34 @@ async function copyText(text: string) {
     await navigator.clipboard.writeText(text)
     return true
   } catch {
+    const active = document.activeElement
     const area = document.createElement('textarea')
     area.value = text
     area.setAttribute('readonly', '')
     area.style.position = 'fixed'
     area.style.opacity = '0'
-    document.body.appendChild(area)
-    area.select()
-    const ok = document.execCommand('copy')
-    area.remove()
-    return ok
+    const container = active?.closest('[role=dialog]') ?? document.body
+    container.appendChild(area)
+    try {
+      area.select()
+      return document.execCommand('copy')
+    } catch {
+      return false
+    } finally {
+      area.remove()
+      if (active instanceof HTMLElement) active.focus({ preventScroll: true })
+    }
   }
 }
 
-function CopyButton({ text, label }: { text: string; label: string }) {
+function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {
   const [state, setState] = useState<'idle' | 'done' | 'error'>('idle')
   const copy = async () => {
     setState((await copyText(text)) ? 'done' : 'error')
     setTimeout(() => setState('idle'), 2000)
   }
   return (
-    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite">
+    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite" disabled={disabled}>
       {state === 'done' ? <Check className="size-4" /> : <Copy className="size-4" />}
       {state === 'done' ? 'Copié' : state === 'error' ? 'Copie impossible' : label}
     </Button>
