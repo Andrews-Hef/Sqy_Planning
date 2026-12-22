@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, InternalServerErrorException, Logger, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType, PickType } from '@nestjs/swagger'
-import type { SongImportResult } from '@rassemble/shared'
+import type { AuthUser, SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { lockRow } from '../common/locks'
 import { checkPrevious } from '../common/previous'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
@@ -119,13 +120,17 @@ export class SongsService {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateSongDto) {
-    const { key, link, links, sections, ...data } = dto
-    return toSong(
-      await this.prisma.song.create({
-        data: { ...data, ...(links && { links: asJson(links) }), sections: this.sections(sections), arrangements: { create: { name: FIRST_ARRANGEMENT, key, link } } },
-        include: SONG_INCLUDE,
-      }),
+  async create(user: AuthUser, dto: CreateSongDto) {
+    const { key, link, links, sections, ...rest } = dto
+    const data = { ...rest, ...(links && { links: asJson(links) }), sections: this.sections(sections), arrangements: { create: { name: FIRST_ARRANGEMENT, key, link } } }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'song', request: dto },
+      async (tx) => toSong(await tx.song.create({ data, include: SONG_INCLUDE })),
+      async (tx, id) => {
+        const row = await tx.song.findUnique({ where: { id }, include: SONG_INCLUDE })
+        return row && toSong(row)
+      },
     )
   }
 
@@ -207,8 +212,8 @@ export class SongsController {
   constructor(private readonly service: SongsService) {}
 
   @Post()
-  create(@Body() dto: CreateSongDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateSongDto) {
+    return this.service.create(user, dto)
   }
 
   @Post('import')

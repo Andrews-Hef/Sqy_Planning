@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
 import type { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
+import { ADMIN } from './users'
 
 /** One plan whose items are given in order. The row lock really makes transactions wait. */
 function setup(...ids: string[]) {
@@ -61,7 +62,7 @@ describe('ordre du déroulé', () => {
 
   it('des changements au même instant s’appliquent l’un après l’autre, sans place en double', async () => {
     const { svc, order } = setup('a', 'b', 'c', 'd')
-    const added = (title: string) => svc.addItem('p1', { kind: 'item', title, durationMin: 1 })
+    const added = (title: string) => svc.addItem(ADMIN, 'p1', { kind: 'item', title, durationMin: 1 })
     await Promise.all([svc.moveItem('p1', 'a', 1), svc.moveItem('p1', 'a', 1), svc.removeItem('p1', 'd'), added('e'), added('f')])
     expect(order()).toBe('bcaef')
   })

@@ -1,12 +1,13 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
-import type { Pathway } from '@rassemble/shared'
+import type { AuthUser, Pathway } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
 import { checkLoss } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
@@ -55,13 +56,22 @@ const NOT_FOUND = 'Parcours introuvable'
 export class PathwaysService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create({ id, name, steps }: CreatePathwayDto): Promise<Pathway> {
+  async create(user: AuthUser, dto: CreatePathwayDto): Promise<Pathway> {
+    const { id, name, steps } = dto
     this.checkSteps(steps)
-    return this.prisma.$transaction(async (tx) => {
-      await this.checkName(tx, name)
-      const data = { id, name, steps: { create: steps.map((s, position) => ({ id: s.id, name: s.name, days: s.days, position })) } }
-      return toPathway(await tx.pathway.create({ data, include: PATHWAY_INCLUDE }))
-    })
+    return createOnce(
+      this.prisma,
+      { user, kind: 'pathway', request: dto },
+      async (tx) => {
+        await this.checkName(tx, name)
+        const data = { id, name, steps: { create: steps.map((s, position) => ({ id: s.id, name: s.name, days: s.days, position })) } }
+        return toPathway(await tx.pathway.create({ data, include: PATHWAY_INCLUDE }))
+      },
+      async (tx, id) => {
+        const row = await tx.pathway.findUnique({ where: { id }, include: PATHWAY_INCLUDE })
+        return row && toPathway(row)
+      },
+    )
   }
 
   async update(id: string, { name, steps, removedSteps = [] }: UpdatePathwayDto): Promise<Pathway> {
@@ -128,8 +138,8 @@ export class PathwaysController {
   constructor(private readonly service: PathwaysService) {}
 
   @Post()
-  create(@Body() dto: CreatePathwayDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreatePathwayDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

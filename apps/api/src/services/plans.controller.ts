@@ -6,6 +6,7 @@ import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
+import { createOnce } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -58,6 +59,8 @@ class AssignmentStatusDto {
   @IsIn(STATUSES) status: (typeof STATUSES)[number]
 }
 
+type Tx = Prisma.TransactionClient
+
 @Injectable()
 export class PlansService {
   constructor(
@@ -65,23 +68,37 @@ export class PlansService {
     private readonly openPositions: OpenPositionsService,
   ) {}
 
-  private async get(id: string) {
-    const plan = await this.prisma.plan.findUnique({ where: { id }, include: PLAN_INCLUDE })
+  private async find(tx: Tx, id: string) {
+    const plan = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE })
+    return plan && toPlan(plan)
+  }
+
+  private async get(id: string, tx: Tx = this.prisma) {
+    const plan = await this.find(tx, id)
     if (!plan) throw new NotFoundException('Plan introuvable')
-    return toPlan(plan)
+    return plan
   }
 
   /** A new plan starts from its service type's template (or a single section when there is none). */
-  async create(dto: CreatePlanDto) {
-    const type = await this.prisma.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
+  create(user: AuthUser, dto: CreatePlanDto) {
+    return createOnce(
+      this.prisma,
+      { user, kind: 'plan', request: dto },
+      (tx) => this.createIn(tx, dto),
+      (tx, id) => this.find(tx, id),
+    )
+  }
+
+  private async createIn(tx: Tx, dto: CreatePlanDto) {
+    const type = await tx.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
     if (!type) throw new NotFoundException('Type de célébration introuvable')
     const fromType = toTemplate(type.template)
     // A song deleted from the library since the template was saved keeps its title only.
-    const songIds = new Set((await this.prisma.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
+    const songIds = new Set((await tx.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
     const template = fromType.length
       ? fromType.map((it) => ({ ...it, songId: it.songId && songIds.has(it.songId) ? it.songId : undefined }))
       : [{ kind: 'header' as const, title: 'Déroulé', durationMin: 0 }]
-    const plan = await this.prisma.plan.create({
+    const plan = await tx.plan.create({
       data: {
         id: dto.id,
         serviceTypeId: dto.serviceTypeId,
@@ -91,7 +108,7 @@ export class PlansService {
         items: { create: template.map((it, position) => ({ ...it, position })) },
       },
     })
-    return this.get(plan.id)
+    return this.get(plan.id, tx)
   }
 
   async update(id: string, dto: UpdatePlanDto) {
@@ -114,14 +131,15 @@ export class PlansService {
 
   // ── Order of service ──
 
-  async addItem(planId: string, dto: CreateItemDto) {
-    const song = await this.songChoice(dto)
-    await this.prisma.$transaction(async (tx) => {
+  async addItem(user: AuthUser, planId: string, dto: CreateItemDto) {
+    const create = async (tx: Tx) => {
+      const song = await this.songChoice(dto, undefined, tx)
       if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
       const last = await tx.planItem.aggregate({ where: { planId }, _max: { position: true } })
       await tx.planItem.create({ data: { ...dto, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
-    })
-    return this.get(planId)
+      return this.get(planId, tx)
+    }
+    return createOnce(this.prisma, { user, kind: 'planItem', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.planItem.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
   }
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
@@ -180,13 +198,13 @@ export class PlansService {
    * Arrangement and key to save for an item (undefined: unchanged). They only exist on songs, and
    * another song starts again from its own default. The arrangement must be one of the song's.
    */
-  private async songChoice(dto: Pick<UpdateItemDto, 'kind' | 'songId' | 'arrangementId' | 'songKey'>, current?: { kind: string; songId: string | null }) {
+  private async songChoice(dto: Pick<UpdateItemDto, 'kind' | 'songId' | 'arrangementId' | 'songKey'>, current?: { kind: string; songId: string | null }, tx: Tx = this.prisma) {
     if ((dto.kind ?? current?.kind) !== 'song') return { arrangementId: null, songKey: null }
     const songId = dto.songId === undefined ? (current?.songId ?? null) : dto.songId || null
     const unchosen = current && songId === current.songId ? undefined : null
     const arrangementId = dto.arrangementId === undefined ? unchosen : dto.arrangementId || null
     if (arrangementId) {
-      const arrangement = await this.prisma.arrangement.findUnique({ where: { id: arrangementId }, select: { songId: true } })
+      const arrangement = await tx.arrangement.findUnique({ where: { id: arrangementId }, select: { songId: true } })
       if (!arrangement || arrangement.songId !== songId) throw new BadRequestException('Cet arrangement n’existe pas pour ce chant.')
     }
     return { arrangementId, songKey: dto.songKey === undefined ? unchosen : dto.songKey?.trim() || null }
@@ -204,8 +222,8 @@ export class PlansService {
    * An admin may schedule anyone, whatever the seats, unavailabilities or preferences. Only a second
    * assignment on the same plan is refused, even after a refusal: that answer is changed, not replaced.
    */
-  async assign(planId: string, dto: CreateAssignmentDto) {
-    return this.prisma.$transaction(async (tx) => {
+  async assign(user: AuthUser, planId: string, dto: CreateAssignmentDto) {
+    const create = async (tx: Tx) => {
       await lockSchedule(tx, planId, [dto.personId])
       const plan = await tx.plan.findUnique({ where: { id: planId }, select: { id: true } })
       if (!plan) throw new NotFoundException('Plan introuvable')
@@ -213,7 +231,8 @@ export class PlansService {
       if (existing) throw new ConflictException(`Cette personne est déjà affectée à cette célébration (${existing.position}).`)
       await tx.assignment.create({ data: { ...dto, planId, status: 'pending' } })
       return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
-    })
+    }
+    return createOnce(this.prisma, { user, kind: 'assignment', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.assignment.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
   }
 
   /** The assignment, read again once its plan and its person are locked until the end of the transaction. */
@@ -253,8 +272,8 @@ export class PlansController {
   constructor(private readonly service: PlansService) {}
 
   @Roles('admin') @Post()
-  create(@Body() dto: CreatePlanDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreatePlanDto) {
+    return this.service.create(user, dto)
   }
 
   @Roles('admin') @Patch(':id')
@@ -268,8 +287,8 @@ export class PlansController {
   }
 
   @Roles('admin') @Post(':id/items')
-  addItem(@Param('id') id: string, @Body() dto: CreateItemDto) {
-    return this.service.addItem(id, dto)
+  addItem(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateItemDto) {
+    return this.service.addItem(user, id, dto)
   }
 
   @Roles('admin') @Patch(':id/items/:itemId')
@@ -288,8 +307,8 @@ export class PlansController {
   }
 
   @Roles('admin') @Post(':id/assignments')
-  assign(@Param('id') id: string, @Body() dto: CreateAssignmentDto) {
-    return this.service.assign(id, dto)
+  assign(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateAssignmentDto) {
+    return this.service.assign(user, id, dto)
   }
 
   /** Open to members (for their own assignments). */

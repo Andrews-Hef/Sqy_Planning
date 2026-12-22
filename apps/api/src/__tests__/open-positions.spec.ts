@@ -11,6 +11,7 @@ import type { PrismaService } from '../prisma/prisma.service'
 import { CreateOpenPositionDto, OpenPositionsController, OpenPositionsService, SignUpDto } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
 import { isInTeam, isOffered, signUpRefusal, type SignUpContext } from '../services/rules'
+import { creationTable } from './creations'
 
 const NOW = new Date('2026-12-21T12:00:00Z')
 const member: AuthUser = { id: 'u1', email: 's@exemple.fr', role: 'member', personId: 'sophie' }
@@ -106,6 +107,7 @@ class FakeDb {
   tags = ['Louange']
   assignments: db.Assignment[] = []
   $queryRaw = vi.fn(async () => [])
+  creation = creationTable()
   $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
 
   private openRow = () => (this.seats === null ? null : { id: 'open', planId: 'plan', teamId: 'louange', position: 'Chant', seats: this.seats, plan: planRow(), team: teamRow })

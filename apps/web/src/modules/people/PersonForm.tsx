@@ -36,7 +36,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 interface Props {
   initial?: Person
   /** `customValues`: the custom fields changed in the form. If it rejects, the form stays open and says why. */
-  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[]) => Promise<void>
+  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[], id: string) => Promise<void>
   onCancel: () => void
 }
 
@@ -94,7 +94,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       birthdate: draft.birthdate || undefined,
       notes: draft.notes?.trim() || undefined,
     }
-    void save(() => onSubmit(person, changedValues(customFields, initialCustom, custom)))
+    void save((id) => onSubmit(person, changedValues(customFields, initialCustom, custom), id))
   }
 
   return (

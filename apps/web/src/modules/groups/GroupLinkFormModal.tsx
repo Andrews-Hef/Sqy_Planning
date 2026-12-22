@@ -36,7 +36,7 @@ function GroupLinkForm({ onClose, groupId, link }: Omit<Props, 'open'>) {
     e.preventDefault()
     const input = { title: title.trim(), url: url.trim(), note: note.trim() }
     if (!input.title || !input.url) return setError('Le titre et l’adresse sont requis.')
-    if (await save(() => (link ? updateGroupLink(link, input) : addGroupLink(groupId, input)))) onClose()
+    if (await save((id) => (link ? updateGroupLink(link, input) : addGroupLink(groupId, input, id)))) onClose()
   }
 
   return (

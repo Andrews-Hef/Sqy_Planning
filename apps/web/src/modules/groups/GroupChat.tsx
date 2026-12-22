@@ -14,7 +14,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
   const send = useAppStore((s) => s.sendGroupMessage)
   const peopleById = usePeopleById()
   const [text, setText] = useState('')
-  const { error, saving, save } = useSave()
+  const { error, saving, save, renew } = useSave()
   const listRef = useRef<HTMLOListElement>(null)
 
   const messages = useMemo(
@@ -32,7 +32,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
     const t = text.trim()
     if (!t || saving) return
     // What was typed meanwhile stays.
-    if (await save(() => send(groupId, t))) setText((now) => (now === text ? '' : now))
+    if (await save((id) => send(groupId, t, id))) setText((now) => (now === text ? '' : now))
   }
 
   return (
@@ -72,7 +72,11 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
         <input
           aria-label="Votre message"
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value)
+            // Another text is another message.
+            renew()
+          }}
           placeholder="Écrire un message…"
           className="h-10 flex-1 rounded-full border border-line bg-slate-50 px-4 text-sm focus:border-(--accent) focus:bg-white focus:ring-3 focus:ring-(--accent)/15 focus:outline-none"
         />

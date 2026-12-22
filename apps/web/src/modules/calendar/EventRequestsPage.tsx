@@ -83,7 +83,7 @@ function PendingRequest({ request }: { request: EventRequest }) {
           initial={eventFromRequest(request)}
           submitLabel="Accepter et ajouter à l’agenda"
           onClose={close}
-          onSubmit={(event) => acceptEventRequest(request.id, event)}
+          onSubmit={(event, id) => acceptEventRequest(request.id, event, id)}
         />
       </Modal>
       <RefuseModal open={open === 'refuse'} title={request.title} onClose={close} onRefuse={(reason) => rejectEventRequest(request.id, reason)} />

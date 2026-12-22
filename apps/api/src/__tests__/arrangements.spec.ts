@@ -11,6 +11,7 @@ import { ArrangementsController, ArrangementsService, CreateArrangementDto, Upda
 import type { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansController, PlansService } from '../services/plans.controller'
 import { SongsService } from '../services/songs.controller'
+import { ADMIN } from './users'
 
 const arrangement = (id: string, position: number, key: string): db.Arrangement => ({ id, songId: 's1', name: id, key, tempo: null, link: `https://exemple.fr/${id}`, chart: '', position })
 const songRow = (arrangements: db.Arrangement[]) => ({ id: 's1', title: 'Chant inventé', author: '', ccli: '', sections: [], links: [], createdAt: new Date(0), arrangements })
@@ -38,7 +39,7 @@ describe('toSong', () => {
 describe('chant et arrangement par défaut', () => {
   it('crée l’arrangement « Principal » avec le chant', async () => {
     const { songs, tx } = service(both())
-    await songs.create({ title: 'A', key: 'Ré', link: 'https://exemple.fr', sections: [{ type: 'refrain', text: 'La joie' }] })
+    await songs.create(ADMIN, { title: 'A', key: 'Ré', link: 'https://exemple.fr', sections: [{ type: 'refrain', text: 'La joie' }] })
     expect(tx.song.create.mock.calls[0][0]).toMatchObject({ data: { title: 'A', arrangements: { create: { name: 'Principal', key: 'Ré', link: 'https://exemple.fr' } } } })
   })
 
@@ -54,7 +55,7 @@ describe('chant et arrangement par défaut', () => {
 describe('ArrangementsService', () => {
   it('ajoute à la fin', async () => {
     const { svc, tx } = service(both())
-    await svc.create('s1', { name: 'Acoustique', key: 'Do' })
+    await svc.create(ADMIN, 's1', { name: 'Acoustique', key: 'Do' })
     expect(tx.arrangement.create).toHaveBeenCalledWith({ data: { name: 'Acoustique', key: 'Do', songId: 's1', position: 2 } })
   })
 
@@ -125,7 +126,7 @@ describe('arrangement et tonalité d’un élément du déroulé', () => {
     await a.svc.updateItem('p1', 'i', { arrangementId: 'a1', songKey: ' La ' })
     expect(a.saved()).toEqual({ arrangementId: 'a1', songKey: 'La' })
     const b = plans({ kind: 'song', songId: null })
-    await b.svc.addItem('p1', { kind: 'song', title: 'A', durationMin: 4, songId: 's1', arrangementId: 'a1' })
+    await b.svc.addItem(ADMIN, 'p1', { kind: 'song', title: 'A', durationMin: 4, songId: 's1', arrangementId: 'a1' })
     expect(b.saved()).toMatchObject({ arrangementId: 'a1', songKey: null })
   })
 

@@ -1,10 +1,11 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import type { CustomCriterion, ListCriteria, PersonListResult } from '@rassemble/shared'
+import type { AuthUser, CustomCriterion, ListCriteria, PersonListResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { toPerson, toPersonList } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -75,8 +76,17 @@ type Tx = Prisma.TransactionClient
 export class PersonListsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create({ id, ...dto }: CreatePersonListDto) {
-    return toPersonList(await this.prisma.personList.create({ data: { id, ...(await this.data(dto)) } }))
+  create(user: AuthUser, dto: CreatePersonListDto) {
+    const { id, ...list } = dto
+    return createOnce(
+      this.prisma,
+      { user, kind: 'personList', request: dto },
+      async (tx) => toPersonList(await tx.personList.create({ data: { id, ...(await this.data(list, tx)) } })),
+      async (tx, id) => {
+        const row = await tx.personList.findUnique({ where: { id } })
+        return row && toPersonList(row)
+      },
+    )
   }
 
   /** Replaces the name and all the criteria. */
@@ -145,11 +155,11 @@ export class PersonListsService {
     return { group: group && { memberIds: new Set(group.members.map((m) => m.personId)) }, team, fields: custom ? await listFields(tx) : [] }
   }
 
-  private async data(dto: SavePersonListDto) {
+  private async data(dto: SavePersonListDto, tx: Tx = this.prisma) {
     const criteria = cleanCriteria(dto.criteria)
     const refusal = criteriaRefusal(criteria)
     if (refusal) throw new BadRequestException(refusal)
-    const problems = listProblems(criteria, await this.targets(criteria))
+    const problems = listProblems(criteria, await this.targets(criteria, tx))
     if (problems.length) throw new BadRequestException(problems)
     return { name: dto.name, criteria: criteria as Prisma.InputJsonObject }
   }
@@ -161,8 +171,8 @@ export class PersonListsController {
   constructor(private readonly service: PersonListsService) {}
 
   @Post()
-  create(@Body() dto: CreatePersonListDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreatePersonListDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

@@ -33,7 +33,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
     setError('')
     if (!startDate || !endDate) return setError('Indiquez les deux dates.')
     if (endDate < startDate) return setError('La date de fin doit être après la date de début.')
-    if (await save(() => addUnavailability({ personId, startDate, endDate, reason: reason.trim() }))) setReason('')
+    if (await save((id) => addUnavailability({ personId, startDate, endDate, reason: reason.trim() }, id))) setReason('')
   }
 
   return (

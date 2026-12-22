@@ -1,9 +1,11 @@
 import { Body, ConflictException, Controller, Delete, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { Equals, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { Clearable } from '../common/clearable'
 import { checkPrevious } from '../common/previous'
 import { checkNewLink, IsWebLink } from '../common/web-link'
@@ -36,16 +38,27 @@ export class UpdateArrangementDto extends PartialType(OmitType(CreateArrangement
   @IsOptional() @Equals(true) isDefault?: true
 }
 
+type Change = (tx: Prisma.TransactionClient, arrangements: Arrangement[]) => Promise<void>
+
 /** Every write returns the whole song. */
 @Injectable()
 export class ArrangementsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(songId: string, dto: CreateArrangementDto) {
-    return this.write(songId, async (tx, arrangements) => {
+  create(user: AuthUser, songId: string, dto: CreateArrangementDto) {
+    const add: Change = async (tx, arrangements) => {
       const position = arrangements.length ? arrangements[arrangements.length - 1].position + 1 : 0
       await tx.arrangement.create({ data: { ...dto, songId, position } })
-    })
+    }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'song', request: { ...dto, songId } },
+      (tx) => this.writeIn(tx, songId, add),
+      async (tx, id) => {
+        const song = await tx.song.findFirst({ where: { id: songId, arrangements: { some: { id } } }, include: SONG_INCLUDE })
+        return song && toSong(song)
+      },
+    )
   }
 
   async update(songId: string, id: string, { id: _id, previous, isDefault, ...data }: UpdateArrangementDto) {
@@ -81,14 +94,16 @@ export class ArrangementsService {
   }
 
   /** One write at a time per song (row lock), so it never loses its last arrangement. */
-  private write(songId: string, change: (tx: Prisma.TransactionClient, arrangements: Arrangement[]) => Promise<void>) {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "songs" WHERE "id" = ${songId} FOR UPDATE`
-      const song = await tx.song.findUnique({ where: { id: songId }, include: SONG_INCLUDE })
-      if (!song) throw new NotFoundException('Chant introuvable')
-      await change(tx, song.arrangements)
-      return toSong(await tx.song.findUniqueOrThrow({ where: { id: songId }, include: SONG_INCLUDE }))
-    })
+  private write(songId: string, change: Change) {
+    return this.prisma.$transaction((tx) => this.writeIn(tx, songId, change))
+  }
+
+  private async writeIn(tx: Prisma.TransactionClient, songId: string, change: Change) {
+    await tx.$queryRaw`SELECT "id" FROM "songs" WHERE "id" = ${songId} FOR UPDATE`
+    const song = await tx.song.findUnique({ where: { id: songId }, include: SONG_INCLUDE })
+    if (!song) throw new NotFoundException('Chant introuvable')
+    await change(tx, song.arrangements)
+    return toSong(await tx.song.findUniqueOrThrow({ where: { id: songId }, include: SONG_INCLUDE }))
   }
 }
 
@@ -98,8 +113,8 @@ export class ArrangementsController {
   constructor(private readonly service: ArrangementsService) {}
 
   @Post()
-  create(@Param('songId') songId: string, @Body() dto: CreateArrangementDto) {
-    return this.service.create(songId, dto)
+  create(@CurrentUser() user: AuthUser, @Param('songId') songId: string, @Body() dto: CreateArrangementDto) {
+    return this.service.create(user, songId, dto)
   }
 
   @Patch(':id')

@@ -8,7 +8,7 @@ import { Field, Input, Textarea } from '../../components/ui/Field'
 type ArrangementInput = Omit<Arrangement, 'id'>
 
 /** `initial` is the arrangement to edit, or nothing for a new one. The link is checked by the API only, whose message is shown here. */
-export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arrangement; onSave: (input: ArrangementInput) => Promise<void>; onCancel: () => void }) {
+export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arrangement; onSave: (input: ArrangementInput, id: string) => Promise<void>; onCancel: () => void }) {
   const [draft, setDraft] = useState({ name: '', key: '', link: '', chart: '', ...initial, tempo: String(initial?.tempo ?? '') })
   const { error, setError, saving, save } = useSave()
   const hintId = useId()
@@ -19,7 +19,7 @@ export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arran
     if (!draft.name.trim()) return setError('Le nom de l’arrangement est obligatoire.')
     const tempo = draft.tempo.trim() ? Number(draft.tempo) : undefined
     if (tempo !== undefined && !(Number.isInteger(tempo) && tempo >= 20 && tempo <= 400)) return setError('Le tempo est un nombre entier entre 20 et 400.')
-    await save(() => onSave({ name: draft.name.trim(), key: draft.key.trim(), tempo, link: draft.link.trim(), chart: draft.chart }))
+    await save((id) => onSave({ name: draft.name.trim(), key: draft.key.trim(), tempo, link: draft.link.trim(), chart: draft.chart }, id))
   }
 
   return (

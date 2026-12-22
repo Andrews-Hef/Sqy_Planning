@@ -267,7 +267,7 @@ export const api = {
 
   /** Admins only. */
   customFields: {
-    create: (f: CustomFieldInput & { type: CustomFieldType }) => post<CustomField>('/custom-fields', f),
+    create: (f: CustomFieldInput & { id: string; type: CustomFieldType }) => post<CustomField>('/custom-fields', f),
     /** `options`: the whole list; refused if a choice left out is still used. */
     update: (id: string, f: Changes<CustomFieldInput>) => patch<CustomField>(`/custom-fields/${id}`, f),
     /** Returns every field, in the new order. */
@@ -372,11 +372,12 @@ export const api = {
     reviewRequest: (id: string, requestId: string, status: 'accepted' | 'rejected') => post<Group>(`/groups/${id}/requests/${requestId}/review`, { status }),
     removeMember: (id: string, personId: string) => del(`/groups/${id}/members/${personId}`),
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
-    addMeetings: (id: string, m: NewMeetingInput) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
+    /** `m.id`: of the first meeting. */
+    addMeetings: (id: string, m: NewMeetingInput & { id: string }) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
     updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
-    addLink: (id: string, l: GroupLinkInput) => post<GroupLink>(`/groups/${id}/links`, l),
+    addLink: (id: string, l: GroupLinkInput & { id: string }) => post<GroupLink>(`/groups/${id}/links`, l),
     updateLink: (id: string, linkId: string, l: GroupLinkInput) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
     removeLink: (id: string, linkId: string) => del(`/groups/${id}/links/${linkId}`),
   },

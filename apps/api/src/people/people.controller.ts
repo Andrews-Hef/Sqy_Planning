@@ -10,6 +10,8 @@ import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
 import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
+import { createOnce } from '../common/once'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
 import { CustomFieldsController, CustomFieldsService, CustomValueDto } from './custom-fields.controller'
@@ -60,15 +62,19 @@ export class PeopleService {
     }
   }
 
-  async create(dto: CreatePersonDto) {
+  create(user: AuthUser, dto: CreatePersonDto) {
     const { id, birthdate, joinedAt, customValues = [], ...rest } = dto
-    return this.prisma.$transaction(async (tx) => {
+    const create = async (tx: Prisma.TransactionClient) => {
       if (customValues.length) await holdFields(tx)
       const person = await tx.person.create({
         data: { ...rest, id, birthdate: birthdate ? new Date(birthdate) : null, joinedAt: new Date(joinedAt) },
       })
       if (customValues.length) await writeCustomValues(tx, person.id, customValues)
       return toPerson(person)
+    }
+    return createOnce(this.prisma, { user, kind: 'person', request: dto }, create, async (tx, personId) => {
+      const person = await tx.person.findUnique({ where: { id: personId } })
+      return person && toPerson(person)
     })
   }
 
@@ -115,8 +121,8 @@ export class PeopleController {
   constructor(private readonly service: PeopleService) {}
 
   @Post()
-  create(@Body() dto: CreatePersonDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreatePersonDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

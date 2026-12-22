@@ -5,6 +5,7 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
+import { createOnce } from '../common/once'
 import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, signUpRefusal } from './rules'
@@ -39,16 +40,20 @@ const CLOSED = 'Ce poste n’est plus ouvert aux inscriptions.'
 export class OpenPositionsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async open(planId: string, dto: CreateOpenPositionDto) {
-    const [plan, team] = await Promise.all([
-      this.prisma.plan.findUnique({ where: { id: planId } }),
-      this.prisma.team.findUnique({ where: { id: dto.teamId }, include: TEAM_INCLUDE }),
-    ])
-    if (!plan) throw new NotFoundException('Plan introuvable')
-    if (!team) throw new NotFoundException('Équipe introuvable')
-    if (plan.date <= new Date()) throw new BadRequestException('Cette célébration a déjà commencé.')
-    if (!isOffered({ position: dto.position, plan, team })) throw new BadRequestException('Cette équipe n’a pas ce poste sur cette célébration.')
-    return toOpenPosition(await this.prisma.openPosition.create({ data: { ...dto, planId } }))
+  open(user: AuthUser, planId: string, dto: CreateOpenPositionDto) {
+    const create = async (tx: Tx) => {
+      const plan = await tx.plan.findUnique({ where: { id: planId } })
+      const team = await tx.team.findUnique({ where: { id: dto.teamId }, include: TEAM_INCLUDE })
+      if (!plan) throw new NotFoundException('Plan introuvable')
+      if (!team) throw new NotFoundException('Équipe introuvable')
+      if (plan.date <= new Date()) throw new BadRequestException('Cette célébration a déjà commencé.')
+      if (!isOffered({ position: dto.position, plan, team })) throw new BadRequestException('Cette équipe n’a pas ce poste sur cette célébration.')
+      return toOpenPosition(await tx.openPosition.create({ data: { ...dto, planId } }))
+    }
+    return createOnce(this.prisma, { user, kind: 'openPosition', request: { ...dto, planId } }, create, async (tx, id) => {
+      const row = await tx.openPosition.findUnique({ where: { id } })
+      return row && toOpenPosition(row)
+    })
   }
 
   /** Fewer seats than people already there: nobody is removed, the position is simply full. */
@@ -66,7 +71,7 @@ export class OpenPositionsService {
     if (!target) throw new NotFoundException(CLOSED)
     const { planId } = target
     const { personId } = user
-    const plan = await this.prisma.$transaction(async (tx) => {
+    const create = async (tx: Tx) => {
       await lockSchedule(tx, planId, [personId])
       // Read again under the lock: it may have just been closed or filled.
       const open = await tx.openPosition.findUnique({ where: { id }, include: OPEN_INCLUDE })
@@ -82,9 +87,13 @@ export class OpenPositionsService {
       // One assignment per person and plan: signing up replaces an earlier refusal.
       if (existing) await tx.assignment.update({ where: { id: existing.id }, data })
       else await tx.assignment.create({ data: { ...data, id: dto.id, planId, personId } })
-      return tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
+      return toPlanFor(user)(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+    }
+    // The id may not be the assignment's: an earlier refusal keeps its own.
+    return createOnce(this.prisma, { user, kind: 'assignment', request: { ...dto, openPositionId: id } }, create, async (tx) => {
+      const plan = await tx.plan.findFirst({ where: { id: planId, assignments: { some: { personId } } }, include: PLAN_INCLUDE })
+      return plan && toPlanFor(user)(plan)
     })
-    return toPlanFor(user)(plan)
   }
 
   /**
@@ -115,8 +124,8 @@ export class OpenPositionsController {
   constructor(private readonly service: OpenPositionsService) {}
 
   @Roles('admin') @Post('plans/:planId/open-positions')
-  open(@Param('planId') planId: string, @Body() dto: CreateOpenPositionDto) {
-    return this.service.open(planId, dto)
+  open(@CurrentUser() user: AuthUser, @Param('planId') planId: string, @Body() dto: CreateOpenPositionDto) {
+    return this.service.open(user, planId, dto)
   }
 
   @Roles('admin') @Patch('open-positions/:id')
