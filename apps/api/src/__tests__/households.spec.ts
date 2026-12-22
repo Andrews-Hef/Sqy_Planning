@@ -32,6 +32,7 @@ class FakeDb {
     return { id, name: this.households.get(id)!, createdAt: new Date(), members: this.members.filter((m) => m.householdId === id) }
   }
 
+  user = { count: async () => 1 }
   person = {
     findUnique: async ({ where }: { where: { id: string } }) => (this.people.has(where.id) ? { id: where.id } : null),
     delete: async ({ where }: { where: { id: string } }) => {

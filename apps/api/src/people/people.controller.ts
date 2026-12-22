@@ -2,6 +2,7 @@ import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundExcepti
 import { PartialType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
+import { keepAnAdmin } from '../accounts/accounts.controller'
 import { Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { Clearable } from '../common/clearable'
@@ -84,6 +85,7 @@ export class PeopleService {
   async remove(id: string) {
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
+      await keepAnAdmin(tx, id)
       const households = await lockPeople(tx, [id])
       await tx.person.delete({ where: { id } })
       for (const household of households) await removeIfEmpty(tx, household)

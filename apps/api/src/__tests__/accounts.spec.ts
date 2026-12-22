@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { AccountsService, toAccount } from '../accounts/accounts.controller'
 import { hashToken, newLinkToken } from '../auth/tokens'
 import * as db from '../generated/prisma/client'
@@ -45,6 +45,35 @@ describe('créer un accès', () => {
     const create = async () => Promise.reject(new db.Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'x', meta }))
     const service = new AccountsService({ person: { findUnique: async () => ({ id: 'p1' }) }, user: { create } } as unknown as PrismaService)
     await expect(service.create({ personId: 'p1', email: 'lea@exemple.fr', role: 'member' })).rejects.toThrow(message)
+  })
+})
+
+describe('retirer des droits', () => {
+  /** `others`: active admins besides the account being changed. */
+  function setup(others: number) {
+    const row = user({ id: 'u2', personId: 'p2', role: 'admin', passwordHash: 'x' })
+    const write = vi.fn(async () => ({ ...row, role: 'member' as const }))
+    const prisma = {
+      $transaction: async (fn: (tx: unknown) => Promise<unknown>): Promise<unknown> => fn(prisma),
+      $queryRaw: async () => [],
+      user: { findUnique: async () => row, count: async () => others, update: write, delete: write },
+      task: { updateMany: async () => ({ count: 0 }) },
+    }
+    return { service: new AccountsService(prisma as unknown as PrismaService), write }
+  }
+  const actor = { id: 'u1', email: 'a@exemple.fr', role: 'admin', personId: 'p1' } as const
+
+  it('garde toujours un administrateur, même si deux admins se retirent leurs droits au même instant', async () => {
+    const { service, write } = setup(0)
+    await expect(service.update(actor, 'u2', { role: 'member' })).rejects.toThrow('Il doit rester au moins un administrateur.')
+    await expect(service.remove(actor, 'u2')).rejects.toThrow('Il doit rester au moins un administrateur.')
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  it('laisse faire quand il en reste un autre', async () => {
+    const { service } = setup(1)
+    expect(await service.update(actor, 'u2', { role: 'member' })).toMatchObject({ role: 'member' })
+    await expect(service.remove(actor, 'u2')).resolves.toBeUndefined()
   })
 })
 

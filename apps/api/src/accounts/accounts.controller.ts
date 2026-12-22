@@ -3,6 +3,7 @@ import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
 import { IsEmail, IsIn, IsOptional, IsString } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { INVITE_TTL_MS, newLinkToken, RESET_TTL_MS } from '../auth/tokens'
+import { lockAdmins } from '../common/locks'
 import type * as db from '../generated/prisma/client'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -41,6 +42,13 @@ function rethrowConflict(err: unknown): never {
   throw err
 }
 
+/** Call it before an access is removed or lowered: someone else must still be able to run the app. */
+export async function keepAnAdmin(tx: Prisma.TransactionClient, leavingPersonId: string) {
+  await lockAdmins(tx)
+  const others = await tx.user.count({ where: { role: 'admin', passwordHash: { not: null }, personId: { not: leavingPersonId } } })
+  if (!others) throw new ConflictException('Il doit rester au moins un administrateur.')
+}
+
 @Injectable()
 export class AccountsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -72,6 +80,7 @@ export class AccountsService {
     if (roleChanged && user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer vos propres droits d’administrateur')
     const updated = await this.prisma
       .$transaction(async (tx) => {
+        if (roleChanged && dto.role !== 'admin') await keepAnAdmin(tx, user.personId)
         const saved = await tx.user.update({
           where: { id },
           data: {
@@ -103,7 +112,10 @@ export class AccountsService {
   async remove(actor: AuthUser, id: string) {
     const user = await this.get(id)
     if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer votre propre accès')
-    await this.prisma.user.delete({ where: { id } })
+    await this.prisma.$transaction(async (tx) => {
+      await keepAnAdmin(tx, user.personId)
+      await tx.user.delete({ where: { id } })
+    })
   }
 }
 

@@ -5,6 +5,7 @@
  * waits for the other, and the database cancels one of them (answered with a 409). A transaction may
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
+ *  0. who is an admin: lockAdmins
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
@@ -17,7 +18,7 @@
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
  *
  * Taken alone, hence outside this order: one song (arrangements.controller.ts), the proposals of one
- * person (event-requests.controller.ts), the admins (accounts.controller.ts), the imports.
+ * person (event-requests.controller.ts), the imports.
  */
 import type { Prisma } from '../generated/prisma/client'
 
@@ -26,6 +27,9 @@ type Row = { id: string }
 
 /** Named lock, held until the end of the transaction. */
 const hold = (tx: Tx, key: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${key}))) AS l`
+
+/** Before an admin loses their access: two admins removing each other would otherwise leave none. */
+export const lockAdmins = (tx: Tx) => hold(tx, 'admins')
 
 const FIELDS = 'custom-fields'
 
