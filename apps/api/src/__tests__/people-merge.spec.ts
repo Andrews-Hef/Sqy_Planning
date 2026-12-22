@@ -79,6 +79,7 @@ const LINKS = {
   tasks: ['task', 'personId'],
   pathwayFollowUps: ['pathwayFollowUp', 'personId'],
   customValues: ['customValue', 'personId'],
+  formResponses: ['formResponse', 'personId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
   joinRequests: ['groupJoinRequest', 'personId'],
   household: ['householdMember', 'personId'],
@@ -106,6 +107,7 @@ class FakeDb {
     task: new Table(),
     pathwayFollowUp: new Table(['pathwayId', 'personId', 'active']),
     customValue: new Table(['personId', 'fieldId']),
+    formResponse: new Table(['formId', 'personId']),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
     groupJoinRequest: new Table(['groupId', 'personId']),
     householdMember: new Table(['personId']),
@@ -235,6 +237,7 @@ describe('fusion : aucune relation oubliée', () => {
     tasks: {},
     pathwayFollowUps: { pathwayId: 'v1', active: true, step: { position: 0 } },
     customValues: { fieldId: 'c1', text: 'Oui' },
+    formResponses: { formId: 'f1', updatedAt: d(2), form: { title: 'Repas' } },
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
     joinRequests: { groupId: 'g1', message: '', status: 'pending', createdAt: d(2), reviewedAt: null },
     household: { householdId: 'f1', role: 'enfant' },
@@ -272,6 +275,20 @@ describe('fusion : conflits d’unicité', () => {
       { groupId: 'g1', personId: 'k', joinedAt: d(3) },
       { groupId: 'g2', personId: 'k', joinedAt: d(4) },
     ])
+  })
+
+  it.each([
+    [d(5), d(3), 'k1'],
+    [d(3), d(5), 'a1'],
+    [d(4), d(4), 'k1'],
+  ])('même formulaire : la réponse la plus récente est gardée, entière (%o, %o → %s)', async (kept, absorbed, stays) => {
+    const form = { title: 'Repas' }
+    put('formResponse', { id: 'k1', formId: 'f1', personId: 'k', updatedAt: kept, form }, { id: 'a1', formId: 'f1', personId: 'a', updatedAt: absorbed, form }, { id: 'a2', formId: 'f2', personId: 'a', updatedAt: d(1), form })
+    const { relations, warnings } = await preview()
+    expect(relations).toEqual([{ key: 'formResponses', label: 'Réponses aux formulaires', moved: 1, merged: 1 }])
+    expect(warnings).toEqual([expect.stringContaining(`« Repas » : les deux fiches ont répondu. Seule la réponse la plus récente, du ${kept < absorbed ? 5 : kept.getUTCDate()} janvier 2026`)])
+    await merge()
+    expect(rows('formResponse').map((r) => [r.id, r.personId])).toEqual([[stays, 'k'], ['a2', 'k']])
   })
 
   const post = (id: string, personId: string, patch: Row = {}) => ({
@@ -572,7 +589,7 @@ describe('fusion : demande et droits', () => {
   it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
-    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
     expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
   })
 

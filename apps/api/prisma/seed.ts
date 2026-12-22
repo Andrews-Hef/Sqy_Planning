@@ -50,6 +50,7 @@ async function main() {
     prisma.team.deleteMany(),
     prisma.task.deleteMany(),
     prisma.pathway.deleteMany(),
+    prisma.form.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
     prisma.personList.deleteMany(),
@@ -96,6 +97,11 @@ async function main() {
   for (const [position, { options, ...f }] of data.customFields.entries())
     await prisma.customField.create({ data: { ...f, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } } })
   await prisma.customValue.createMany({ data: data.customValues })
+  for (const { questions, deadline, ...f } of data.forms)
+    await prisma.form.create({
+      data: { ...f, deadline: deadline && new Date(deadline), questions: { create: questions.map(({ options, ...q }, position) => ({ ...q, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } })) } },
+    })
+  for (const { answers, ...r } of data.formResponses) await prisma.formResponse.create({ data: { ...r, updatedAt: r.createdAt, answers: { create: answers } } })
 
   console.log('Comptes…')
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')

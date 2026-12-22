@@ -18,6 +18,9 @@ const TYPE_LABEL: Record<JournalType, string> = {
   donation: 'Don',
   event: 'Événement',
   eventRequest: 'Événement proposé',
+  form: 'Formulaire',
+  formClosing: 'Fermeture d’un formulaire',
+  formOpening: 'Ouverture d’un formulaire',
   group: 'Groupe',
   groupLink: 'Lien de groupe',
   headcount: 'Comptage des présents',
@@ -63,6 +66,9 @@ const PAGES: Partial<Record<JournalType, string>> = {
   plan: '/services/plans/',
   group: '/groups/',
   event: '/calendar/events/',
+  form: '/forms/',
+  formClosing: '/forms/',
+  formOpening: '/forms/',
 }
 
 /** Page of the object, for the types that have one; none once it is deleted. */

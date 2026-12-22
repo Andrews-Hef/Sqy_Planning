@@ -10,7 +10,7 @@ import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { toCustomValue } from './custom-fields'
 import { removeIfEmpty } from './households.controller'
-import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
+import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latest, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -258,6 +258,24 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
         await tx.customValue.deleteMany({ where: { personId: kept, fieldId: { in: settled.absorbed } } })
         await tx.customValue.deleteMany({ where: { personId: absorbed, fieldId: { in: keysOf(pairs).filter((key) => !settled.absorbed.includes(key)) } } })
         await tx.customValue.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
+  /** Same form: the latest response stays, whole. Two responses are never mixed. */
+  formResponses: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const rows = await tx.formResponse.findMany({ where: both(ctx), include: { form: { select: { title: true } } } })
+    const { pairs, alone } = pairRows(rows, ctx, (r) => r.formId)
+    return {
+      label: 'Réponses aux formulaires',
+      moved: alone.length,
+      merged: pairs.length,
+      warnings: pairs.map((p) => `« ${p.kept.form.title} » : les deux fiches ont répondu. Seule la réponse la plus récente, du ${formatDay(latest(p.kept, p.absorbed).updatedAt)}, est gardée.`),
+      apply: async () => {
+        const dropped = pairs.map((p) => (latest(p.kept, p.absorbed) === p.kept ? p.absorbed.id : p.kept.id))
+        await tx.formResponse.deleteMany({ where: { id: { in: dropped } } })
+        await tx.formResponse.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
       },
     }
   },

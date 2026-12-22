@@ -65,6 +65,18 @@ const row = {
     { text: null, date: null, flag: false, option: null, field: { name: 'Permis' } },
     { text: null, date: null, flag: null, option: { name: 'M' }, field: { name: 'Taille' } },
   ],
+  formResponses: [
+    {
+      createdAt: d,
+      updatedAt: d,
+      form: { title: 'M-formResponses' },
+      answers: [
+        { questionId: 'q1', text: null, date: null, flag: null, option: { name: 'Samedi' }, question: { title: 'Jours' } },
+        { questionId: 'q1', text: null, date: null, flag: null, option: { name: 'Dimanche' }, question: { title: 'Jours' } },
+        { questionId: 'q2', text: null, date: null, flag: false, option: null, question: { title: 'Jours' } },
+      ],
+    },
+  ],
 } as unknown as PersonalDataRow
 
 /** What proves that each relation reaches the file. */
@@ -219,6 +231,12 @@ describe('données d’une personne : droits', () => {
     expect(mine.taches).toBe(TASKS_HIDDEN)
     expect(JSON.stringify(mine)).not.toMatch(/M-tasks|DETAIL-PRIVE/)
     expect(personalData({ ...row, tasks: [] }, [], 'self').taches).toBe(TASKS_NONE)
+  })
+
+  it.each(['admin', 'self'] as const)('les réponses aux formulaires figurent, par question (%s)', (audience) => {
+    expect(personalData(row, [], audience).reponsesAuxFormulaires).toEqual([
+      { formulaire: 'M-formResponses', envoyeeLe: d.toISOString(), modifieeLe: d.toISOString(), reponses: [{ question: 'Jours', reponses: ['Samedi', 'Dimanche'] }, { question: 'Jours', reponses: ['non'] }] },
+    ])
   })
 
   it.each(['admin', 'self'] as const)('les champs personnalisés remplis figurent en clair (%s)', (audience) => {

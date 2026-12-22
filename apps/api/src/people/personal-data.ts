@@ -103,6 +103,16 @@ export const PERSONAL_DATA_SELECT = {
     orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
   },
   customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
+  formResponses: {
+    select: {
+      createdAt: true,
+      updatedAt: true,
+      form: { select: { title: true } },
+      // Several lines for a question with several choices: the id tells them apart from a question with the same title.
+      answers: { select: { questionId: true, text: true, date: true, flag: true, option: { select: { name: true } }, question: { select: { title: true } } }, orderBy: [{ question: { position: 'asc' } }, { id: 'asc' }] },
+    },
+    orderBy: { createdAt: 'asc' },
+  },
 } as const satisfies Prisma.PersonSelect
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
@@ -111,6 +121,9 @@ export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_
 export const JOURNAL_SELECT = { createdAt: true, action: true, type: true } as const satisfies Prisma.JournalEntrySelect
 
 export type JournalRow = Prisma.JournalEntryGetPayload<{ select: typeof JOURNAL_SELECT }>
+
+/** What a custom field or a question of a form holds. */
+const valueText = (v: { text: string | null; date: Date | null; flag: boolean | null; option: { name: string } | null }) => v.option?.name ?? v.text ?? day(v.date) ?? (v.flag ? 'oui' : 'non')
 
 const JOIN_REQUEST = { pending: 'en attente', rejected: 'refusée' } as const
 const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
@@ -149,7 +162,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       arriveeLe: day(p.joinedAt),
     },
     // The person's own data: they get them too, but only the fields filled in for them.
-    champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: v.option?.name ?? v.text ?? day(v.date) ?? (v.flag ? 'oui' : 'non') })),
+    champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: valueText(v) })),
     notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() ? NOTES_HIDDEN : NOTES_NONE,
     taches:
       audience === 'admin'
@@ -201,6 +214,15 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       reponse: r.answer,
       etat: REGISTRATION[r.status],
       inscritLe: instant(r.createdAt),
+    })),
+    reponsesAuxFormulaires: p.formResponses.map((r) => ({
+      formulaire: r.form.title,
+      envoyeeLe: instant(r.createdAt),
+      modifieeLe: instant(r.updatedAt),
+      reponses: [...new Set(r.answers.map((a) => a.questionId))].map((id) => {
+        const answers = r.answers.filter((a) => a.questionId === id)
+        return { question: answers[0].question.title, reponses: answers.map(valueText) }
+      }),
     })),
     presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt) })),
     dons: p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })),

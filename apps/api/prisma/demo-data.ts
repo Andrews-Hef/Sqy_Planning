@@ -7,6 +7,8 @@ import type {
   CustomField,
   Donation,
   EventRequest,
+  Form,
+  FormQuestion,
   FundId,
   PaymentMethod,
   Group,
@@ -316,6 +318,8 @@ export interface DemoData {
   customValues: DemoCustomValue[]
   pathways: Pathway[]
   pathwayFollowUps: DemoFollowUp[]
+  forms: Form[]
+  formResponses: DemoFormResponse[]
 }
 
 /** As stored: one column by type of field. */
@@ -339,6 +343,87 @@ const createCustomValues = (byName: (first: string) => string): DemoCustomValue[
   { personId: byName('Kevin'), fieldId: 'champ-tshirt', optionId: SIZES[2].id },
   { personId: byName('Antoine'), fieldId: 'champ-charte', date: new Date('2026-09-06') },
 ]
+
+/** The API only accepts UUIDs for questions and choices. */
+const formId = (n: number) => `f0000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const question = (n: number, title: string, type: FormQuestion['type'], more: Partial<FormQuestion> = {}): FormQuestion => ({ id: formId(n), title, help: '', type, required: false, options: [], ...more })
+const formChoices = (n: number, ...names: string[]) => names.map((name, i) => ({ id: formId(n + i), name }))
+
+export interface DemoFormAnswer {
+  questionId: string
+  text?: string
+  date?: Date
+  flag?: boolean
+  optionId?: string
+}
+
+export interface DemoFormResponse {
+  formId: string
+  personId: string
+  createdAt: Date
+  answers: DemoFormAnswer[]
+}
+
+/** One open, one closed and one draft. Sophie has not answered the open one: she can try from the portal. */
+function createForms(byName: (first: string) => string): { forms: Form[]; formResponses: DemoFormResponse[] } {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000)
+  const [breakfast, setup, tidy] = formChoices(11, 'Petit déjeuner', 'Installation', 'Rangement')
+  const [morning, afternoon] = formChoices(21, 'Matin', 'Après-midi')
+  const [soup, pie] = formChoices(31, 'Soupe', 'Quiche')
+  const forms: Form[] = [
+    {
+      id: 'form-journee',
+      title: 'Coup de main pour la journée portes ouvertes',
+      intro: 'Dites-nous comment vous aimeriez aider.\nVous pouvez modifier votre réponse jusqu’à la date limite.',
+      deadline: today(at(21)),
+      status: 'open',
+      revision: 1,
+      createdAt: at(-5).toISOString(),
+      questions: [
+        question(1, 'Qu’aimeriez-vous faire ?', 'choices', { required: true, options: [breakfast, setup, tidy] }),
+        question(2, 'Quel moment préférez-vous ?', 'choice', { required: true, options: [morning, afternoon] }),
+        question(3, 'Pouvez-vous apporter une table pliante ?', 'boolean'),
+        question(4, 'Une idée à partager ?', 'long', { help: 'Quelques lignes suffisent.' }),
+      ],
+    },
+    {
+      id: 'form-soupe',
+      title: 'Votre avis sur la soirée soupe',
+      intro: '',
+      status: 'closed',
+      revision: 1,
+      createdAt: at(-40).toISOString(),
+      questions: [question(5, 'Votre plat préféré', 'choice', { required: true, options: [soup, pie] }), question(6, 'Un mot pour l’équipe', 'text')],
+    },
+    {
+      id: 'form-sortie',
+      title: 'Sortie de printemps',
+      intro: '',
+      status: 'draft',
+      revision: 1,
+      createdAt: at(-1).toISOString(),
+      questions: [question(7, 'Quelle date vous convient le mieux ?', 'date', { required: true })],
+    },
+  ]
+  const formResponses: DemoFormResponse[] = [
+    {
+      formId: 'form-journee',
+      personId: byName('Kevin'),
+      createdAt: at(-4),
+      answers: [{ questionId: formId(1), optionId: setup.id }, { questionId: formId(1), optionId: tidy.id }, { questionId: formId(2), optionId: morning.id }, { questionId: formId(3), flag: true }],
+    },
+    {
+      formId: 'form-journee',
+      personId: byName('Chloé'),
+      createdAt: at(-3),
+      answers: [{ questionId: formId(1), optionId: breakfast.id }, { questionId: formId(2), optionId: morning.id }, { questionId: formId(3), flag: false }, { questionId: formId(4), text: 'Un coin lecture pour les enfants.\nJe peux prêter des coussins.' }],
+    },
+    { formId: 'form-journee', personId: byName('Hugo'), createdAt: at(-1), answers: [{ questionId: formId(1), optionId: tidy.id }, { questionId: formId(2), optionId: afternoon.id }] },
+    { formId: 'form-soupe', personId: byName('Sophie'), createdAt: at(-38), answers: [{ questionId: formId(5), optionId: soup.id }, { questionId: formId(6), text: 'Merci pour l’accueil !' }] },
+    { formId: 'form-soupe', personId: byName('Emma'), createdAt: at(-37), answers: [{ questionId: formId(5), optionId: pie.id }] },
+  ]
+  return { forms, formResponses }
+}
 
 /** Account ids only exist once the seed has created them: `mine` stands for the demo admin. */
 export type DemoTask = Omit<Task, 'assigneeId'> & { mine?: boolean }
@@ -743,6 +828,7 @@ export function createDemoData(): DemoData {
     customValues: createCustomValues(byName),
     pathways: PATHWAYS,
     pathwayFollowUps: createFollowUps(byName),
+    ...createForms(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,

@@ -1,9 +1,12 @@
 /** The API answered with an error; its message is in French and can be shown as is. */
 export class ApiError extends Error {
   readonly status: number
-  constructor(message: string, status: number) {
+  /** Number of answers the change would erase, when that is why it is refused (FormLossRefusal). */
+  readonly loss?: number
+  constructor(message: string, status: number, loss?: number) {
     super(message)
     this.status = status
+    this.loss = loss
   }
 }
 
@@ -32,7 +35,7 @@ export const postJson = (path: string, body: unknown) => send(path, { method: 'P
 export const readBody = async <T>(res: Response) => (isJson(res) ? await res.json() : await res.text()) as T
 
 export async function toApiError(res: Response): Promise<ApiError> {
-  const data = (await res.json().catch(() => ({}))) as { message?: string | string[] }
+  const data = (await res.json().catch(() => ({}))) as { message?: string | string[]; loss?: number }
   const message = Array.isArray(data.message) ? data.message.join(' · ') : data.message
-  return new ApiError(message ?? `Erreur ${res.status}`, res.status)
+  return new ApiError(message ?? `Erreur ${res.status}`, res.status, data.loss)
 }

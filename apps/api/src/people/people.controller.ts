@@ -96,6 +96,8 @@ export class PeopleService {
       const { events, households } = await lockPeople(tx, [id])
       // An event joined just before is not held, and cannot be any more: see the order in common/locks.ts.
       if (await tx.registration.count({ where: { personId: id, eventId: { notIn: events } } })) throw new ConflictException('Cette personne vient de s’inscrire à un événement. Réessayez.')
+      // Same for a household joined just before: it would stay, empty.
+      if (await tx.householdMember.count({ where: { personId: id, householdId: { notIn: households } } })) throw new ConflictException('Cette personne vient de rejoindre un foyer. Réessayez.')
       await tx.person.delete({ where: { id } })
       for (const eventId of events) await this.registrations.promote(tx, eventId)
       for (const household of households) await removeIfEmpty(tx, household)

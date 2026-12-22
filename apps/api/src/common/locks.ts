@@ -12,8 +12,8 @@
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
  *  5. rows, a parent before its children:
- *     households, groups, accounts, teams, events, plans, meetings, tasks, pathways, follow-ups of a pathway,
- *     order-of-service items, assignments
+ *     households, groups, accounts, teams, events, plans, meetings, tasks, forms, pathways,
+ *     follow-ups of a pathway, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
@@ -94,8 +94,21 @@ export async function lockAssigned(tx: Tx, accountId: string) {
   await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "assigneeId" = ${accountId} ORDER BY "id" FOR UPDATE`
 }
 
+/**
+ * Held to answer a form: until the end, it stays open and its questions stay the same. People may
+ * answer together. False when it does not exist.
+ */
+export async function holdForm(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "forms" WHERE "id" = ${id} FOR SHARE`).length > 0
+}
+
+/** Held to change, open, close or delete a form: no answer is being written. False when it does not exist. */
+export async function lockForm(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "forms" WHERE "id" = ${id} FOR UPDATE`).length > 0
+}
+
 /** Before attaching something to several fiches, or something a fiche has only once. */
-export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`
+export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw<Row[]>`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`
 
 /**
  * Before merging or deleting fiches: holds what points to them, then the fiches. From there, no other
@@ -123,6 +136,7 @@ export async function lockPeople(tx: Tx, ids: string[]) {
     ) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "group_meetings" WHERE "id" IN (SELECT "meetingId" FROM "group_meeting_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "tasks" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "forms" WHERE "id" IN (SELECT "formId" FROM "form_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`

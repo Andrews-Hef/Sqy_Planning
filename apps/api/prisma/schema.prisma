@@ -103,6 +103,7 @@ model Person {
   servicePreference ServicePreference?
   customValues     CustomValue[]
   pathwayFollowUps PathwayFollowUp[]
+  formResponses    FormResponse[]
 
   @@index([lastName])
   @@map("people")
@@ -307,6 +308,106 @@ model PathwayEvent {
   @@index([followUpId])
   @@index([stepId])
   @@map("pathway_events")
+}
+
+// ─── Formulaires ──────────────────────────────────────────────────────────
+
+enum FormStatus {
+  draft
+  open
+  closed
+}
+
+enum FormQuestionType {
+  text
+  long
+  boolean
+  date
+  choice
+  choices
+}
+
+/// Formulaire créé par un admin. Un membre ne le reçoit qu'ouvert, et sa date limite non passée.
+model Form {
+  id        String         @id @default(uuid())
+  title     String
+  intro     String         @default("")
+  /// Dernier jour pour répondre (inclus, fuseau APP_TIME_ZONE).
+  deadline  DateTime?      @db.Date
+  status    FormStatus     @default(draft)
+  /// Augmente à chaque changement des questions : une réponse écrite sur l'ancienne version est refusée.
+  revision  Int            @default(1)
+  createdAt DateTime       @default(now())
+  questions FormQuestion[]
+  responses FormResponse[]
+
+  @@map("forms")
+}
+
+/// Son type ne change plus dès que le formulaire a une réponse.
+model FormQuestion {
+  id       String           @id @default(uuid())
+  formId   String
+  form     Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  title    String
+  help     String           @default("")
+  type     FormQuestionType
+  required Boolean
+  position Int
+  options  FormOption[]
+  answers  FormAnswer[]
+
+  @@index([formId])
+  @@map("form_questions")
+}
+
+/// Choix possible d'une question de type « choice » ou « choices ». Les réponses citent son id : le renommer les garde.
+model FormOption {
+  id         String       @id @default(uuid())
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  answers    FormAnswer[]
+
+  @@index([questionId])
+  @@map("form_options")
+}
+
+/// Réponse d'une personne, une seule par formulaire. Lue par elle-même et les admins seulement.
+model FormResponse {
+  id        String       @id @default(uuid())
+  formId    String
+  form      Form         @relation(fields: [formId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @default(now())
+  answers   FormAnswer[]
+
+  @@unique([formId, personId])
+  @@index([personId])
+  @@map("form_responses")
+}
+
+/// Une seule colonne de valeur est remplie, selon le type de la question. Pas de ligne : pas de réponse.
+/// Une ligne par choix coché pour le type « choices », une seule pour les autres.
+model FormAnswer {
+  id         Int          @id @default(autoincrement())
+  responseId String
+  response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String?
+  date       DateTime?    @db.Date
+  flag       Boolean?
+  optionId   String?
+  option     FormOption?  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId, optionId])
+  @@index([questionId])
+  @@index([optionId])
+  @@map("form_answers")
 }
 
 // ─── Célébrations ─────────────────────────────────────────────────────────

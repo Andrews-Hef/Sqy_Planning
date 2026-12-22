@@ -188,6 +188,70 @@ export interface PathwayEvent {
   at: string // ISO
 }
 
+/** A draft is never sent to a member; it is opened once ready, then closed and reopened at will. */
+export type FormStatus = 'draft' | 'open' | 'closed'
+
+/** Those of the custom fields, plus a text on several lines and several choices. */
+export type FormQuestionType = CustomFieldType | 'long' | 'choices'
+
+export interface FormQuestion {
+  id: string
+  title: string
+  /** May be empty. */
+  help: string
+  /** Never changes once the form has a response. */
+  type: FormQuestionType
+  required: boolean
+  /** In display order; empty unless `type` is "choice" or "choices". */
+  options: CustomFieldOption[]
+}
+
+/** Questions written by an admin, answered by the members in the portal. */
+export interface Form {
+  id: string
+  title: string
+  /** May be empty. */
+  intro: string
+  /** Last day to answer, YYYY-MM-DD in the church's time zone. */
+  deadline?: string
+  status: FormStatus
+  /** Grows each time the questions change. Sent back with an answer or an edit, which are refused if it is no longer the current one. */
+  revision: number
+  /** In display order. */
+  questions: FormQuestion[]
+  createdAt: string // ISO
+}
+
+/** Text, day (YYYY-MM-DD), yes/no, the id of an option, or the ids of several. */
+export type FormValue = CustomValue | string[]
+
+/** A question left without an answer has no entry. */
+export interface FormAnswer {
+  questionId: string
+  value: FormValue
+}
+
+/** What one person answered: one per person and form. Seen by them and the admins only. */
+export interface FormResponse {
+  formId: string
+  personId: string
+  createdAt: string // ISO
+  updatedAt: string // ISO
+  answers: FormAnswer[]
+}
+
+/** Admins only. */
+export interface FormCount {
+  formId: string
+  responses: number
+}
+
+/** Body of the 409 sent when a change would erase answers nobody agreed to lose. Send `loss` back to accept. */
+export interface FormLossRefusal {
+  message: string
+  loss: number
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -720,6 +784,12 @@ export interface BootstrapData {
   announcements: Announcement[]
   /** Admins: all. Members: their own only. */
   eventRequests: EventRequest[]
+  /** Admins: all, the latest first. Members: those open today only. */
+  forms: Form[]
+  /** The user's own only, for the forms above. Admins read the others' with GET /forms/:id/responses. */
+  formResponses: FormResponse[]
+  /** Admins only. */
+  formCounts?: FormCount[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */
@@ -804,6 +874,9 @@ export type JournalType =
   | 'donation'
   | 'event'
   | 'eventRequest'
+  | 'form'
+  | 'formClosing'
+  | 'formOpening'
   | 'group'
   | 'groupLink'
   | 'headcount'

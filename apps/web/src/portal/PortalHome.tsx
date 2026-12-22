@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { moduleById } from '../app/modules'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { todayIn } from '../lib/churchTime'
@@ -10,12 +11,15 @@ import { isShownOn } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
 import { MyDataCard } from './MyDataCard'
+import { OpenForms } from './OpenForms'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
+import { useOpenForms } from './useOpenForms'
 
 export function PortalHome() {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
   const groups = useAppStore((s) => s.groups)
+  const openForms = useOpenForms()
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const entries = useCalendarEntries()
   const { upcoming } = useMySchedule()
@@ -58,6 +62,12 @@ export function PortalHome() {
           </div>
         )}
       </Section>
+
+      {openForms.length > 0 && (
+        <Section title="Formulaires" color={moduleById('forms').color}>
+          <OpenForms />
+        </Section>
+      )}
 
       <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning" color="#16a34a">
         {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
