@@ -1,4 +1,6 @@
 import type { AssignmentStatus, CheckIn, Plan, Team } from '@rassemble/shared'
+import { isUpcoming } from '../../lib/format'
+import { countsAsService } from '../services/planUtils'
 
 export type Participation =
   | { kind: 'serve'; date: string; planId: string; planTitle: string; label: string; status: AssignmentStatus }
@@ -21,4 +23,13 @@ export function participation(personId: string, plans: Plan[], teams: Team[], ch
   )
   const attended = checkIns.filter((c) => c.personId === personId).map((c) => ({ kind: 'checkin' as const, date: c.date, eventName: c.eventName }))
   return [...serve, ...attended].sort((a, b) => b.date.localeCompare(a.date))
+}
+
+/** The two lists and counters shown on someone's fiche. */
+export function participationSummary(history: Participation[]) {
+  const upcoming = history.filter((h) => h.kind === 'serve' && isUpcoming(h.date)).reverse()
+  const past = history.filter((h) => !isUpcoming(h.date) && (h.kind === 'checkin' || countsAsService(h.status)))
+  const servedCount = past.filter((h) => h.kind === 'serve').length
+  const attendedCount = past.filter((h) => h.kind === 'checkin').length
+  return { upcoming, past, servedCount, attendedCount }
 }

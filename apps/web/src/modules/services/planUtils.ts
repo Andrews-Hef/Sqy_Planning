@@ -1,6 +1,9 @@
 import { dayFormatter } from '../../lib/churchTime'
 import { plural } from '../../lib/format'
-import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
+import type { AssignmentStatus, OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
+
+/** As in the API's scheduling rules, both confirmed and pending assignments count as services. */
+export const countsAsService = (status: AssignmentStatus) => status !== 'declined'
 
 /**
  * Teams shown on a plan: those serving on its service type, plus any team that
@@ -42,7 +45,7 @@ export const openPositionOf = (openPositions: OpenPosition[], plan: Plan, team: 
 
 /** Seats left on an open position. Someone who declined takes no seat. */
 export function seatsLeft(open: OpenPosition, plan: Plan) {
-  const taken = plan.assignments.filter((a) => a.teamId === open.teamId && a.position === open.position && a.status !== 'declined').length
+  const taken = plan.assignments.filter((a) => a.teamId === open.teamId && a.position === open.position && countsAsService(a.status)).length
   return Math.max(0, open.seats - taken)
 }
 
@@ -65,7 +68,7 @@ export function offersFor(person: Person, openPositions: OpenPosition[], plans: 
       const plan = plans.find((p) => p.id === open.planId)
       const team = teams.find((t) => t.id === open.teamId)
       if (!plan || !team || !isInTeam(person, team)) return []
-      if (plan.assignments.some((a) => a.personId === person.id && a.status !== 'declined')) return []
+      if (plan.assignments.some((a) => a.personId === person.id && countsAsService(a.status))) return []
       return [{ open, plan, team, left: seatsLeft(open, plan) }]
     })
     .sort((a, b) => a.plan.date.localeCompare(b.plan.date))
@@ -98,7 +101,7 @@ export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavail
   let otherPlan: Conflict['otherPlan']
   for (const p of plans) {
     if (p.id === plan.id || dayOf(p.date) !== day) continue
-    const a = p.assignments.find((x) => x.personId === personId && x.status !== 'declined')
+    const a = p.assignments.find((x) => x.personId === personId && countsAsService(x.status))
     if (a) {
       otherPlan = { plan: p, position: a.position }
       break
