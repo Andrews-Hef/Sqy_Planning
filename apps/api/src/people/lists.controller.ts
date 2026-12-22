@@ -8,6 +8,8 @@ import { toPerson, toPersonList } from '../common/mappers'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { customColumns } from './custom-fields'
+import { loadCustomData } from './custom-values'
 import { peopleCsv } from './import'
 import { cleanCriteria, criteriaRefusal, listProblems, selectPeople } from './lists'
 
@@ -83,7 +85,7 @@ export class PersonListsService {
   async exportCsv(id: string): Promise<string> {
     const { people, problems } = await this.open(id)
     if (problems.length) throw new ConflictException(problems.join(' '))
-    return peopleCsv(people)
+    return peopleCsv(people, customColumns(await loadCustomData(this.prisma)))
   }
 
   private async open(id: string) {

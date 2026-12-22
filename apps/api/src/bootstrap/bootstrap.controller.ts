@@ -42,6 +42,7 @@ import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
+import { loadCustomData } from '../people/custom-values'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, songsWhere } from '../services/rules'
 
@@ -110,6 +111,8 @@ export class BootstrapService {
     })
     // Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } }) : null
+    // Members receive neither the custom fields, not even their names, nor any value: only GET /me/data gives them their own.
+    const custom = admin ? await loadCustomData(this.prisma) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -146,6 +149,7 @@ export class BootstrapService {
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
       ...(tasks && { tasks: tasks.map(toTask) }),
+      ...(custom && { customFields: custom.fields, customValues: custom.values }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }

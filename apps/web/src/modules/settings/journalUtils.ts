@@ -13,6 +13,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   assignment: 'Affectation d’un bénévole',
   calendarSubscription: 'Abonnement à l’agenda',
   checkIn: 'Présence',
+  customField: 'Champ personnalisé',
   donation: 'Don',
   event: 'Événement',
   eventRequest: 'Événement proposé',

@@ -16,6 +16,7 @@ import { Unavailabilities } from '../services/Unavailabilities'
 import { PersonTasksCard } from '../tasks/PersonTasksCard'
 import { personRemovalNotice } from '../tasks/taskUtils'
 import { AccessCard } from './AccessCard'
+import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { MergePeopleModal } from './MergePeopleModal'
 import { PersonalDataCard } from './PersonalDataCard'
@@ -163,6 +164,8 @@ export function PersonDetailPage() {
             </dl>
           </Card>
 
+          <CustomValuesCard personId={person.id} />
+
           <HouseholdCard key={`foyer-${person.id}`} person={person} />
 
           <AccessCard key={person.id} person={person} />
@@ -291,8 +294,8 @@ export function PersonDetailPage() {
         <PersonForm
           initial={person}
           onCancel={() => setEditing(false)}
-          onSubmit={(draft) => {
-            updatePerson(person.id, draft)
+          onSubmit={(draft, customValues) => {
+            updatePerson(person.id, draft, customValues)
             setEditing(false)
           }}
         />

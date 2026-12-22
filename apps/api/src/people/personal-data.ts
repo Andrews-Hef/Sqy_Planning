@@ -90,6 +90,7 @@ export const PERSONAL_DATA_SELECT = {
     orderBy: { createdAt: 'asc' },
   },
   tasks: { select: { title: true, details: true, dueDate: true, createdAt: true, doneAt: true }, orderBy: { createdAt: 'asc' } },
+  customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
 } as const satisfies Prisma.PersonSelect
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
@@ -134,6 +135,8 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       etiquettes: p.tags,
       arriveeLe: day(p.joinedAt),
     },
+    // The person's own data: they get them too, but only the fields filled in for them.
+    champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: v.option?.name ?? v.text ?? day(v.date) ?? (v.flag ? 'oui' : 'non') })),
     notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() ? NOTES_HIDDEN : NOTES_NONE,
     taches:
       audience === 'admin'

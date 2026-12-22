@@ -60,6 +60,39 @@ export interface ListCriteria {
   household?: boolean
 }
 
+export type CustomFieldType = 'text' | 'date' | 'boolean' | 'choice'
+
+export interface CustomFieldOption {
+  id: string
+  name: string
+}
+
+/** A field added to the fiches by an admin. Admins only: even its name may be sensitive. */
+export interface CustomField {
+  id: string
+  name: string
+  /** Never changes once the field is created. */
+  type: CustomFieldType
+  /** In display order; empty unless `type` is "choice". */
+  options: CustomFieldOption[]
+}
+
+/** Text, day (YYYY-MM-DD), yes/no, or the id of an option. */
+export type CustomValue = string | boolean
+
+/** A field filled in on a fiche. No entry: not filled in, which is not the same as `false`. */
+export interface PersonCustomValue {
+  personId: string
+  fieldId: string
+  value: CustomValue
+}
+
+/** Sent with a fiche: only these fields change; null empties one. */
+export interface CustomValueInput {
+  fieldId: string
+  value: CustomValue | null
+}
+
 /** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
 export interface PersonList {
   id: string
@@ -632,6 +665,10 @@ export interface BootstrapData {
   personLists?: PersonList[]
   /** Admins only. */
   tasks?: Task[]
+  /** Admins only, in display order. */
+  customFields?: CustomField[]
+  /** Admins only: every fiche's. */
+  customValues?: PersonCustomValue[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -692,6 +729,7 @@ export type JournalType =
   | 'assignment'
   | 'calendarSubscription'
   | 'checkIn'
+  | 'customField'
   | 'donation'
   | 'event'
   | 'eventRequest'
@@ -756,6 +794,8 @@ export type MergeChoices = Record<Exclude<keyof Person, 'id' | 'tags' | 'notes'>
 export interface MergeRequest {
   absorbedId: string
   choices: MergeChoices
+  /** Which value stays, for each custom field filled in differently on the two fiches. */
+  customChoices?: { fieldId: string; source: MergeSource }[]
 }
 
 /** What the absorbed fiche brings, counted by the server without changing anything. */

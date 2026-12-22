@@ -1,0 +1,66 @@
+import type { CustomField, PersonCustomValue } from '@rassemble/shared'
+import { describe, expect, it } from 'vitest'
+import { changedValues, customDifferences, customErrors, customText, valuesOf, withValues } from './customFields'
+
+const TEXT: CustomField = { id: 't', name: 'Métier', type: 'text', options: [] }
+const DATE: CustomField = { id: 'd', name: 'Charte', type: 'date', options: [] }
+const FLAG: CustomField = { id: 'b', name: 'Permis', type: 'boolean', options: [] }
+const CHOICE: CustomField = { id: 'c', name: 'Taille', type: 'choice', options: [{ id: 's', name: 'S' }, { id: 'm', name: 'M' }] }
+const FIELDS = [TEXT, DATE, FLAG, CHOICE]
+const ALL: PersonCustomValue[] = [
+  { personId: 'p1', fieldId: 't', value: 'Graphiste' },
+  { personId: 'p1', fieldId: 'b', value: false },
+  { personId: 'p2', fieldId: 't', value: 'Cuisinière' },
+  { personId: 'p2', fieldId: 'b', value: false },
+  { personId: 'p2', fieldId: 'c', value: 'm' },
+]
+
+describe('customText', () => {
+  it('écrit chaque type en clair, et distingue « non » de « pas renseigné »', () => {
+    expect(customText(TEXT, 'Graphiste')).toBe('Graphiste')
+    expect(customText(DATE, '2026-09-06')).toBe('6 septembre 2026')
+    expect(customText(FLAG, true)).toBe('Oui')
+    expect(customText(FLAG, false)).toBe('Non')
+    expect(customText(CHOICE, 'm')).toBe('M')
+    for (const f of FIELDS) expect(customText(f, undefined)).toBe('')
+  })
+})
+
+describe('changedValues', () => {
+  it('n’envoie que ce qui change, et null pour vider', () => {
+    const before = valuesOf(ALL, 'p1')
+    expect(changedValues(FIELDS, before, before)).toEqual([])
+    expect(changedValues(FIELDS, before, { ...before, t: '  ', b: undefined, c: 's' })).toEqual([
+      { fieldId: 't', value: null },
+      { fieldId: 'b', value: null },
+      { fieldId: 'c', value: 's' },
+    ])
+    expect(changedValues(FIELDS, {}, { b: false, t: '', d: '' })).toEqual([{ fieldId: 'b', value: false }])
+  })
+
+  it('laisse de côté un champ supprimé pendant la saisie', () => {
+    expect(changedValues([FLAG], {}, { t: 'x', b: true })).toEqual([{ fieldId: 'b', value: true }])
+  })
+})
+
+describe('customErrors', () => {
+  it('signale une année mal tapée, pas une date vide', () => {
+    expect(Object.keys(customErrors(FIELDS, { d: '0202-01-01' }))).toEqual(['d'])
+    expect(customErrors(FIELDS, { d: '2026-01-01', t: '0' })).toEqual({})
+    expect(customErrors(FIELDS, { d: '' })).toEqual({})
+  })
+})
+
+describe('withValues', () => {
+  it('ne touche que les champs envoyés de cette fiche', () => {
+    const next = withValues(ALL, 'p1', [{ fieldId: 't', value: null }, { fieldId: 'c', value: 's' }])
+    expect(valuesOf(next, 'p1')).toEqual({ b: false, c: 's' })
+    expect(valuesOf(next, 'p2')).toEqual(valuesOf(ALL, 'p2'))
+  })
+})
+
+describe('customDifferences', () => {
+  it('ne demande que les champs remplis des deux côtés avec des valeurs différentes', () => {
+    expect(customDifferences(FIELDS, ALL, 'p1', 'p2')).toEqual([{ field: 't', label: 'Métier', kept: 'Graphiste', absorbed: 'Cuisinière', canUnite: false }])
+  })
+})

@@ -4,6 +4,7 @@ import type {
   Assignment,
   CalendarEvent,
   CheckIn,
+  CustomField,
   Donation,
   EventRequest,
   FundId,
@@ -308,7 +309,31 @@ export interface DemoData {
   headcounts: Headcount[]
   personLists: PersonList[]
   tasks: DemoTask[]
+  customFields: CustomField[]
+  customValues: DemoCustomValue[]
 }
+
+/** As stored: one column by type of field. */
+export type DemoCustomValue = { personId: string; fieldId: string } & ({ text: string } | { date: Date } | { flag: boolean } | { optionId: string })
+
+const SIZES = ['S', 'M', 'L', 'XL'].map((name, i) => ({ id: `00000000-0000-4000-8000-00000000000${i + 1}`, name }))
+
+const CUSTOM_FIELDS: CustomField[] = [
+  { id: 'champ-metier', name: 'Métier', type: 'text', options: [] },
+  { id: 'champ-permis', name: 'Permis de conduire', type: 'boolean', options: [] },
+  { id: 'champ-tshirt', name: 'Taille de t-shirt', type: 'choice', options: SIZES },
+  { id: 'champ-charte', name: 'Charte des bénévoles signée le', type: 'date', options: [] },
+]
+
+/** "No" for Kevin, nothing for the others: two different answers. */
+const createCustomValues = (byName: (first: string) => string): DemoCustomValue[] => [
+  { personId: byName('Sophie'), fieldId: 'champ-metier', text: 'Graphiste' },
+  { personId: byName('Sophie'), fieldId: 'champ-permis', flag: true },
+  { personId: byName('Sophie'), fieldId: 'champ-tshirt', optionId: SIZES[1].id },
+  { personId: byName('Kevin'), fieldId: 'champ-permis', flag: false },
+  { personId: byName('Kevin'), fieldId: 'champ-tshirt', optionId: SIZES[2].id },
+  { personId: byName('Antoine'), fieldId: 'champ-charte', date: new Date('2026-09-06') },
+]
 
 /** Account ids only exist once the seed has created them: `mine` stands for the demo admin. */
 export type DemoTask = Omit<Task, 'assigneeId'> & { mine?: boolean }
@@ -653,6 +678,8 @@ export function createDemoData(): DemoData {
       { id: 'liste-louange-sans-foyer', name: 'Louange sans foyer', criteria: { tags: { values: ['Louange'], match: 'all' }, household: false } },
     ],
     tasks: createTasks(byName),
+    customFields: CUSTOM_FIELDS,
+    customValues: createCustomValues(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,

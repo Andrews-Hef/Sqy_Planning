@@ -156,6 +156,8 @@ class FakeDb {
     },
   }
   team = { findUnique: async () => null }
+  customField = { findMany: async () => [{ id: 'c1', name: 'Métier', type: 'text', position: 0, options: [] }] }
+  customValue = { findMany: async () => ['a', 'b'].map((personId) => ({ personId, fieldId: 'c1', text: `Métier de ${personId}`, date: null, flag: null, optionId: null })) }
 }
 
 const row = (id: string, patch: Partial<db.Person> = {}): db.Person => ({
@@ -207,7 +209,9 @@ describe('PersonListsService', () => {
     const lines = (await service.exportCsv('l')).trim().split('\r\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('"Prénom";"Nom"')
+    expect(lines[0]).toMatch(/"Notes";"Métier"$/)
     expect(lines[1]).toContain('"b";"Test"')
+    expect(lines[1]).toMatch(/"Métier de b"$/)
   })
 
   it('modifier remplace tous les critères', async () => {

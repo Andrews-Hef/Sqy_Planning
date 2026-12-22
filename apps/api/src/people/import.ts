@@ -298,9 +298,15 @@ export function analyzeImport(
 
 const frDate = (iso?: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
 
-/** The fiches as CSV, with the template's columns: re-importing it maps every column. */
-export function peopleCsv(people: Person[]): string {
-  const header = FIELDS.map((f) => FIELD_LABEL[f])
+/** Columns added after those of the template, in the export only. */
+export interface ExtraColumns {
+  headers: string[]
+  cellsOf: (personId: string) => string[]
+}
+
+/** The fiches as CSV: the template's columns, which an import recognises, then the extra ones, which it ignores. */
+export function peopleCsv(people: Person[], extra: ExtraColumns): string {
+  const header = [...FIELDS.map((f) => FIELD_LABEL[f]), ...extra.headers]
   const rows = people.map((p) => [
     p.firstName,
     p.lastName,
@@ -314,6 +320,7 @@ export function peopleCsv(people: Person[]): string {
     (p.tags ?? []).join(', '),
     frDate(p.joinedAt),
     p.notes ?? '',
+    ...extra.cellsOf(p.id),
   ])
   return toCsv([header, ...rows])
 }
