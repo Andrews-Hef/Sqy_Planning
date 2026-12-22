@@ -50,6 +50,7 @@ import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, plansWhere, songsWhere } from '../services/rules'
+import { HistoryController } from './history.controller'
 
 @Injectable()
 export class BootstrapService {
@@ -110,6 +111,7 @@ export class BootstrapService {
     const servicePreferences = await this.prisma.servicePreference.findMany({ where: mine, include: PREFERENCE_INCLUDE })
     // Members never receive headcounts.
     const headcounts = admin ? await this.prisma.headcount.findMany() : null
+    const messageCounts = admin ? await this.prisma.groupMessage.groupBy({ by: ['groupId'], _count: true }) : null
     // Same readers as the meetings: members of the group, and admins.
     const groupLinks = await this.prisma.groupLink.findMany({
       where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
@@ -160,6 +162,7 @@ export class BootstrapService {
       forms: forms.map(toForm),
       formResponses: formResponses.map(toFormResponse),
       ...(formCounts && { formCounts: formCounts.map((c) => ({ formId: c.formId, responses: c._count })) }),
+      ...(messageCounts && { messageCounts: messageCounts.map((c) => ({ groupId: c.groupId, messages: c._count })) }),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
@@ -183,5 +186,5 @@ export class BootstrapController {
   }
 }
 
-@Module({ imports: [OrganizationModule], controllers: [BootstrapController], providers: [BootstrapService] })
+@Module({ imports: [OrganizationModule], controllers: [BootstrapController, HistoryController], providers: [BootstrapService] })
 export class BootstrapModule {}

@@ -54,6 +54,7 @@ class FakeDb {
     deleteMany: async ({ where }: any) => void (this.members = this.members.filter((m) => !matches(m, where))),
   }
   groupMessage = {
+    groupBy: async () => [],
     findMany: async ({ where }: any) => this.groups.map((g) => ({ id: `msg-${g.id}`, groupId: g.id, personId: 'resp', text: `Texte-${g.access}`, sentAt: new Date(), group: this.related(g.id) })).filter((m) => matches(m, where)),
     create: async ({ data }: any) => ({ ...data, id: 'm', sentAt: new Date() }),
   }

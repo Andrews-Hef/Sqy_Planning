@@ -470,6 +470,12 @@ export interface GroupMessage {
   sentAt: string // ISO datetime
 }
 
+/** Admins only. */
+export interface MessageCount {
+  groupId: string
+  messages: number
+}
+
 export type MeetingAnswer = 'yes' | 'no' | 'maybe'
 
 /** A dated meeting of a group. */
@@ -790,6 +796,8 @@ export interface BootstrapData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  /** Admins only: every group's. */
+  messageCounts?: MessageCount[]
   /** Admins: every group's. Members: only those of the groups they belong to. */
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
@@ -831,6 +839,12 @@ export interface BootstrapData {
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
+
+/** What grows year after year: an admin's page reads the part it shows with GET /history/<HistoryScope>. */
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations'>
+
+/** Every donation, the check-ins of an event (or a plan) or of a person, the messages and meetings of a group. */
+export type HistoryScope = 'donations' | `events/${string}` | `people/${string}` | `groups/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
