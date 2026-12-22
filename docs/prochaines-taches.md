@@ -18,6 +18,8 @@ Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compress
 
 **Mission 47.** La page Tâches et les fiches affichent les dix dernières tâches terminées, puis dix de plus par clic. Les tâches ouvertes restent toutes visibles sur ces deux écrans. Ce changement réduit le nombre de lignes affichées. Le volume de données transmis au démarrage reste inchangé.
 
+**Mission 48.** Les tests HTTP sur base réelle créent un administrateur de test actif avec un mot de passe aléatoire. Une base de test migrée suffit, sans comptes de démonstration. Voir [les commandes de test](../README.md#tests-sur-postgresql).
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)
