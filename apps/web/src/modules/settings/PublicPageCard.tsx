@@ -10,11 +10,12 @@ import { Field, Textarea } from '../../components/ui/Field'
 import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
 import { todayIn } from '../../lib/churchTime'
+import { changedFields, changesSince, startAgain } from '../../lib/changes'
 import { linkError, newLink, type LinkDraft } from '../../lib/links'
 import { useSave } from '../../lib/useSave'
 import { PublicPageView } from '../../public/PublicPageView'
 import { useAppStore } from '../../store/useAppStore'
-import { changedSettings, cleanSettings, LIMITS, previewPage } from './publicPageForm'
+import { cleanSettings, LIMITS, previewPage } from './publicPageForm'
 
 type Draft = Omit<PublicPageSettings, 'links'> & { links: LinkDraft[] }
 
@@ -31,6 +32,8 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   const announcements = useAppStore((s) => s.announcements)
   const timeZone = useAppStore((s) => s.timeZone)
   const updatePublicPage = useAppStore((s) => s.updatePublicPage)
+  /** What the form started from: `settings` follows what others save meanwhile. */
+  const [opened, setOpened] = useState(settings)
   const [draft, setDraft] = useState(() => toDraft(settings))
   const [preview, setPreview] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -42,14 +45,23 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
     setSaved(false)
     setError('')
   }
-  const changes = changedSettings(cleanSettings(draft), settings)
-  const dirty = Object.keys(changes).length > 0
+  const clean = cleanSettings(draft)
+  const changes = changesSince(opened, clean)
+  const dirty = Object.keys(changes.previous ?? {}).length > 0
+  // This form stays on the page: what is saved here or elsewhere replaces every field without a change waiting.
+  const { start, waiting } = startAgain(opened, clean, settings)
+  if (Object.keys(changedFields(opened, start)).length) {
+    setOpened(start)
+    setDraft((d) => ({ ...toDraft(settings), ...Object.fromEntries(waiting.map((field) => [field, d[field]])) }))
+  }
   const invalid = draft.links.some((l) => linkError(l, true))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!dirty || invalid || busy) return
-    if (await save(() => updatePublicPage(changes))) setSaved(true)
+    if (!(await save(() => updatePublicPage(changes)))) return
+    setOpened((o) => ({ ...o, ...changedFields(opened, clean) }))
+    setSaved(true)
   }
 
   return (

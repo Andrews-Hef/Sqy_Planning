@@ -16,12 +16,6 @@ export function cleanSettings({ links, intro, schedule, ...options }: PublicPage
   }
 }
 
-/** Only the settings that changed, so another admin's change elsewhere is not overwritten. */
-export function changedSettings(next: PublicPageSettings, saved: PublicPageSettings): Partial<PublicPageSettings> {
-  const keys = Object.keys(next) as (keyof PublicPageSettings)[]
-  return Object.fromEntries(keys.filter((k) => JSON.stringify(next[k]) !== JSON.stringify(saved[k])).map((k) => [k, next[k]]))
-}
-
 const toPublicAnnouncement = ({ title, body, eventDate, eventTime, location, audience, link }: Announcement): PublicAnnouncement => ({
   title,
   body,

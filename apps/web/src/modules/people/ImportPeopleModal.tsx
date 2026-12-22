@@ -51,6 +51,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
   const [file, setFile] = useState<{ name: string; data: string } | null>(null)
   const [mapping, setMapping] = useState<ImportMapping | undefined>()
   const [defaultGender, setDefaultGender] = useState<'' | 'F' | 'M'>('')
+  const [keepDoubtful, setKeepDoubtful] = useState(false)
   const [preview, setPreview] = useState<ImportPreview | null>(null)
   const [include, setInclude] = useState<Set<number>>(new Set())
   const [tab, setTab] = useState<Tab>('ready')
@@ -64,6 +65,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     setFile(null)
     setMapping(undefined)
     setDefaultGender('')
+    setKeepDoubtful(false)
     setPreview(null)
     setInclude(new Set())
     setError('')
@@ -77,11 +79,11 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
   }
 
   /** Ask the API for the preview; only the latest answer is kept. */
-  const runPreview = (next: { file: { name: string; data: string }; mapping?: ImportMapping; defaultGender: '' | 'F' | 'M' }) => {
+  const runPreview = (next: { file: { name: string; data: string }; mapping?: ImportMapping; defaultGender: '' | 'F' | 'M'; keepDoubtful: boolean }) => {
     const id = ++request.current
     setBusy(true)
     api.people
-      .previewImport({ file: next.file.data, mapping: next.mapping, ...(next.defaultGender && { defaultGender: next.defaultGender }) })
+      .previewImport({ file: next.file.data, mapping: next.mapping, ...(next.defaultGender && { defaultGender: next.defaultGender }), keepDoubtful: next.keepDoubtful })
       .then((p) => {
         if (id !== request.current) return
         setPreview(p)
@@ -103,7 +105,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     if (f.size > MAX_BYTES) return setError('Le fichier dépasse 1 Mo. Découpez-le en plusieurs fichiers.')
     const next = { name: f.name, data: toBase64(await f.arrayBuffer()) }
     setFile(next)
-    runPreview({ file: next, defaultGender: '' })
+    runPreview({ file: next, defaultGender: '', keepDoubtful: false })
   }
 
   const setColumn = (field: ImportTarget, value: string) => {
@@ -111,12 +113,17 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     const next = { ...mapping, [field]: value === '' ? null : Number(value) }
     setInclude(new Set())
     setMapping(next)
-    runPreview({ file, mapping: next, defaultGender })
+    runPreview({ file, mapping: next, defaultGender, keepDoubtful })
   }
 
   const changeDefaultGender = (value: '' | 'F' | 'M') => {
     setDefaultGender(value)
-    if (file) runPreview({ file, mapping, defaultGender: value })
+    if (file) runPreview({ file, mapping, defaultGender: value, keepDoubtful })
+  }
+
+  const changeKeepDoubtful = (value: boolean) => {
+    setKeepDoubtful(value)
+    if (file) runPreview({ file, mapping, defaultGender, keepDoubtful: value })
   }
 
   const toImport = preview ? preview.counts.ready + preview.rows.filter((r) => r.status === 'duplicate' && include.has(r.line)).length : 0
@@ -128,7 +135,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     setBusy(true)
     setError('')
     try {
-      setResult(await importPeople({ file: file.data, mapping, ...(defaultGender && { defaultGender }), includeDuplicates: [...include] }))
+      setResult(await importPeople({ file: file.data, mapping, ...(defaultGender && { defaultGender }), includeDuplicates: [...include], keepDoubtful }))
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -246,6 +253,15 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
               </h3>
               {preview.counts.error > 0 && (
                 <p className="mb-3 text-sm text-red-700">Corrigez le fichier (ou la correspondance) puis choisissez-le à nouveau : rien n’est créé tant qu’une ligne est en erreur.</p>
+              )}
+              {preview.counts.doubtful > 0 && (
+                <label className="mb-3 flex items-start gap-2.5 text-sm">
+                  <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-(--accent)" checked={keepDoubtful} onChange={(e) => changeKeepDoubtful(e.target.checked)} />
+                  <span>
+                    <span className="font-medium">Ce fichier est un export de Rassemble : garder ses valeurs telles quelles.</span> Dates dans le futur ou avant 1900, e-mails mal écrits et tags trop longs ou
+                    trop nombreux ne sont plus signalés comme des erreurs ({plural(preview.counts.doubtful, 'ligne')}).
+                  </span>
+                </label>
               )}
               <Tabs
                 label="Lignes du fichier"

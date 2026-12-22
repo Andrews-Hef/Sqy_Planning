@@ -57,7 +57,7 @@ export function PublicPageView({ page, signedIn = false, preview = false }: { pa
         ))}
         {preview ? (
           // Leaving Settings would lose the unsaved texts.
-          <Button variant="secondary" className="h-11 w-full" disabled>
+          <Button variant="secondary" className="min-h-11 w-full" disabled>
             {login}
           </Button>
         ) : (
