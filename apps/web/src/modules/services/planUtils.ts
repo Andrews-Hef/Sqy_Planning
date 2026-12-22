@@ -1,4 +1,4 @@
-import { dayFormatter } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
 import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
 
 /**

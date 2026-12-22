@@ -2,11 +2,13 @@ import type { Household, HouseholdRole, Person } from '@rassemble/shared'
 
 export const HOUSEHOLD_ROLE_LABEL: Record<HouseholdRole, string> = { adulte: 'Adulte', enfant: 'Enfant' }
 
+/** Age in full years on `today`. Both dates are YYYY-MM-DD. */
+export const ageOn = (birthdate: string, today: string) =>
+  Number(today.slice(0, 4)) - Number(birthdate.slice(0, 4)) - (today.slice(5) < birthdate.slice(5) ? 1 : 0)
+
 /** Suggested role: child before the 18th birthday, adult otherwise or when the birth date is unknown. Both dates are YYYY-MM-DD. */
 export function suggestedRole(birthdate: string | undefined, today: string): HouseholdRole {
-  if (!birthdate) return 'adulte'
-  const majority = `${Number(birthdate.slice(0, 4)) + 18}${birthdate.slice(4)}`
-  return majority > today ? 'enfant' : 'adulte'
+  return birthdate && ageOn(birthdate, today) < 18 ? 'enfant' : 'adulte'
 }
 
 /** Members with their fiche: adults first, then by first name. */

@@ -2,33 +2,38 @@ import type { EventRequest } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { draftInput, draftProblems, EMPTY_DRAFT, eventFromRequest, splitRequests } from './eventRequestUtils'
 
-const now = new Date('2026-12-21T12:00:00')
+const now = new Date('2026-12-21T11:00:00Z') // 12:00 at the church
+const PARIS = 'Europe/Paris'
 const draft = { ...EMPTY_DRAFT, title: ' Atelier ', date: '2027-01-10', time: '14:30' }
 const request: EventRequest = { id: 'r1', title: 'Atelier', start: '2027-01-10T13:30:00.000Z', durationMin: 60, location: '', description: '', roomId: 'salle-1', status: 'pending' }
 
 describe('draftProblems', () => {
   it('accepte une demande sans lieu, description ni salle', () => {
-    expect(draftProblems(draft, now)).toEqual({})
+    expect(draftProblems(draft, PARIS, now)).toEqual({})
   })
 
   it('signale le titre et la date manquants', () => {
-    expect(Object.keys(draftProblems(EMPTY_DRAFT, now))).toEqual(['title', 'date'])
-    expect(Object.keys(draftProblems({ ...draft, time: '' }, now))).toEqual(['time'])
+    expect(Object.keys(draftProblems(EMPTY_DRAFT, PARIS, now))).toEqual(['title', 'date'])
+    expect(Object.keys(draftProblems({ ...draft, time: '' }, PARIS, now))).toEqual(['time'])
   })
 
   it('refuse un moment passé, même aujourd’hui', () => {
-    expect(draftProblems({ ...draft, date: '2026-12-21', time: '11:59' }, now).date).toBeDefined()
-    expect(draftProblems({ ...draft, date: '2026-12-21', time: '12:01' }, now)).toEqual({})
+    expect(draftProblems({ ...draft, date: '2026-12-21', time: '11:59' }, PARIS, now).date).toBeDefined()
+    expect(draftProblems({ ...draft, date: '2026-12-21', time: '12:01' }, PARIS, now)).toEqual({})
+  })
+
+  it('refuse une date impossible au lieu d’échouer à l’envoi', () => {
+    expect(draftProblems({ ...draft, date: '12027-01-10' }, PARIS, now).date).toBe('Date impossible.')
   })
 
   it('limite la durée à 24 heures', () => {
-    for (const durationMin of [0, 1441, 1.5, Number.NaN]) expect(draftProblems({ ...draft, durationMin }, now).durationMin, String(durationMin)).toBeDefined()
-    expect(draftProblems({ ...draft, durationMin: 1440 }, now)).toEqual({})
+    for (const durationMin of [0, 1441, 1.5, Number.NaN]) expect(draftProblems({ ...draft, durationMin }, PARIS, now).durationMin, String(durationMin)).toBeDefined()
+    expect(draftProblems({ ...draft, durationMin: 1440 }, PARIS, now)).toEqual({})
   })
 })
 
 it('draftInput retire les espaces, réunit date et heure, et n’envoie pas de salle vide', () => {
-  expect(draftInput(draft)).toEqual({ title: 'Atelier', start: new Date('2027-01-10T14:30').toISOString(), durationMin: 90, location: '', description: '', roomId: undefined })
+  expect(draftInput(draft, PARIS)).toEqual({ title: 'Atelier', start: '2027-01-10T13:30:00.000Z', durationMin: 90, location: '', description: '', roomId: undefined })
 })
 
 it('eventFromRequest réserve la salle souhaitée, s’il y en a une', () => {

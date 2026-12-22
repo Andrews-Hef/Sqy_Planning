@@ -3,7 +3,7 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { localDay, localTime } from '../../lib/format'
+import { addDays, editedInstant, mondayOf, todayIn, wallClock } from '../../lib/churchTime'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 
@@ -15,11 +15,8 @@ interface Props {
   onSaved?: (planId: string) => void
 }
 
-function nextSunday() {
-  const d = new Date()
-  d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7))
-  return localDay(d)
-}
+/** The Sunday after `today`, never today. */
+const nextSunday = (today: string) => addDays(mondayOf(addDays(today, 1)), 6)
 
 export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
   // Remount the form on every open so it starts from fresh values.
@@ -50,14 +47,16 @@ function PlanForm(props: Omit<Props, 'open'>) {
 
 function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const timeZone = useAppStore((s) => s.timeZone)
   const addPlan = useAppStore((s) => s.addPlan)
   const updatePlan = useAppStore((s) => s.updatePlan)
 
+  const start0 = plan && wallClock(plan.date, timeZone)
   const [serviceTypeId, setServiceTypeId] = useState(plan?.serviceTypeId ?? serviceTypes[0].id)
   const [title, setTitle] = useState(plan?.title ?? serviceTypes[0].name)
   const [series, setSeries] = useState(plan?.series ?? '')
-  const [date, setDate] = useState(() => (plan ? localDay(plan.date) : nextSunday()))
-  const [time, setTime] = useState(plan ? localTime(plan.date) : serviceTypes[0].defaultTime)
+  const [date, setDate] = useState(start0?.date ?? nextSunday(todayIn(timeZone)))
+  const [time, setTime] = useState(start0?.time ?? serviceTypes[0].defaultTime)
   const [error, setError] = useState('')
   const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
 
@@ -72,11 +71,12 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !date || !time) {
+    const start = editedInstant(date, time, timeZone, plan?.date)
+    if (!title.trim() || !start) {
       setError('Le titre, la date et l’heure sont requis.')
       return
     }
-    const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: new Date(`${date}T${time}`).toISOString() }
+    const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: start }
     if (plan) {
       updatePlan(plan.id, input)
       onSaved?.(plan.id)

@@ -6,40 +6,33 @@ import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { addMinutes, cn, formatLongDate, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
+import { addMonths, todayIn } from '../../lib/churchTime'
+import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, monthGrid, sameDay, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { deletionNotice } from './headcountUtils'
 
-const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
 export function CalendarPage() {
   const entries = useCalendarEntries()
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const [selectedDay, setSelectedDay] = useState(() => new Date())
+  const timeZone = useAppStore((s) => s.timeZone)
+  const today = todayIn(timeZone)
+  /** Any day of the month shown. */
+  const [month, setMonth] = useState(today)
+  const [selectedDay, setSelectedDay] = useState(today)
   const [creating, setCreating] = useState(false)
   const [opened, setOpened] = useState<CalendarEntry | null>(null)
   const [editing, setEditing] = useState<CalendarEvent | null>(null)
 
-  const today = new Date()
   const days = useMemo(() => monthGrid(month), [month])
-  const byDay = useMemo(() => {
-    const map = new Map<string, CalendarEntry[]>()
-    for (const e of entries) {
-      const d = new Date(e.start)
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-      map.set(key, [...(map.get(key) ?? []), e])
-    }
-    return map
-  }, [entries])
-  const entriesOn = (d: Date) => byDay.get(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) ?? []
+  const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const shiftMonth = (delta: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
+  const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
-  const selectedEntries = entriesOn(selectedDay)
+  const selectedEntries = byDay.get(selectedDay) ?? []
 
   return (
     <>
@@ -57,12 +50,12 @@ export function CalendarPage() {
       <div className="grid gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-            <h2 className="flex-1 text-lg font-semibold capitalize">{monthLabel.format(month)}</h2>
+            <h2 className="flex-1 text-lg font-semibold capitalize">{formatMonth(month.slice(0, 7))}</h2>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                setMonth(new Date(today.getFullYear(), today.getMonth(), 1))
+                setMonth(today)
                 setSelectedDay(today)
               }}
             >
@@ -85,16 +78,16 @@ export function CalendarPage() {
           </div>
           <div className="grid grid-cols-7">
             {days.map((d, i) => {
-              const inMonth = d.getMonth() === month.getMonth()
-              const isToday = sameDay(d, today)
-              const isSelected = sameDay(d, selectedDay)
-              const list = entriesOn(d)
+              const inMonth = d.slice(0, 7) === month.slice(0, 7)
+              const isToday = d === today
+              const isSelected = d === selectedDay
+              const list = byDay.get(d) ?? []
               return (
                 <button
-                  key={i}
+                  key={d}
                   type="button"
                   onClick={() => setSelectedDay(d)}
-                  aria-label={`${formatLongDate(d.toISOString())}, ${list.length} événement(s)`}
+                  aria-label={`${formatLongDate(d)}, ${list.length} événement(s)`}
                   aria-pressed={isSelected}
                   className={cn(
                     'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-1.5 text-left transition hover:bg-slate-50',
@@ -110,7 +103,7 @@ export function CalendarPage() {
                       isToday && 'bg-(--accent) text-white',
                     )}
                   >
-                    {d.getDate()}
+                    {Number(d.slice(8))}
                   </span>
                   {list.slice(0, 2).map((e) => (
                     <span key={e.id} className={cn('truncate rounded border px-1 py-0.5 text-[11px] font-medium', EVENT_CATEGORIES[e.category].chip)}>
@@ -133,7 +126,7 @@ export function CalendarPage() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title={formatLongDate(selectedDay.toISOString())} subtitle={`${selectedEntries.length} événement(s)`} />
+            <CardHeader title={formatLongDate(selectedDay)} subtitle={`${selectedEntries.length} événement(s)`} />
             <EntryList entries={selectedEntries} onOpen={setOpened} empty="Rien de prévu ce jour-là." />
           </Card>
           <Card>

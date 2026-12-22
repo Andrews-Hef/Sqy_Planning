@@ -55,6 +55,7 @@ import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
+import { setDisplayZone } from '../lib/format'
 import { ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
@@ -362,6 +363,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       try {
         const data = await api.bootstrap()
         if (outdated()) return
+        setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
         set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {

@@ -6,7 +6,8 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatTime, localDay, localTime } from '../../lib/format'
+import { editedInstant, todayIn, wallClock } from '../../lib/churchTime'
+import { addMinutes, cn, formatTime } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
 import { availability, EVENT_CATEGORIES } from './calendarUtils'
@@ -14,8 +15,8 @@ import { availability, EVENT_CATEGORIES } from './calendarUtils'
 interface Props {
   open: boolean
   onClose: () => void
-  /** Day preselected for a new event. */
-  defaultDate?: Date
+  /** Day (YYYY-MM-DD) preselected for a new event. */
+  defaultDate?: string
   /** Event to edit; omitted to create one. */
   event?: CalendarEvent
 }
@@ -42,7 +43,7 @@ export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
 }
 
 interface FormProps {
-  defaultDate?: Date
+  defaultDate?: string
   /** Values to start from: the event being edited, or a member's request. */
   initial?: EventInput
   /** Event being edited: its own bookings are not conflicts. */
@@ -57,12 +58,13 @@ interface FormProps {
 export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, onClose }: FormProps) {
   const events = useAppStore((s) => s.events)
   const resources = useAppStore((s) => s.resources)
-  const start0 = initial ? new Date(initial.start) : undefined
+  const timeZone = useAppStore((s) => s.timeZone)
+  const start0 = initial && wallClock(initial.start, timeZone)
 
   const [title, setTitle] = useState(initial?.title ?? '')
   const [category, setCategory] = useState<EventCategory>(initial?.category ?? 'communaute')
-  const [date, setDate] = useState(() => localDay(start0 ?? defaultDate ?? new Date()))
-  const [time, setTime] = useState(start0 ? localTime(start0) : '19:00')
+  const [date, setDate] = useState(() => start0?.date ?? defaultDate ?? todayIn(timeZone))
+  const [time, setTime] = useState(start0?.time ?? '19:00')
   const [duration, setDuration] = useState(initial?.durationMin ?? 90)
   const [location, setLocation] = useState(initial?.location ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -76,7 +78,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
 
-  const startIso = date && time ? new Date(`${date}T${time}`).toISOString() : ''
+  const startIso = editedInstant(date, time, timeZone, initial?.start) ?? ''
   const slot = { start: startIso, durationMin: Math.max(0, duration) }
   const rooms = resources.filter((r) => r.kind === 'room')
   const equipment = resources.filter((r) => r.kind === 'equipment')
@@ -93,7 +95,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !date || !time) return setError('Le titre, la date et l’heure sont requis.')
+    if (!title.trim() || !startIso) return setError('Le titre, la date et l’heure sont requis.')
     if (conflicts.length) return setError('Certaines salles ou certains matériels ne sont plus disponibles sur ce créneau.')
     if (registrationOn && registration.capacity != null && registration.capacity < 1) return setError('Le nombre de places doit être d’au moins 1.')
     if (registrationOn && registration.deadline && registration.deadline > date) return setError('La date limite d’inscription doit être avant l’événement.')

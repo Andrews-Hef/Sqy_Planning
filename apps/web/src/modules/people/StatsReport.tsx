@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { downloadCsv } from '../../lib/download'
-import { dayIso, formatDateYear } from '../../lib/format'
+import { formatDateYear } from '../../lib/format'
 import type { Period } from '../../lib/period'
 import { ageRows, attendanceColumns, participationRows, peopleColumns, statsCsv, statusRows } from './statsUtils'
 import { useStats } from './useStats'
@@ -44,7 +44,7 @@ export function StatsReport({ period }: { period: Period }) {
     <>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-soft">
-          Du {formatDateYear(dayIso(stats.from))} au {formatDateYear(dayIso(stats.to))}. Le premier et le dernier mois ne comptent que les jours de la période.
+          Du {formatDateYear(stats.from)} au {formatDateYear(stats.to)}. Le premier et le dernier mois ne comptent que les jours de la période.
         </p>
         <Button variant="secondary" onClick={() => downloadCsv(statsCsv(stats), `statistiques-${stats.from}-${stats.to}.csv`)}>
           <Download className="size-4" /> Exporter (CSV)

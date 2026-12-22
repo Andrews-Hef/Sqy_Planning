@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ButtonLink } from '../components/ui/Button'
 import { Card, CardHeader } from '../components/ui/Card'
+import { dayFormatter, todayIn } from '../lib/churchTime'
 import { formatEuro, formatEuroExact, formatShortDate } from '../lib/format'
 import { FUNDS } from '../modules/giving/givingMeta'
 import { useAppStore } from '../store/useAppStore'
@@ -12,12 +13,15 @@ export function PortalGive() {
   const donations = useAppStore((s) => s.donations)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
 
+  const timeZone = useAppStore((s) => s.timeZone)
+  const year = todayIn(timeZone).slice(0, 4)
+
   const { mine, yearTotal } = useMemo(() => {
-    const year = new Date().getFullYear()
+    const dayOf = dayFormatter(timeZone)
     const mine = donations.filter((d) => d.personId === me)
-    const yearTotal = mine.filter((d) => new Date(d.date).getFullYear() === year).reduce((n, d) => n + d.amount, 0)
+    const yearTotal = mine.filter((d) => dayOf(d.date).startsWith(year)).reduce((n, d) => n + d.amount, 0)
     return { mine, yearTotal }
-  }, [donations, me])
+  }, [donations, me, timeZone, year])
 
   // No payment link set: online giving is off, the tab is hidden too.
   if (!donationUrl) return <Navigate to="/portal" replace />
@@ -39,7 +43,7 @@ export function PortalGive() {
       {/* Gifts recorded before (or by an admin): only shown when there are some. */}
       {mine.length > 0 && (
         <Card>
-          <CardHeader title="Mes dons" subtitle={`Total ${new Date().getFullYear()} : ${formatEuro(yearTotal)}`} />
+          <CardHeader title="Mes dons" subtitle={`Total ${year} : ${formatEuro(yearTotal)}`} />
           <ul className="divide-y divide-line">
             {mine.slice(0, 8).map((d) => (
               <li key={d.id} className="flex items-center justify-between gap-3 px-5 py-3 text-sm">

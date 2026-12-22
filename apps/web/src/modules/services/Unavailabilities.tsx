@@ -3,7 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
-import { formatDateYear, todayIn } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { formatDateYear } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 
 const label = (start: string, end: string) => (start === end ? `Le ${formatDateYear(start)}` : `Du ${formatDateYear(start)} au ${formatDateYear(end)}`)

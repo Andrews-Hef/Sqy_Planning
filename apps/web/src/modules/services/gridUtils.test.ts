@@ -15,21 +15,26 @@ const plan = (id: string, date: string, assignments: Partial<Assignment>[] = [],
 describe('plansWithin', () => {
   beforeEach(() => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 11, 21, 12))
+    vi.setSystemTime('2026-12-21T11:00:00Z')
   })
-  afterEach(() => vi.useRealTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllEnvs()
+  })
 
-  const at = (day: number, hour = 10) => new Date(2026, 11, day, hour).toISOString()
+  /** In December and January, the church is one hour ahead of UTC. */
+  const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 11, day, hour - 1)).toISOString()
 
-  it('garde les célébrations à venir jusqu’à la fin du dernier jour, dans l’ordre', () => {
+  it.each(['Europe/Paris', 'America/Martinique', 'Pacific/Auckland'])('garde les célébrations à venir jusqu’à la fin du dernier jour à l’église, dans l’ordre : %s', (device) => {
+    vi.stubEnv('TZ', device)
     const plans = [plan('dernier jour', at(21 + 28, 23)), plan('trop loin', at(21 + 29, 0)), plan('demain', at(22)), plan('hier', at(20))]
-    expect(plansWithin(plans, 4).map((p) => p.id)).toEqual(['demain', 'dernier jour'])
-    expect(plansWithin(plans, 8).map((p) => p.id)).toEqual(['demain', 'dernier jour', 'trop loin'])
+    expect(plansWithin(plans, 4, 'Europe/Paris').map((p) => p.id)).toEqual(['demain', 'dernier jour'])
+    expect(plansWithin(plans, 8, 'Europe/Paris').map((p) => p.id)).toEqual(['demain', 'dernier jour', 'trop loin'])
   })
 
   it('filtre par type de célébration', () => {
     const plans = [plan('a', at(22)), plan('b', at(23), [], 'jeunes')]
-    expect(plansWithin(plans, 4, 'jeunes').map((p) => p.id)).toEqual(['b'])
+    expect(plansWithin(plans, 4, 'Europe/Paris', 'jeunes').map((p) => p.id)).toEqual(['b'])
   })
 })
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { dayIso, formatDateYear } from '../../lib/format'
+import { formatDateYear } from '../../lib/format'
 import type { ReportRow } from './songReport'
 
 /** One part of the report: its songs, how many times each was sung, and when. Nothing when it is empty. */
@@ -19,7 +19,7 @@ export function SongReportList({ title, subtitle, rows }: { title: string; subti
                 {row.dates.map((d) => (
                   <li key={d.planId}>
                     <Link to={`/services/plans/${d.planId}`} className="hover:underline">
-                      {formatDateYear(dayIso(d.day))}
+                      {formatDateYear(d.day)}
                     </Link>
                     {d.count > 1 && ` (${d.count}×)`}
                   </li>

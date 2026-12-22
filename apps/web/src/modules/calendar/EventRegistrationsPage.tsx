@@ -9,6 +9,7 @@ import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
 import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -47,7 +48,7 @@ export function EventRegistrationsPage() {
 
   const exportCsv = () => {
     const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
-    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${event.start.slice(0, 10)}.csv`)
+    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${dayFormatter(timeZone)(event.start)}.csv`)
   }
 
   return (
@@ -94,7 +95,7 @@ export function EventRegistrationsPage() {
             <Stat label="Inscriptions" value={`${registrations.length}`} />
             <Stat
               label="Date limite"
-              value={settings.deadline ? formatShortDate(settings.deadline + 'T12:00:00') : 'Jusqu’au début'}
+              value={settings.deadline ? formatShortDate(settings.deadline) : 'Jusqu’au début'}
               hint={registrationOpen(event, timeZone) ? 'Inscriptions ouvertes' : 'Inscriptions closes'}
             />
           </dl>

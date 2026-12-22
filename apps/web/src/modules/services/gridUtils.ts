@@ -1,14 +1,16 @@
 import type { Assignment, OpenPosition, Plan, Team } from '@rassemble/shared'
+import { addDays, dayFormatter, todayIn } from '../../lib/churchTime'
 import { isUpcoming } from '../../lib/format'
 import { openPositionOf, positionsFor, seatsLeft, teamsForPlan } from './planUtils'
 
 export const GRID_WEEKS = [4, 8, 12] as const
 
-/** Upcoming plans until the end of the day `weeks` weeks from now, in order; one service type or all. */
-export function plansWithin(plans: Plan[], weeks: number, serviceTypeId = '', now = new Date()) {
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + weeks * 7 + 1).getTime()
+/** Upcoming plans until the end of the day `weeks` weeks from now at the church, in order; one service type or all. */
+export function plansWithin(plans: Plan[], weeks: number, timeZone: string, serviceTypeId = '', now = new Date()) {
+  const dayOf = dayFormatter(timeZone)
+  const last = addDays(todayIn(timeZone, now), weeks * 7)
   return plans
-    .filter((p) => isUpcoming(p.date) && new Date(p.date).getTime() < end && (!serviceTypeId || p.serviceTypeId === serviceTypeId))
+    .filter((p) => isUpcoming(p.date) && dayOf(p.date) <= last && (!serviceTypeId || p.serviceTypeId === serviceTypeId))
     .sort((a, b) => a.date.localeCompare(b.date))
 }
 

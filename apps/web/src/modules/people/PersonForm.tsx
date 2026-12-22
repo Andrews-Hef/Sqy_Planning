@@ -4,7 +4,7 @@ import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ALL_STATUSES } from '../../components/ui/Badge'
-import { localToday } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
 import { useAppStore } from '../../store/useAppStore'
 import type { CustomValueInput, Person } from '@rassemble/shared'
 import { CustomFieldInputs } from './CustomFieldInputs'
@@ -26,7 +26,7 @@ const EMPTY: PersonDraft = {
   birthdate: '',
   status: 'visiteur',
   tags: ['Nouveau'],
-  joinedAt: localToday(),
+  joinedAt: '',
   notes: '',
 }
 
@@ -42,14 +42,15 @@ interface Props {
 /** Add / edit form for a person. Tags can be picked from existing ones or created. */
 export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const people = useAppStore((s) => s.people)
+  const timeZone = useAppStore((s) => s.timeZone)
   const [draft, setDraft] = useState<PersonDraft>(() => {
-    if (!initial) return { ...EMPTY, joinedAt: localToday() }
+    if (!initial) return { ...EMPTY, joinedAt: todayIn(timeZone) }
     const { id: _id, ...rest } = initial
     return {
       ...rest,
       gender: rest.gender ?? EMPTY.gender,
       tags: rest.tags ?? [],
-      joinedAt: rest.joinedAt ?? localToday(),
+      joinedAt: rest.joinedAt ?? todayIn(timeZone),
       birthdate: rest.birthdate ?? '',
       notes: rest.notes ?? '',
     }

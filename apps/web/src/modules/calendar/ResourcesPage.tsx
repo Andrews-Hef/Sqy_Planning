@@ -6,19 +6,11 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { addMinutes, cn, formatDayMonth, formatTime } from '../../lib/format'
+import { addDays, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
+import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, overlaps, sameDay } from './calendarUtils'
-
-const dayLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric' })
-
-/** Monday 00:00 of the week containing `d`. */
-function mondayOf(d: Date) {
-  const m = new Date(d.getFullYear(), d.getMonth(), d.getDate())
-  m.setDate(m.getDate() - ((m.getDay() + 6) % 7))
-  return m
-}
+import { EVENT_CATEGORIES, overlaps } from './calendarUtils'
 
 export function ResourcesPage() {
   const resources = useAppStore((s) => s.resources)
@@ -74,20 +66,22 @@ export function ResourcesPage() {
 function WeekPlanning() {
   const resources = useAppStore((s) => s.resources)
   const events = useAppStore((s) => s.events)
-  const [monday, setMonday] = useState(() => mondayOf(new Date()))
-  const days = Array.from({ length: 7 }, (_, i) => new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i))
-  const shift = (weeks: number) => setMonday((m) => new Date(m.getFullYear(), m.getMonth(), m.getDate() + weeks * 7))
-  const [today] = useState(() => new Date())
+  const timeZone = useAppStore((s) => s.timeZone)
+  const dayOf = dayFormatter(timeZone)
+  const today = todayIn(timeZone)
+  const [monday, setMonday] = useState(() => mondayOf(today))
+  const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
+  const shift = (weeks: number) => setMonday((m) => addDays(m, weeks * 7))
 
+  /** Those that touch the week: one that started on Sunday evening may clash with Monday's. */
   const weekEvents = useMemo(() => {
-    const start = monday.getTime()
-    const end = start + 7 * 86_400_000
-    return events.filter((e) => e.bookings.length > 0 && new Date(e.start).getTime() < end && new Date(e.start).getTime() + e.durationMin * 60_000 > start)
-  }, [events, monday])
+    const day = dayFormatter(timeZone)
+    return events.filter((e) => e.bookings.length > 0 && day(e.start) <= addDays(monday, 6) && day(addMinutes(e.start, e.durationMin)) >= monday)
+  }, [events, monday, timeZone])
 
   /** Events of `day` that book `resource`, flagged when they clash with another one. */
-  const cell = (resource: Resource, day: Date) => {
-    const list = weekEvents.filter((e) => sameDay(new Date(e.start), day) && e.bookings.some((b) => b.resourceId === resource.id))
+  const cell = (resource: Resource, day: string) => {
+    const list = weekEvents.filter((e) => dayOf(e.start) === day && e.bookings.some((b) => b.resourceId === resource.id))
     const used = (e: CalendarEvent) => e.bookings.find((b) => b.resourceId === resource.id)?.quantity ?? 0
     return list.map((e) => {
       const together = weekEvents.filter((o) => o.bookings.some((b) => b.resourceId === resource.id) && overlaps(e, o))
@@ -100,9 +94,9 @@ function WeekPlanning() {
     <Card>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <h2 className="flex-1 text-lg font-semibold">
-          Semaine du {formatDayMonth(days[0].toISOString())} au {formatDayMonth(days[6].toISOString())}
+          Semaine du {formatDayMonth(days[0])} au {formatDayMonth(days[6])}
         </h2>
-        <Button variant="secondary" size="sm" onClick={() => setMonday(mondayOf(new Date()))}>
+        <Button variant="secondary" size="sm" onClick={() => setMonday(mondayOf(today))}>
           Cette semaine
         </Button>
         <IconButton aria-label="Semaine précédente" onClick={() => shift(-1)}>
@@ -118,8 +112,8 @@ function WeekPlanning() {
             <tr className="border-b border-line text-xs text-ink-soft">
               <th className="w-44 px-4 py-2 text-left font-semibold">Salle / matériel</th>
               {days.map((d) => (
-                <th key={d.toISOString()} className={cn('px-1.5 py-2 text-center font-semibold capitalize', sameDay(d, today) && 'text-(--accent)')}>
-                  {dayLabel.format(d)}
+                <th key={d} className={cn('px-1.5 py-2 text-center font-semibold capitalize', d === today && 'text-(--accent)')}>
+                  {formatWeekday(d)}
                 </th>
               ))}
             </tr>
@@ -135,7 +129,7 @@ function WeekPlanning() {
                   {r.kind === 'equipment' && <span className="text-xs font-normal text-ink-soft">{r.quantity} en tout</span>}
                 </th>
                 {days.map((d) => (
-                  <td key={d.toISOString()} className={cn('px-1 py-1.5', sameDay(d, today) && 'bg-(--accent)/5')}>
+                  <td key={d} className={cn('px-1 py-1.5', d === today && 'bg-(--accent)/5')}>
                     <div className="space-y-1">
                       {cell(r, d).map(({ event, quantity, clash }) => (
                         <div
@@ -199,7 +193,7 @@ function ResourceList({ kind, onEdit }: { kind: ResourceKind; onEdit: (r: Resour
                     </span>
                   </p>
                   {r.description && <p className="text-sm text-ink-soft">{r.description}</p>}
-                  <p className="mt-0.5 text-xs text-ink-soft">{next ? `Prochaine réservation : ${next.title}, ${formatTime(next.start)} le ${new Date(next.start).toLocaleDateString('fr-FR')}` : 'Aucune réservation à venir'}</p>
+                  <p className="mt-0.5 text-xs text-ink-soft">{next ? `Prochaine réservation : ${next.title}, ${formatTime(next.start)} le ${formatDateYear(next.start)}` : 'Aucune réservation à venir'}</p>
                 </div>
                 <IconButton aria-label={`Modifier ${r.name}`} onClick={() => onEdit(r)}>
                   <Pencil className="size-4" />

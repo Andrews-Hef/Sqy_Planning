@@ -128,7 +128,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <Ticket className="size-4 text-(--accent)" />
         <span className="font-medium">{seatsLabel(settings)}</span>
-        {settings.deadline && <span className="text-ink-soft">· jusqu’au {formatShortDate(settings.deadline + 'T12:00:00')}</span>}
+        {settings.deadline && <span className="text-ink-soft">· jusqu’au {formatShortDate(settings.deadline)}</span>}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         {settings.maxPerSignup > 1 && (

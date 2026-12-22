@@ -1,6 +1,7 @@
 import type { Plan, Song } from '@rassemble/shared'
 import { toCsv } from '../../lib/csv'
-import { dayFormatter, isUpcoming, normalize } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
+import { isUpcoming, normalize } from '../../lib/format'
 import type { Period } from '../../lib/period'
 import { songUsage, usageBy, type Usage } from './songUsage'
 

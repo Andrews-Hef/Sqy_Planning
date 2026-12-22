@@ -2,7 +2,7 @@ import type { Person } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, Select } from '../../components/ui/Field'
-import { localToday } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { HouseholdNameField, HouseholdRoleSelect } from './HouseholdFields'
 import { householdMembers, suggestedRole } from './householdUtils'
@@ -12,11 +12,12 @@ export function JoinHouseholdForm({ person, onDone }: { person: Person; onDone: 
   const households = useAppStore((s) => s.households)
   const addHousehold = useAppStore((s) => s.addHousehold)
   const addHouseholdMembers = useAppStore((s) => s.addHouseholdMembers)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
   /** Empty: a new household. */
   const [householdId, setHouseholdId] = useState('')
   const [name, setName] = useState(`Foyer ${person.lastName}`)
-  const [role, setRole] = useState(() => suggestedRole(person.birthdate, localToday()))
+  const [role, setRole] = useState(() => suggestedRole(person.birthdate, todayIn(timeZone)))
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
