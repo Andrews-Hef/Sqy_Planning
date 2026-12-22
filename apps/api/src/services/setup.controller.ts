@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -58,7 +59,7 @@ export class CreateTeamDto {
   positions: string[]
   @IsArray() @ArrayUnique() @IsString({ each: true }) serviceTypeIds: string[]
   /** null removes the leader. */
-  @IsOptional() @IsString() leaderId?: string | null
+  @Clearable() @IsString() leaderId?: string | null
 }
 class UpdateTeamDto extends PartialType(CreateTeamDto) {}
 

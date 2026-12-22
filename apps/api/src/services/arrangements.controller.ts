@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer'
 import { Equals, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { SONG_INCLUDE, toSong } from '../common/mappers'
+import { Clearable } from '../common/clearable'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -14,7 +15,7 @@ export class CreateArrangementDto {
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom de l’arrangement est obligatoire.' }) @MaxLength(80) name: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(20) key?: string
   /** null clears it. */
-  @IsOptional()
+  @Clearable()
   @IsInt({ message: 'Le tempo est un nombre entier.' })
   @Min(20, { message: 'Le tempo est entre 20 et 400.' })
   @Max(400, { message: 'Le tempo est entre 20 et 400.' })

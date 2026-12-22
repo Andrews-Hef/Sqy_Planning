@@ -1,6 +1,7 @@
 import { Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put } from '@nestjs/common'
 import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toHeadcount } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -11,8 +12,8 @@ const MAX_PEOPLE = 100_000
 export class HeadcountValuesDto {
   @IsInt() @Min(0) @Max(MAX_PEOPLE) total: number
   /** Null or absent: not counted. */
-  @IsOptional() @IsInt() @Min(0) @Max(MAX_PEOPLE) adults?: number | null
-  @IsOptional() @IsInt() @Min(0) @Max(MAX_PEOPLE) children?: number | null
+  @Clearable() @IsInt() @Min(0) @Max(MAX_PEOPLE) adults?: number | null
+  @Clearable() @IsInt() @Min(0) @Max(MAX_PEOPLE) children?: number | null
 }
 
 export class CreateHeadcountDto extends HeadcountValuesDto {

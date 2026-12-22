@@ -3,6 +3,7 @@ import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -19,7 +20,7 @@ class CreatePlanDto {
   @IsOptional() @IsUUID() id?: string
   @IsString() serviceTypeId: string
   @IsString() @MinLength(1) @MaxLength(120) title: string
-  @IsOptional() @IsString() @MaxLength(120) series?: string
+  @Clearable() @IsString() @MaxLength(120) series?: string | null
   @IsDateString() date: string
 }
 class UpdatePlanDto extends PartialType(CreatePlanDto) {}
@@ -29,12 +30,12 @@ export class CreateItemDto {
   @IsIn(KINDS) kind: (typeof KINDS)[number]
   @IsString() @MinLength(1) @MaxLength(200) title: string
   @IsInt() @Min(0) @Max(600) durationMin: number
-  @IsOptional() @IsString() @MaxLength(1000) description?: string
-  @IsOptional() @IsString() personId?: string
-  @IsOptional() @IsString() songId?: string
+  @Clearable() @IsString() @MaxLength(1000) description?: string | null
+  @Clearable() @IsString() personId?: string | null
+  @Clearable() @IsString() songId?: string | null
   /** For that day only. Empty: the song's default arrangement, and the arrangement's key. */
-  @IsOptional() @IsString() arrangementId?: string | null
-  @IsOptional() @IsString() @MaxLength(20) songKey?: string | null
+  @Clearable() @IsString() arrangementId?: string | null
+  @Clearable() @IsString() @MaxLength(20) songKey?: string | null
 }
 export class UpdateItemDto extends PartialType(CreateItemDto) {}
 

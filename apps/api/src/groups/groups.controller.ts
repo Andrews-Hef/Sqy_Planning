@@ -4,6 +4,7 @@ import type { AuthUser, Group } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -18,7 +19,7 @@ class CreateGroupDto {
   @IsString() @MinLength(1) @MaxLength(120) name: string
   @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
   @IsOptional() @IsString() @MaxLength(1000) description?: string
-  @IsOptional() @IsString() leaderId?: string
+  @Clearable() @IsString() leaderId?: string | null
   @IsOptional() @IsString() @MaxLength(120) schedule?: string
   @IsOptional() @IsString() @MaxLength(200) location?: string
   @IsOptional() @IsIn(ACCESS) access?: (typeof ACCESS)[number]

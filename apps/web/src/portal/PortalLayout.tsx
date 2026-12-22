@@ -6,6 +6,7 @@ import { Logo } from '../components/layout/Sidebar'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Avatar } from '../components/ui/Avatar'
 import { cn, fullName } from '../lib/format'
+import { usePageScroll } from '../lib/pageScroll'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
@@ -21,6 +22,7 @@ export const PORTAL_TABS = [
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
 export function PortalLayout() {
   const { pathname } = useLocation()
+  usePageScroll()
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)

@@ -47,6 +47,7 @@ import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { ConnectionError } from '../lib/http'
+import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
 const uid = () => crypto.randomUUID()
@@ -307,13 +308,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
 
     load: async () => {
+      const userId = useAuthStore.getState().session?.user.id
+      // Signed out, or someone else signed in, since the request left.
+      const outdated = () => useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
+        if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
         set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
+        if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
         else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })
@@ -424,7 +430,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     updatePlan: (id, patch) => {
       set((s) => ({ plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)).sort(byDate) }))
-      sync(api.plans.update(id, patch), replacePlan)
+      sync(api.plans.update(id, nullify(patch)), replacePlan)
     },
     removePlan: (id) => {
       set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
@@ -713,7 +719,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const merged: EventInput = { ...base, ...(current.registration && { registration: current.registration }), ...patch }
       set((s) => ({ events: s.events.map((e) => (e.id === id ? withSettings(merged, id, current) : e)).sort((a, b) => a.start.localeCompare(b.start)) }))
       // More seats may confirm people on the waiting list: reload to see it.
-      sync(api.events.update(id, eventPayload(patch)), () => void get().load())
+      sync(api.events.update(id, nullify(eventPayload(patch))), () => void get().load())
     },
     removeEvent: (id) => {
       set((s) => ({

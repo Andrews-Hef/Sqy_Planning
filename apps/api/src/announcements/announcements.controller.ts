@@ -33,6 +33,7 @@ import {
 } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
+import { Clearable } from '../common/clearable'
 import { toAnnouncement } from '../common/mappers'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -55,8 +56,8 @@ export class CreateAnnouncementDto {
   @Matches(DAY, { message: 'Date de fin invalide.' }) endDate: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'La personne à contacter est obligatoire.' }) @MaxLength(LIMITS.contact, { message: tooLong }) contact: string
   /** null clears it. */
-  @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(DAY, { message: 'Date de l’événement invalide.' }) eventDate?: string | null
-  @IsOptional() @ValidateIf((_, v) => v !== null) @Matches(TIME, { message: 'Heure invalide.' }) eventTime?: string | null
+  @Clearable() @Matches(DAY, { message: 'Date de l’événement invalide.' }) eventDate?: string | null
+  @Clearable() @Matches(TIME, { message: 'Heure invalide.' }) eventTime?: string | null
   @IsOptional() @Transform(trim) @IsString() @MaxLength(LIMITS.location, { message: tooLong }) location?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(LIMITS.audience, { message: tooLong }) audience?: string
   @IsOptional()

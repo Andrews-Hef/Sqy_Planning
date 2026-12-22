@@ -30,12 +30,12 @@ describe('parseAdminArgs', () => {
 })
 
 describe('saveAdmin', () => {
-  it('sur un compte existant, change le mot de passe et coupe les anciennes sessions', async () => {
+  it('sur un compte existant, change le mot de passe, coupe les anciennes sessions et annule un lien en attente', async () => {
     const db = fakePrisma({ id: 'u1' })
     expect(await saveAdmin(db.client, input, 'mot-de-passe-test')).toBe('promoted')
     const { where, data } = db.user.update.mock.calls[0][0] as { where: object; data: { passwordHash: string } }
     expect(where).toEqual({ id: 'u1' })
-    expect(data).toMatchObject({ role: 'admin', tokenVersion: { increment: 1 } })
+    expect(data).toMatchObject({ role: 'admin', tokenVersion: { increment: 1 }, inviteTokenHash: null, inviteExpiresAt: null })
     expect(await argon2.verify(data.passwordHash, 'mot-de-passe-test')).toBe(true)
     expect(db.person.create).not.toHaveBeenCalled()
   })

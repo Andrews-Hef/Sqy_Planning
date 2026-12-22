@@ -3,6 +3,7 @@ import { PartialType } from '@nestjs/swagger'
 import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
+import { Clearable } from '../common/clearable'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
@@ -24,11 +25,11 @@ class CreatePersonDto {
   @IsOptional() @IsString() @MaxLength(40) phone?: string
   @IsOptional() @IsString() @MaxLength(200) address?: string
   @IsOptional() @IsString() @MaxLength(100) city?: string
-  @IsOptional() @IsDateString() birthdate?: string
+  @Clearable() @IsDateString() birthdate?: string | null
   @IsIn(STATUSES) status: (typeof STATUSES)[number]
   @IsArray() @IsString({ each: true }) tags: string[]
   @IsDateString() joinedAt: string
-  @IsOptional() @IsString() @MaxLength(NOTES_MAX) notes?: string
+  @Clearable() @IsString() @MaxLength(NOTES_MAX) notes?: string | null
 }
 
 class UpdatePersonDto extends PartialType(CreatePersonDto) {}

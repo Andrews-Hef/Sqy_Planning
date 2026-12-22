@@ -1,7 +1,7 @@
 import { Injectable, Logger, Module, type CallHandler, type ExecutionContext, type NestInterceptor } from '@nestjs/common'
 import { APP_INTERCEPTOR } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
-import { WebSocketGateway, WebSocketServer, type OnGatewayConnection } from '@nestjs/websockets'
+import { WebSocketGateway, WebSocketServer, type OnGatewayInit } from '@nestjs/websockets'
 import type { RealtimeEvent } from '@rassemble/shared'
 import { tap, type Observable } from 'rxjs'
 import type { Server, Socket } from 'socket.io'
@@ -14,7 +14,7 @@ const INVALIDATE: RealtimeEvent = 'invalidate'
  * travels on the socket, so it can't leak anything past the REST permissions.
  */
 @WebSocketGateway({ path: '/socket.io', cors: process.env.CORS_ORIGIN ? { origin: process.env.CORS_ORIGIN.split(',') } : undefined })
-export class RealtimeGateway implements OnGatewayConnection {
+export class RealtimeGateway implements OnGatewayInit {
   private readonly logger = new Logger(RealtimeGateway.name)
 
   @WebSocketServer()
@@ -22,13 +22,14 @@ export class RealtimeGateway implements OnGatewayConnection {
 
   constructor(private readonly jwt: JwtService) {}
 
-  async handleConnection(socket: Socket) {
-    const token = socket.handshake.auth?.token
-    try {
-      await this.jwt.verifyAsync(String(token), { secret: process.env.JWT_ACCESS_SECRET })
-    } catch {
-      socket.disconnect(true)
-    }
+  /** Refused before « connect », so the client knows it must renew its token first. */
+  afterInit(server: Server) {
+    server.use((socket: Socket, next) => {
+      this.jwt.verifyAsync(String(socket.handshake.auth?.token), { secret: process.env.JWT_ACCESS_SECRET }).then(
+        () => next(),
+        () => next(new Error('Session expirée')),
+      )
+    })
   }
 
   /** Notify every client except the one that made the change. */

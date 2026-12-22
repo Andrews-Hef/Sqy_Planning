@@ -1,7 +1,8 @@
 import { Menu, Smartphone } from 'lucide-react'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { moduleForPath } from '../../app/modules'
+import { usePageScroll } from '../../lib/pageScroll'
 import { useAppStore } from '../../store/useAppStore'
 import { AccentZone } from '../ui/AccentZone'
 import { Avatar } from '../ui/Avatar'
@@ -13,6 +14,8 @@ export function AppLayout() {
   const { pathname } = useLocation()
   const mod = moduleForPath(pathname)
   const [mobileNav, setMobileNav] = useState(false)
+  const main = useRef<HTMLElement>(null)
+  usePageScroll(main)
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
@@ -60,7 +63,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto">
+        <main ref={main} className="flex-1 overflow-y-auto">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <Outlet />
           </div>

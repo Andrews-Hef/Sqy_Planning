@@ -1,6 +1,5 @@
 import 'reflect-metadata'
 import { Logger, type CallHandler, type ExecutionContext, type Type } from '@nestjs/common'
-import { MODULE_METADATA } from '@nestjs/common/constants'
 import type { AuthUser } from '@rassemble/shared'
 import { firstValueFrom, of, throwError } from 'rxjs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -16,20 +15,9 @@ import { PeopleController } from '../people/people.controller'
 import { PersonalDataController } from '../people/personal-data.controller'
 import type { PrismaService } from '../prisma/prisma.service'
 import { PlansController } from '../services/plans.controller'
+import { controllersOf } from './controllers'
 
 const admin: AuthUser = { id: 'u-admin', email: 'admin@exemple.fr', role: 'admin', personId: 'p-admin' }
-
-/** Every controller the application really registers, found from AppModule. */
-function controllersOf(module: unknown, seen = new Set<unknown>()): Type[] {
-  if (!module || seen.has(module)) return []
-  seen.add(module)
-  // forRoot() modules are objects: { module, imports, controllers }.
-  const dynamic = typeof module === 'object' ? (module as { module: Type; imports?: unknown[]; controllers?: Type[] }) : undefined
-  const target = dynamic?.module ?? (module as Type)
-  const imports: unknown[] = [...(Reflect.getMetadata(MODULE_METADATA.IMPORTS, target) ?? []), ...(dynamic?.imports ?? [])]
-  const own: Type[] = [...(Reflect.getMetadata(MODULE_METADATA.CONTROLLERS, target) ?? []), ...(dynamic?.controllers ?? [])]
-  return [...own, ...imports.flatMap((m) => controllersOf(m, seen))]
-}
 
 const routesOf = (controller: Type): Route[] =>
   Object.getOwnPropertyNames(controller.prototype).flatMap((name) => routeOf(controller, controller.prototype[name]) ?? [])

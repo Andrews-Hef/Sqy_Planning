@@ -5,7 +5,7 @@ import * as argon2 from 'argon2'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import type { TokenPayload } from './guards'
-import { hashToken } from './tokens'
+import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
 const LINK_INVALID = 'Ce lien n’est plus valide. Demandez-en un nouveau à un administrateur.'
@@ -42,15 +42,12 @@ export class AuthService {
     return this.issue(user)
   }
 
-  /** Change one's own password; other sessions are signed out. */
+  /** Change one's own password; other sessions are signed out and a pending link is cancelled. */
   async changePassword(userId: string, current: string, next: string): Promise<AuthResponse> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
     if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, current))) throw new BadRequestException('Mot de passe actuel incorrect')
     if (current === next) throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel')
-    const updated = await this.prisma.user.update({
-      where: { id: userId },
-      data: { passwordHash: await argon2.hash(next), tokenVersion: { increment: 1 } },
-    })
+    const updated = await this.prisma.user.update({ where: { id: userId }, data: await passwordColumns(next) })
     return this.issue(updated)
   }
 
@@ -70,16 +67,7 @@ export class AuthService {
   /** Set the password from a link; the link is consumed and other sessions are signed out. */
   async acceptLink(token: string, password: string): Promise<AuthResponse> {
     const user = await this.findByLink(token)
-    const updated = await this.prisma.user.update({
-      where: { id: user.id },
-      data: {
-        passwordHash: await argon2.hash(password),
-        inviteTokenHash: null,
-        inviteExpiresAt: null,
-        tokenVersion: { increment: 1 },
-        lastLoginAt: new Date(),
-      },
-    })
+    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { ...(await passwordColumns(password)), lastLoginAt: new Date() } })
     return this.issue(updated)
   }
 
