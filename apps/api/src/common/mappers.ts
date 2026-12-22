@@ -154,6 +154,7 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   id: t.id,
   name: t.name,
   defaultTime: t.defaultTime,
+  category: t.category,
   template: toTemplate(t.template),
 })
 

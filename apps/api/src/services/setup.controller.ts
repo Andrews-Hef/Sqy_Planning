@@ -18,6 +18,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { EVENT_CATEGORIES } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
 import { updated } from '../common/updated'
@@ -39,6 +40,8 @@ export class CreateServiceTypeDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Heure invalide (HH:mm).' }) defaultTime: string
+  /** Absent at creation: « culte ». */
+  @IsOptional() @IsIn(EVENT_CATEGORIES) category?: (typeof EVENT_CATEGORIES)[number]
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => TemplateItemDto) template?: TemplateItemDto[]
   /** Teams serving on this type (replaces the current list). */
   @IsOptional() @IsArray() @ArrayUnique() @IsString({ each: true }) teamIds?: string[]

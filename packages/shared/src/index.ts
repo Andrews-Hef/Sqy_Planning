@@ -227,6 +227,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Color and name of its plans in the calendar, as for an event. */
+  category: EventCategory
   /** Order of service copied into every new plan of this type. */
   template: TemplateItem[]
 }
