@@ -110,11 +110,12 @@ export class GroupMeetingsService {
     if (cancelled !== current.cancelled && current.end <= now) throw new ConflictException('Cette rencontre est passée.')
 
     await this.prisma.$transaction([
-      ...(date !== from.date ? [this.prisma.groupMeetingResponse.deleteMany({ where: { meetingId: id } })] : []),
+      // The meeting before its answers: see common/locks.ts.
       this.prisma.groupMeeting.update({
         where: { id },
         data: { ...times, location: dto.location ?? undefined, note: dto.note ?? undefined, cancelled },
       }),
+      ...(date !== from.date ? [this.prisma.groupMeetingResponse.deleteMany({ where: { meetingId: id } })] : []),
     ])
     return toGroupMeetingFor(user)(await this.get(groupId, id))
   }
