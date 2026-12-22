@@ -9,12 +9,15 @@ const pad = (n: number) => String(n).padStart(2, '0')
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
+/** The instant to show. A day without a time is read at noon: at midnight UTC, it would be the day before west of Greenwich. */
+const toDate = (iso: string) => new Date(iso.length === 10 ? dayIso(iso) : iso)
+
 /** "Dimanche 21 décembre" */
-export const formatLongDate = (iso: string) => capitalize(longDate.format(new Date(iso)))
+export const formatLongDate = (iso: string) => capitalize(longDate.format(toDate(iso)))
 /** "21 décembre 2026" */
-export const formatDateYear = (iso: string) => longDateYear.format(new Date(iso))
+export const formatDateYear = (iso: string) => longDateYear.format(toDate(iso))
 /** "21 déc." */
-export const formatShortDate = (iso: string) => shortDate.format(new Date(iso))
+export const formatShortDate = (iso: string) => shortDate.format(toDate(iso))
 /** "10:00" */
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
