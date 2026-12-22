@@ -81,28 +81,32 @@ export function PortalHome() {
       </Section>
 
       <Section title="Prochains événements" color="#0891b2">
-        <Card>
-          <ul className="divide-y divide-line">
-            {events.map((e) => (
-              <li key={e.id} className="flex items-start gap-3 px-4 py-3">
-                <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
-                <div className="min-w-0 flex-1">
-                  <div className="font-medium">{e.title}</div>
-                  <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
-                    <span className="inline-flex items-center gap-1">
-                      <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
-                    </span>
-                    {e.location && (
+        {events.length === 0 ? (
+          <EmptyCard>Aucun événement à venir.</EmptyCard>
+        ) : (
+          <Card>
+            <ul className="divide-y divide-line">
+              {events.map((e) => (
+                <li key={e.id} className="flex items-start gap-3 px-4 py-3">
+                  <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
+                  <div className="min-w-0 flex-1">
+                    <div className="font-medium">{e.title}</div>
+                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
                       <span className="inline-flex items-center gap-1">
-                        <MapPin className="size-3.5" /> {e.location}
+                        <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
                       </span>
+                      {e.location && (
+                        <span className="inline-flex items-center gap-1">
+                          <MapPin className="size-3.5" /> {e.location}
+                        </span>
                     )}
+                    </div>
                   </div>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </Card>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
       </Section>
 
       {donationUrl && (
