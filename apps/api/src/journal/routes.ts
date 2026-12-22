@@ -72,6 +72,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   songs: { type: 'song' },
   'songs/arrangements': { type: 'song', action: 'update', target: 'parent' },
   'songs/import': { type: 'song' },
+  tasks: { type: 'task' },
   teams: { type: 'team' },
   unavailabilities: { type: 'unavailability' },
 }

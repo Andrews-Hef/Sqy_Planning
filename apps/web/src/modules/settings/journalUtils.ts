@@ -32,6 +32,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   resource: 'Salle ou matériel',
   serviceType: 'Type de célébration',
   song: 'Chant',
+  task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',
 }

@@ -74,6 +74,23 @@ export interface PersonListResult {
   problems: string[]
 }
 
+/** Something the admins have to do. Admins only: like the follow-up notes, never sent to a member. */
+export interface Task {
+  id: string
+  title: string
+  /** May be empty. */
+  details: string
+  /** Last day to do it, YYYY-MM-DD in the church's time zone. */
+  dueDate?: string
+  /** Account (not fiche) of the admin in charge. Absent: nobody, or someone who is no longer an admin. */
+  assigneeId?: string
+  /** Fiche the task is about. */
+  personId?: string
+  createdAt: string // ISO
+  /** Absent while the task is to do. */
+  doneAt?: string // ISO
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -575,6 +592,8 @@ export interface BootstrapData {
   /** Admins only. */
   headcounts?: Headcount[]
   personLists?: PersonList[]
+  /** Admins only. */
+  tasks?: Task[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -654,6 +673,7 @@ export type JournalType =
   | 'resource'
   | 'serviceType'
   | 'song'
+  | 'task'
   | 'team'
   | 'unavailability'
 

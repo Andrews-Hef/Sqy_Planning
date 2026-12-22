@@ -28,6 +28,7 @@ import {
   seatCounts,
   toServiceType,
   toSong,
+  toTask,
   toTeam,
   toUnavailability,
 } from '../common/mappers'
@@ -96,6 +97,8 @@ export class BootstrapService {
 
     // Members never receive headcounts.
     const headcounts = admin ? await this.prisma.headcount.findMany() : null
+    // Members never receive tasks, not even those about them.
+    const tasks = admin ? await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } }) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -129,6 +132,7 @@ export class BootstrapService {
       ...(households && { households: households.map(toHousehold) }),
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
+      ...(tasks && { tasks: tasks.map(toTask) }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }

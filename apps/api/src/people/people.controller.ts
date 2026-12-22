@@ -60,7 +60,7 @@ export class PeopleService {
     return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous. A household left empty goes too. */
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too. */
   async remove(id: string) {
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {

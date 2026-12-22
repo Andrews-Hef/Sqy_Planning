@@ -187,6 +187,12 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     apply: () => tx.eventRequest.updateMany({ where: { authorId: absorbed }, data: { authorId: kept } }),
   }),
 
+  tasks: async ({ tx, kept, absorbed }) => ({
+    label: 'Tâches',
+    moved: await tx.task.count({ where: { personId: absorbed } }),
+    apply: () => tx.task.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
+  }),
+
   /** Same meeting: "present" wins, otherwise the latest answer. */
   meetingResponses: async (ctx) => {
     const { tx, kept, absorbed } = ctx

@@ -36,6 +36,7 @@ model User {
   createdAt       DateTime  @default(now())
 
   calendarSubscription CalendarSubscription?
+  tasks                Task[]
 
   @@map("users")
 }
@@ -97,6 +98,7 @@ model Person {
   household        HouseholdMember?
   meetingResponses GroupMeetingResponse[]
   joinRequests     GroupJoinRequest[]
+  tasks            Task[]
 
   @@index([lastName])
   @@map("people")
@@ -139,6 +141,31 @@ model PersonList {
   createdAt DateTime @default(now())
 
   @@map("person_lists")
+}
+
+// ─── Tâches ───────────────────────────────────────────────────────────────
+
+/// Tâche des admins. Le détail peut parler d'une personne : comme les notes, jamais envoyé à un membre.
+/// Une tâche n'est supprimée que par un admin : les deux liens sont vidés quand leur cible disparaît.
+model Task {
+  id         String    @id @default(uuid())
+  title      String
+  details    String    @default("")
+  /// Dernier jour pour la faire (inclus, fuseau APP_TIME_ZONE).
+  dueDate    DateTime? @db.Date
+  /// Compte admin chargé de la tâche. Vidé aussi quand le compte n'est plus admin (accounts.controller.ts).
+  assigneeId String?
+  assignee   User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Fiche concernée.
+  personId   String?
+  person     Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// Null tant qu'elle est à faire.
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([assigneeId])
+  @@index([personId])
+  @@map("tasks")
 }
 
 // ─── Célébrations ─────────────────────────────────────────────────────────

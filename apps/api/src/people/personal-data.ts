@@ -30,7 +30,7 @@ export const PERSONAL_DATA_SELECT = {
   tags: true,
   joinedAt: true,
   notes: true,
-  user: { select: { email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true } },
+  user: { select: { email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, _count: { select: { tasks: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -85,6 +85,7 @@ export const PERSONAL_DATA_SELECT = {
     },
     orderBy: { createdAt: 'asc' },
   },
+  tasks: { select: { title: true, details: true, dueDate: true, createdAt: true, doneAt: true }, orderBy: { createdAt: 'asc' } },
 } as const satisfies Prisma.PersonSelect
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
@@ -99,8 +100,10 @@ const ROLE = { admin: 'administrateur', member: 'membre' } as const
 export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
 export const GROUP_HIDDEN = 'Un groupe dont vous ne faites plus partie'
 export const NOTES_NONE = 'Aucune note de suivi n’est enregistrée à votre sujet.'
+export const TASKS_HIDDEN = 'Les responsables ont noté des tâches à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
+export const TASKS_NONE = 'Aucune tâche n’est enregistrée à votre sujet.'
 
-/** `admin`: includes the follow-up notes. `self`: only says whether there are any. */
+/** `admin`: includes the follow-up notes and the tasks about the person. `self`: only says whether there are any. */
 export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now = new Date()) {
   const memberOf = new Set(p.memberships.map((m) => m.groupId))
   /** Someone who left a confidential group keeps their messages and answers, but the file no longer names it. */
@@ -122,12 +125,20 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
       arriveeLe: day(p.joinedAt),
     },
     notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() ? NOTES_HIDDEN : NOTES_NONE,
+    taches:
+      audience === 'admin'
+        ? p.tasks.map((t) => ({ titre: t.title, detail: t.details, dateLimite: day(t.dueDate), creeeLe: instant(t.createdAt), faiteLe: instant(t.doneAt) }))
+        : p.tasks.length
+          ? TASKS_HIDDEN
+          : TASKS_NONE,
     compte: p.user && {
       email: p.user.email,
       role: ROLE[p.user.role],
       creeLe: instant(p.user.createdAt),
       derniereConnexion: instant(p.user.lastLoginAt),
       lienEnCoursValableJusquAu: instant(p.user.inviteExpiresAt),
+      // A number only: these tasks may be about someone else.
+      nombreDeTachesConfiees: p.user._count.tasks,
     },
     foyer: p.household && { nom: p.household.household.name, role: p.household.role, ajouteLe: instant(p.household.createdAt) },
     affectations: p.assignments.map((a) => ({

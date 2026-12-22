@@ -7,7 +7,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -27,7 +27,7 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d,
   notes: 'NOTE-PRIVEE',
-  user: { email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
@@ -47,6 +47,7 @@ const row = {
   eventRequests: [
     { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
   ],
+  tasks: [{ title: 'M-tasks', details: 'DETAIL-PRIVE', dueDate: d, createdAt: d, doneAt: null }],
 } as unknown as PersonalDataRow
 
 /** What proves that each relation reaches the file. */
@@ -163,6 +164,19 @@ describe('données d’une personne : droits', () => {
 
   it('ne dit pas que des notes existent quand il n’y en a pas', () => {
     for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes }, 'self').notesDeSuivi).toBe(NOTES_NONE)
+  })
+
+  it('un admin reçoit les tâches sur la personne ; elle-même sait seulement qu’il y en a', () => {
+    expect(personalData(row, 'admin').taches).toEqual([{ titre: 'M-tasks', detail: 'DETAIL-PRIVE', dateLimite: '2026-01-02', creeeLe: d.toISOString(), faiteLe: null }])
+    const mine = personalData(row, 'self')
+    expect(mine.taches).toBe(TASKS_HIDDEN)
+    expect(JSON.stringify(mine)).not.toMatch(/M-tasks|DETAIL-PRIVE/)
+    expect(personalData({ ...row, tasks: [] }, 'self').taches).toBe(TASKS_NONE)
+  })
+
+  it('compte les tâches confiées au compte, sans dire lesquelles', () => {
+    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true } })
+    expect(personalData(row, 'admin').compte?.nombreDeTachesConfiees).toBe(3)
   })
 
   it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {

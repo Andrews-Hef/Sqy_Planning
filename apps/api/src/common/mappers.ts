@@ -29,6 +29,7 @@ import type {
   ServiceType,
   Song,
   SongSection,
+  Task,
   Team,
   TemplateItem,
   Unavailability,
@@ -80,6 +81,17 @@ export const toHousehold = (h: db.Household & { members: { personId: string; rol
 })
 
 export const toPersonList = (l: db.PersonList): PersonList => ({ id: l.id, name: l.name, criteria: l.criteria as ListCriteria })
+
+export const toTask = (t: db.Task): Task => ({
+  id: t.id,
+  title: t.title,
+  details: t.details,
+  dueDate: t.dueDate ? day(t.dueDate) : undefined,
+  assigneeId: opt(t.assigneeId),
+  personId: opt(t.personId),
+  createdAt: t.createdAt.toISOString(),
+  doneAt: t.doneAt?.toISOString(),
+})
 
 /** Teams are always loaded with the ids of their service types. */
 export const TEAM_INCLUDE = { serviceTypes: { select: { id: true } } } as const

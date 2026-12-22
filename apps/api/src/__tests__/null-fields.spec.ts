@@ -52,6 +52,9 @@ const CLEARABLE = [
   'CreatePersonDto.notes',
   'CreatePlanDto.series',
   'CreateResourceDto.capacity',
+  'CreateTaskDto.assigneeId',
+  'CreateTaskDto.dueDate',
+  'CreateTaskDto.personId',
   'CreateTeamDto.leaderId',
   'HeadcountValuesDto.adults',
   'HeadcountValuesDto.children',
@@ -72,6 +75,9 @@ const CLEARABLE = [
   'UpdatePersonDto.notes',
   'UpdatePlanDto.series',
   'UpdateResourceDto.capacity',
+  'UpdateTaskDto.assigneeId',
+  'UpdateTaskDto.dueDate',
+  'UpdateTaskDto.personId',
   'UpdateTeamDto.leaderId',
 ]
 

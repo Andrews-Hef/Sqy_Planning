@@ -23,10 +23,11 @@ import type {
   Resource,
   ServiceType,
   Song,
+  Task,
   Team,
   Unavailability,
 } from '@rassemble/shared'
-import { initialStatus } from '../src/calendar/rules'
+import { initialStatus, today } from '../src/calendar/rules'
 import { zonedInstant } from '../src/groups/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
@@ -302,6 +303,24 @@ export interface DemoData {
   households: Household[]
   headcounts: Headcount[]
   personLists: PersonList[]
+  tasks: DemoTask[]
+}
+
+/** Account ids only exist once the seed has created them: `mine` stands for the demo admin. */
+export type DemoTask = Omit<Task, 'assigneeId'> & { mine?: boolean }
+
+/** One late, one for today, one later, one without a date and one done. */
+function createTasks(byName: (first: string) => string): DemoTask[] {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000)
+  const day = (days: number) => today(at(days))
+  const createdAt = at(-14).toISOString()
+  return [
+    { id: 'tache-1', title: 'Rappeler Thomas au sujet du planning', details: 'Il préfère être appelé en fin de journée.', dueDate: day(-3), personId: byName('Thomas'), createdAt, mine: true },
+    { id: 'tache-2', title: 'Commander le café pour l’accueil', details: '', dueDate: day(0), createdAt, mine: true },
+    { id: 'tache-3', title: 'Relire le contrat de location de la salle', details: 'Vérifier la date de renouvellement.', dueDate: day(12), createdAt },
+    { id: 'tache-4', title: 'Trier l’armoire de la régie', details: '', createdAt, mine: true },
+    { id: 'tache-5', title: 'Envoyer le mot de bienvenue', details: '', dueDate: day(-6), personId: byName('Léa'), createdAt, doneAt: at(-7).toISOString() },
+  ]
 }
 
 export const RESOURCES: Resource[] = [
@@ -622,6 +641,7 @@ export function createDemoData(): DemoData {
       { id: 'liste-18-30', name: 'De 18 à 30 ans', criteria: { age: { min: 18, max: 30 } } },
       { id: 'liste-louange-sans-foyer', name: 'Louange sans foyer', criteria: { tags: { values: ['Louange'], match: 'all' }, household: false } },
     ],
+    tasks: createTasks(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
