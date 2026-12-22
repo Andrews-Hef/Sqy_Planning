@@ -18,7 +18,7 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 | 4. Rappels et planning | E-mails ou notifications, vue de plusieurs semaines, agenda externe | Évite les relances à la main |
 | 5. Le reste | Page vitrine, calendrier des groupes, formulaires libres | Utile, mais rien ne bloque sans |
 
-Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md).
+Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines-taches.md).
 
 ## 1. Tout de suite (34)
 
