@@ -1,6 +1,7 @@
-import type { Account, Announcement, BootstrapData, CalendarEvent, PathwayFollowUp, Plan, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, PathwayFollowUp, Plan, Registration, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
+import { EMPTY } from './state'
 import { useAppStore } from './useAppStore'
 
 const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', items: [], assignments: [] }
@@ -94,12 +95,32 @@ describe('écritures d’un formulaire', () => {
     const open = { ...event, registration: { maxPerSignup: 4, question: '', confirmedSeats: 1, waitlistSeats: 0 } } as CalendarEvent
     const saved = { id: 'i', eventId: 'e', personId: 'x', seats: 2, answer: '', status: 'confirmed' as const, createdAt: '2026-12-01T10:00:00.000Z' }
     vi.spyOn(api.events, 'register').mockResolvedValue(saved)
-    useAppStore.setState({ events: [open], registrations: [] })
+    useAppStore.setState({ currentUserId: saved.personId, events: [open], registrations: [], history: {} })
     for (let i = 0; i < 2; i++) {
       await store.register('e', { seats: 2, answer: '' }, 'nouveau')
       expect(useAppStore.getState().registrations).toEqual([saved])
       expect(useAppStore.getState().events[0].registration?.confirmedSeats).toBe(3)
     }
+  })
+
+  it('une inscription pour quelqu’un d’autre ne compte pas deux fois ses places si l’on a fermé sa page', async () => {
+    const settings = { maxPerSignup: 4, question: '', confirmedSeats: 1, waitlistSeats: 0 }
+    const open = { ...event, registration: settings }
+    const saved: Registration = { id: 'i', eventId: 'e', personId: 'x', seats: 2, answer: '', status: 'confirmed', createdAt: '2026-12-01T10:00:00.000Z' }
+    const counted = { ...open, registration: { ...settings, confirmedSeats: 3 } }
+    let answer!: (registration: Registration) => void
+    vi.spyOn(api.events, 'register').mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const bootstrap = vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, currentUserId: 'moi', events: [counted] })
+    useAppStore.setState({ currentUserId: 'moi', events: [open], registrations: [], history: { 'events/e': 'ready' }, status: 'ready' })
+    const sending = store.register('e', { personId: 'x', seats: 2, answer: '' }, 'i')
+    // The page closes and a realtime reload already counts the saved seats, without the third party's row.
+    useAppStore.setState({ history: {} })
+    await store.load()
+    answer(saved)
+    await sending
+    expect(bootstrap).toHaveBeenCalledTimes(2)
+    expect(useAppStore.getState().registrations).toEqual([])
+    expect(useAppStore.getState().events[0].registration?.confirmedSeats).toBe(3)
   })
 })
 

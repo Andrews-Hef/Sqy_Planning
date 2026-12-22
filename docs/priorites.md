@@ -48,7 +48,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Agenda | Suivi des présences | Fait | |
 | Agenda | Calendrier commun | Fait | |
 | Agenda | Synchronisation avec un agenda externe | Fait | Adresse secrète par personne, en lecture seule. À essayer avec Google, Apple et Outlook une fois en ligne |
-| Agenda | Inscription aux événements | Fait | |
+| Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète des inscrits se charge à l’ouverture de l’événement dans l’administration |
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | À faire | |
 | Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |

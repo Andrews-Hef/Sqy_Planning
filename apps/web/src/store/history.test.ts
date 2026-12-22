@@ -1,4 +1,4 @@
-import type { BootstrapData, CheckIn, Donation, GroupMessage, HistoryData } from '@rassemble/shared'
+import type { BootstrapData, CheckIn, Donation, GroupMessage, HistoryData, Registration } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { withHistory } from './history'
@@ -6,7 +6,8 @@ import { useAppStore } from './useAppStore'
 
 const gift = (id: string, amount = 10): Donation => ({ id, amount, fund: 'offrandes', method: 'cheque', date: '2026-01-04T10:00:00.000Z', recurring: false })
 const arrival = (id: string, eventId = 'e'): CheckIn => ({ id, personId: `p-${id}`, eventId, eventName: 'Culte', date: '2026-01-04T10:00:00.000Z' })
-const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [] }
+const signup = (id: string, eventId = 'e', status: Registration['status'] = 'confirmed'): Registration => ({ id, personId: `p-${id}`, eventId, seats: 1, answer: '', status, createdAt: '2026-01-04T10:00:00.000Z' })
+const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [] }
 const bootstrap = (more: Partial<BootstrapData> = {}) => ({ timeZone: 'Europe/Paris', people: [], ...nothing, ...more }) as unknown as BootstrapData
 
 /** A request answered when the test says so. */
@@ -33,11 +34,18 @@ afterEach(() => {
 describe('withHistory', () => {
   it('garde l’ordre lu, remplace ce qui était déjà là et garde le reste', () => {
     const data = { ...nothing, donations: [gift('a', 1), gift('en-cours')] }
-    expect(withHistory(data, [{ donations: [gift('b'), gift('a', 2)] }, { checkIns: [arrival('c')] }])).toEqual({
+    expect(withHistory(data, new Map([['donations', { donations: [gift('b'), gift('a', 2)] }], ['events/e', { checkIns: [arrival('c')] }]]))).toEqual({
       ...nothing,
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
+  })
+
+  it('remplace toutes les inscriptions de l’événement, sans toucher à celles des autres', () => {
+    const data = { ...nothing, registrations: [signup('annulé'), signup('a', 'e', 'waitlist'), signup('ailleurs', 'f')] }
+    const merged = withHistory(data, new Map([['events/e', { registrations: [signup('a'), signup('b')] }]]))
+    expect(merged.registrations).toEqual([signup('a'), signup('b'), signup('ailleurs', 'f')])
+    expect(withHistory(merged, new Map([['events/e', { registrations: [] }]])).registrations).toEqual([signup('ailleurs', 'f')])
   })
 })
 
@@ -205,6 +213,68 @@ describe('historique d’une page', () => {
     expect(state().history).toEqual({})
     expect(state().donations).toEqual([gift('à moi')])
     expect(state().error).toBeNull()
+  })
+})
+
+describe('inscriptions à un événement', () => {
+  it('garde les inscriptions personnelles pendant la lecture et attend la liste entière', async () => {
+    const mine = signup('moi')
+    const otherEvent = signup('ailleurs', 'f')
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ registrations: [mine, otherEvent] }))
+    const part = later<Partial<HistoryData>>()
+    const read = vi.spyOn(api, 'history').mockReturnValue(part.promise)
+    await state().load()
+    open('events/e')
+    expect(read).toHaveBeenCalledWith('events/e')
+    expect(state().history['events/e']).toBeUndefined()
+    expect(state().registrations).toEqual([mine, otherEvent])
+    const all = [signup('a'), mine, signup('b', 'e', 'waitlist')]
+    part.answer({ registrations: all })
+    await settled()
+    expect(state().history['events/e']).toBe('ready')
+    expect(state().registrations).toEqual([...all, otherEvent])
+  })
+
+  it('une lecture en échec ne devient prête qu’après une relance réussie', async () => {
+    const read = vi.spyOn(api, 'history').mockRejectedValueOnce(new Error('Panne d’essai.'))
+    open('events/e')
+    await settled()
+    expect(state().history['events/e']).toEqual({ error: 'Panne d’essai.' })
+    read.mockResolvedValue({ registrations: [signup('a')] })
+    await state().readHistory('events/e')
+    expect(state().history['events/e']).toBe('ready')
+    expect(state().registrations).toEqual([signup('a')])
+  })
+
+  it('le temps réel tient à jour les annulations et les promotions, puis écarte les listes des pages fermées', async () => {
+    const mine = signup('moi')
+    const elsewhere = signup('ailleurs', 'f')
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ registrations: [mine, signup('annulé'), signup('a', 'e', 'waitlist')] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ registrations: [mine, elsewhere] }))
+    open('events/e')
+    await settled()
+    read.mockResolvedValue({ registrations: [mine, signup('a')] })
+    await state().load()
+    expect(state().history['events/e']).toBe('ready')
+    expect(state().registrations).toEqual([mine, signup('a'), elsewhere])
+    close.pop()!()
+    await state().load()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(state().registrations).toEqual([mine, elsewhere])
+    expect(state().history['events/e']).toBeUndefined()
+  })
+
+  it('une page rouverte retrouve la liste actuelle même sans rechargement du bootstrap', async () => {
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ registrations: [signup('a')] })
+    useAppStore.setState({ registrations: [signup('ailleurs', 'f')] })
+    open('events/e')
+    await settled()
+    close.pop()!()
+    read.mockResolvedValue({ registrations: [] })
+    open('events/e')
+    await settled()
+    expect(state().history['events/e']).toBe('ready')
+    expect(state().registrations).toEqual([signup('ailleurs', 'f')])
   })
 })
 

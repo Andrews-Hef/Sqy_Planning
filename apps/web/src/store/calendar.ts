@@ -94,6 +94,11 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
     // ── Event sign-ups ── (the server decides confirmed / waiting list)
     register: async (eventId, input, id) => {
       const saved = await api.events.register(eventId, { ...input, id })
+      // Outside the event's full history, bootstrap can have counted this sign-up without returning its row.
+      if (saved.personId !== get().currentUserId && get().history[`events/${eventId}`] !== 'ready') {
+        await get().load()
+        return
+      }
       // The realtime reload may have brought it already, with the right counts.
       if (get().registrations.some((r) => r.id === saved.id)) return
       const seats = saved.status === 'confirmed' ? 'confirmedSeats' : 'waitlistSeats'
