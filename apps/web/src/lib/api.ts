@@ -13,6 +13,7 @@ import type {
   BootstrapData,
   CalendarEvent,
   CheckIn,
+  CommunityStats,
   Donation,
   EventRequest,
   Group,
@@ -55,6 +56,7 @@ import type {
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
+import type { Period } from './period'
 import { ConnectionError, readBody, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
@@ -149,6 +151,9 @@ export const api = {
     get: () => get<PublicPage>('/public-page'),
     update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
+
+  /** Admins only: totals, without any name. */
+  stats: (period: Period) => get<CommunityStats>(`/stats?${new URLSearchParams({ from: period.from, to: period.to })}`),
 
   /** Admins only. One page, most recent first; `cursor` comes from the previous one. */
   journal: (filters: JournalFilters, cursor?: number) =>

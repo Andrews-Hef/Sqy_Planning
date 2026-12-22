@@ -1,7 +1,7 @@
-import { Download, FileUp, SearchX, UserPlus } from 'lucide-react'
+import { ChartColumn, Download, FileUp, SearchX, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
@@ -39,6 +39,9 @@ export function PeoplePage() {
         subtitle={`${people.length} personnes dans l’annuaire`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
+              <ChartColumn className="size-4" aria-hidden /> Statistiques
+            </ButtonLink>
             <Button variant="secondary" onClick={exportCsv} disabled={exporting || (!!listId && !list)}>
               <Download className="size-4" /> {list ? 'Exporter la liste' : 'Exporter'}
             </Button>
