@@ -27,19 +27,19 @@ describe('customText', () => {
 })
 
 describe('changedValues', () => {
-  it('n’envoie que ce qui change, et null pour vider', () => {
+  it('n’envoie que ce qui change, avec la valeur à l’ouverture, et null pour vider', () => {
     const before = valuesOf(ALL, 'p1')
     expect(changedValues(FIELDS, before, before)).toEqual([])
     expect(changedValues(FIELDS, before, { ...before, t: '  ', b: undefined, c: 's' })).toEqual([
-      { fieldId: 't', value: null },
-      { fieldId: 'b', value: null },
-      { fieldId: 'c', value: 's' },
+      { fieldId: 't', value: null, previous: 'Graphiste' },
+      { fieldId: 'b', value: null, previous: false },
+      { fieldId: 'c', value: 's', previous: null },
     ])
-    expect(changedValues(FIELDS, {}, { b: false, t: '', d: '' })).toEqual([{ fieldId: 'b', value: false }])
+    expect(changedValues(FIELDS, {}, { b: false, t: '', d: '' })).toEqual([{ fieldId: 'b', value: false, previous: null }])
   })
 
   it('laisse de côté un champ supprimé pendant la saisie', () => {
-    expect(changedValues([FLAG], {}, { t: 'x', b: true })).toEqual([{ fieldId: 'b', value: true }])
+    expect(changedValues([FLAG], {}, { t: 'x', b: true })).toEqual([{ fieldId: 'b', value: true, previous: null }])
   })
 })
 

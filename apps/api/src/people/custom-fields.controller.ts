@@ -43,6 +43,8 @@ export class MoveCustomFieldDto {
 export class CustomValueDto implements CustomValueInput {
   @IsString() @Matches(/^[\w-]{1,64}$/) fieldId: string
   @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) value: CustomValue | null
+  /** What the field held when the form opened: see checkPrevious. */
+  @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) previous?: CustomValue | null
 }
 
 const NOT_FOUND = 'Champ introuvable'

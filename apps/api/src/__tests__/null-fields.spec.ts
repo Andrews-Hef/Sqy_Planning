@@ -58,6 +58,7 @@ const CLEARABLE = [
   'CreateTaskDto.dueDate',
   'CreateTaskDto.personId',
   'CreateTeamDto.leaderId',
+  'CustomValueDto.previous',
   'CustomValueDto.value',
   'HeadcountValuesDto.adults',
   'HeadcountValuesDto.children',

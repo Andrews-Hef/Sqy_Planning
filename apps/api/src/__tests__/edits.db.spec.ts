@@ -6,9 +6,10 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CustomField, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
+import type { CustomField, CustomValue, CustomValueInput, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PublicPage } from '../generated/prisma/client'
+import { toCustomValue } from '../people/custom-fields'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -112,6 +113,88 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect((await lead(api.ids.admin, null)).status).toBe(200)
     expect((await lead(api.ids.member, null)).status).toBe(409)
     expect((await lead(null, api.ids.admin)).status).toBe(200)
+  })
+
+  /** One value of each type, and what a second admin would put instead. */
+  const values: [CustomField['type'], (options: string[]) => [CustomValue, CustomValue]][] = [
+    ['text', () => ['Graphiste', 'Cuisinière']],
+    ['date', () => ['2026-02-01', '2026-03-01']],
+    ['boolean', () => [false, true]],
+    ['choice', ([a, b]) => [a, b]],
+  ]
+  const newField = async (type: CustomField['type'] = 'text') =>
+    (await send<CustomField>('POST', '/custom-fields', { name: `${RUN} ${randomUUID().slice(0, 8)}`, type, ...(type === 'choice' && { options: [{ name: 'A' }, { name: 'B' }] }) })).data
+  /** A fiche, and how to save custom values with it, or anything else. */
+  const fiche = async () => {
+    const id = await api.newPerson()
+    const edit = (customValues: CustomValueInput[], more: object = {}) => send<{ message: string }>('PATCH', `/people/${id}`, { ...more, customValues })
+    const held = async () => Object.fromEntries((await api.prisma.customValue.findMany({ where: { personId: id } })).map((v) => [v.fieldId, toCustomValue(v)]))
+    return { id, edit, held }
+  }
+  const REFUSED = { status: 409, data: { message: expect.stringContaining('Quelqu’un d’autre') } }
+
+  it.each(values)('champ personnalisé (%s) : rempli, changé ou vidé entre-temps, le second est refusé', async (type, pick) => {
+    const { id: fieldId, options } = await newField(type)
+    const [first, second] = pick(options.map((o) => o.id))
+    const { edit, held } = await fiche()
+
+    // Both opened the form while the field was empty.
+    expect((await edit([{ fieldId, value: first, previous: null }])).status).toBe(200)
+    expect(await edit([{ fieldId, value: second, previous: null }])).toMatchObject(REFUSED)
+    expect(await held()).toEqual({ [fieldId]: first })
+    // The first answer was lost: sent again.
+    expect((await edit([{ fieldId, value: first, previous: null }])).status).toBe(200)
+
+    // Both opened it with the first value: one changes it, the other empties it.
+    expect((await edit([{ fieldId, value: second, previous: first }])).status).toBe(200)
+    expect(await edit([{ fieldId, value: null, previous: first }])).toMatchObject(REFUSED)
+    expect(await held()).toEqual({ [fieldId]: second })
+
+    // Emptied (twice: a lost answer), then changed from an old screen.
+    for (let i = 0; i < 2; i++) expect((await edit([{ fieldId, value: null, previous: second }])).status).toBe(200)
+    expect(await edit([{ fieldId, value: first, previous: second }])).toMatchObject(REFUSED)
+    expect(await held()).toEqual({})
+  })
+
+  it('champs personnalisés : un refus n’enregistre rien d’autre, deux champs différents sont gardés', async () => {
+    const [a, b] = [(await newField()).id, (await newField()).id]
+    const { id, edit, held } = await fiche()
+    expect((await edit([{ fieldId: a, value: 'A1', previous: null }])).status).toBe(200)
+
+    const late = await edit([{ fieldId: b, value: 'B2', previous: null }, { fieldId: a, value: 'A2', previous: null }], { city: 'Ville inventée', previous: { city: '' } })
+    expect(late).toMatchObject(REFUSED)
+    expect(await held()).toEqual({ [a]: 'A1' })
+    expect((await api.prisma.person.findUniqueOrThrow({ where: { id } })).city).toBe('')
+
+    // A refused column of the fiche leaves the values alone too.
+    expect(await edit([{ fieldId: b, value: 'B2', previous: null }], { city: 'x', previous: { city: 'autre' } })).toMatchObject(REFUSED)
+    expect(await held()).toEqual({ [a]: 'A1' })
+
+    expect((await edit([{ fieldId: b, value: 'B2', previous: null }], { city: 'Ville inventée', previous: { city: '' } })).status).toBe(200)
+    expect(await held()).toEqual({ [a]: 'A1', [b]: 'B2' })
+    // Without `previous`, the value is replaced.
+    expect((await edit([{ fieldId: a, value: 'A3' }])).status).toBe(200)
+    expect(await held()).toEqual({ [a]: 'A3', [b]: 'B2' })
+  })
+
+  it('champ personnalisé supprimé entre-temps : refusé, et rien d’autre n’est enregistré', async () => {
+    const [gone, kept] = [(await newField()).id, (await newField()).id]
+    const { id, edit, held } = await fiche()
+    expect((await edit([{ fieldId: gone, value: 'x', previous: null }])).status).toBe(200)
+    expect((await send('DELETE', `/custom-fields/${gone}`)).status).toBe(204)
+    for (const value of ['y', null])
+      expect(await edit([{ fieldId: kept, value: 'k', previous: null }, { fieldId: gone, value, previous: 'x' }], { city: 'z' })).toMatchObject({ status: 409, data: { message: expect.stringContaining('supprimé') } })
+    expect(await held()).toEqual({})
+    expect((await api.prisma.person.findUniqueOrThrow({ where: { id } })).city).toBe('')
+  })
+
+  it('même champ personnalisé au même instant : un seul passe', async () => {
+    const { id: fieldId } = await newField()
+    for (let round = 0; round < 10; round++) {
+      const { edit } = await fiche()
+      const answers = await Promise.all(['B', 'C', 'D'].map((value) => edit([{ fieldId, value, previous: null }])))
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+    }
   })
 
   it('deux enregistrements au même instant : un seul passe', async () => {

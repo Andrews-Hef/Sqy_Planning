@@ -113,6 +113,8 @@ export interface PersonCustomValue {
 export interface CustomValueInput {
   fieldId: string
   value: CustomValue | null
+  /** What the field held when the form opened (null: not filled in). If it holds something else by now, the whole fiche is refused. */
+  previous?: CustomValue | null
 }
 
 /** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
