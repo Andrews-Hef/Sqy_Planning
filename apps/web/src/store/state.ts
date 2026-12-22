@@ -1,0 +1,56 @@
+import type { BootstrapData, HistoryScope, Person } from '@rassemble/shared'
+
+interface Status {
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  /** Last error shown to the user (toast). */
+  error: string | null
+  /** The parts of the history that the open pages show. Absent: being read, or no page shows it. */
+  history: Partial<Record<HistoryScope, 'ready' | { error: string }>>
+}
+
+/** What the API only sends to admins: empty lists for a member. */
+type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
+export type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
+
+/** What every action may read and change, whatever its domain. */
+export type State = Data & Status
+
+export const EMPTY: Data = {
+  currentUserId: '',
+  timeZone: 'Europe/Paris',
+  organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
+  people: [],
+  teams: [],
+  serviceTypes: [],
+  plans: [],
+  openPositions: [],
+  songs: [],
+  unavailabilities: [],
+  servicePreferences: [],
+  checkIns: [],
+  groups: [],
+  groupMessages: [],
+  messageCounts: [],
+  groupMeetings: [],
+  groupLinks: [],
+  groupRequests: [],
+  events: [],
+  resources: [],
+  registrations: [],
+  donations: [],
+  announcements: [],
+  eventRequests: [],
+  accounts: [],
+  households: [],
+  headcounts: [],
+  personLists: [],
+  tasks: [],
+  customFields: [],
+  customValues: [],
+  forms: [],
+  formResponses: [],
+  formCounts: [],
+  pathways: [],
+  pathwayFollowUps: [],
+  publicPage: undefined,
+}
