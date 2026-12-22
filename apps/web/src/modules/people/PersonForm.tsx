@@ -1,12 +1,13 @@
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ALL_STATUSES } from '../../components/ui/Badge'
-import { cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Person } from '@rassemble/shared'
+import { tagsOf } from './listUtils'
+import { TagToggles } from './TagToggles'
 
 /** Admins always receive these fields, so the form treats them as required. */
 export type PersonDraft = Omit<Person, 'id'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>>
@@ -52,13 +53,10 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const [newTag, setNewTag] = useState('')
   const [errors, setErrors] = useState<Partial<Record<keyof PersonDraft, string>>>({})
 
-  const knownTags = useMemo(() => [...new Set(people.flatMap((p) => p.tags ?? []))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
+  const knownTags = useMemo(() => tagsOf(people), [people])
   const tagChoices = [...new Set([...knownTags, ...draft.tags])]
 
   const set = <K extends keyof PersonDraft>(key: K, value: PersonDraft[K]) => setDraft((d) => ({ ...d, [key]: value }))
-
-  const toggleTag = (tag: string) =>
-    set('tags', draft.tags.includes(tag) ? draft.tags.filter((t) => t !== tag) : [...draft.tags, tag])
 
   const addTag = () => {
     const tag = newTag.trim()
@@ -131,24 +129,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       <div>
         <span className="mb-1.5 block text-sm font-medium">Tags & rôles</span>
         <div className="flex flex-wrap gap-1.5">
-          {tagChoices.map((tag) => {
-            const on = draft.tags.includes(tag)
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleTag(tag)}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
-                  on ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300',
-                )}
-              >
-                {tag}
-                {on && <X className="size-3" />}
-              </button>
-            )
-          })}
+          <TagToggles choices={tagChoices} selected={draft.tags} onChange={(tags) => set('tags', tags)} />
           <span className="inline-flex items-center gap-1">
             <Input
               value={newTag}

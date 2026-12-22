@@ -24,6 +24,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
   person: 'Fiche personne',
+  personList: 'Liste de fiches',
   plan: 'Célébration',
   planItem: 'Élément de déroulé',
   publicPage: 'Page publique',
@@ -48,6 +49,7 @@ export const authorLabel = ({ author }: Pick<JournalEntry, 'author'>) => (author
 
 const PAGES: Partial<Record<JournalType, string>> = {
   person: '/people/',
+  personList: '/people?list=',
   plan: '/services/plans/',
   group: '/groups/',
   event: '/calendar/events/',

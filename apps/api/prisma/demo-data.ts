@@ -16,6 +16,7 @@ import type {
   MeetingAnswer,
   OpenPosition,
   Person as SharedPerson,
+  PersonList,
   Plan,
   PlanItem,
   Registration,
@@ -300,6 +301,7 @@ export interface DemoData {
   eventRequests: EventRequest[]
   households: Household[]
   headcounts: Headcount[]
+  personLists: PersonList[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -616,6 +618,10 @@ export function createDemoData(): DemoData {
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
     ],
     headcounts: createHeadcounts(plans, events, now, rand),
+    personLists: [
+      { id: 'liste-18-30', name: 'De 18 à 30 ans', criteria: { age: { min: 18, max: 30 } } },
+      { id: 'liste-louange-sans-foyer', name: 'Louange sans foyer', criteria: { tags: { values: ['Louange'], match: 'all' }, household: false } },
+    ],
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,

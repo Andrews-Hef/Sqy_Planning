@@ -1,3 +1,5 @@
+import { normalize } from './format'
+
 /** Save a blob as a file. */
 export function downloadBlob(blob: Blob, filename: string) {
   const a = document.createElement('a')
@@ -16,3 +18,9 @@ export function downloadCsv(text: string, filename: string) {
 export function downloadJson(data: unknown, filename: string) {
   downloadBlob(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }), filename)
 }
+
+/** "Jeunes à Lyon" → "jeunes-a-lyon", for a file name. */
+export const fileSlug = (text: string) =>
+  normalize(text)
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '')

@@ -7,6 +7,7 @@ import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
+import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
 import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
@@ -98,7 +99,7 @@ export class PeopleController {
 
 @Module({
   imports: [CalendarModule],
-  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PeopleController],
-  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService],
+  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, PeopleController],
+  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService, PersonListsService],
 })
 export class PeopleModule {}

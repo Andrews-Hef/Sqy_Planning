@@ -35,6 +35,7 @@ import type {
   MeetingAnswer,
   OpenPosition,
   Person,
+  PersonList,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
@@ -107,6 +108,11 @@ interface Actions {
   addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
   setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
   removeHouseholdMember: (id: string, personId: string) => void
+
+  // Saved lists of fiches (admin): criteria only, the server finds the people
+  /** Creates the list, or replaces it when `id` is given. Not optimistic: refused if its group or team was deleted. Returns its id. */
+  savePersonList: (input: Omit<PersonList, 'id'>, id?: string) => Promise<string>
+  removePersonList: (id: string) => void
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -232,9 +238,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[] } = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
@@ -259,6 +265,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { a
   accounts: [],
   households: [],
   headcounts: [],
+  personLists: [],
   publicPage: undefined,
 }
 
@@ -305,7 +312,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       try {
         const data = await api.bootstrap()
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
@@ -366,6 +373,17 @@ export const useAppStore = create<AppState>()((set, get) => {
     mergePeople: async (id, request) => {
       await api.people.merge(id, request)
       await get().load()
+    },
+
+    // ── Saved lists ──
+    savePersonList: async (input, id) => {
+      const list = id ? await api.personLists.update({ ...input, id }) : await api.personLists.create({ ...input, id: uid() })
+      set((s) => ({ personLists: [...s.personLists.filter((l) => l.id !== list.id), list].sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
+      return list.id
+    },
+    removePersonList: (id) => {
+      set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
+      sync(api.personLists.remove(id))
     },
 
     // ── Households ──
