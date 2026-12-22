@@ -20,6 +20,8 @@ import type {
   Household,
   ListCriteria,
   OpenPosition,
+  Pathway,
+  PathwayFollowUp,
   Person,
   PersonList,
   Plan,
@@ -93,6 +95,28 @@ export const toTask = (t: db.Task): Task => ({
   personId: opt(t.personId),
   createdAt: t.createdAt.toISOString(),
   doneAt: t.doneAt?.toISOString(),
+})
+
+export const PATHWAY_INCLUDE = { steps: { orderBy: { position: 'asc' } } } as const
+
+export const toPathway = (p: db.Pathway & { steps: db.PathwayStep[] }): Pathway => ({
+  id: p.id,
+  name: p.name,
+  steps: p.steps.map((s) => ({ id: s.id, name: s.name, days: opt(s.days) })),
+})
+
+export const FOLLOW_UP_INCLUDE = { events: { orderBy: { id: 'asc' } } } as const
+
+export const toFollowUp = (f: db.PathwayFollowUp & { events: db.PathwayEvent[] }): PathwayFollowUp => ({
+  id: f.id,
+  pathwayId: f.pathwayId,
+  personId: f.personId,
+  stepId: opt(f.stepId),
+  enteredAt: f.enteredAt.toISOString(),
+  assigneeId: opt(f.assigneeId),
+  outcome: opt(f.outcome),
+  endedAt: f.endedAt?.toISOString(),
+  events: f.events.map((e) => ({ kind: e.kind, stepId: opt(e.stepId), at: e.at.toISOString() })),
 })
 
 /** Teams are always loaded with the ids of their service types. */

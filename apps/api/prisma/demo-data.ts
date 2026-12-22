@@ -17,6 +17,9 @@ import type {
   Household,
   MeetingAnswer,
   OpenPosition,
+  Pathway,
+  PathwayEvent,
+  PathwayFollowUp,
   Person as SharedPerson,
   PersonList,
   Plan,
@@ -311,6 +314,8 @@ export interface DemoData {
   tasks: DemoTask[]
   customFields: CustomField[]
   customValues: DemoCustomValue[]
+  pathways: Pathway[]
+  pathwayFollowUps: DemoFollowUp[]
 }
 
 /** As stored: one column by type of field. */
@@ -349,6 +354,62 @@ function createTasks(byName: (first: string) => string): DemoTask[] {
     { id: 'tache-3', title: 'Relire le contrat de location de la salle', details: 'Vérifier la date de renouvellement.', dueDate: day(12), createdAt },
     { id: 'tache-4', title: 'Trier l’armoire de la régie', details: '', createdAt, mine: true },
     { id: 'tache-5', title: 'Envoyer le mot de bienvenue', details: '', dueDate: day(-6), personId: byName('Léa'), createdAt, doneAt: at(-7).toISOString() },
+  ]
+}
+
+const PATHWAYS: Pathway[] = [
+  {
+    id: 'parcours-visiteur',
+    name: 'Nouveau visiteur',
+    steps: [
+      { id: '00000000-0000-4000-8000-000000000101', name: 'Premier contact', days: 7 },
+      { id: '00000000-0000-4000-8000-000000000102', name: 'Café de bienvenue', days: 21 },
+      { id: '00000000-0000-4000-8000-000000000103', name: 'Découverte d’un groupe', days: 45 },
+      { id: '00000000-0000-4000-8000-000000000104', name: 'Bilan des premiers mois' },
+    ],
+  },
+  {
+    id: 'parcours-adhesion',
+    name: 'Adhésion',
+    steps: [
+      { id: '00000000-0000-4000-8000-000000000201', name: 'Demande reçue', days: 14 },
+      { id: '00000000-0000-4000-8000-000000000202', name: 'Rencontre avec un responsable', days: 30 },
+      { id: '00000000-0000-4000-8000-000000000203', name: 'Présentation à la communauté' },
+    ],
+  },
+]
+
+/** `mine`: given to the demo admin, as for the tasks. */
+export type DemoFollowUp = Omit<PathwayFollowUp, 'assigneeId'> & { mine?: boolean }
+
+/** Some on time, two late, one completed and one stopped. `days`: how long ago each step was entered, then the end. */
+function createFollowUps(byName: (first: string) => string): DemoFollowUp[] {
+  const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+  const follow = (pathway: Pathway, first: string, days: number[], { end, mine }: { end?: PathwayFollowUp['outcome']; mine?: boolean } = {}): DemoFollowUp => {
+    const entered = end ? days.slice(0, -1) : days
+    const events: PathwayEvent[] = entered.map((d, i) => ({ kind: 'entered', stepId: pathway.steps[i].id, at: at(d) }))
+    const last = events[events.length - 1]
+    const ended = end && { outcome: end, endedAt: at(days[days.length - 1]) }
+    return {
+      id: `suivi-${pathway.id}-${byName(first)}`,
+      pathwayId: pathway.id,
+      personId: byName(first),
+      stepId: last.stepId,
+      enteredAt: last.at,
+      ...ended,
+      events: ended ? [...events, { kind: ended.outcome, at: ended.endedAt }] : events,
+      mine,
+    }
+  }
+  const [visitor, membership] = PATHWAYS
+  return [
+    follow(visitor, 'Jonathan', [3], { mine: true }),
+    follow(visitor, 'Marie', [12]),
+    follow(visitor, 'Manon', [22, 15], { mine: true }),
+    follow(visitor, 'Élodie', [200, 190, 160, 120, 60], { end: 'completed' }),
+    follow(membership, 'Nathan', [70, 40], { mine: true }),
+    follow(membership, 'Léa', [5]),
+    follow(membership, 'Maxime', [90, 60], { end: 'stopped' }),
   ]
 }
 
@@ -680,6 +741,8 @@ export function createDemoData(): DemoData {
     tasks: createTasks(byName),
     customFields: CUSTOM_FIELDS,
     customValues: createCustomValues(byName),
+    pathways: PATHWAYS,
+    pathwayFollowUps: createFollowUps(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,

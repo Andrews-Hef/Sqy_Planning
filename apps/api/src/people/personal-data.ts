@@ -33,7 +33,7 @@ export const PERSONAL_DATA_SELECT = {
   joinedAt: true,
   notes: true,
   // The id only serves to find the lines of the journal; the address of the subscription is a secret.
-  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true } } } },
+  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -90,6 +90,18 @@ export const PERSONAL_DATA_SELECT = {
     orderBy: { createdAt: 'asc' },
   },
   tasks: { select: { title: true, details: true, dueDate: true, createdAt: true, doneAt: true }, orderBy: { createdAt: 'asc' } },
+  // Not who is in charge: that is someone else.
+  pathwayFollowUps: {
+    select: {
+      outcome: true,
+      enteredAt: true,
+      endedAt: true,
+      pathway: { select: { name: true } },
+      step: { select: { name: true } },
+      events: { select: { kind: true, at: true, step: { select: { name: true } } }, orderBy: { id: 'asc' } },
+    },
+    orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
+  },
   customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
 } as const satisfies Prisma.PersonSelect
 
@@ -105,6 +117,7 @@ const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'r
 const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
 const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const PATHWAY = { completed: 'terminé', stopped: 'arrêté' } as const
 const ACTION = { create: 'création', update: 'modification', delete: 'suppression', export: 'export' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
 
@@ -152,6 +165,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       lienEnCoursValableJusquAu: instant(p.user.inviteExpiresAt),
       // A number only: these tasks may be about someone else.
       nombreDeTachesConfiees: p.user._count.tasks,
+      nombreDeSuivisConfies: p.user._count.pathwayFollowUps,
     },
     abonnementAgenda: p.user?.calendarSubscription ? { actif: true, creeLe: instant(p.user.calendarSubscription.createdAt) } : { actif: false },
     foyer: p.household && { nom: p.household.household.name, role: p.household.role, ajouteLe: instant(p.household.createdAt) },
@@ -166,6 +180,14 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     equipesDirigees: p.teamsLed.map((t) => t.name),
     indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
     preferencesDeService: p.servicePreference && { foisParMoisAuPlus: p.servicePreference.maxPerMonth, typesPreferes: p.servicePreference.serviceTypes.map((t) => t.name) },
+    parcours: p.pathwayFollowUps.map((f) => ({
+      nom: f.pathway.name,
+      etat: f.outcome ? PATHWAY[f.outcome] : 'en cours',
+      etape: f.step?.name ?? null,
+      dansCetteEtapeDepuis: instant(f.enteredAt),
+      finiLe: instant(f.endedAt),
+      historique: f.events.map((e) => (e.kind === 'entered' ? { date: instant(e.at), etape: e.step?.name ?? 'étape retirée depuis' } : { date: instant(e.at), fin: PATHWAY[e.kind] })),
+    })),
     groupes: p.memberships.map((m) => ({ nom: m.group.name, inscritLe: instant(m.joinedAt) })),
     demandesPourRejoindre: p.joinRequests.map((r) => ({ groupe: groupName(r.group), message: r.message, etat: JOIN_REQUEST[r.status], envoyeeLe: instant(r.createdAt), traiteeLe: instant(r.reviewedAt) })),
     groupesDiriges: p.groupsLed.map((g) => g.name),

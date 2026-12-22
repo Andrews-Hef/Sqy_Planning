@@ -12,7 +12,8 @@
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
  *  5. rows, a parent before its children:
- *     households, groups, accounts, teams, events, plans, meetings, tasks, order-of-service items, assignments
+ *     households, groups, accounts, teams, events, plans, meetings, tasks, pathways, follow-ups of a pathway,
+ *     order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
@@ -73,6 +74,26 @@ export async function lockPlan(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
 }
 
+/** Taken by every write that relies on the steps of a pathway, or changes them. False when it does not exist. */
+export async function lockPathway(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "pathways" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
+}
+
+/** One follow-up, once its pathway is held. False when it was deleted meanwhile. */
+export async function lockFollowUp(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "pathway_follow_ups" WHERE "id" = ${id} FOR UPDATE`).length > 0
+}
+
+/** Before a step or the pathway is deleted: the database then rewrites or deletes follow-ups in an order of its own. */
+export const lockFollowUpsOf = (tx: Tx, pathwayId: string) => tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "pathwayId" = ${pathwayId} ORDER BY "id" FOR UPDATE`
+
+/** Holds an account and everything given to it, before it is left without anyone in charge. */
+export async function lockAssigned(tx: Tx, accountId: string) {
+  await tx.$queryRaw`SELECT "id" FROM "users" WHERE "id" = ${accountId} FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "tasks" WHERE "assigneeId" = ${accountId} ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "assigneeId" = ${accountId} ORDER BY "id" FOR UPDATE`
+}
+
 /** Before attaching something to several fiches, or something a fiche has only once. */
 export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`
 
@@ -102,6 +123,7 @@ export async function lockPeople(tx: Tx, ids: string[]) {
     ) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "group_meetings" WHERE "id" IN (SELECT "meetingId" FROM "group_meeting_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "tasks" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`

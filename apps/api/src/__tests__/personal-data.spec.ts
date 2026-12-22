@@ -27,7 +27,7 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d,
   notes: 'NOTE-PRIVEE',
-  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
@@ -49,6 +49,16 @@ const row = {
     { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
   ],
   tasks: [{ title: 'M-tasks', details: 'DETAIL-PRIVE', dueDate: d, createdAt: d, doneAt: null }],
+  pathwayFollowUps: [
+    {
+      outcome: 'stopped',
+      enteredAt: d,
+      endedAt: d,
+      pathway: { name: 'M-pathwayFollowUps' },
+      step: null,
+      events: [{ kind: 'entered', at: d, step: { name: 'Contact' } }, { kind: 'entered', at: d, step: null }, { kind: 'stopped', at: d, step: null }],
+    },
+  ],
   customValues: [
     { text: 'M-customValues', date: null, flag: null, option: null, field: { name: 'Métier' } },
     { text: null, date: d, flag: null, option: null, field: { name: 'Charte' } },
@@ -220,9 +230,17 @@ describe('données d’une personne : droits', () => {
     ])
   })
 
+  it.each(['admin', 'self'] as const)('les parcours figurent avec leurs dates, sans dire qui en est responsable (%s)', (audience) => {
+    const at = d.toISOString()
+    expect(personalData(row, [], audience).parcours).toEqual([
+      { nom: 'M-pathwayFollowUps', etat: 'arrêté', etape: null, dansCetteEtapeDepuis: at, finiLe: at, historique: [{ date: at, etape: 'Contact' }, { date: at, etape: 'étape retirée depuis' }, { date: at, fin: 'arrêté' }] },
+    ])
+    expect(PERSONAL_DATA_SELECT.pathwayFollowUps.select).not.toHaveProperty('assignee')
+  })
+
   it('compte les tâches confiées au compte, sans dire lesquelles', () => {
-    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true } })
-    expect(personalData(row, [], 'admin').compte?.nombreDeTachesConfiees).toBe(3)
+    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true, pathwayFollowUps: true } })
+    expect(personalData(row, [], 'admin').compte).toMatchObject({ nombreDeTachesConfiees: 3, nombreDeSuivisConfies: 2 })
   })
 
   it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {
