@@ -19,7 +19,7 @@ const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrat
 export function AccessCard({ person }: { person: Person }) {
   const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
   const me = useAuthStore((s) => s.session?.user.id)
-  const tasksNotice = useAppStore((s) => (account ? assigneeLossNotice(s.tasks, account.id) : ''))
+  const givenNotice = useAppStore((s) => (account ? assigneeLossNotice(s, account.id) : ''))
   const createAccount = useAppStore((s) => s.createAccount)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const newAccountLink = useAppStore((s) => s.newAccountLink)
@@ -86,7 +86,7 @@ export function AccessCard({ person }: { person: Person }) {
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
                 onChange={(e) => {
                   const next = e.target.value as Role
-                  if (next === 'member' && tasksNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${tasksNotice}`)) return
+                  if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
                   void save(() => updateAccount(account.id, { role: next }))
                 }}
               >
@@ -116,7 +116,7 @@ export function AccessCard({ person }: { person: Person }) {
                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${tasksNotice}`)) void save(() => removeAccount(account.id))
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${givenNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès

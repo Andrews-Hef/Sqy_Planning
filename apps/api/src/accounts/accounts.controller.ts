@@ -3,6 +3,7 @@ import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
 import { IsEmail, IsIn, IsOptional, IsString } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { INVITE_TTL_MS, newLinkToken, RESET_TTL_MS } from '../auth/tokens'
+import { releaseAssigned } from '../common/assignee'
 import { lockAdmins } from '../common/locks'
 import type * as db from '../generated/prisma/client'
 import { Prisma } from '../generated/prisma/client'
@@ -88,8 +89,8 @@ export class AccountsService {
             ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 } }),
           },
         })
-        // Tasks are for admins: a member keeps none, and they show up again without anyone in charge.
-        if (saved.role !== 'admin') await tx.task.updateMany({ where: { assigneeId: id }, data: { assigneeId: null } })
+        // Tasks and pathways are for admins: a member keeps none, and they show up again without anyone in charge.
+        if (saved.role !== 'admin') await releaseAssigned(tx, id)
         return saved
       })
       .catch(rethrowConflict)
@@ -108,12 +109,13 @@ export class AccountsService {
     return { account: toAccount(updated), link: { token, expiresAt: expiresAt.toISOString() } }
   }
 
-  /** Remove the access (the person stays in the directory, and their tasks stay without anyone in charge). */
+  /** Remove the access (the person stays in the directory, and their tasks and follow-ups stay without anyone in charge). */
   async remove(actor: AuthUser, id: string) {
     const user = await this.get(id)
     if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer votre propre accès')
     await this.prisma.$transaction(async (tx) => {
       await keepAnAdmin(tx, user.personId)
+      await releaseAssigned(tx, id)
       await tx.user.delete({ where: { id } })
     })
   }

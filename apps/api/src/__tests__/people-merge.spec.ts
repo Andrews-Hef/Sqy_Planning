@@ -77,6 +77,7 @@ const LINKS = {
   announcements: ['announcement', 'authorId'],
   eventRequests: ['eventRequest', 'authorId'],
   tasks: ['task', 'personId'],
+  pathwayFollowUps: ['pathwayFollowUp', 'personId'],
   customValues: ['customValue', 'personId'],
   formResponses: ['formResponse', 'personId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
@@ -104,6 +105,7 @@ class FakeDb {
     announcement: new Table(),
     eventRequest: new Table(),
     task: new Table(),
+    pathwayFollowUp: new Table(['pathwayId', 'personId', 'active']),
     customValue: new Table(['personId', 'fieldId']),
     formResponse: new Table(['formId', 'personId']),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
@@ -233,6 +235,7 @@ describe('fusion : aucune relation oubliée', () => {
     announcements: {},
     eventRequests: {},
     tasks: {},
+    pathwayFollowUps: { pathwayId: 'v1', active: true, step: { position: 0 } },
     customValues: { fieldId: 'c1', text: 'Oui' },
     formResponses: { formId: 'f1', updatedAt: d(2), form: { title: 'Repas' } },
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
@@ -515,6 +518,34 @@ describe('fusion : comptes', () => {
   })
 })
 
+describe('fusion : les deux fiches suivent le même parcours', () => {
+  const followUp = (id: string, personId: string, position: number, more: Row = {}) => put('pathwayFollowUp', { id, personId, pathwayId: 'v1', active: true, outcome: null, pathway: { name: 'Accueil' }, step: { position }, ...more })
+
+  it.each([
+    ['celui de la fiche gardée, plus avancé', 2, 1, 'x'],
+    ['celui de la fiche absorbée, plus avancé', 1, 2, 'y'],
+    ['celui de la fiche gardée, à étape égale', 1, 1, 'x'],
+  ])('continue %s ; l’autre est arrêté et gardé', async (_, kept, absorbed, goesOn) => {
+    followUp('x', 'k', kept)
+    followUp('y', 'a', absorbed)
+    const { relations, warnings } = await preview()
+    expect(relations).toMatchObject([{ key: 'pathwayFollowUps', moved: 1, merged: 0 }])
+    expect(warnings).toEqual([expect.stringContaining('« Accueil »')])
+    await merge()
+    expect(rows('pathwayFollowUp').map((r) => r.personId)).toEqual(['k', 'k'])
+    expect(rows('pathwayFollowUp').filter((r) => r.active).map((r) => r.id)).toEqual([goesOn])
+    expect(rows('pathwayFollowUp').find((r) => r.id !== goesOn)).toMatchObject({ active: null, outcome: 'stopped', endedAt: expect.any(Date), events: { create: { kind: 'stopped' } } })
+  })
+
+  it('un suivi fini ne gêne pas celui en cours : les deux restent tels quels', async () => {
+    followUp('x', 'k', 3, { active: null, outcome: 'completed' })
+    followUp('y', 'a', 0)
+    expect((await preview()).warnings).toEqual([])
+    await merge()
+    expect(rows('pathwayFollowUp')).toMatchObject([{ id: 'x', personId: 'k', outcome: 'completed' }, { id: 'y', personId: 'k', active: true, outcome: null }])
+  })
+})
+
 describe('fusion : champs de la fiche', () => {
   beforeEach(() => {
     db.people.rows = [fiche('k', { tags: ['Accueil', 'Chant'], notes: 'Note A' }), fiche('a', { phone: '06 00 00 00 00', tags: ['Chant', 'Son'], notes: 'Note B', joinedAt: d(9) })]
@@ -558,7 +589,7 @@ describe('fusion : demande et droits', () => {
   it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
-    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'plan_items', 'assignments', 'people'])
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
     expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
   })
 

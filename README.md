@@ -83,6 +83,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Tâches** : les administrateurs notent ce qu'il y a à faire, avec une date limite, un responsable et une personne concernée si besoin. Les membres ne les voient pas. L'application n'envoie aucun rappel.
 
+**Parcours** : depuis Personnes, les administrateurs suivent des personnes étape par étape (accueil d'un visiteur, adhésion…), avec un délai conseillé et un responsable si besoin. Les membres ne voient pas ces écrans, mais leurs parcours figurent dans le fichier de leurs données : choisissez des noms d'étapes que la personne peut lire. L'application n'envoie aucun rappel.
+
 **Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé. Quand un admin affecte quelqu'un à la main, l'application signale ses préférences non respectées, sans l'empêcher. Chacun peut aussi demander à servir de préférence le même jour que son foyer.
 
 **Liens des chants** : une adresse http:// ou https:// est demandée pour un chant ou un arrangement. Un ancien lien écrit autrement est gardé tant qu'on ne le change pas. Un chant peut avoir jusqu'à 10 autres liens nommés (enregistrement, partition, vidéo), visibles des bénévoles prévus sur une célébration où il est chanté.
