@@ -55,6 +55,6 @@ describe.skipIf(!url)('GET /bootstrap, vraie base', () => {
     const others = people.filter((p) => p.id !== api.ids.member)
     expect(new Set(others.flatMap((p) => Object.keys(p)))).toEqual(new Set(['id', 'firstName', 'lastName', 'status']))
     expect(others.map((p) => p.id)).toContain(api.ids.admin)
-    expect((await load('admin')).people).toHaveLength(people.length)
+    expect((await load('admin')).people.find((p) => p.id === api.ids.member)).toMatchObject({ gender: 'F', joinedAt: '2026-01-01' })
   })
 })
