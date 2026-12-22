@@ -1,8 +1,9 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { CurrentUser, Roles } from '../auth/decorators'
-import { MEETING_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage } from '../common/mappers'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { PLANS_ORDER } from '../services/rules'
 
 /**
  * What grows year after year, for the page of an admin that shows it: /bootstrap leaves it out.
@@ -19,6 +20,11 @@ export class HistoryController {
     return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }
   }
 
+  @Get('plans')
+  async plans(): Promise<Partial<HistoryData>> {
+    return { plans: (await this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: PLANS_ORDER })).map(toPlan) }
+  }
+
   @Get('events/:id')
   async event(@Param('id') eventId: string): Promise<Partial<HistoryData>> {
     return { checkIns: (await this.prisma.checkIn.findMany({ where: { eventId } })).map(toCheckIn) }
@@ -26,7 +32,11 @@ export class HistoryController {
 
   @Get('people/:id')
   async person(@Param('id') personId: string): Promise<Partial<HistoryData>> {
-    return { checkIns: (await this.prisma.checkIn.findMany({ where: { personId } })).map(toCheckIn) }
+    const [checkIns, plans] = await Promise.all([
+      this.prisma.checkIn.findMany({ where: { personId } }),
+      this.prisma.plan.findMany({ where: { assignments: { some: { personId } } }, include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
+    ])
+    return { checkIns: checkIns.map(toCheckIn), plans: plans.map(toPlan) }
   }
 
   @Get('groups/:id')

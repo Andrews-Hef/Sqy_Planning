@@ -1,12 +1,10 @@
 import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServicePreference, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
 import { api } from '../lib/api'
 import type { Changes } from '../lib/changes'
-import { nullify, put, uid, type Slice } from './slice'
+import { byDate, nullify, put, uid, type Slice } from './slice'
 
 type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
 type AssignmentInput = Pick<Assignment, 'personId' | 'teamId' | 'position'>
-
-const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
 
 /** The teams once exactly `teamIds` serve on this type. */
 const servingOn = (teams: Team[], typeId: string, teamIds: string[]): Team[] =>

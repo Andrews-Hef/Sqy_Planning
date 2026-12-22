@@ -1,3 +1,4 @@
+import type { Plan } from '@rassemble/shared'
 import { ApiError, ConnectionError } from '../lib/http'
 import type { State } from './state'
 
@@ -40,6 +41,9 @@ export const answeringWith = (get: GetState) => async <T>(request: Promise<T>): 
     throw err
   }
 }
+
+/** The order of the API. */
+export const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)
 
 /**
  * The local state is already updated (optimistic). Send the change; adopt the

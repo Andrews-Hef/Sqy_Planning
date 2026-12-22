@@ -7,24 +7,32 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { CheckboxChips } from '../../components/ui/CheckboxChips'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
+  // How many plans a type has, and what deleting a team takes away, count the past ones.
+  const { ready, error, retry } = usePastPlans()
   return (
     <>
       <ServicesNav />
       <PageHeader title="Équipes et types" subtitle="Les sortes de célébrations de l’église, leurs modèles de déroulé et les équipes qui y servent" />
-      <div className="space-y-6">
-        <TypesCard />
-        <TeamsCard />
-      </div>
+      {ready ? (
+        <div className="space-y-6">
+          <TypesCard />
+          <TeamsCard />
+        </div>
+      ) : (
+        <HistoryPending error={error} retry={retry} />
+      )}
     </>
   )
 }
