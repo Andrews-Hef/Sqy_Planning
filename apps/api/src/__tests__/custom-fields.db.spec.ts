@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
-import type { BootstrapData, CustomField, ImportPreview, ImportResult } from '@rassemble/shared'
+import type { BootstrapData, CustomField, ImportPreview, ImportResult, PersonListResult } from '@rassemble/shared'
 import * as argon2 from 'argon2'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../app.module'
@@ -66,7 +66,16 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
       tokens[role] = ((await res.json()) as { accessToken: string }).accessToken
     }
   })
-  const clean = () => prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
+  const clean = async () => {
+    await prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
+    await prisma.personList.deleteMany({ where: { name: RUN } })
+  }
+  const createList = async (custom: object[]) => {
+    const { status, data } = await call<{ id: string }>('admin', 'POST', '/person-lists', { name: RUN, criteria: { custom } })
+    expect(status).toBe(201)
+    return data.id
+  }
+  const open = async (list: string) => (await call<PersonListResult>('admin', 'GET', `/person-lists/${list}/people`)).data
   afterEach(clean)
   afterAll(async () => {
     const people = { lastName: RUN }
@@ -82,10 +91,11 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
     const unfilled = await createField('NOM-B')
     await fill(ids.member, secret.id, 'VALEUR-MEMBRE')
     await fill(ids.admin, unfilled.id, 'VALEUR-AUTRUI')
+    const list = await createList([{ fieldId: secret.id, contains: 'VALEUR-LISTE' }])
 
     const bootstrap = await call<BootstrapData>('member', 'GET', '/bootstrap')
     expect(bootstrap.status).toBe(200)
-    expect(bootstrap.text).not.toMatch(/NOM-|VALEUR-|custom/i)
+    expect(bootstrap.text).not.toMatch(/NOM-|VALEUR-|custom|personLists/i)
 
     const refused = [
       await call('member', 'POST', '/custom-fields', { name: `${RUN} NOM-A`, type: 'text' }),
@@ -95,6 +105,7 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
       await call('member', 'PATCH', `/people/${ids.member}`, { customValues: [{ fieldId: secret.id, value: 'x' }] }),
       await call('member', 'GET', `/people/${ids.member}/data`),
       await call('member', 'GET', '/people/export'),
+      await call('member', 'GET', `/person-lists/${list}/people`),
       await call('member', 'GET', '/people/import/template'),
       await call('member', 'POST', '/people/import/preview', { file: csv('Prénom;Nom\nA;B') }),
       await call('member', 'POST', '/people/import', { file: csv('Prénom;Nom\nA;B'), mapping: { firstName: 0, lastName: 1 } }),
@@ -268,6 +279,37 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
       }
     }
     expect([...outcomes]).not.toContain(500)
+  })
+
+  it('liste : suit les fiches à chaque ouverture ; champ ou choix supprimé, un message et aucune fiche', async () => {
+    const field = await createField('Liste', { type: 'choice', options: [{ name: 'A' }, { name: 'B' }] })
+    const [a, b] = field.options
+    const id = await newPerson()
+    const list = await createList([{ fieldId: field.id, options: [a.id, b.id] }])
+    expect(await open(list)).toEqual({ personIds: [], problems: [] })
+    await fill(id, field.id, a.id)
+    expect(await open(list)).toEqual({ personIds: [id], problems: [] })
+
+    expect((await call('admin', 'PATCH', `/custom-fields/${field.id}`, { options: [a] })).status).toBe(200)
+    expect(await open(list)).toEqual({ personIds: [], problems: [expect.stringContaining('un des choix demandés n’existe plus')] })
+    await call('admin', 'DELETE', `/custom-fields/${field.id}`)
+    expect(await open(list)).toEqual({ personIds: [], problems: [expect.stringContaining('n’existe plus')] })
+    expect((await call('admin', 'GET', `/people/export?list=${list}`)).status).toBe(409)
+    expect((await call('admin', 'POST', '/person-lists', { name: RUN, criteria: { custom: [{ fieldId: field.id, empty: true }] } })).status).toBe(400)
+  })
+
+  it('liste « vide » ouverte pendant la suppression du champ : jamais élargie à toutes les fiches', async () => {
+    const filled = await Promise.all(Array.from({ length: 5 }, () => newPerson()))
+    for (let round = 0; round < 10; round++) {
+      const field = await createField(`vide ${round}`)
+      for (const id of filled) await fill(id, field.id, 'x')
+      const list = await createList([{ fieldId: field.id, empty: true }])
+      const [, ...results] = await Promise.all([call('admin', 'DELETE', `/custom-fields/${field.id}`), ...Array.from({ length: 6 }, () => open(list))])
+      for (const { personIds, problems } of results) {
+        expect(personIds.filter((id) => filled.includes(id))).toEqual([])
+        if (problems.length) expect(personIds).toEqual([])
+      }
+    }
   })
 
   it('une valeur refusée annule tout l’enregistrement de la fiche, à la création aussi', async () => {

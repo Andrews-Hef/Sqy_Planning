@@ -58,6 +58,27 @@ export interface ListCriteria {
   missing?: ContactField[]
   /** In a household, or in none. */
   household?: boolean
+  /** On the custom fields, one each at most. */
+  custom?: CustomCriterion[]
+}
+
+/**
+ * What a custom field must hold. Besides `fieldId`, exactly one kind of condition, among those of its
+ * type. A fiche where the field is not filled in only matches `empty`.
+ */
+export interface CustomCriterion {
+  fieldId: string
+  /** Not filled in. For every type. */
+  empty?: true
+  /** Text, compared without accents or case. */
+  contains?: string
+  /** Date, YYYY-MM-DD, both included. */
+  from?: string
+  to?: string
+  /** Yes / no. */
+  flag?: boolean
+  /** Choice: one of these option ids. */
+  options?: string[]
 }
 
 export type CustomFieldType = 'text' | 'date' | 'boolean' | 'choice'

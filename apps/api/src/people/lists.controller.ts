@@ -1,17 +1,17 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import type { ListCriteria, PersonListResult } from '@rassemble/shared'
+import type { CustomCriterion, ListCriteria, PersonListResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { toPerson, toPersonList } from '../common/mappers'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { customColumns } from './custom-fields'
-import { loadCustomData } from './custom-values'
+import { customColumns, FIELDS_MAX, OPTIONS_MAX, TEXT_MAX, toCustomValue } from './custom-fields'
+import { listFields, loadCustomData } from './custom-values'
 import { peopleCsv } from './import'
-import { cleanCriteria, criteriaRefusal, listProblems, selectPeople } from './lists'
+import { cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListTargets } from './lists'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const AGE_MAX = 130
@@ -33,6 +33,17 @@ class JoinedCriterionDto {
   @IsOptional() @Matches(DAY) @IsDateString({ strict: true }) to?: string
 }
 
+/** Which conditions go with which type of field is checked in lists.ts. */
+export class CustomCriterionDto implements CustomCriterion {
+  @IsString() @Matches(/^[\w-]{1,64}$/) fieldId: string
+  @IsOptional() @Equals(true) empty?: true
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(TEXT_MAX) contains?: string
+  @IsOptional() @Matches(DAY) @IsDateString({ strict: true }) from?: string
+  @IsOptional() @Matches(DAY) @IsDateString({ strict: true }) to?: string
+  @IsOptional() @IsBoolean() flag?: boolean
+  @IsOptional() @IsArray() @ArrayMaxSize(OPTIONS_MAX) @ArrayUnique() @IsString({ each: true }) @MaxLength(64, { each: true }) options?: string[]
+}
+
 /** Any other field is refused by the validation pipe: no list on the notes or the gifts. */
 export class ListCriteriaDto implements ListCriteria {
   @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number]
@@ -44,6 +55,7 @@ export class ListCriteriaDto implements ListCriteria {
   @IsOptional() @IsObject() @ValidateNested() @Type(() => JoinedCriterionDto) joined?: JoinedCriterionDto
   @IsOptional() @IsArray() @ArrayUnique() @IsIn(CONTACT_FIELDS, { each: true }) missing?: (typeof CONTACT_FIELDS)[number][]
   @IsOptional() @IsBoolean() household?: boolean
+  @IsOptional() @IsArray() @ArrayMaxSize(FIELDS_MAX) @ArrayUnique((c?: CustomCriterionDto) => c?.fieldId) @ValidateNested({ each: true }) @Type(() => CustomCriterionDto) custom?: CustomCriterionDto[]
 }
 
 export class SavePersonListDto {
@@ -55,6 +67,8 @@ export class CreatePersonListDto extends SavePersonListDto {
   /** Optional client-generated id. */
   @IsOptional() @IsUUID() id?: string
 }
+
+type Tx = Prisma.TransactionClient
 
 /** Lists of fiches. Only the criteria are stored: the people are found again each time. */
 @Injectable()
@@ -77,44 +91,58 @@ export class PersonListsService {
   }
 
   async people(id: string): Promise<PersonListResult> {
-    const { people, problems } = await this.open(id)
+    const { people, problems } = await this.snapshot((tx) => this.open(tx, id))
     return { personIds: people.map((p) => p.id), problems }
   }
 
   /** Same file as the export of the whole directory. Refused rather than empty when the list cannot be worked out. */
-  async exportCsv(id: string): Promise<string> {
-    const { people, problems } = await this.open(id)
-    if (problems.length) throw new ConflictException(problems.join(' '))
-    return peopleCsv(people, customColumns(await loadCustomData(this.prisma)))
+  exportCsv(id: string): Promise<string> {
+    return this.snapshot(async (tx) => {
+      const { people, problems } = await this.open(tx, id)
+      if (problems.length) throw new ConflictException(problems.join(' '))
+      return peopleCsv(people, customColumns(await loadCustomData(tx)))
+    })
   }
 
-  private async open(id: string) {
-    const { criteria } = await this.find(id)
-    const targets = await this.targets(criteria)
+  /**
+   * Reads everything as it was at one instant. Otherwise a field deleted between two reads would still
+   * exist, but without its values: a list of the fiches where it is empty would let everyone in.
+   */
+  private snapshot<T>(read: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(read, { isolationLevel: 'RepeatableRead' })
+  }
+
+  private async open(tx: Tx, id: string) {
+    const { criteria } = await this.find(id, tx)
+    const targets = await this.targets(criteria, tx)
     const problems = listProblems(criteria, targets)
     if (problems.length) return { people: [], problems }
 
-    const [people, housed] = await Promise.all([
-      this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
-      criteria.household === undefined ? [] : this.prisma.householdMember.findMany({ select: { personId: true } }),
-    ])
-    const ctx = { ...targets, today: today(), housedIds: new Set(housed.map((h) => h.personId)) }
+    const people = await tx.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
+    const housed = criteria.household === undefined ? [] : await tx.householdMember.findMany({ select: { personId: true } })
+    const values = criteria.custom ? await tx.customValue.findMany({ where: { fieldId: { in: criteria.custom.map((c) => c.fieldId) } } }) : []
+    const cellKey = (personId: string, fieldId: string) => `${personId}|${fieldId}`
+    const byCell = new Map(values.map((v) => [cellKey(v.personId, v.fieldId), toCustomValue(v)]))
+    const ctx = {
+      ...targets,
+      today: today(),
+      housedIds: new Set(housed.map((h) => h.personId)),
+      customValue: (personId: string, fieldId: string) => byCell.get(cellKey(personId, fieldId)),
+    }
     return { people: selectPeople(people.map(toPerson), criteria, ctx), problems }
   }
 
-  private async find(id: string) {
-    const list = await this.prisma.personList.findUnique({ where: { id } })
+  private async find(id: string, tx: Tx = this.prisma) {
+    const list = await tx.personList.findUnique({ where: { id } })
     if (!list) throw new NotFoundException('Liste introuvable')
     return toPersonList(list)
   }
 
-  /** The group and team named by the criteria, null when there is none or when it was deleted. */
-  private async targets({ groupId, teamId }: ListCriteria) {
-    const [group, team] = await Promise.all([
-      groupId ? this.prisma.group.findUnique({ where: { id: groupId }, select: { members: { select: { personId: true } } } }) : null,
-      teamId ? this.prisma.team.findUnique({ where: { id: teamId }, select: { tag: true, leaderId: true } }) : null,
-    ])
-    return { group: group && { memberIds: new Set(group.members.map((m) => m.personId)) }, team }
+  /** The group and team named by the criteria, null when there is none or when it was deleted; the custom fields that still exist. */
+  private async targets({ groupId, teamId, custom }: ListCriteria, tx: Tx = this.prisma): Promise<ListTargets> {
+    const group = groupId ? await tx.group.findUnique({ where: { id: groupId }, select: { members: { select: { personId: true } } } }) : null
+    const team = teamId ? await tx.team.findUnique({ where: { id: teamId }, select: { tag: true, leaderId: true } }) : null
+    return { group: group && { memberIds: new Set(group.members.map((m) => m.personId)) }, team, fields: custom ? await listFields(tx) : [] }
   }
 
   private async data(dto: SavePersonListDto) {

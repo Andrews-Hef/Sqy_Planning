@@ -20,7 +20,7 @@ const DAY_MAX = '2100-12-31'
 export const ONE_LINE = /^\P{Cc}*$/u
 
 /** Two names are the same whatever the accents, case and spaces. Punctuation counts: "A+" is not "A-". */
-const nameKey = (name: string) =>
+export const nameKey = (name: string) =>
   name
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
