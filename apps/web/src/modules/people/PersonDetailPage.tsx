@@ -9,11 +9,12 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
-import type { AssignmentStatus } from '@rassemble/shared'
+import type { AssignmentStatus, Person } from '@rassemble/shared'
 import { ServicePreferences } from '../services/ServicePreferences'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { PersonTasksCard } from '../tasks/PersonTasksCard'
@@ -44,7 +45,8 @@ export function PersonDetailPage() {
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const { ready, error, retry } = useHistory(person && `people/${person.id}`)
-  const [editing, setEditing] = useState(false)
+  /** The fiche as it was when the form opened. */
+  const [editing, setEditing] = useState<Person | null>(null)
   const [merging, setMerging] = useState(false)
 
   const history = useMemo<HistoryEntry[]>(() => {
@@ -112,7 +114,7 @@ export function PersonDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Button variant="secondary" onClick={() => setEditing(person)}>
               <Pencil className="size-4" /> Modifier
             </Button>
             <Button variant="secondary" onClick={() => setMerging(true)}>
@@ -295,15 +297,17 @@ export function PersonDetailPage() {
 
       <MergePeopleModal key={`fusion-${person.id}`} person={person} open={merging} onClose={() => setMerging(false)} />
 
-      <Modal open={editing} onClose={() => setEditing(false)} title={`Modifier ${fullName(person)}`} size="lg">
-        <PersonForm
-          initial={person}
-          onCancel={() => setEditing(false)}
-          onSubmit={async (draft, customValues) => {
-            await updatePerson(person.id, draft, customValues)
-            setEditing(false)
-          }}
-        />
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={`Modifier ${fullName(person)}`} size="lg">
+        {editing && (
+          <PersonForm
+            initial={editing}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (draft, customValues) => {
+              await updatePerson(editing.id, changesSince<Omit<Person, 'id'>>(editing, draft), customValues)
+              setEditing(null)
+            }}
+          />
+        )}
       </Modal>
     </>
   )

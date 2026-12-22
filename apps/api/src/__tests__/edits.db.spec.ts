@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CustomField, PublicPageSettings, ServiceType, Song } from '@rassemble/shared'
+import type { CustomField, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PublicPage } from '../generated/prisma/client'
 import { startApi } from './live-api'
@@ -27,6 +27,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   })
   afterAll(async () => {
     await api.prisma.song.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
     if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { schedule: page.schedule, links: page.links as object[] } })
@@ -40,6 +41,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
     ['modèle de déroulé', async () => type(), 'template', [step('Accueil'), step('Prière')], [step('Accueil')], { defaultTime: '18:00' }],
     ['choix d’un champ personnalisé', async () => field(), 'options', [{ name: 'Rouge' }, { name: 'Vert' }], [{ name: 'Rouge' }, { name: 'Bleu' }], { name: `${RUN} renommé` }],
+    ['étiquettes d’une fiche', async () => person(), 'tags', [`${RUN} a`], [`${RUN} b`], { notes: 'Suivi inventé' }],
+    ['postes d’une équipe', async () => team(), 'positions', ['Chant', 'Basse'], ['Batterie'], { tag: `${RUN} b` }],
     ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
   ]
   const song = async () => {
@@ -53,6 +56,14 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   const field = async () => {
     const { data } = await send<CustomField>('POST', '/custom-fields', { name: `${RUN} couleur`, type: 'choice', options: [{ name: 'Rouge' }] })
     return { path: `/custom-fields/${data.id}`, opened: data }
+  }
+  const person = async () => {
+    const path = `/people/${await api.newPerson()}`
+    return { path, opened: (await send<Person>('PATCH', path, {})).data }
+  }
+  const team = async () => {
+    const { data } = await send<Team>('POST', '/teams', { name: `${RUN} équipe`, positions: ['Chant'], serviceTypeIds: [] })
+    return { path: `/teams/${data.id}`, opened: data }
   }
   const publicPage = async () => ({ path: '/public-page', opened: (await send<PublicPageSettings>('PATCH', '/public-page', { links: [] })).data })
 
@@ -87,6 +98,20 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect((await edit({ chart: 'La Mi', previous: { chart: '' } })).status).toBe(409)
     const merged = await edit({ tempo: 80, previous: { tempo: null } })
     expect(merged.data.arrangements[0]).toMatchObject({ chart: 'Sol Ré', tempo: 80 })
+  })
+
+  it('champ vidé d’une fiche, responsable d’une équipe : même règle', async () => {
+    const { path } = await person()
+    const edit = (notes: string | null, before: string | null) => send('PATCH', path, { notes, previous: { notes: before } })
+    expect((await edit('Suivi A', null)).status).toBe(200)
+    expect((await edit('Suivi B', null)).status).toBe(409)
+    expect(await edit(null, 'Suivi A')).toMatchObject({ status: 200 })
+
+    const { path: teamPath } = await team()
+    const lead = (leaderId: string | null, before: string | null) => send('PATCH', teamPath, { leaderId, previous: { leaderId: before } })
+    expect((await lead(api.ids.admin, null)).status).toBe(200)
+    expect((await lead(api.ids.member, null)).status).toBe(409)
+    expect((await lead(null, api.ids.admin)).status).toBe(200)
   })
 
   it('deux enregistrements au même instant : un seul passe', async () => {

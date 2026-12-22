@@ -218,7 +218,7 @@ export const api = {
 
   teams: {
     create: (t: New<Team>) => post<Team>('/teams', t),
-    update: (id: string, t: Partial<Omit<Team, 'id' | 'leaderId'>> & { leaderId?: string | null }) => patch<Team>(`/teams/${id}`, t),
+    update: (id: string, t: Changes<Omit<Team, 'id'>>) => patch<Team>(`/teams/${id}`, t),
     remove: (id: string) => del(`/teams/${id}`),
   },
 
@@ -251,7 +251,7 @@ export const api = {
   people: {
     /** The answer does not repeat the custom values. */
     create: (p: New<Person> & { customValues?: CustomValueInput[] }) => post<Person>('/people', p),
-    update: (id: string, p: Partial<Omit<Person, 'id'>> & { customValues?: CustomValueInput[] }) => patch<Person>(`/people/${id}`, p),
+    update: (id: string, p: Changes<Omit<Person, 'id'>> & { customValues?: CustomValueInput[] }) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
     /** The whole directory, or the fiches of a saved list. */
     exportCsv: (listId?: string) => get<string>(`/people/export${listId ? `?list=${encodeURIComponent(listId)}` : ''}`),

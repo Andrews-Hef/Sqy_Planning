@@ -114,7 +114,7 @@ interface Actions {
   // People
   /** Returns its id. `customValues`: only the custom fields that change, saved with the fiche. */
   addPerson: (input: Omit<Person, 'id'>, id: string, customValues?: CustomValueInput[]) => Promise<string>
-  updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>, customValues?: CustomValueInput[]) => Promise<void>
+  updatePerson: (id: string, patch: Changes<Omit<Person, 'id'>>, customValues?: CustomValueInput[]) => Promise<void>
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
@@ -201,7 +201,7 @@ interface Actions {
   /** Save a plan's order of service as its type's template. */
   saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => Promise<void>
   addTeam: (input: Omit<Team, 'id'>, id: string) => Promise<void>
-  updateTeam: (id: string, input: Omit<Team, 'id'>) => Promise<void>
+  updateTeam: (id: string, patch: Changes<Omit<Team, 'id'>>) => Promise<void>
   removeTeam: (id: string) => void
 
   // Services: songs (admin)
@@ -755,8 +755,8 @@ export const useAppStore = create<AppState>()((set, get) => {
       const team = await api.teams.create({ ...input, id })
       set((s) => ({ teams: put(s.teams, team) }))
     },
-    updateTeam: async (id, { leaderId, ...rest }) => {
-      const team = await api.teams.update(id, { ...rest, leaderId: leaderId ?? null })
+    updateTeam: async (id, patch) => {
+      const team = await api.teams.update(id, nullify(patch))
       set((s) => ({ teams: put(s.teams, team) }))
     },
     removeTeam: (id) => {
@@ -1065,7 +1065,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ── Accounts ──
     createAccount: async (input) => {
       const { account, link } = await api.accounts.create(input)
-      set((s) => ({ accounts: [...s.accounts, account] }))
+      set((s) => ({ accounts: put(s.accounts, account) }))
       return link
     },
     updateAccount: async (id, patch) => {

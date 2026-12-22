@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { ROLES } from '../auth/decorators'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
 import { Prisma } from '../generated/prisma/client'
-import { GroupsController, GroupsService, JoinRequestDto, ReviewRequestDto } from '../groups/groups.controller'
+import { GroupsController, GroupsService, JoinRequestDto, MessageDto, ReviewRequestDto } from '../groups/groups.controller'
 import { CreateMeetingDto, GroupMeetingsService } from '../groups/meetings.controller'
 import { canManageGroup, canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import type { OrganizationService } from '../organization/organization.controller'
@@ -294,5 +294,14 @@ describe('GET /bootstrap : demandes', () => {
     const data = await load(paul)
     expect(data.groups.find((g) => g.id === 'libre')).toMatchObject({ name: 'Nom-open', memberIds: ['resp', 'sophie'] })
     expect([data.groupMessages, data.groupMeetings]).toEqual([[], []])
+  })
+})
+
+describe('MessageDto', () => {
+  it('retire les espaces autour, et refuse un message sans rien d’autre', async () => {
+    const read = (text: string) => plainToInstance(MessageDto, { text })
+    expect(read(' Bonjour ').text).toBe('Bonjour')
+    expect(await validate(read(' Bonjour '))).toEqual([])
+    expect((await validate(read(' \n '))).map((e) => e.property)).toEqual(['text'])
   })
 })

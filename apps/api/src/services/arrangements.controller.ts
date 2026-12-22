@@ -8,11 +8,11 @@ import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { Clearable } from '../common/clearable'
 import { checkPrevious } from '../common/previous'
+import { trim } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Arrangement, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateArrangementDto {
   @IsOptional() @IsUUID() id?: string

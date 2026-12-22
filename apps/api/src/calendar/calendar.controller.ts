@@ -24,6 +24,7 @@ import { Clearable } from '../common/clearable'
 import { holdPeople, lockBookings, lockEvent } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -33,7 +34,6 @@ import { bookingConflicts, EVENT_CATEGORIES } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 /** Longest event allowed; also how far back we look for overlapping bookings. */
 export const MAX_DURATION_MIN = 24 * 60
 

@@ -113,6 +113,19 @@ describe('chargement', () => {
   })
 })
 
+describe('accès créé', () => {
+  it('n’apparaît qu’une fois, même si le temps réel l’a déjà apporté', async () => {
+    const account = { id: 'u', personId: 'x', email: 'x@exemple.fr', role: 'member' } as Account
+    vi.spyOn(api.accounts, 'create').mockImplementation(async () => {
+      useAppStore.setState({ accounts: [account] })
+      return { account, link: { url: 'lien' } as never }
+    })
+    useAppStore.setState({ accounts: [] })
+    await useAppStore.getState().createAccount({ personId: 'x', email: 'x@exemple.fr', role: 'member' })
+    expect(useAppStore.getState().accounts).toEqual([account])
+  })
+})
+
 describe('tâches et suivis d’un admin rétrogradé', () => {
   it('restent à l’écran, sans responsable', async () => {
     const account: Account = { id: 'u', personId: 'x', email: 'x@exemple.fr', role: 'admin', status: 'active' }

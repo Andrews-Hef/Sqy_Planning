@@ -3,9 +3,7 @@
 export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
 
 /**
- * A directory entry. Admins and the person themself get every field; a member
- * looking at someone else gets no contact details and no gender, tags or
- * arrival date (those three are then absent).
+ * A directory entry, for the admins and the person themself. Of the others, a member gets PublicPerson.
  */
 export interface Person {
   id: string

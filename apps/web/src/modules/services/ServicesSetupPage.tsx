@@ -278,6 +278,7 @@ function TeamsCard() {
   )
 }
 
+/** `team`: as it was when the form opened. */
 function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const people = useAppStore((s) => s.people)
@@ -287,7 +288,8 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [tag, setTag] = useState(team?.tag ?? '')
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
-  const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [openedTypeIds] = useState(() => team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [serviceTypeIds, setServiceTypeIds] = useState(openedTypeIds)
   const { error, setError, saving, save } = useSave()
 
   const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
@@ -297,8 +299,8 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
     const clean = positions.map((p) => p.trim()).filter(Boolean)
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
-    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (await save((id) => (team ? updateTeam(team.id, input) : addTeam(input, id)))) onDone()
+    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, leaderId: leaderId || undefined }
+    if (await save((id) => (team ? updateTeam(team.id, { ...changesSince<Partial<Team>>(team, input), ...(serviceTypeIds !== openedTypeIds && { serviceTypeIds }) }) : addTeam({ ...input, serviceTypeIds }, id)))) onDone()
   }
 
   return (

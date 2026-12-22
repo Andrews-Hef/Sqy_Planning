@@ -2,12 +2,13 @@ import { Body, ConflictException, Controller, Delete, ForbiddenException, HttpCo
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser, Group } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
@@ -33,16 +34,16 @@ class AddMembersDto {
   @IsArray() @ArrayMaxSize(500) @IsString({ each: true }) personIds: string[]
 }
 
-class MessageDto {
+export class MessageDto {
   @IsOptional() @IsUUID() id?: string
-  @IsString() @MinLength(1) @MaxLength(2000) text: string
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Écrivez un message.' }) @MaxLength(2000) text: string
 }
 
 /** No person here: a request is always for the signed-in user. */
 export class JoinRequestDto {
   @IsOptional() @IsUUID() id?: string
   @IsOptional()
-  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @Transform(trim)
   @IsString()
   @MaxLength(500, { message: 'Message trop long (500 caractères au plus).' })
   message?: string
@@ -181,7 +182,7 @@ export class GroupsService {
     return createOnce(
       this.prisma,
       { user, kind: 'message', request: { ...dto, groupId } },
-      async (tx) => toGroupMessage(await tx.groupMessage.create({ data: { id: dto.id, groupId, personId: user.personId, text: dto.text.trim() } })),
+      async (tx) => toGroupMessage(await tx.groupMessage.create({ data: { id: dto.id, groupId, personId: user.personId, text: dto.text } })),
       async (tx, id) => {
         const row = await tx.groupMessage.findUnique({ where: { id } })
         return row && toGroupMessage(row)

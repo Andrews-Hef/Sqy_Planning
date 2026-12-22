@@ -110,7 +110,7 @@ export async function lockForm(tx: Tx, id: string) {
 }
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'public_page', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'public_page', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */
