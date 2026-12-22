@@ -5,9 +5,11 @@ import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { byLastName, cn, fullName } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { AddMembersButton } from './AddMembersButton'
 import { GroupBadges } from './GroupBadges'
@@ -26,6 +28,7 @@ export function GroupDetailPage() {
   const removeGroup = useAppStore((s) => s.removeGroup)
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState(false)
+  const history = useHistory(group && `groups/${group.id}`)
 
   if (!group) {
     return (
@@ -90,7 +93,14 @@ export function GroupDetailPage() {
       </Card>
 
       <GroupRequests group={group} className="mb-6" />
-      <GroupMeetings group={group} className="mb-6" />
+      {history.ready ? (
+        <GroupMeetings group={group} className="mb-6" />
+      ) : (
+        <Card className="mb-6">
+          <CardHeader title="Prochaines rencontres" />
+          <HistoryPending error={history.error} retry={history.retry} />
+        </Card>
+      )}
       <GroupLinks group={group} className="mb-6" />
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
@@ -131,7 +141,7 @@ export function GroupDetailPage() {
             <h2 className="font-semibold">Discussion</h2>
             <p className="text-sm text-ink-soft">Visible par les membres du groupe</p>
           </div>
-          <GroupChat groupId={group.id} className="flex-1" />
+          {history.ready ? <GroupChat groupId={group.id} className="flex-1" /> : <HistoryPending error={history.error} retry={history.retry} />}
         </Card>
       </div>
 

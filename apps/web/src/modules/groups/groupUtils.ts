@@ -1,4 +1,4 @@
-import type { Group, GroupJoinRequest } from '@rassemble/shared'
+import type { Group, GroupJoinRequest, MessageCount } from '@rassemble/shared'
 
 /** Requests left once `group` has changed: none from its members, none at all if it is confidential. */
 export const withoutSettledRequests = (requests: GroupJoinRequest[], group: Group) =>
@@ -14,6 +14,14 @@ export const requestOf = (requests: GroupJoinRequest[], groupId: string, personI
  */
 export const groupsToDiscover = (groups: Group[], requests: GroupJoinRequest[], me: string) =>
   groups.filter((g) => !g.memberIds.includes(me) && g.access !== 'confidential' && (g.category !== 'equipe' || !!requestOf(requests, g.id, me)))
+
+export const messagesOf = (counts: MessageCount[], groupId: string) => counts.find((c) => c.groupId === groupId)?.messages ?? 0
+
+/** The counts once a message is sent. A group without any has no line. */
+export const withOneMore = (counts: MessageCount[], groupId: string): MessageCount[] => [
+  ...counts.filter((c) => c.groupId !== groupId),
+  { groupId, messages: messagesOf(counts, groupId) + 1 },
+]
 
 /** Most links in a group (same limit as the API). */
 export const MAX_LINKS = 20

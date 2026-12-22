@@ -7,10 +7,12 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Input, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
@@ -46,6 +48,7 @@ export function CheckInPage() {
   // Default: the event in progress, else the next one, else the last one.
   const fallback = candidates.find((e) => new Date(e.start).getTime() + e.durationMin * 60_000 > now) ?? candidates.at(-1)
   const event = entries.find((e) => e.id === params.get('event')) ?? fallback
+  const history = useHistory(event && `events/${event.id}`)
 
   const checkIns = useMemo(
     () => (event ? allCheckIns.filter((c) => c.eventId === event.id).sort((a, b) => (b.checkedInAt ?? b.date).localeCompare(a.checkedInAt ?? a.date)) : []),
@@ -118,8 +121,8 @@ export function CheckInPage() {
           </Select>
         </div>
         <div className="flex gap-3">
-          <Counter label="Présents" value={checkIns.length} />
-          <Counter label="Visiteurs" value={newcomers} />
+          <Counter label="Présents" value={history.ready ? checkIns.length : '…'} />
+          <Counter label="Visiteurs" value={history.ready ? newcomers : '…'} />
         </div>
       </Card>
 
@@ -136,10 +139,11 @@ export function CheckInPage() {
               onKeyDown={(e) => {
                 // Enter checks in the first not-yet-present match.
                 const first = results.find((p) => !present.has(p.id))
-                if (e.key === 'Enter' && first) doCheckIn(first.id)
+                if (e.key === 'Enter' && first && history.ready) doCheckIn(first.id)
               }}
             />
-            {query.trim() && (
+            {query.trim() && !history.ready && <HistoryPending error={history.error} retry={history.retry} />}
+            {query.trim() && history.ready && (
               <ul className="mt-3 divide-y divide-line">
                 {results.map((p) => {
                   const here = present.has(p.id)
@@ -187,7 +191,8 @@ export function CheckInPage() {
             <h2 className="font-semibold">Arrivées</h2>
             <p className="text-sm text-ink-soft">{event.title}</p>
           </div>
-          <ul className="max-h-[520px] divide-y divide-line overflow-y-auto">
+          {!history.ready && <HistoryPending error={history.error} retry={history.retry} />}
+          <ul className="max-h-[520px] divide-y divide-line overflow-y-auto" hidden={!history.ready}>
             {checkIns.map((c) => {
               const p = peopleById.get(c.personId)
               if (!p) return null
@@ -210,7 +215,7 @@ export function CheckInPage() {
   )
 }
 
-function Counter({ label, value }: { label: string; value: number }) {
+function Counter({ label, value }: { label: string; value: number | string }) {
   return (
     <div className="rounded-xl bg-(--accent)/8 px-5 py-2 text-center">
       <div className="text-2xl font-bold text-(--accent) tabular-nums">{value}</div>

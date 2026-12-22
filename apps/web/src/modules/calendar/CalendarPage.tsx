@@ -4,10 +4,12 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -178,6 +180,7 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
 function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void }) {
   const removeEvent = useAppStore((s) => s.removeEvent)
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
+  const history = useHistory(entry?.checkInEnabled ? `events/${entry.id}` : undefined)
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
   const headcounts = useAppStore((s) => s.headcounts)
@@ -246,7 +249,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         )}
         {entry.checkInEnabled && (
           <div className="flex items-center gap-2">
-            <UserCheck className="size-4" /> {plural(attendance, 'présence enregistrée', 'présences enregistrées')}
+            <UserCheck className="size-4" /> {history.ready ? plural(attendance, 'présence enregistrée', 'présences enregistrées') : <HistoryPending inline error={history.error} retry={history.retry} />}
           </div>
         )}
         {event?.registration && (

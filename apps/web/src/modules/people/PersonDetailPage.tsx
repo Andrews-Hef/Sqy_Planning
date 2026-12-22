@@ -6,10 +6,12 @@ import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
 import { ServicePreferences } from '../services/ServicePreferences'
@@ -41,6 +43,7 @@ export function PersonDetailPage() {
   const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
+  const { ready, error, retry } = useHistory(person && `people/${person.id}`)
   const [editing, setEditing] = useState(false)
   const [merging, setMerging] = useState(false)
 
@@ -213,7 +216,7 @@ export function PersonDetailPage() {
 
         <div className="space-y-6 lg:col-span-2">
           <div className="grid grid-cols-2 gap-4">
-            <Stat label="Présences enregistrées" value={attendedCount} />
+            <Stat label="Présences enregistrées" value={ready ? attendedCount : '…'} />
             <Stat label="Fois au service" value={servedCount} />
           </div>
 
@@ -246,7 +249,9 @@ export function PersonDetailPage() {
 
           <Card>
             <CardHeader title="Historique de participation" />
-            {past.length === 0 ? (
+            {!ready ? (
+              <HistoryPending error={error} retry={retry} />
+            ) : past.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-ink-soft">Aucune participation enregistrée pour le moment.</p>
             ) : (
               <ol className="relative px-5 py-4">
@@ -316,7 +321,7 @@ function Info({ icon, label, children }: { icon: ReactNode; label: string; child
   )
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <Card className="px-5 py-4">
       <div className="text-2xl font-bold">{value}</div>
