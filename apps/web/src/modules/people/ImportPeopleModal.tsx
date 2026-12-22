@@ -183,7 +183,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={inputRef} type="file" accept=".csv,text/csv" className="sr-only" id="import-file" onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={inputRef} type="file" accept=".csv,text/csv" hidden onChange={(e) => void pick(e.target.files?.[0])} />
             <Button variant="secondary" onClick={() => inputRef.current?.click()}>
               <FileUp className="size-4" /> {file ? 'Choisir un autre fichier' : 'Choisir un fichier'}
             </Button>

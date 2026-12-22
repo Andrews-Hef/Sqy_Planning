@@ -34,7 +34,7 @@ export function ServicesPage() {
         }
       />
 
-      <div className="mb-6 inline-flex rounded-full border border-line bg-white p-1" role="tablist">
+      <div className="mb-6 inline-flex rounded-full border border-line bg-white p-1" role="tablist" aria-label="Période">
         {(
           [
             ['upcoming', 'À venir'],

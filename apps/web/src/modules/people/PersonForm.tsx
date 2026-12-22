@@ -159,6 +159,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
                   addTag()
                 }
               }}
+              aria-label="Nouveau tag"
               placeholder="Nouveau tag"
               className="h-7 w-32 rounded-full py-0 text-xs"
             />

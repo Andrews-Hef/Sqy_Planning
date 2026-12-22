@@ -5,7 +5,7 @@ import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
@@ -79,11 +79,9 @@ export function EventRegistrationsPage() {
               <Pencil className="size-4" /> Modifier
             </Button>
             {event.checkInEnabled && (
-              <Link to={`/calendar/check-in?event=${event.id}`}>
-                <Button>
-                  <UserCheck className="size-4" /> Pointage
-                </Button>
-              </Link>
+              <ButtonLink to={`/calendar/check-in?event=${event.id}`}>
+                <UserCheck className="size-4" /> Pointage
+              </ButtonLink>
             )}
           </div>
         </div>

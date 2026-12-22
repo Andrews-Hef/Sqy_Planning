@@ -108,7 +108,7 @@ export function PlanPage() {
         </div>
       </Card>
 
-      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist">
+      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist" aria-label="Plan">
         {(
           [
             ['order', 'Déroulé', ListOrdered],

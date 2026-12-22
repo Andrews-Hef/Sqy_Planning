@@ -82,7 +82,7 @@ export function PeoplePage() {
             )}
           >
             {s === 'all' ? 'Tous' : MEMBERSHIP_LABEL[s]}
-            <span className={cn('ml-1.5 text-xs', status === s ? 'text-white/80' : 'text-slate-400')}>{counts[s] ?? 0}</span>
+            <span className={cn('ml-1.5 text-xs', status === s ? 'text-white' : 'text-ink-soft')}>{counts[s] ?? 0}</span>
           </button>
         ))}
       </div>
