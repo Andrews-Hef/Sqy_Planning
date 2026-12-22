@@ -1,35 +1,57 @@
 import { twMerge } from 'tailwind-merge'
 
-const longDate = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
-const longDateYear = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
-const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
-const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
-const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
+const STYLES = {
+  longDate: { weekday: 'long', day: 'numeric', month: 'long' },
+  longDateYear: { day: 'numeric', month: 'long', year: 'numeric' },
+  dayMonth: { day: 'numeric', month: 'long' },
+  shortDate: { day: 'numeric', month: 'short' },
+  weekday: { weekday: 'short', day: 'numeric' },
+  month: { month: 'long', year: 'numeric' },
+  shortMonth: { month: 'short' },
+  time: { hour: '2-digit', minute: '2-digit' },
+  dateTime: { dateStyle: 'short', timeStyle: 'medium' },
+} satisfies Record<string, Intl.DateTimeFormatOptions>
+
+let displayZone = 'Europe/Paris'
+/** Every date and time below is written on the church's clock. Called by the store when the data arrives. */
+export const setDisplayZone = (timeZone: string) => {
+  displayZone = timeZone
+}
+
+const formats = new Map<string, Intl.DateTimeFormat>()
+function formatFor(style: keyof typeof STYLES, timeZone: string) {
+  const key = `${style} ${timeZone}`
+  const format = formats.get(key) ?? new Intl.DateTimeFormat('fr-FR', { ...STYLES[style], timeZone })
+  formats.set(key, format)
+  return format
+}
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
-/** The instant to show. A day without a time is read at noon: at midnight UTC, it would be the day before west of Greenwich. */
-const toDate = (iso: string) => new Date(iso.length === 10 ? dayIso(iso) : iso)
-
-/** French writes the first of the month "1er", which Intl does not do. */
-const inWords = (format: Intl.DateTimeFormat, iso: string) =>
-  format
-    .formatToParts(toDate(iso))
+/** An instant, on the church's clock, or a day without a time, the same everywhere. French writes the first of the month "1er", which Intl does not do. */
+const inWords = (style: keyof typeof STYLES, iso: string) =>
+  formatFor(style, iso.length === 10 ? 'UTC' : displayZone)
+    .formatToParts(new Date(iso))
     .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
     .join('')
 
 /** "Dimanche 21 décembre" */
-export const formatLongDate = (iso: string) => capitalize(inWords(longDate, iso))
+export const formatLongDate = (iso: string) => capitalize(inWords('longDate', iso))
 /** "21 décembre 2026" */
-export const formatDateYear = (iso: string) => inWords(longDateYear, iso)
+export const formatDateYear = (iso: string) => inWords('longDateYear', iso)
 /** "21 décembre" */
-export const formatDayMonth = (iso: string) => inWords(dayMonth, iso)
+export const formatDayMonth = (iso: string) => inWords('dayMonth', iso)
 /** "21 déc." */
-export const formatShortDate = (iso: string) => inWords(shortDate, iso)
+export const formatShortDate = (iso: string) => inWords('shortDate', iso)
+/** "lun. 21" */
+export const formatWeekday = (day: string) => formatFor('weekday', 'UTC').format(new Date(day))
 /** "10:00" */
-export const formatTime = (iso: string) => time.format(new Date(iso))
+export const formatTime = (iso: string) => formatFor('time', displayZone).format(new Date(iso))
+
+/** "21/12/2026 10:00:00", for a spreadsheet. */
+export const formatDateTime = (iso: string) => formatFor('dateTime', displayZone).format(new Date(iso))
 
 const relative = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
 
@@ -55,9 +77,10 @@ const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFracti
 /** 0.256 → "26 %" */
 export const formatPercent = (share: number) => percent.format(share)
 
-const monthYear = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 /** "2026-01" → "janvier 2026" */
-export const formatMonth = (month: string) => monthYear.format(new Date(`${month}-01T00:00:00Z`))
+export const formatMonth = (month: string) => formatFor('month', 'UTC').format(new Date(`${month}-01`))
+/** "2026-01" → "janv" */
+export const formatShortMonth = (month: string) => formatFor('shortMonth', 'UTC').format(new Date(`${month}-01`)).replace('.', '')
 
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
@@ -82,34 +105,6 @@ export const normalize = (s: string) =>
   s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
 export const isUpcoming = (iso: string) => new Date(iso).getTime() >= Date.now() - 3 * 3_600_000
-
-const dayFormats = new Map<string, Intl.DateTimeFormat>()
-
-/** Day (YYYY-MM-DD) of an ISO datetime in a given time zone, whatever the zone of this device. */
-export function dayFormatter(timeZone: string) {
-  // Kept: creating a format is slow, and some lists need one per person.
-  const day = dayFormats.get(timeZone) ?? new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
-  dayFormats.set(timeZone, day)
-  return (iso: string) => day.format(new Date(iso))
-}
-
-/** Today (YYYY-MM-DD) on the church's clock, whatever the zone of this device. */
-export const todayIn = (timeZone: string, now = new Date()) => dayFormatter(timeZone)(now.toISOString())
-
-/** Day (YYYY-MM-DD) and time (HH:mm) on this device, as date and time inputs expect them. */
-export function localDay(date: Date | string) {
-  const d = new Date(date)
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
-export function localTime(date: Date | string) {
-  const d = new Date(date)
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
-/** Today as YYYY-MM-DD on this device. */
-export const localToday = () => localDay(new Date())
-
-/** A YYYY-MM-DD day read at noon, so the time zone never shifts it. */
-export const dayIso = (d: string) => `${d}T12:00:00`
 
 /** Join class names, letting later Tailwind classes override earlier conflicting ones. */
 export const cn = (...classes: (string | false | null | undefined)[]) => twMerge(classes.filter(Boolean).join(' '))

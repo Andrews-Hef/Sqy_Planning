@@ -5,12 +5,13 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { dayFormatter, todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatEuro, formatEuroExact, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { FundId } from '@rassemble/shared'
 import { DonationForm } from './DonationForm'
 import { FundBreakdown } from './FundBreakdown'
-import { FUNDS, METHODS, monthKey } from './givingMeta'
+import { FUNDS, METHODS } from './givingMeta'
 import { MonthlyChart } from './MonthlyChart'
 
 const PAGE = 15
@@ -18,30 +19,32 @@ const PAGE = 15
 export function GivingPage() {
   const donations = useAppStore((s) => s.donations)
   const peopleById = usePeopleById()
+  const timeZone = useAppStore((s) => s.timeZone)
+  const today = todayIn(timeZone)
   const [query, setQuery] = useState('')
   const [fund, setFund] = useState<FundId | ''>('')
   const [shown, setShown] = useState(PAGE)
 
   const stats = useMemo(() => {
-    const now = new Date()
-    const thisMonth = monthKey(now)
-    const yearAgo = new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()).getTime()
+    const dayOf = dayFormatter(timeZone)
+    /** The same day a year earlier (on 29 February, a day that does not exist but sorts right). */
+    const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`
     let month = 0
     let ytd = 0
     let year = 0
     const donors = new Set<string>()
     for (const d of donations) {
-      const date = new Date(d.date)
-      if (monthKey(date) === thisMonth) month += d.amount
-      if (date.getFullYear() === now.getFullYear()) ytd += d.amount
-      if (date.getTime() >= yearAgo) {
+      const day = dayOf(d.date)
+      if (day.slice(0, 7) === today.slice(0, 7)) month += d.amount
+      if (day.slice(0, 4) === today.slice(0, 4)) ytd += d.amount
+      if (day >= yearAgo) {
         year += d.amount
         if (d.personId) donors.add(d.personId)
       }
     }
-    const lastYear = donations.filter((d) => new Date(d.date).getTime() >= yearAgo)
+    const lastYear = donations.filter((d) => dayOf(d.date) >= yearAgo)
     return { month, ytd, donors: donors.size, average: lastYear.length ? year / lastYear.length : 0, lastYear }
-  }, [donations])
+  }, [donations, timeZone, today])
 
   const filtered = useMemo(() => {
     const q = normalize(query.trim())
@@ -59,12 +62,12 @@ export function GivingPage() {
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label="Ce mois-ci" value={formatEuro(stats.month)} />
-        <Stat label={`Depuis le 1er janvier ${new Date().getFullYear()}`} value={formatEuro(stats.ytd)} />
+        <Stat label={`Depuis le 1er janvier ${today.slice(0, 4)}`} value={formatEuro(stats.ytd)} />
         <Stat label="Donateurs (12 mois)" value={String(stats.donors)} />
         <Stat label="Don moyen" value={formatEuro(stats.average)} />
       </div>
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Dons par mois" subtitle="Total mensuel, 12 derniers mois" />
           <div className="px-5 py-5">
@@ -79,7 +82,7 @@ export function GivingPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
             <h2 className="mr-auto font-semibold">Historique des transactions</h2>

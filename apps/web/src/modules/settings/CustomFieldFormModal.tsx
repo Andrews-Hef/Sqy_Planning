@@ -1,3 +1,4 @@
+import { useSave } from '../../lib/useSave'
 import type { CustomField, CustomFieldType } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -29,24 +30,15 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
   const [name, setName] = useState(field?.name ?? '')
   const [type, setType] = useState<CustomFieldType>(field?.type ?? 'text')
   const [options, setOptions] = useState<OptionDraft[]>(() => field?.options.map((o) => ({ ...o, key: o.id })) ?? [])
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const problem = formError(name, type, options)
     setError(problem)
     if (problem) return
-    setSaving(true)
-    try {
-      const input = toInput(name, type, options)
-      if (field) await updateCustomField(field.id, input)
-      else await addCustomField({ ...input, type })
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    const input = toInput(name, type, options)
+    if (await save(() => (field ? updateCustomField(field.id, input) : addCustomField({ ...input, type })))) onClose()
   }
 
   return (

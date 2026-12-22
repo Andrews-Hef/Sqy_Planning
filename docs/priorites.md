@@ -72,7 +72,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
-| Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
+| Célébrations | Préférences (fréquence, horaires, en famille) | Partiel : fréquence et types de célébration, prises en compte dans la proposition d'affectations. « En famille » reste à faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |

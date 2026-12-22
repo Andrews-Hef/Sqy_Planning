@@ -1,4 +1,4 @@
-import { todayIn } from '../lib/format'
+import { todayIn } from '../lib/churchTime'
 import { isOpen } from '../modules/forms/formUtils'
 import { useAppStore } from '../store/useAppStore'
 

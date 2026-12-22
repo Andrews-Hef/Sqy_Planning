@@ -8,8 +8,9 @@ import { Avatar } from '../components/ui/Avatar'
 import { IconButton } from '../components/ui/Button'
 import { cn, fullName } from '../lib/format'
 import { usePageScroll } from '../lib/pageScroll'
+import { usePageTitle } from '../lib/pageTitle'
 import { useAppStore } from '../store/useAppStore'
-import { useAuthStore } from '../store/useAuthStore'
+import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
 
 export const PORTAL_TABS = [
@@ -27,18 +28,19 @@ export function PortalLayout() {
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
-  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  const isAdmin = useIsAdmin()
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)
   // The Give tab only exists when a payment link is set.
   const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
+  usePageTitle(tab.label)
 
   return (
     <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
       <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
           <Logo />
           {isAdmin && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
@@ -48,7 +50,8 @@ export function PortalLayout() {
           {me && (
             <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
               <Avatar person={me} size="sm" />
-              <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
+              <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>
+              <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
           <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">

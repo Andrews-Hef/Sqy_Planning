@@ -6,7 +6,7 @@ import { EmptyState } from '../../components/ui/PageHeader'
 export function FormNotFound() {
   return (
     <Card>
-      <EmptyState icon={<FileQuestion className="size-6" />} title="Formulaire introuvable">
+      <EmptyState icon={<FileQuestion className="size-6" />} page title="Formulaire introuvable">
         <Link to="/forms" className="font-semibold text-(--accent) hover:underline">
           Retour aux formulaires
         </Link>

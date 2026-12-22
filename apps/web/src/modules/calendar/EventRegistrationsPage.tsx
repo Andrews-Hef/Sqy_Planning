@@ -7,10 +7,13 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
 import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
@@ -29,7 +32,7 @@ export function EventRegistrationsPage() {
   if (!event) {
     return (
       <Card className="mt-6">
-        <EmptyState icon={<CalendarX className="size-6" />} title="Événement introuvable">
+        <EmptyState icon={<CalendarX className="size-6" />} title="Événement introuvable" page>
           <Link to="/calendar" className="font-semibold text-(--accent) hover:underline">
             Retour à l’agenda
           </Link>
@@ -47,7 +50,7 @@ export function EventRegistrationsPage() {
 
   const exportCsv = () => {
     const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
-    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${event.start.slice(0, 10)}.csv`)
+    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${dayFormatter(timeZone)(event.start)}.csv`)
   }
 
   return (
@@ -56,7 +59,7 @@ export function EventRegistrationsPage() {
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
             <h1 className="mt-2 text-2xl font-bold tracking-tight">{event.title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
@@ -94,7 +97,7 @@ export function EventRegistrationsPage() {
             <Stat label="Inscriptions" value={`${registrations.length}`} />
             <Stat
               label="Date limite"
-              value={settings.deadline ? formatShortDate(settings.deadline + 'T12:00:00') : 'Jusqu’au début'}
+              value={settings.deadline ? formatShortDate(settings.deadline) : 'Jusqu’au début'}
               hint={registrationOpen(event, timeZone) ? 'Inscriptions ouvertes' : 'Inscriptions closes'}
             />
           </dl>
@@ -111,7 +114,7 @@ export function EventRegistrationsPage() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="min-w-0 space-y-6 xl:col-span-2">
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (
@@ -213,12 +216,13 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const [personId, setPersonId] = useState('')
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
+  const { error, saving, save } = useSave()
   const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    register(eventId, { personId, seats, answer: answer.trim() })
+    if (!(await save(() => register(eventId, { personId, seats, answer: answer.trim() })))) return
     setPersonId('')
     setSeats(1)
     setAnswer('')
@@ -246,7 +250,8 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
             <Input value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={500} />
           </Field>
         )}
-        <Button type="submit" disabled={!personId} className="w-full">
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+        <Button type="submit" disabled={!personId || saving} className="w-full">
           <UserPlus className="size-4" /> Inscrire
         </Button>
       </form>

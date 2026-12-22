@@ -8,6 +8,7 @@ import { Modal } from '../../components/ui/Modal'
 import { Tabs } from '../../components/ui/Tabs'
 import { api } from '../../lib/api'
 import { downloadCsv } from '../../lib/download'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 
 const MAX_BYTES = 1024 * 1024
@@ -166,11 +167,11 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
         <div className="flex flex-col items-center py-6 text-center" role="status">
           <CheckCircle2 className="mb-3 size-10 text-green-600" />
           <p className="text-lg font-semibold">
-            {result.created} fiche{result.created > 1 ? 's' : ''} créée{result.created > 1 ? 's' : ''}
+            {plural(result.created, 'fiche créée', 'fiches créées')}
           </p>
           {result.skippedDuplicates > 0 && (
             <p className="mt-1 text-sm text-ink-soft">
-              {result.skippedDuplicates} doublon{result.skippedDuplicates > 1 ? 's' : ''} probable{result.skippedDuplicates > 1 ? 's' : ''} ignoré{result.skippedDuplicates > 1 ? 's' : ''}.
+              {plural(result.skippedDuplicates, 'doublon probable ignoré', 'doublons probables ignorés')}.
             </p>
           )}
         </div>

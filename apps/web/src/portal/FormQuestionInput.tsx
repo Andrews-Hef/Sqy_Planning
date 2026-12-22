@@ -1,4 +1,5 @@
 import type { FormQuestion, FormValue } from '@rassemble/shared'
+import { useId } from 'react'
 import { CheckboxChips } from '../components/ui/CheckboxChips'
 import { Field, Textarea } from '../components/ui/Field'
 import { LIMITS } from '../modules/forms/formUtils'
@@ -13,16 +14,21 @@ interface Props {
 
 /** One question of a form, with the control of its type. */
 export function FormQuestionInput({ question: q, value, error, onChange }: Props) {
+  const errorId = useId()
   const label = q.required ? `${q.title} *` : q.title
   const help = q.help && <span className="mt-1 block text-xs text-ink-soft">{q.help}</span>
 
   if (q.type === 'choices')
     return (
-      <fieldset data-question={q.id} className="min-w-0 break-words">
+      <fieldset data-question={q.id} aria-describedby={error && errorId} className="min-w-0 break-words">
         <legend className="mb-1.5 text-sm font-medium">{label}</legend>
         <CheckboxChips choices={q.options} selected={Array.isArray(value) ? value : []} onChange={onChange} />
         {help}
-        {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+        {error && (
+          <p id={errorId} role="alert" className="mt-1 text-xs text-red-600">
+            {error}
+          </p>
+        )}
       </fieldset>
     )
   return (

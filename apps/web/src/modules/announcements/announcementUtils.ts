@@ -1,5 +1,5 @@
 import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
-import { dayIso, formatLongDate } from '../../lib/format'
+import { formatLongDate } from '../../lib/format'
 
 /** Same limits as the API (CreateAnnouncementDto). */
 export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500 } as const
@@ -17,7 +17,7 @@ export const isShownOn = (a: Announcement, day: string, channel: AnnouncementCha
 
 /** "Dimanche 4 janvier à 12:30 · Salle 2" */
 export function eventLine(a: Pick<Announcement, 'eventDate' | 'eventTime' | 'location'>) {
-  const when = a.eventDate ? `${formatLongDate(dayIso(a.eventDate))}${a.eventTime ? ` à ${a.eventTime}` : ''}` : ''
+  const when = a.eventDate ? `${formatLongDate(a.eventDate)}${a.eventTime ? ` à ${a.eventTime}` : ''}` : ''
   return [when, a.location].filter(Boolean).join(' · ')
 }
 

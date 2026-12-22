@@ -8,6 +8,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { FormNotFound } from './FormNotFound'
 import { countOf, draftError, draftInput, LIMITS, moved, newQuestion, toDraft, withLossConfirmed, type FormDraft, type QuestionDraft } from './formUtils'
@@ -37,8 +38,7 @@ function FormEditor({ current }: { current?: Form }) {
   // Kept between two tries: a form sent twice is created once.
   const [newId] = useState(() => crypto.randomUUID())
   const [draft, setDraft] = useState(() => toDraft(form))
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
   const addButton = useRef<HTMLButtonElement>(null)
   const set = (patch: Partial<FormDraft>) => setDraft((d) => ({ ...d, ...patch }))
   const setQuestions = (change: (questions: QuestionDraft[]) => QuestionDraft[]) => setDraft((d) => ({ ...d, questions: change(d.questions) }))
@@ -48,15 +48,13 @@ function FormEditor({ current }: { current?: Form }) {
     const problem = draftError(draft)
     setError(problem)
     if (problem) return
-    setSaving(true)
     const input = draftInput(draft)
-    try {
-      const saved = form ? await withLossConfirmed((confirmedLoss) => updateForm(form.id, { ...input, revision: form.revision, confirmedLoss }), confirm) : await addForm({ ...input, id: newId }).then(() => true)
-      if (saved) navigate(`/forms/${form?.id ?? newId}`, { replace: true })
-    } catch (err) {
-      setError((err as Error).message)
-    }
-    setSaving(false)
+    await save(async () => {
+      if (!form) await addForm({ ...input, id: newId })
+      // Giving up when told what would be erased: stay here, with everything typed.
+      else if (!(await withLossConfirmed((confirmedLoss) => updateForm(form.id, { ...input, revision: form.revision, confirmedLoss }), confirm))) return
+      navigate(`/forms/${form?.id ?? newId}`, { replace: true })
+    })
   }
 
   return (

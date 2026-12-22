@@ -1,8 +1,10 @@
 import type { Person } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Select } from '../../components/ui/Field'
-import { localToday } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { HouseholdNameField, HouseholdRoleSelect } from './HouseholdFields'
 import { householdMembers, suggestedRole } from './householdUtils'
@@ -12,17 +14,19 @@ export function JoinHouseholdForm({ person, onDone }: { person: Person; onDone: 
   const households = useAppStore((s) => s.households)
   const addHousehold = useAppStore((s) => s.addHousehold)
   const addHouseholdMembers = useAppStore((s) => s.addHouseholdMembers)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
   /** Empty: a new household. */
   const [householdId, setHouseholdId] = useState('')
   const [name, setName] = useState(`Foyer ${person.lastName}`)
-  const [role, setRole] = useState(() => suggestedRole(person.birthdate, localToday()))
+  const [role, setRole] = useState(() => suggestedRole(person.birthdate, todayIn(timeZone)))
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const members = [{ personId: person.id, role }]
     if (householdId) addHouseholdMembers(householdId, members)
-    else addHousehold({ name: name.trim(), members })
+    else if (!(await save(() => addHousehold({ name: name.trim(), members })))) return
     onDone()
   }
 
@@ -45,11 +49,14 @@ export function JoinHouseholdForm({ person, onDone }: { person: Person; onDone: 
       <Field label={`Rôle de ${person.firstName}`}>
         <HouseholdRoleSelect value={role} onChange={setRole} />
       </Field>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit">Enregistrer</Button>
+        <Button type="submit" disabled={saving}>
+          Enregistrer
+        </Button>
       </div>
     </form>
   )

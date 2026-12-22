@@ -54,16 +54,16 @@ export function InvitationPage() {
         </div>
         <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
           {loadError ? (
-            <div className="space-y-3 text-center">
+            <div role="alert" className="space-y-3 text-center">
               <CircleAlert className="mx-auto size-8 text-red-500" />
-              <p className="font-semibold">Lien invalide ou expiré</p>
+              <h1 className="font-semibold">Lien invalide ou expiré</h1>
               <p className="text-sm text-ink-soft">{loadError}</p>
               <Link to="/" className="inline-block text-sm font-semibold text-(--accent) hover:underline">
                 Aller à la connexion
               </Link>
             </div>
           ) : !info ? (
-            <div className="flex items-center justify-center py-6 text-ink-soft">
+            <div role="status" className="flex items-center justify-center py-6 text-ink-soft">
               <LoaderCircle className="mr-2 size-5 animate-spin" /> Vérification du lien…
             </div>
           ) : (

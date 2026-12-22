@@ -1,12 +1,19 @@
 import type { Household, Person } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { householdMembers, suggestedRole, withoutHouseholdMember } from './householdUtils'
+import { ageOn, householdMembers, suggestedRole, withoutHouseholdMember } from './householdUtils'
 
 const person = (id: string, firstName: string): Person => ({ id, firstName, lastName: 'Test', email: '', phone: '', address: '', city: '', status: 'membre' })
 const households: Household[] = [
   { id: 'f1', name: 'Un', members: [{ personId: 'a', role: 'enfant' }, { personId: 'b', role: 'adulte' }, { personId: 'c', role: 'adulte' }] },
   { id: 'f2', name: 'Deux', members: [{ personId: 'd', role: 'adulte' }] },
 ]
+
+describe('ageOn', () => {
+  it('change le jour de l’anniversaire, le 1er mars pour un 29 février hors année bissextile', () => {
+    expect(['2026-12-20', '2026-12-21'].map((day) => ageOn('1990-12-21', day))).toEqual([35, 36])
+    expect(['2027-02-28', '2027-03-01'].map((day) => ageOn('2000-02-29', day))).toEqual([26, 27])
+  })
+})
 
 describe('suggestedRole', () => {
   it('propose enfant jusqu’à la veille des 18 ans', () => {

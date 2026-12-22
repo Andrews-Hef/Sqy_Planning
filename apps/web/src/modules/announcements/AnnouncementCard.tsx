@@ -2,7 +2,7 @@ import type { Announcement } from '@rassemble/shared'
 import type { ReactNode } from 'react'
 import { RejectionReason, RequestStatusBadge } from '../../components/requests/RequestStatus'
 import { Card } from '../../components/ui/Card'
-import { dayIso, formatShortDate } from '../../lib/format'
+import { formatShortDate } from '../../lib/format'
 import { AnnouncementContent } from './AnnouncementContent'
 import { CHANNEL_LABEL } from './announcementUtils'
 
@@ -27,7 +27,7 @@ export function AnnouncementCard({
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
           {showChannels && (
             <span>
-              Diffusion du {formatShortDate(dayIso(a.startDate))} au {formatShortDate(dayIso(a.endDate))} · {a.channels.map((c) => CHANNEL_LABEL[c]).join(', ')}
+              Diffusion du {formatShortDate(a.startDate)} au {formatShortDate(a.endDate)} · {a.channels.map((c) => CHANNEL_LABEL[c]).join(', ')}
             </span>
           )}
           {meta}

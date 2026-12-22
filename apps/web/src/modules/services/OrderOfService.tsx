@@ -3,9 +3,11 @@ import { useState, type FormEvent } from 'react'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { addMinutes, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
 import { itemOffsets, totalDuration } from './planUtils'
@@ -50,7 +52,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           const { arrangement, key } = playedAs(it, song)
           const detail = [key && `Tonalité : ${key}`, song && song.arrangements.length > 1 && arrangement?.name, it.description || song?.author].filter(Boolean).join(' · ')
           const actions = (
-            <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
+            <div className="ml-auto flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
               <IconButton aria-label={`Monter « ${it.title} »`} disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
                 <ArrowUp className="size-4" />
               </IconButton>
@@ -76,7 +78,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           }
 
           return (
-            <li key={it.id} className="group flex items-center gap-4 border-b border-line px-5 py-3 last:border-b-0">
+            <li key={it.id} className="group flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 sm:flex-nowrap">
               <div className="w-12 shrink-0 text-right">
                 <div className="text-sm font-semibold tabular-nums">{formatTime(addMinutes(plan.date, offsets[i]))}</div>
                 <div className="text-xs text-ink-soft tabular-nums">{it.durationMin} min</div>
@@ -84,9 +86,10 @@ export function OrderOfService({ plan }: { plan: Plan }) {
               <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', meta.className)} title={meta.label}>
                 <meta.icon className="size-4" />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{it.title}</div>
-                {detail && <div className="truncate text-sm text-ink-soft">{detail}</div>}
+              {/* On a phone the title keeps this width, and the buttons go under it. */}
+              <div className="min-w-0 flex-1 basis-28 sm:basis-0">
+                <div className="font-medium break-words sm:truncate">{it.title}</div>
+                {detail && <div className="text-sm break-words text-ink-soft sm:truncate">{detail}</div>}
               </div>
               {person && (
                 <div className="hidden items-center gap-2 text-sm text-ink-soft sm:flex">
@@ -112,17 +115,19 @@ export function OrderOfService({ plan }: { plan: Plan }) {
 /** Library song whose title matches exactly (accents and case ignored). */
 const findSong = (songs: Song[], title: string) => songs.find((x) => normalize(x.title) === normalize(title.trim()))
 
-function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem, 'id'>) => void }) {
+function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem, 'id'>) => Promise<void> }) {
   const [kind, setKind] = useState<PlanItemKind>('item')
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState(5)
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim()) return
+    if (!title.trim() || saving) return
     const song = kind === 'song' ? findSong(songs, title) : undefined
-    onAdd({ kind, title: song?.title ?? title.trim(), durationMin: kind === 'header' ? 0 : Math.max(0, duration), ...(song && { songId: song.id }) })
-    setTitle('')
+    const item = { kind, title: song?.title ?? title.trim(), durationMin: kind === 'header' ? 0 : Math.max(0, duration), ...(song && { songId: song.id }) }
+    // What was typed meanwhile stays.
+    if (await save(() => onAdd(item))) setTitle((now) => (now === title ? '' : now))
   }
 
   return (
@@ -165,6 +170,7 @@ function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem
       <Button type="submit" disabled={!title.trim()}>
         <Plus className="size-4" /> Ajouter
       </Button>
+      {error && <ErrorMessage className="w-full">{error}</ErrorMessage>}
     </form>
   )
 }
@@ -174,6 +180,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
   const people = useAppStore((s) => s.people)
   const songs = useAppStore((s) => s.songs)
   const [draft, setDraft] = useState(item)
+  const { error, saving, save } = useSave()
 
   const song = songs.find((x) => x.id === draft.songId)
   const arrangementKey = playedAs({ arrangementId: draft.arrangementId }, song).key
@@ -188,18 +195,18 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
   const serving = new Set(plan.assignments.map((a) => a.personId))
   const sorted = [...people].sort((a, b) => Number(serving.has(b.id)) - Number(serving.has(a.id)) || a.lastName.localeCompare(b.lastName, 'fr'))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!draft.title.trim()) return
     const { id: _id, ...patch } = draft
-    updatePlanItem(plan.id, item.id, {
+    const next = {
       ...patch,
       title: draft.title.trim(),
       durationMin: draft.kind === 'header' ? 0 : draft.durationMin,
       // Only songs link to the library.
       ...(draft.kind !== 'song' && { songId: undefined, arrangementId: undefined, songKey: undefined }),
-    })
-    onDone()
+    }
+    if (await save(() => updatePlanItem(plan.id, item.id, next))) onDone()
   }
 
   return (
@@ -280,11 +287,14 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
           </Field>
         </>
       )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit">Enregistrer</Button>
+        <Button type="submit" disabled={saving}>
+          Enregistrer
+        </Button>
       </div>
     </form>
   )

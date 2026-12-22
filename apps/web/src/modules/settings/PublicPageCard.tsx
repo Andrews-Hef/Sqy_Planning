@@ -8,7 +8,8 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { todayIn } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { PublicPageView } from '../../public/PublicPageView'
 import { useAppStore } from '../../store/useAppStore'
 import { changedSettings, cleanSettings, LIMITS, linkError, newLink, previewPage, type LinkDraft } from './publicPageForm'
@@ -32,8 +33,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   const [draft, setDraft] = useState(() => toDraft(settings))
   const [preview, setPreview] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, setError, saving: busy, save } = useSave()
   const closePreview = useCallback(() => setPreview(false), [])
 
   const set = (patch: Partial<Draft>) => {
@@ -48,16 +48,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!dirty || invalid || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await updatePublicPage(changes)
-      setSaved(true)
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    if (await save(() => updatePublicPage(changes))) setSaved(true)
   }
 
   return (

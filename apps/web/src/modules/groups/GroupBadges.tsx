@@ -1,5 +1,6 @@
 import type { Group } from '@rassemble/shared'
 import { Badge } from '../../components/ui/Badge'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { GROUP_ACCESS } from './groupMeta'
 import { pendingRequests } from './groupUtils'
@@ -14,7 +15,7 @@ export function GroupBadges({ group }: { group: Group }) {
       {group.access !== 'open' && <Badge>{GROUP_ACCESS[group.access].label}</Badge>}
       {canManage && waiting > 0 && (
         <Badge tone="amber">
-          {waiting} demande{waiting > 1 ? 's' : ''}
+          {plural(waiting, 'demande')}
         </Badge>
       )}
     </>

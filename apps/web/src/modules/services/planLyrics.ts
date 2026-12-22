@@ -1,5 +1,5 @@
 import type { Plan, Song } from '@rassemble/shared'
-import { dayFormatter } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
 import { hasLyrics, lyricsFileName, songToText } from './songText'
 
 const MAX_NAME = 80

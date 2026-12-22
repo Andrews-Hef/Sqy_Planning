@@ -8,6 +8,7 @@ import { CopyField } from '../../components/ui/CopyField'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { formatDateYear, formatRelative } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
@@ -27,25 +28,11 @@ export function AccessCard({ person }: { person: Person }) {
   const [email, setEmail] = useState(person.email ?? '')
   const [role, setRole] = useState<Role>('member')
   const [link, setLink] = useState<{ link: AccountLink; kind: 'invite' | 'reset' } | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  /** Run an API call with a busy flag and an inline error. */
-  const run = async (fn: () => Promise<void>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await fn()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { error, saving: busy, save } = useSave()
 
   const create = (e: FormEvent) => {
     e.preventDefault()
-    void run(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
+    void save(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
   }
 
   const isMe = account?.id === me
@@ -100,7 +87,7 @@ export function AccessCard({ person }: { person: Person }) {
                 onChange={(e) => {
                   const next = e.target.value as Role
                   if (next === 'member' && tasksNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${tasksNotice}`)) return
-                  void run(() => updateAccount(account.id, { role: next }))
+                  void save(() => updateAccount(account.id, { role: next }))
                 }}
               >
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
@@ -117,7 +104,7 @@ export function AccessCard({ person }: { person: Person }) {
                   variant="secondary"
                   disabled={busy}
                   onClick={() =>
-                    void run(async () => setLink({ link: await newAccountLink(account.id), kind: account.status === 'active' ? 'reset' : 'invite' }))
+                    void save(async () => setLink({ link: await newAccountLink(account.id), kind: account.status === 'active' ? 'reset' : 'invite' }))
                   }
                 >
                   <Link2 className="size-4" />
@@ -129,7 +116,7 @@ export function AccessCard({ person }: { person: Person }) {
                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${tasksNotice}`)) void run(() => removeAccount(account.id))
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${tasksNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès

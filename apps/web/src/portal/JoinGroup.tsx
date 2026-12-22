@@ -2,9 +2,11 @@ import type { Group } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Textarea } from '../components/ui/Field'
 import { formatRelative } from '../lib/format'
 import { requestOf } from '../modules/groups/groupUtils'
+import { useSave } from '../lib/useSave'
 import { useAppStore } from '../store/useAppStore'
 
 /** Same limit as the API. */
@@ -53,11 +55,11 @@ function LinkButton({ onClick, children }: { onClick: () => void; children: stri
 function RequestForm({ groupId, onClose }: { groupId: string; onClose: () => void }) {
   const requestToJoin = useAppStore((s) => s.requestToJoin)
   const [message, setMessage] = useState('')
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    requestToJoin(groupId, message.trim())
-    onClose()
+    if (await save(() => requestToJoin(groupId, message.trim()))) onClose()
   }
 
   return (
@@ -65,8 +67,9 @@ function RequestForm({ groupId, onClose }: { groupId: string; onClose: () => voi
       <Field label="Message au responsable (facultatif)">
         <Textarea autoFocus value={message} onChange={(e) => setMessage(e.target.value)} maxLength={MAX_MESSAGE} />
       </Field>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="submit">
+        <Button size="sm" type="submit" disabled={saving}>
           Envoyer la demande
         </Button>
         <Button size="sm" variant="secondary" onClick={onClose}>

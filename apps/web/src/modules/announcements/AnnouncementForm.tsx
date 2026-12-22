@@ -3,8 +3,10 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
-import { cn, todayIn } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { cn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CHANNELS, LIMITS } from './announcementUtils'
 
@@ -65,8 +67,7 @@ interface Props {
 export function AnnouncementForm({ announcement, member = false, submitLabel, onSubmit, onCancel }: Props) {
   const [draft, setDraft] = useState<AnnouncementInput>(announcement ? pick(announcement) : EMPTY)
   const [tried, setTried] = useState(false)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const today = todayIn(useAppStore((s) => s.timeZone))
   const errors = problems(draft, member, today)
@@ -91,13 +92,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       eventTime: draft.eventDate && draft.eventTime ? draft.eventTime : undefined,
       channels: CHANNELS.map((c) => c.id).filter((c) => draft.channels.includes(c)),
     }
-    setSaving(true)
-    try {
-      await onSubmit(input)
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    await save(() => onSubmit(input))
   }
 
   return (
@@ -143,7 +138,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
             )
           })}
         </div>
-        {show('channels') && <span className="mt-1 block text-xs text-red-600">{show('channels')}</span>}
+        {show('channels') && <span role="alert" className="mt-1 block text-xs text-red-600">{show('channels')}</span>}
       </fieldset>
 
       <Field label="Personne à contacter * (affichée avec l’annonce)" error={show('contact')}>

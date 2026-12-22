@@ -6,40 +6,33 @@ import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
-import { addMinutes, cn, formatLongDate, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
+import { addMonths, todayIn } from '../../lib/churchTime'
+import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, monthGrid, sameDay, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { deletionNotice } from './headcountUtils'
 
-const monthLabel = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric' })
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
 export function CalendarPage() {
   const entries = useCalendarEntries()
-  const [month, setMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1))
-  const [selectedDay, setSelectedDay] = useState(() => new Date())
+  const timeZone = useAppStore((s) => s.timeZone)
+  const today = todayIn(timeZone)
+  /** Any day of the month shown. */
+  const [month, setMonth] = useState(today)
+  const [selectedDay, setSelectedDay] = useState(today)
   const [creating, setCreating] = useState(false)
   const [opened, setOpened] = useState<CalendarEntry | null>(null)
   const [editing, setEditing] = useState<CalendarEvent | null>(null)
 
-  const today = new Date()
   const days = useMemo(() => monthGrid(month), [month])
-  const byDay = useMemo(() => {
-    const map = new Map<string, CalendarEntry[]>()
-    for (const e of entries) {
-      const d = new Date(e.start)
-      const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
-      map.set(key, [...(map.get(key) ?? []), e])
-    }
-    return map
-  }, [entries])
-  const entriesOn = (d: Date) => byDay.get(`${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`) ?? []
+  const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const shiftMonth = (delta: number) => setMonth((m) => new Date(m.getFullYear(), m.getMonth() + delta, 1))
+  const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
-  const selectedEntries = entriesOn(selectedDay)
+  const selectedEntries = byDay.get(selectedDay) ?? []
 
   return (
     <>
@@ -54,15 +47,15 @@ export function CalendarPage() {
       />
       <CalendarTabs />
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3">
-            <h2 className="flex-1 text-lg font-semibold capitalize">{monthLabel.format(month)}</h2>
+            <h2 className="flex-1 text-lg font-semibold capitalize">{formatMonth(month.slice(0, 7))}</h2>
             <Button
               variant="secondary"
               size="sm"
               onClick={() => {
-                setMonth(new Date(today.getFullYear(), today.getMonth(), 1))
+                setMonth(today)
                 setSelectedDay(today)
               }}
             >
@@ -85,19 +78,19 @@ export function CalendarPage() {
           </div>
           <div className="grid grid-cols-7">
             {days.map((d, i) => {
-              const inMonth = d.getMonth() === month.getMonth()
-              const isToday = sameDay(d, today)
-              const isSelected = sameDay(d, selectedDay)
-              const list = entriesOn(d)
+              const inMonth = d.slice(0, 7) === month.slice(0, 7)
+              const isToday = d === today
+              const isSelected = d === selectedDay
+              const list = byDay.get(d) ?? []
               return (
                 <button
-                  key={i}
+                  key={d}
                   type="button"
                   onClick={() => setSelectedDay(d)}
-                  aria-label={`${formatLongDate(d.toISOString())}, ${list.length} événement(s)`}
+                  aria-label={`${formatLongDate(d)}, ${plural(list.length, 'événement')}`}
                   aria-pressed={isSelected}
                   className={cn(
-                    'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-1.5 text-left transition hover:bg-slate-50',
+                    'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-0.5 text-left transition hover:bg-slate-50 sm:p-1.5',
                     i % 7 === 6 && 'border-r-0',
                     i >= 35 && 'border-b-0',
                     !inMonth && 'bg-slate-50/60 text-slate-500',
@@ -110,14 +103,16 @@ export function CalendarPage() {
                       isToday && 'bg-(--accent) text-white',
                     )}
                   >
-                    {d.getDate()}
+                    {Number(d.slice(8))}
                   </span>
                   {list.slice(0, 2).map((e) => (
-                    <span key={e.id} className={cn('truncate rounded border px-1 py-0.5 text-[11px] font-medium', EVENT_CATEGORIES[e.category].chip)}>
-                      {formatTime(e.start)} {e.title}
+                    <span key={e.id} className={cn('truncate rounded border py-0.5 text-center text-[11px] font-medium sm:px-1 sm:text-left', EVENT_CATEGORIES[e.category].chip)}>
+                      {formatTime(e.start)}
+                      {/* No room on a phone: the day's list is below. */}
+                      <span className="hidden sm:inline"> {e.title}</span>
                     </span>
                   ))}
-                  {list.length > 2 && <span className="px-1 text-[11px] text-ink-soft">+{list.length - 2} autre(s)</span>}
+                  {list.length > 2 && <span className="text-center text-[11px] text-ink-soft sm:px-1 sm:text-left">+{plural(list.length - 2, 'autre')}</span>}
                 </button>
               )
             })}
@@ -133,7 +128,7 @@ export function CalendarPage() {
 
         <div className="space-y-6">
           <Card>
-            <CardHeader title={formatLongDate(selectedDay.toISOString())} subtitle={`${selectedEntries.length} événement(s)`} />
+            <CardHeader title={formatLongDate(selectedDay)} subtitle={plural(selectedEntries.length, 'événement')} />
             <EntryList entries={selectedEntries} onOpen={setOpened} empty="Rien de prévu ce jour-là." />
           </Card>
           <Card>
@@ -251,7 +246,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         )}
         {entry.checkInEnabled && (
           <div className="flex items-center gap-2">
-            <UserCheck className="size-4" /> {attendance} présence(s) enregistrée(s)
+            <UserCheck className="size-4" /> {plural(attendance, 'présence enregistrée', 'présences enregistrées')}
           </div>
         )}
         {event?.registration && (

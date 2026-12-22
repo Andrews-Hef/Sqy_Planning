@@ -1,6 +1,5 @@
 import type { Form } from '@rassemble/shared'
 import { Download, Lock, Pencil, Send, Trash2 } from 'lucide-react'
-import { useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
@@ -8,9 +7,11 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { api } from '../../lib/api'
+import { todayIn } from '../../lib/churchTime'
 import { fileSlug } from '../../lib/download'
-import { formatDateYear, plural, todayIn } from '../../lib/format'
+import { formatDateYear, plural } from '../../lib/format'
 import { useCsvExport } from '../../lib/useCsvExport'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { FormNotFound } from './FormNotFound'
 import { FormResults } from './FormResults'
@@ -48,19 +49,8 @@ function FormActions({ form, responses }: { form: Form; responses: number }) {
   const removeForm = useAppStore((s) => s.removeForm)
   const navigate = useNavigate()
   const { exporting, exportCsv } = useCsvExport(() => api.forms.exportCsv(form.id), `formulaire-${fileSlug(form.title)}`)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, saving: busy, save } = useSave()
 
-  const run = async (action: () => Promise<unknown>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await action()
-    } catch (err) {
-      setError((err as Error).message)
-    }
-    setBusy(false)
-  }
   const remove = async () => {
     if (!confirm(removalQuestion(form, responses))) return
     if (await withLossConfirmed((loss) => removeForm(form.id, loss), confirm, responses)) navigate('/forms', { replace: true })
@@ -70,11 +60,11 @@ function FormActions({ form, responses }: { form: Form; responses: number }) {
     <>
       <div className="mt-5 flex flex-wrap items-center gap-2">
         {form.status === 'open' ? (
-          <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => void run(() => setFormOpen(form.id, false))}>
+          <Button className="min-h-11" variant="secondary" disabled={busy} onClick={() => void save(() => setFormOpen(form.id, false))}>
             <Lock className="size-4" /> Fermer
           </Button>
         ) : (
-          <Button className="min-h-11" disabled={busy || form.questions.length === 0} onClick={() => void run(() => setFormOpen(form.id, true))}>
+          <Button className="min-h-11" disabled={busy || form.questions.length === 0} onClick={() => void save(() => setFormOpen(form.id, true))}>
             <Send className="size-4" /> {form.status === 'draft' ? 'Ouvrir aux membres' : 'Rouvrir'}
           </Button>
         )}
@@ -86,7 +76,7 @@ function FormActions({ form, responses }: { form: Form; responses: number }) {
             <Download className="size-4" /> Exporter (CSV)
           </Button>
         )}
-        <Button className="min-h-11" variant="danger" disabled={busy} onClick={() => void run(remove)}>
+        <Button className="min-h-11" variant="danger" disabled={busy} onClick={() => void save(remove)}>
           <Trash2 className="size-4" /> Supprimer
         </Button>
       </div>

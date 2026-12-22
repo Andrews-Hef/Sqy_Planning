@@ -1,3 +1,4 @@
+import { useSave } from '../../lib/useSave'
 import type { ListCriteria, PersonList } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -30,19 +31,11 @@ function ListForm({ draft, onClose, onSaved }: Props & { draft: ListDraft }) {
   const savePersonList = useAppStore((s) => s.savePersonList)
   const [name, setName] = useState(draft.name ?? '')
   const [form, setForm] = useState(() => toListForm(draft.criteria))
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setError('')
-    setSaving(true)
-    try {
-      onSaved(await savePersonList({ name: name.trim(), criteria: toCriteria(form) }, draft.id))
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    await save(async () => onSaved(await savePersonList({ name: name.trim(), criteria: toCriteria(form) }, draft.id)))
   }
 
   return (

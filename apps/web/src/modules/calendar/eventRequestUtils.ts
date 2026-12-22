@@ -1,11 +1,12 @@
 import type { EventRequest } from '@rassemble/shared'
 import type { EventRequestInput } from '../../lib/api'
+import { zonedInstant } from '../../lib/churchTime'
 import type { EventInput } from '../../store/useAppStore'
 
 /** Same limits as the API (CreateEventRequestDto, MAX_PENDING). */
 export const REQUEST_LIMITS = { title: 120, location: 200, description: 1000, durationMin: 24 * 60, pending: 5 } as const
 
-/** The proposal form as typed: day and time apart, in the device's time zone. */
+/** The proposal form as typed: day and time apart, on the church's clock. */
 export interface EventRequestDraft {
   title: string
   date: string // YYYY-MM-DD
@@ -18,22 +19,25 @@ export interface EventRequestDraft {
 
 export const EMPTY_DRAFT: EventRequestDraft = { title: '', date: '', time: '19:00', durationMin: 90, location: '', description: '', roomId: '' }
 
-const startOf = (d: EventRequestDraft) => new Date(`${d.date}T${d.time}`)
+const startOf = (d: EventRequestDraft, timeZone: string) => zonedInstant(d.date, d.time, timeZone)
 
 /** What is wrong with the form, field by field (the API checks the same rules). */
-export function draftProblems(d: EventRequestDraft, now = new Date()) {
+export function draftProblems(d: EventRequestDraft, timeZone: string, now = new Date()) {
   const p: Partial<Record<keyof EventRequestDraft, string>> = {}
   if (!d.title.trim()) p.title = 'Le titre est obligatoire.'
+  const start = startOf(d, timeZone)
   if (!d.date) p.date = 'Choisissez la date.'
   if (!d.time) p.time = 'Choisissez l’heure.'
-  if (d.date && d.time && startOf(d) < now) p.date = 'Cette date est déjà passée.'
+  if (d.date && d.time && !start) p.date = 'Date impossible.'
+  if (start && new Date(start) < now) p.date = 'Cette date est déjà passée.'
   if (!Number.isInteger(d.durationMin) || d.durationMin < 1 || d.durationMin > REQUEST_LIMITS.durationMin) p.durationMin = 'Entre 1 et 1440 minutes.'
   return p
 }
 
-export const draftInput = (d: EventRequestDraft): EventRequestInput => ({
+/** What is sent, once `draftProblems` finds nothing. */
+export const draftInput = (d: EventRequestDraft, timeZone: string): EventRequestInput => ({
   title: d.title.trim(),
-  start: startOf(d).toISOString(),
+  start: startOf(d, timeZone) ?? '',
   durationMin: d.durationMin,
   location: d.location.trim(),
   description: d.description.trim(),

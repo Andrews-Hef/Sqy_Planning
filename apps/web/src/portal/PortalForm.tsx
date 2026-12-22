@@ -1,14 +1,16 @@
 import type { Form, FormResponse } from '@rassemble/shared'
-import { CheckCircle2, Trash2 } from 'lucide-react'
+import { CheckCircle2, ClipboardList, Trash2 } from 'lucide-react'
 import { useRef, useState, type FormEvent } from 'react'
 import { useParams } from 'react-router-dom'
 import { moduleById } from '../app/modules'
 import { AccentZone } from '../components/ui/AccentZone'
 import { BackLink } from '../components/ui/BackLink'
 import { Button } from '../components/ui/Button'
-import { Card, EmptyCard } from '../components/ui/Card'
+import { Card } from '../components/ui/Card'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
+import { EmptyState } from '../components/ui/PageHeader'
 import { formatDateYear } from '../lib/format'
+import { useSave } from '../lib/useSave'
 import { answerErrors, toAnswers, valuesOf } from '../modules/forms/formUtils'
 import { useAppStore } from '../store/useAppStore'
 import { FormQuestionInput } from './FormQuestionInput'
@@ -22,7 +24,15 @@ export function PortalForm() {
   return (
     <AccentZone color={moduleById('forms').color} className="space-y-4">
       <BackLink to="/portal">Accueil</BackLink>
-      {form ? <AnswerForm key={form.id} form={form} response={response} /> : <EmptyCard>Ce formulaire n’est pas ouvert. Si vous y avez déjà répondu, votre réponse figure dans vos données, à télécharger depuis l’accueil.</EmptyCard>}
+      {form ? (
+        <AnswerForm key={form.id} form={form} response={response} />
+      ) : (
+        <Card>
+          <EmptyState page icon={<ClipboardList className="size-6" />} title="Ce formulaire n’est pas ouvert">
+            Si vous y avez déjà répondu, votre réponse figure dans vos données, à télécharger depuis l’accueil.
+          </EmptyState>
+        </Card>
+      )}
     </AccentZone>
   )
 }
@@ -33,26 +43,18 @@ function AnswerForm({ form, response }: { form: Form; response?: FormResponse })
   const [values, setValues] = useState(() => valuesOf(response))
   const [firstRevision, setFirstRevision] = useState(form.revision)
   const [tried, setTried] = useState(false)
-  const [busy, setBusy] = useState(false)
   const [done, setDone] = useState('')
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
   const element = useRef<HTMLFormElement>(null)
   const errors = tried ? answerErrors(form.questions, values) : {}
   const until = form.deadline ? `jusqu’au ${formatDateYear(form.deadline)}` : 'tant que le formulaire est ouvert'
 
   const run = async (action: () => Promise<void>, message: string) => {
-    setError('')
     setDone('')
-    setBusy(true)
-    try {
-      await action()
-      setTried(false)
-      setFirstRevision(form.revision)
-      setDone(message)
-    } catch (err) {
-      setError((err as Error).message)
-    }
-    setBusy(false)
+    if (!(await save(action))) return
+    setTried(false)
+    setFirstRevision(form.revision)
+    setDone(message)
   }
 
   const submit = (e: FormEvent) => {
@@ -111,11 +113,11 @@ function AnswerForm({ form, response }: { form: Form; response?: FormResponse })
         )}
         <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
           {response && (
-            <Button variant="danger" disabled={busy} onClick={withdraw}>
+            <Button variant="danger" disabled={saving} onClick={withdraw}>
               <Trash2 className="size-4" /> Retirer ma réponse
             </Button>
           )}
-          <Button type="submit" disabled={busy}>
+          <Button type="submit" disabled={saving}>
             {response ? 'Enregistrer' : 'Envoyer ma réponse'}
           </Button>
         </div>

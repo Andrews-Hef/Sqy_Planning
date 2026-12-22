@@ -3,6 +3,7 @@ import { useRef, useState } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { moduleForPath } from '../../app/modules'
 import { usePageScroll } from '../../lib/pageScroll'
+import { usePageTitle } from '../../lib/pageTitle'
 import { useAppStore } from '../../store/useAppStore'
 import { AccentZone } from '../ui/AccentZone'
 import { Avatar } from '../ui/Avatar'
@@ -17,10 +18,20 @@ export function AppLayout() {
   const [mobileNav, setMobileNav] = useState(false)
   const main = useRef<HTMLElement>(null)
   usePageScroll(main)
+  usePageTitle(mod.label)
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
     <AccentZone color={mod.color} className="flex h-full">
+      {/* Past the modules, for keyboard users: only seen when it has the focus */}
+      <button
+        type="button"
+        onClick={() => main.current?.focus()}
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:bg-(--accent) focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+      >
+        Aller au contenu
+      </button>
+
       {/* Desktop sidebar */}
       <div className="hidden lg:block">
         <Sidebar />
@@ -51,13 +62,13 @@ export function AppLayout() {
               className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
             >
               <Smartphone className="size-4 text-(--accent)" />
-              <span className="hidden sm:inline">Portail membre</span>
+              <span className="sr-only sm:not-sr-only">Portail membre</span>
             </Link>
             {me && <Avatar person={me} size="sm" />}
           </div>
         </header>
 
-        <main ref={main} className="flex-1 overflow-y-auto">
+        <main ref={main} tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <Outlet />
           </div>

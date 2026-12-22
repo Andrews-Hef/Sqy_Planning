@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
-import { todayIn } from '../../lib/format'
+import { addDays, addMonths, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource } from '@rassemble/shared'
 
@@ -48,16 +49,21 @@ export function useCalendarEntries(): CalendarEntry[] {
   return useMemo(() => calendarEntries(events, plans), [events, plans])
 }
 
-export const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+/** 6×7 grid of days (YYYY-MM-DD) covering the month of `day`, weeks starting on Monday. */
+export function monthGrid(day: string): string[] {
+  const start = mondayOf(addMonths(day, 0))
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i))
+}
 
-/** 6×7 grid of dates covering `month`, weeks starting on Monday. */
-export function monthGrid(month: Date): Date[] {
-  const first = new Date(month.getFullYear(), month.getMonth(), 1)
-  const offset = (first.getDay() + 6) % 7 // Monday = 0
-  const start = new Date(first)
-  start.setDate(first.getDate() - offset)
-  return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+/** Entries by day (YYYY-MM-DD) at the church. */
+export function entriesByDay(entries: CalendarEntry[], timeZone: string): Map<string, CalendarEntry[]> {
+  const dayOf = dayFormatter(timeZone)
+  const map = new Map<string, CalendarEntry[]>()
+  for (const e of entries) {
+    const day = dayOf(e.start)
+    map.set(day, [...(map.get(day) ?? []), e])
+  }
+  return map
 }
 
 /** End of an event; a zero-length event still occupies its first minute. */
@@ -84,10 +90,10 @@ export function availability(resource: Resource, slot: { start: string; duration
 
 /** "12 places restantes", "Complet", "Illimité"… for an event's sign-ups. */
 export function seatsLabel(r: RegistrationSettings): string {
-  if (r.capacity == null) return `${r.confirmedSeats} inscrit${r.confirmedSeats > 1 ? 's' : ''}`
+  if (r.capacity == null) return plural(r.confirmedSeats, 'inscrit')
   const left = r.capacity - r.confirmedSeats
   if (left <= 0) return r.waitlistSeats > 0 ? `Complet · ${r.waitlistSeats} en attente` : 'Complet'
-  return `${left} place${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${r.capacity}`
+  return `${plural(left, 'place restante', 'places restantes')} sur ${r.capacity}`
 }
 
 /** Whether sign-ups are still possible today (before the deadline, a day at the church, and the start). */

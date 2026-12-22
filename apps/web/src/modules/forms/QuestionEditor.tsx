@@ -48,7 +48,7 @@ export function QuestionEditor({ question: q, number, last, typeLocked, onChange
         {/* A question just added is the next one to type. */}
         <Input autoFocus={!q.id} value={q.title} maxLength={LIMITS.question} onChange={(e) => onChange({ title: e.target.value })} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Type de réponse">
           <Select value={q.type} disabled={typeLocked} onChange={(e) => onChange({ type: e.target.value as FormQuestionType })}>
             {Object.entries(QUESTION_TYPE_LABEL).map(([value, label]) => (
