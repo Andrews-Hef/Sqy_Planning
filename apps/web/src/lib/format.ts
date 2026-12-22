@@ -38,6 +38,14 @@ export const formatEuro = (n: number) => euro.format(n)
 /** "12,50 €" — keeps cents when there are some. */
 export const formatEuroExact = (n: number) => (Number.isInteger(n) ? euro.format(n) : euroCents.format(n))
 
+const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 })
+/** 0.256 → "26 %" */
+export const formatPercent = (share: number) => percent.format(share)
+
+const monthYear = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+/** "2026-01" → "janvier 2026" */
+export const formatMonth = (month: string) => monthYear.format(new Date(`${month}-01T00:00:00Z`))
+
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
 

@@ -64,6 +64,7 @@ apps/web/src/
   auth/                 # LoginPage, DataGate (chargement, temps réel, toast d'erreur)
   components/layout/    # AppLayout (barre du haut + Outlet), Sidebar
   components/ui/        # Button, Card, Badge, Avatar, Modal, Field, PageHeader…
+  components/charts/    # ColumnChart, BarList et leur tableau pour lecteur d'écran (Dons, Statistiques)
   lib/api.ts            # client REST typé (token, rafraîchissement sur 401, x-socket-id)
   lib/realtime.ts       # Socket.IO : recharge les données sur « invalidate »
   lib/format.ts         # dates fr-FR, cn() (avec tailwind-merge), normalize()…
@@ -88,6 +89,7 @@ apps/api/
   src/common/defaults.ts # types et équipes créés par create-admin (et par le seed)
   src/headcounts/       # comptage des présents, sans noms (règles et CSV dans rules.ts)
   src/journal/          # journal des modifications : intercepteur global, règles par route (routes.ts), lecture admin
+  src/stats/            # statistiques (admin) : totaux seulement, règles pures dans rules.ts
   src/realtime/         # passerelle Socket.IO + intercepteur qui émet « invalidate » après chaque écriture
   src/cli/create-admin.ts
 ```
@@ -147,3 +149,4 @@ apps/api/
 - [x] Liens utiles d'un groupe (`apps/api/src/groups/links.controller.ts`) : titre, adresse, note, jamais de fichier ; 20 au plus par groupe, comptés sous verrou (`lockVisibleGroup`). Le responsable et les admins gèrent ; seuls les membres et les admins les reçoivent (`groupLinks` dans `/bootstrap`). Toute nouvelle adresse web saisie passe par `IsWebLink` (`apps/api/src/common/web-link.ts`)
 - [x] Tâches des admins (`apps/api/src/tasks`, admin seulement : `tasks` absent du `/bootstrap` d'un membre ; `GET /me/data` dit seulement s'il en existe, l'export d'un admin les contient). Confiées à un compte admin (`assigneeId`), pas à une fiche ; fiche supprimée, compte retiré ou rétrogradé : la tâche reste, sans ce lien. Retard calculé au fuseau de l'application (`isLate`, `todayIn` dans `modules/tasks/taskUtils.ts`). Ni rappel, ni répétition
 - [x] Préférences des bénévoles (`ServicePreference` : services par mois au plus, types préférés ; lues et changées par la personne et les admins seulement) et proposition d'affectations (admin) : `GET /plans/:id/proposal` calcule sans rien enregistrer, `POST` revérifie sous verrou et crée tout ou rien, « en attente ». Règles dans `apps/api/src/services/proposal.ts`, seule source, sans hasard ; une affectation existante, même refusée, n'est jamais remplacée. L'affectation à la main ne tient pas compte de la limite par mois
+- [x] Statistiques sur la communauté (admin, `/people/stats`, `GET /api/stats`) : des totaux, jamais un nom ni un identifiant, et rien sur les dons. Règles dans `apps/api/src/stats/rules.ts` ; âges et participation sur les fiches actives, 60 mois au plus. Un mois sans comptage vaut `null`, jamais zéro ; les comptages ne s'additionnent pas aux check-ins ; pas de courbe des statuts passés (aucun historique). Tout graphique passe par `components/charts/`, toute période de rapport par `lib/period.ts` et `PeriodFields`

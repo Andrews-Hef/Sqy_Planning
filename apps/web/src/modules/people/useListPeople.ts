@@ -1,6 +1,8 @@
-import type { Person, PersonListResult } from '@rassemble/shared'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { Person } from '@rassemble/shared'
+import { useCallback, useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { api } from '../../lib/api'
+import { useFetched } from '../../lib/useFetched'
 import { useAppStore } from '../../store/useAppStore'
 
 /**
@@ -9,36 +11,14 @@ import { useAppStore } from '../../store/useAppStore'
  */
 export function useListPeople(listId: string) {
   const people = useAppStore((s) => s.people)
-  const groups = useAppStore((s) => s.groups)
-  const teams = useAppStore((s) => s.teams)
-  const households = useAppStore((s) => s.households)
-  const [result, setResult] = useState<PersonListResult | null>(null)
-  const [error, setError] = useState('')
-
-  /** Returns a function that ignores the answer, for when a newer request replaces this one. */
-  const load = useCallback(() => {
-    let ignored = false
-    api.personLists.people(listId).then(
-      (r) => {
-        if (ignored) return
-        setResult(r)
-        setError('')
-      },
-      (err: Error) => {
-        if (!ignored) setError(err.message)
-      },
-    )
-    return () => {
-      ignored = true
-    }
-  }, [listId])
-
-  useEffect(load, [load, people, groups, teams, households])
+  const source = useAppStore(useShallow((s) => [s.people, s.groups, s.teams, s.households]))
+  const fetcher = useCallback(() => api.personLists.people(listId), [listId])
+  const { data, loading, error, retry } = useFetched(fetcher, source)
 
   const listed = useMemo((): Person[] => {
-    const ids = new Set(result?.personIds)
+    const ids = new Set(data?.personIds)
     return people.filter((p) => ids.has(p.id))
-  }, [people, result])
+  }, [people, data])
 
-  return { loading: !result && !error, error, problems: result?.problems ?? [], people: listed, retry: load }
+  return { loading, error, problems: data?.problems ?? [], people: listed, retry }
 }

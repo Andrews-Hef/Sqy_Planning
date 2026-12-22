@@ -1,6 +1,6 @@
 import type { Plan, PlanItem, Song } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildSongReport, defaultPeriod, periodError, songReportCsv } from './songReport'
+import { buildSongReport, defaultPeriod, songReportCsv } from './songReport'
 
 const PARIS = 'Europe/Paris'
 const YEAR = { from: '2026-01-01', to: '2026-12-31' }
@@ -22,15 +22,6 @@ describe('defaultPeriod', () => {
     const newYearInParis = new Date('2026-12-31T23:30:00Z')
     expect(defaultPeriod(PARIS, newYearInParis).from).toBe('2027-01-01')
     expect(defaultPeriod('America/Cayenne', newYearInParis).from).toBe('2026-01-01')
-  })
-})
-
-describe('periodError', () => {
-  it('accepte une période d’un seul jour, refuse une période vide, invalide ou inversée', () => {
-    expect(periodError({ from: '2026-01-04', to: '2026-01-04' })).toBeUndefined()
-    expect(periodError({ from: '', to: '2026-01-04' })).toMatch('Choisissez')
-    expect(periodError({ from: '2026-01-04', to: '2026-13-45' })).toMatch('Choisissez')
-    expect(periodError({ from: '2026-01-05', to: '2026-01-04' })).toMatch('avant')
   })
 })
 

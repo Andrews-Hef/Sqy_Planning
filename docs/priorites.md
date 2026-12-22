@@ -70,7 +70,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | À faire |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |
-| Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
+| Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |

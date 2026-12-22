@@ -15,6 +15,7 @@ import { PeopleModule } from './people/people.controller'
 import { PrismaModule, PrismaService } from './prisma/prisma.service'
 import { RealtimeModule } from './realtime/realtime.gateway'
 import { ServicesModule } from './services/plans.controller'
+import { StatsModule } from './stats/stats.controller'
 import { TasksModule } from './tasks/tasks.controller'
 
 @Controller('health')
@@ -31,7 +32,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, TasksModule, JournalModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, TasksModule, JournalModule, StatsModule],
   controllers: [HealthController],
 })
 export class AppModule {}
