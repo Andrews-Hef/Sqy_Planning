@@ -33,8 +33,8 @@ export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
         event={event}
         submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
         onClose={onClose}
-        onSubmit={async (input) => {
-          await (event ? updateEvent(event.id, input) : addEvent(input))
+        onSubmit={async (input, id) => {
+          await (event ? updateEvent(event.id, input) : addEvent(input, id))
           onClose()
         }}
       />
@@ -49,8 +49,8 @@ interface FormProps {
   /** Event being edited: its own bookings are not conflicts. */
   event?: CalendarEvent
   submitLabel: string
-  /** If it fails, the message is shown and the form stays open. */
-  onSubmit: (input: EventInput) => Promise<void>
+  /** `id`: of the event to create. If it fails, the message is shown and the form stays open. */
+  onSubmit: (input: EventInput, id: string) => Promise<void>
   onClose: () => void
 }
 
@@ -111,7 +111,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
       bookings,
       registration: registrationOn ? { ...registration, question: registration.question.trim() } : undefined,
     }
-    void save(() => onSubmit(input))
+    void save((id) => onSubmit(input, id))
   }
 
   const busyLabel = (takenBy: CalendarEvent[]) =>

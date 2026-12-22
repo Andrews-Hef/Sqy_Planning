@@ -35,8 +35,6 @@ function FormEditor({ current }: { current?: Form }) {
   const navigate = useNavigate()
   // The version being edited, even if someone else changes the form meanwhile: the API then refuses.
   const [form] = useState(current)
-  // Kept between two tries: a form sent twice is created once.
-  const [newId] = useState(() => crypto.randomUUID())
   const [draft, setDraft] = useState(() => toDraft(form))
   const { error, setError, saving, save } = useSave()
   const addButton = useRef<HTMLButtonElement>(null)
@@ -49,11 +47,11 @@ function FormEditor({ current }: { current?: Form }) {
     setError(problem)
     if (problem) return
     const input = draftInput(draft)
-    await save(async () => {
-      if (!form) await addForm({ ...input, id: newId })
+    await save(async (id) => {
+      if (!form) await addForm(input, id)
       // Giving up when told what would be erased: stay here, with everything typed.
       else if (!(await withLossConfirmed((confirmedLoss) => updateForm(form.id, { ...input, revision: form.revision, confirmedLoss }), confirm))) return
-      navigate(`/forms/${form?.id ?? newId}`, { replace: true })
+      navigate(`/forms/${form?.id ?? id}`, { replace: true })
     })
   }
 

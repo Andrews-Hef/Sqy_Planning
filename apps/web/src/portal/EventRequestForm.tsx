@@ -23,7 +23,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
     setTried(true)
     setError('')
     if (Object.keys(draftProblems(draft, timeZone)).length) return
-    if (await save(() => proposeEvent(draftInput(draft, timeZone)))) onSent()
+    if (await save((id) => proposeEvent(draftInput(draft, timeZone), id))) onSent()
   }
 
   return (

@@ -55,8 +55,8 @@ export function PortalAnnouncements() {
             member
             submitLabel="Envoyer la demande"
             onCancel={() => setProposing(false)}
-            onSubmit={async (input) => {
-              await proposeAnnouncement(input)
+            onSubmit={async (input, id) => {
+              await proposeAnnouncement(input, id)
               setProposing(false)
               setSent(true)
             }}

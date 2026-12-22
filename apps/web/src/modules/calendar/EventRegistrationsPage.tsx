@@ -222,7 +222,7 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    if (!(await save(() => register(eventId, { personId, seats, answer: answer.trim() })))) return
+    if (!(await save((id) => register(eventId, { personId, seats, answer: answer.trim() }, id)))) return
     setPersonId('')
     setSeats(1)
     setAnswer('')

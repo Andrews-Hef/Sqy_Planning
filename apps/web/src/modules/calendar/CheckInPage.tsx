@@ -92,7 +92,7 @@ export function CheckInPage() {
       tags: ['Nouveau'],
       joinedAt: todayIn(timeZone),
     }
-    if (await save(async () => doCheckIn(await addPerson(person)))) setVisitor({ firstName: '', lastName: '' })
+    if (await save(async (id) => doCheckIn(await addPerson(person, id)))) setVisitor({ firstName: '', lastName: '' })
   }
 
   const newcomers = checkIns.filter((c) => peopleById.get(c.personId)?.status === 'visiteur').length

@@ -231,7 +231,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
     const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), sections }
-    if (await save(() => (song ? updateSong(song.id, clean) : addSong(clean)))) onDone()
+    if (await save((id) => (song ? updateSong(song.id, clean) : addSong(clean, id)))) onDone()
   }
 
   const remove = () => {

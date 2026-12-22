@@ -11,7 +11,7 @@ const KEPT_MS = 2 * 24 * 3_600_000
 
 /** Same words as a duplicate refused by the database: says nothing about what has this id. */
 const TAKEN = 'Cet élément existe déjà.'
-const CHANGED = 'Votre premier envoi a bien été enregistré, sans vos derniers changements. Fermez ce formulaire, puis modifiez ce qui a été enregistré.'
+const CHANGED = 'Votre premier envoi a bien été enregistré, sans vos derniers changements. Modifiez plutôt ce qui est enregistré : envoyer de nouveau créerait un doublon.'
 
 // A form of 30 questions of 30 choices, or a long wait for the first request.
 const OPTIONS = { timeout: 20_000 }

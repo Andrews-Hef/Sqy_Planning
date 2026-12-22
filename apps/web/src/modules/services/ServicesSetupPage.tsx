@@ -121,7 +121,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, template }
-    if (await save(() => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds)))) onDone()
+    if (await save((id) => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
@@ -281,7 +281,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
     const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (await save(() => (team ? updateTeam(team.id, input) : addTeam(input)))) onDone()
+    if (await save((id) => (team ? updateTeam(team.id, input) : addTeam(input, id)))) onDone()
   }
 
   return (

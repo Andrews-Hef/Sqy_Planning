@@ -55,9 +55,9 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       location: location.trim(),
       access,
     }
-    const saved = await save(async () => {
+    const saved = await save(async (newId) => {
       if (group) await updateGroup(group.id, input)
-      const id = group?.id ?? (await addGroup(input))
+      const id = group?.id ?? (await addGroup(input, newId))
       onSaved?.(id)
     })
     if (saved) onClose()

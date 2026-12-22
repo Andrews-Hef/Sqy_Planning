@@ -49,7 +49,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
       assigneeId: assigneeId || undefined,
       personId: personId || undefined,
     }
-    if (await save(() => (draft.id ? updateTask(draft.id, input) : addTask(input)))) onClose()
+    if (await save((id) => (draft.id ? updateTask(draft.id, input) : addTask(input, id)))) onClose()
   }
 
   return (
