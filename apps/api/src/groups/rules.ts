@@ -50,8 +50,8 @@ export function zonedInstant(date: string, time: string): Date {
   return new Date(exact.length ? Math.min(...exact) : Math.max(...candidates))
 }
 
-/** False for dates such as 2027-02-30. */
-export const isRealDay = (d: string) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d
+/** False for dates such as 2027-02-30, and for years the clock above cannot write with four digits. */
+export const isRealDay = (d: string) => d >= '1900' && d < '9000' && !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d
 
 /** Calendar dates of a series: the first one, then every `everyWeeks` weeks. */
 export function seriesDates(first: string, everyWeeks: number, occurrences: number): string[] {
