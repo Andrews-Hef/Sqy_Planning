@@ -14,3 +14,9 @@ export function useHistory(scope: HistoryScope | undefined) {
   useEffect(() => (scope ? openHistory(scope) : undefined), [openHistory, scope])
   return { ready: state === 'ready', error: state === 'ready' ? undefined : state?.error, retry: () => void (scope && readHistory(scope)) }
 }
+
+/** `useHistory` for a page that shows plans from before `plansSince`. `needed`: whether it shows any right now. */
+export function usePastPlans(needed = true) {
+  const history = useHistory(needed ? 'plans' : undefined)
+  return { ...history, ready: !needed || history.ready }
+}

@@ -8,6 +8,7 @@ import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { AssignmentStatus, BootstrapData } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { plansSince } from '../services/rules'
 import { startApi, type Who } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -27,9 +28,9 @@ describe.skipIf(!url)('GET /bootstrap, vraie base', () => {
     const plan = (title: string, hours: number, on: { personId: string; status: AssignmentStatus }[] = []) =>
       api.prisma.plan.create({ data: { serviceTypeId, title: `${RUN} ${title}`, date: new Date(Date.now() + hours * HOUR), assignments: { create: on.map((a) => ({ ...a, teamId, position: 'a' })) } } })
     const { member, admin } = api.ids
-    await plan('ancien', -24 * 60, [{ personId: admin, status: 'confirmed' }])
-    await plan('ancien servi', -24 * 50, [{ personId: member, status: 'confirmed' }, { personId: admin, status: 'declined' }])
-    await plan('ancien refusé', -24 * 40, [{ personId: member, status: 'declined' }])
+    await plan('ancien', -24 * 100, [{ personId: admin, status: 'confirmed' }])
+    await plan('ancien servi', -24 * 90, [{ personId: member, status: 'confirmed' }, { personId: admin, status: 'declined' }])
+    await plan('ancien refusé', -24 * 80, [{ personId: member, status: 'declined' }])
     await plan('avant-hier', -48)
     await plan('en cours', -1)
     await plan('à venir', 24)
@@ -45,8 +46,10 @@ describe.skipIf(!url)('GET /bootstrap, vraie base', () => {
     expect(await plansOf('member')).toEqual(['ancien servi', 'ancien refusé', 'en cours', 'à venir'])
   })
 
-  it('célébrations : un admin les reçoit toutes', async () => {
-    expect(await plansOf('admin')).toEqual(['ancien', 'ancien servi', 'ancien refusé', 'avant-hier', 'en cours', 'à venir'])
+  it('célébrations : un admin reçoit celles depuis le mois dernier, et toutes celles où il est affecté', async () => {
+    expect(await plansOf('admin')).toEqual(['ancien', 'ancien servi', 'avant-hier', 'en cours', 'à venir'])
+    expect((await load('admin')).plansSince).toBe(plansSince())
+    expect(await load('member')).not.toHaveProperty('plansSince')
   })
 
   it('fiches : un membre reçoit la sienne, et seulement le nom et le statut des autres', async () => {

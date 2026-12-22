@@ -1,6 +1,7 @@
 import type { AuthUser } from '@rassemble/shared'
-import { overlaps, type Slot } from '../calendar/rules'
+import { overlaps, today, type Slot } from '../calendar/rules'
 import type { Prisma } from '../generated/prisma/client'
+import { zonedInstant } from '../groups/rules'
 
 /** Songs a user may load: all of them for admins, those of the plans they are scheduled on for a member. */
 export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
@@ -9,11 +10,26 @@ export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
 const DAY_MS = 24 * 3_600_000
 
 /**
- * Plans a user may load: all of them for admins. Members get those to come, those of the last day, which
- * the portal still shows once started, and every one where they are scheduled, even if they declined.
+ * First day from which an admin's /bootstrap holds every plan: the first of last month, at the church. Whole
+ * months, so that a day's conflicts and a month's number of services are complete for every plan it holds.
  */
-export const plansWhere = (user: AuthUser, now = new Date()): Prisma.PlanWhereInput =>
-  user.role === 'admin' ? {} : { OR: [{ date: { gte: new Date(now.getTime() - DAY_MS) } }, { assignments: { some: { personId: user.personId } } }] }
+export function plansSince(now = new Date()): string {
+  const [year, month] = today(now).split('-').map(Number)
+  return new Date(Date.UTC(year, month - 2, 1)).toISOString().slice(0, 10)
+}
+
+/**
+ * Plans /bootstrap gives. Admins get those from `plansSince` on, and read the older ones with GET /history/plans.
+ * Members get those to come and those of the last day, which the portal still shows once started. Both get every
+ * one where they are scheduled, even if they declined.
+ */
+export const plansWhere = (user: AuthUser, now = new Date()): Prisma.PlanWhereInput => {
+  const since = user.role === 'admin' ? zonedInstant(plansSince(now), '00:00') : new Date(now.getTime() - DAY_MS)
+  return { OR: [{ date: { gte: since } }, { assignments: { some: { personId: user.personId } } }] }
+}
+
+/** Two plans at the same time always come in the same order. */
+export const PLANS_ORDER = [{ date: 'asc' }, { id: 'asc' }] satisfies Prisma.PlanOrderByWithRelationInput[]
 
 /**
  * Who belongs to a team. There is no membership table: as for the suggestions in

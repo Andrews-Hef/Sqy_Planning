@@ -9,7 +9,7 @@ import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
-import { useHistory } from '../../lib/useHistory'
+import { useHistory, usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -21,6 +21,7 @@ const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 export function CalendarPage() {
   const entries = useCalendarEntries()
   const timeZone = useAppStore((s) => s.timeZone)
+  const plansSince = useAppStore((s) => s.plansSince)
   const today = todayIn(timeZone)
   /** Any day of the month shown. */
   const [month, setMonth] = useState(today)
@@ -32,6 +33,7 @@ export function CalendarPage() {
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
+  const past = usePastPlans(plansSince !== undefined && (days[0] < plansSince || selectedDay < plansSince))
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []
@@ -71,14 +73,15 @@ export function CalendarPage() {
             </IconButton>
           </div>
 
-          <div className="grid grid-cols-7 border-b border-line text-center text-xs font-semibold text-ink-soft uppercase">
+          {!past.ready && <HistoryPending error={past.error} retry={past.retry} />}
+          <div hidden={!past.ready} className="grid grid-cols-7 border-b border-line text-center text-xs font-semibold text-ink-soft uppercase">
             {WEEKDAYS.map((d) => (
               <div key={d} className="py-2">
                 {d}
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-7">
+          <div hidden={!past.ready} className="grid grid-cols-7">
             {days.map((d, i) => {
               const inMonth = d.slice(0, 7) === month.slice(0, 7)
               const isToday = d === today
@@ -129,10 +132,12 @@ export function CalendarPage() {
         </Card>
 
         <div className="space-y-6">
-          <Card>
-            <CardHeader title={formatLongDate(selectedDay)} subtitle={plural(selectedEntries.length, 'événement')} />
-            <EntryList entries={selectedEntries} onOpen={setOpened} empty="Rien de prévu ce jour-là." />
-          </Card>
+          {past.ready && (
+            <Card>
+              <CardHeader title={formatLongDate(selectedDay)} subtitle={plural(selectedEntries.length, 'événement')} />
+              <EntryList entries={selectedEntries} onOpen={setOpened} empty="Rien de prévu ce jour-là." />
+            </Card>
+          )}
           <Card>
             <CardHeader title="Prochains événements" />
             <EntryList entries={upcoming} onOpen={setOpened} showDate empty="Aucun événement à venir." />

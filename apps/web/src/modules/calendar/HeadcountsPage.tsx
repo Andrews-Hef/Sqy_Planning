@@ -4,9 +4,11 @@ import { useMemo, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { useCsvExport } from '../../lib/useCsvExport'
+import { usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { EVENT_CATEGORIES, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -28,6 +30,7 @@ export function HeadcountsPage() {
   /** The open form: a new headcount, or the one being edited. */
   const [form, setForm] = useState<{ entries: CalendarEntry[]; headcount?: Headcount } | null>(null)
 
+  const past = usePastPlans()
   const all = useMemo(() => headcountRows(headcounts, entries), [headcounts, entries])
   const rows = all.filter((r) => !category || r.entry.category === category)
 
@@ -38,10 +41,10 @@ export function HeadcountsPage() {
         subtitle="Nombre de présents, sans aucun nom. Ces comptages ne s’ajoutent pas au check-in."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <Button variant="secondary" onClick={exportCsv} disabled={exporting || all.length === 0}>
+            <Button variant="secondary" onClick={exportCsv} disabled={exporting || headcounts.length === 0}>
               <Download className="size-4" /> Tout exporter (CSV)
             </Button>
-            <Button onClick={() => setForm({ entries: countableEntries(entries, headcounts, new Date()) })}>
+            <Button disabled={!past.ready} onClick={() => setForm({ entries: countableEntries(entries, headcounts, new Date()) })}>
               <Plus className="size-4" /> Nouveau comptage
             </Button>
           </div>
@@ -49,7 +52,9 @@ export function HeadcountsPage() {
       />
       <CalendarTabs />
 
-      {all.length === 0 ? (
+      {!past.ready ? (
+        <HistoryPending error={past.error} retry={past.retry} />
+      ) : all.length === 0 ? (
         <Card>
           <EmptyState icon={<Users className="size-6" />} title="Aucun comptage">
             Notez combien de personnes étaient là : un total suffit.

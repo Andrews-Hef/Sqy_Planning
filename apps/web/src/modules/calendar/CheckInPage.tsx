@@ -12,10 +12,11 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
-import { useHistory } from '../../lib/useHistory'
+import { useHistory, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
+import { isBeforePlans } from '../services/planUtils'
 import { useCalendarEntries } from './calendarUtils'
 
 const DAY = 86_400_000
@@ -47,7 +48,11 @@ export function CheckInPage() {
   )
   // Default: the event in progress, else the next one, else the last one.
   const fallback = candidates.find((e) => new Date(e.start).getTime() + e.durationMin * 60_000 > now) ?? candidates.at(-1)
-  const event = entries.find((e) => e.id === params.get('event')) ?? fallback
+  const asked = params.get('event')
+  const found = entries.find((e) => e.id === asked)
+  // Asked for an old service, or one not received: never show another one in its place meanwhile.
+  const past = usePastPlans(useAppStore((s) => asked !== null && (!found || (found.kind === 'plan' && isBeforePlans(found.start, s.plansSince, s.timeZone)))))
+  const event = past.ready ? (found ?? fallback) : undefined
   const history = useHistory(event && `events/${event.id}`)
 
   const checkIns = useMemo(
@@ -61,6 +66,16 @@ export function CheckInPage() {
     if (!q) return []
     return people.filter((p) => normalize(fullName(p)).includes(q)).slice(0, 8)
   }, [people, query])
+
+  if (!past.ready) {
+    return (
+      <>
+        <PageHeader title="Agenda & présences" subtitle="Événements à venir et pointage des arrivées" />
+        <CalendarTabs />
+        <HistoryPending error={past.error} retry={past.retry} />
+      </>
+    )
+  }
 
   if (!event) {
     return (

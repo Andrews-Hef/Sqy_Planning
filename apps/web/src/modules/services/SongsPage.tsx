@@ -7,6 +7,7 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
@@ -15,6 +16,7 @@ import { changesSince } from '../../lib/changes'
 import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize, plural } from '../../lib/format'
 import { cleanLinks, linkError, newLink, type LinkDraft } from '../../lib/links'
+import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementsPanel } from './ArrangementsPanel'
@@ -40,6 +42,7 @@ const MissingLyrics = () => (
 export function SongsPage() {
   const songs = useAppStore((s) => s.songs)
   const plans = useAppStore((s) => s.plans)
+  const history = usePastPlans()
   const usage = useMemo(() => songUsage(plans), [plans])
   const [query, setQuery] = useState('')
   // The song sheet opens on reading; `edit` switches it to the form.
@@ -76,6 +79,7 @@ export function SongsPage() {
 
       <SearchInput className="mb-4 max-w-md" placeholder="Rechercher un titre ou un auteur…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un chant" />
 
+      {history.error && <HistoryPending error={history.error} retry={history.retry} />}
       <Card>
         {visible.length === 0 ? (
           <EmptyState icon={<Music className="size-6" />} title={songs.length === 0 ? 'Aucun chant pour l’instant' : 'Aucun résultat'}>
@@ -111,10 +115,10 @@ export function SongsPage() {
                     </td>
                     <td className="hidden px-3 py-3 sm:table-cell">{song.key || '—'}</td>
                     <td className="hidden px-3 py-3 text-ink-soft md:table-cell">
-                      {last ? formatDateYear(last.plan.date) : 'Jamais'}
+                      {!history.ready ? '…' : last ? formatDateYear(last.plan.date) : 'Jamais'}
                       {next && <div className="text-xs text-(--accent)">Prévu le {formatDateYear(next.plan.date)}</div>}
                     </td>
-                    <td className="px-5 py-3 text-right tabular-nums">{uses.filter((u) => !isUpcoming(u.plan.date)).length} fois</td>
+                    <td className="px-5 py-3 text-right tabular-nums">{history.ready ? `${uses.filter((u) => !isUpcoming(u.plan.date)).length} fois` : '…'}</td>
                   </tr>
                 )
               })}
@@ -130,8 +134,8 @@ export function SongsPage() {
         size="lg"
       >
         {open?.id === 'new' && <SongForm songs={songs} uses={[]} onDone={close} />}
-        {current && open?.edit && <SongForm song={current} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id, edit: false })} onRemoved={close} />}
-        {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} onEdit={() => setOpen({ id: current.id, edit: true })} />}
+        {current && open?.edit && <SongForm song={current} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id, edit: false })} onRemoved={history.ready ? close : undefined} />}
+        {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} history={history} onEdit={() => setOpen({ id: current.id, edit: true })} />}
       </Modal>
 
       <ImportSongsModal open={importing} onClose={() => setImporting(false)} />
@@ -143,11 +147,13 @@ function downloadLyrics(song: Song) {
   downloadBlob(new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' }), lyricsFileName(song.title))
 }
 
-function History({ uses }: { uses: Usage[] }) {
+function History({ uses, history }: { uses: Usage[]; history: ReturnType<typeof usePastPlans> }) {
   return (
     <div>
       <h3 className="mb-2 text-sm font-medium">Historique</h3>
-      {uses.length === 0 ? (
+      {!history.ready ? (
+        <HistoryPending error={history.error} retry={history.retry} />
+      ) : uses.length === 0 ? (
         <p className="text-sm text-ink-soft">Ce chant n’a encore été prévu dans aucun plan.</p>
       ) : (
         <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
@@ -170,7 +176,7 @@ function History({ uses }: { uses: Usage[] }) {
 }
 
 /** Song sheet: details, lyrics by section, arrangements, download, history. */
-function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: () => void }) {
+function SongSheet({ song, uses, history, onEdit }: { song: Song; uses: Usage[]; history: ReturnType<typeof usePastPlans>; onEdit: () => void }) {
   const details = [song.author, song.ccli && `CCLI ${song.ccli}`].filter(Boolean)
   const sections = song.sections.filter(hasText)
   return (
@@ -201,7 +207,7 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
 
       <ArrangementsPanel song={song} />
 
-      <History uses={uses} />
+      <History uses={uses} history={history} />
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={() => downloadLyrics(song)} disabled={sections.length === 0}>
@@ -215,7 +221,7 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
   )
 }
 
-/** The main link is checked by the API only, whose message is shown here. */
+/** The main link is checked by the API only, whose message is shown here. Without `onRemoved`, the song cannot be deleted (yet). */
 function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs: Song[]; uses: Usage[]; onDone: () => void; onRemoved?: () => void }) {
   const addSong = useAppStore((s) => s.addSong)
   const updateSong = useAppStore((s) => s.updateSong)
@@ -299,7 +305,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
 
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
         {song ? (
-          <Button variant="danger" onClick={remove}>
+          <Button variant="danger" onClick={remove} disabled={!onRemoved}>
             <Trash2 className="size-4" /> Supprimer
           </Button>
         ) : (

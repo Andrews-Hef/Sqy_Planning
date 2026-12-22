@@ -49,7 +49,7 @@ import { OrganizationModule, OrganizationService } from '../organization/organiz
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
 import { PrismaService } from '../prisma/prisma.service'
-import { isInTeam, isOffered, plansWhere, songsWhere } from '../services/rules'
+import { isInTeam, isOffered, PLANS_ORDER, plansSince, plansWhere, songsWhere } from '../services/rules'
 import { HistoryController } from './history.controller'
 
 @Injectable()
@@ -62,10 +62,11 @@ export class BootstrapService {
   /**
    * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
    * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
-   * Of the history, both get their own part: their check-ins and gifts, the messages and meetings of their groups.
+   * Of the history, both get their own part: their check-ins, gifts and services, the messages and meetings of their groups.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
+    const now = new Date()
     const own = { personId: user.personId }
     const mine = admin ? {} : own
     const ofMyGroups = { group: { members: { some: own } } }
@@ -75,8 +76,7 @@ export class BootstrapService {
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
-      // Years of past plans were most of what a member received.
-      this.prisma.plan.findMany({ where: plansWhere(user), include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
+      this.prisma.plan.findMany({ where: plansWhere(user, now), include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
       // Members only get the songs they serve on: the whole library weighs far more than the rest.
       this.prisma.song.findMany({ where: songsWhere(user), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
@@ -137,6 +137,7 @@ export class BootstrapService {
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlanFor(user)),
+      ...(admin && { plansSince: plansSince(now) }),
       openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSongFor(user)),
       unavailabilities: unavailabilities.map(toUnavailability),

@@ -8,7 +8,8 @@ import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { AuthUser, BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MEETING_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage } from '../common/mappers'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan } from '../common/mappers'
+import { zonedInstant } from '../groups/rules'
 import { startApi, type Who } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -46,10 +47,21 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
       data: [admin, member, other, null].flatMap((personId) => [1500, 400, 2].map((d) => ({ personId, amount: 10.25 + d, fund: 'missions' as const, method: 'cheque' as const, date: ago(d) }))),
     })
     gifts = given.map((d) => d.id)
+    const { id: serviceTypeId } = await api.prisma.serviceType.create({ data: { name: RUN, defaultTime: '10:00', sortOrder: 999, template: [] } })
+    const { id: teamId } = await api.prisma.team.create({ data: { name: RUN, tag: RUN, positions: ['a'], sortOrder: 999 } })
+    // Two at the same time, as every year at Christmas.
+    for (const [i, d] of [1500, 1500, 700, 100, 1, -7].entries()) {
+      const items = { create: [1, 0].map((position) => ({ position, kind: 'item' as const, title: `moment ${position}`, durationMin: 5 })) }
+      const assignments = { create: (i % 2 ? [member, other] : [other]).map((personId) => ({ personId, teamId, position: 'a', status: i === 2 ? ('declined' as const) : ('confirmed' as const) })) }
+      await api.prisma.plan.create({ data: { serviceTypeId, title: RUN, date: new Date(ago(d).setMilliseconds(0)), items, assignments } })
+    }
   })
   afterAll(async () => {
     await api.prisma.donation.deleteMany({ where: { id: { in: gifts } } })
     await api.prisma.group.deleteMany({ where: { name: RUN } })
+    await api.prisma.plan.deleteMany({ where: { title: RUN } })
+    await api.prisma.team.deleteMany({ where: { name: RUN } })
+    await api.prisma.serviceType.deleteMany({ where: { name: RUN } })
     await api.stop()
   })
 
@@ -78,13 +90,26 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     expect(meetings.map(toGroupMeetingFor(user))[0].responses).toEqual([{ personId: other, answer: 'yes' }])
   })
 
+  it('célébrations : toutes, dans l’ordre, avec déroulé et affectations ; celles de /bootstrap en sont, sans trou depuis plansSince', async () => {
+    const all = sent((await api.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: [{ date: 'asc' }, { id: 'asc' }] })).map(toPlan))
+    expect((await read('plans')).plans).toEqual(all)
+    expect(all.filter((p) => p.title === RUN).map((p) => [p.items.length, p.assignments.length])).toEqual(expect.arrayContaining([[2, 1], [2, 2]]))
+    const { plans, plansSince } = await load('admin')
+    const since = zonedInstant(plansSince!, '00:00').toISOString()
+    expect(plans).toEqual(all.filter((p) => p.date >= since || p.assignments.some((a) => a.personId === api.ids.admin)))
+    expect(plans.length).toBeLessThan(all.length)
+    expect((await read(`people/${other}`)).plans).toEqual(all.filter((p) => p.title === RUN))
+    expect((await read(`people/${api.ids.member}`)).plans).toHaveLength(3)
+  })
+
   it('un identifiant inconnu rend une liste vide', async () => {
     expect(await read(`groups/${randomUUID()}`)).toEqual({ groupMessages: [], groupMeetings: [] })
     expect(await read(`events/${randomUUID()}`)).toEqual({ checkIns: [] })
+    expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [] })
   })
 
   it('un membre n’y a pas accès, même pour lui-même', async () => {
-    for (const scope of ['donations', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
+    for (const scope of ['donations', 'plans', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
   })
 
   it('/bootstrap : chacun, admin compris, y reçoit sa part seulement, en entier', async () => {

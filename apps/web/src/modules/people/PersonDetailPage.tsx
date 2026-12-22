@@ -14,7 +14,7 @@ import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
-import type { AssignmentStatus, Person } from '@rassemble/shared'
+import type { Person } from '@rassemble/shared'
 import { ServicePreferences } from '../services/ServicePreferences'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { PersonTasksCard } from '../tasks/PersonTasksCard'
@@ -24,13 +24,10 @@ import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
+import { participation } from './participation'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
-
-type HistoryEntry =
-  | { kind: 'serve'; date: string; planId: string; planTitle: string; label: string; status: AssignmentStatus }
-  | { kind: 'checkin'; date: string; eventName: string }
 
 export function PersonDetailPage() {
   const { personId } = useParams()
@@ -49,26 +46,7 @@ export function PersonDetailPage() {
   const [editing, setEditing] = useState<Person | null>(null)
   const [merging, setMerging] = useState(false)
 
-  const history = useMemo<HistoryEntry[]>(() => {
-    if (!personId) return []
-    const teamName = new Map(teams.map((t) => [t.id, t.name]))
-    const serve: HistoryEntry[] = plans.flatMap((plan) =>
-      plan.assignments
-        .filter((a) => a.personId === personId)
-        .map((a) => ({
-          kind: 'serve' as const,
-          date: plan.date,
-          planId: plan.id,
-          planTitle: plan.title,
-          label: `${a.position} · ${teamName.get(a.teamId) ?? ''}`,
-          status: a.status,
-        })),
-    )
-    const attended: HistoryEntry[] = checkIns
-      .filter((c) => c.personId === personId)
-      .map((c) => ({ kind: 'checkin' as const, date: c.date, eventName: c.eventName }))
-    return [...serve, ...attended].sort((a, b) => b.date.localeCompare(a.date))
-  }, [plans, teams, checkIns, personId])
+  const history = useMemo(() => (personId ? participation(personId, plans, teams, checkIns) : []), [plans, teams, checkIns, personId])
 
   if (!person) {
     return (
@@ -219,7 +197,7 @@ export function PersonDetailPage() {
         <div className="space-y-6 lg:col-span-2">
           <div className="grid grid-cols-2 gap-4">
             <Stat label="Présences enregistrées" value={ready ? attendedCount : '…'} />
-            <Stat label="Fois au service" value={servedCount} />
+            <Stat label="Fois au service" value={ready ? servedCount : '…'} />
           </div>
 
           <PersonTasksCard key={`taches-${person.id}`} person={person} />

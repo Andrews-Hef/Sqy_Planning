@@ -784,8 +784,13 @@ export interface BootstrapData {
   people: (Person | PublicPerson)[]
   teams: Team[]
   serviceTypes: ServiceType[]
-  /** Members: those to come, those of the last day and those where they are scheduled; other people's refusals are left out of the assignments. */
+  /**
+   * By date. Admins: those from `plansSince` on and those where they are scheduled. Members: those to come, those of the
+   * last day and those where they are scheduled; other people's refusals are left out of the assignments.
+   */
   plans: Plan[]
+  /** Admins only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
+  plansSince?: string
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
   songs: Song[]
@@ -847,10 +852,10 @@ export interface BootstrapData {
  * What grows year after year. /bootstrap gives everyone their own part only; an admin's page reads the
  * part it shows when it opens, with GET /history/<HistoryScope>.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans'>
 
-/** Every donation, the check-ins of an event (or a plan) or of a person, the messages and meetings of a group. */
-export type HistoryScope = 'donations' | `events/${string}` | `people/${string}` | `groups/${string}`
+/** Every donation, every plan, the check-ins of an event (or a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
+export type HistoryScope = 'donations' | 'plans' | `events/${string}` | `people/${string}` | `groups/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'

@@ -5,9 +5,11 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
+import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { deletionNotice } from '../calendar/headcountUtils'
@@ -15,7 +17,7 @@ import { OrderOfService } from './OrderOfService'
 import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
 import { PlanLyricsModal } from './PlanLyricsModal'
-import { staffing, totalDuration } from './planUtils'
+import { isBeforePlans, staffing, totalDuration } from './planUtils'
 import { TeamsPanel } from './TeamsPanel'
 
 const TABS = [
@@ -38,7 +40,10 @@ export function PlanPage() {
   const [charts, setCharts] = useState(false)
   const [templateSaved, setTemplateSaved] = useState(false)
   const { error, saving, save } = useSave()
+  // An old plan, or one not received: read them all, as those of its month tell who already serves.
+  const history = usePastPlans(useAppStore((s) => !plan || isBeforePlans(plan.date, s.plansSince, s.timeZone)))
 
+  if (!history.ready) return <HistoryPending error={history.error} retry={history.retry} />
   if (!plan) {
     return (
       <Card>
