@@ -20,6 +20,7 @@ import {
 } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { holdPeople, lockBookings, lockEvent } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
@@ -110,7 +111,7 @@ export class CalendarService {
    */
   private async checkBookings(tx: Tx, eventId: string | null, start: Date, durationMin: number, bookings: BookingDto[]) {
     if (bookings.length === 0) return []
-    await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext('resource-bookings'))) AS l`
+    await lockBookings(tx)
     const ids = bookings.map((b) => b.resourceId)
     if (new Set(ids).size !== ids.length) throw new BadRequestException('La même salle ou le même matériel apparaît deux fois.')
     const resources = await tx.resource.findMany({ where: { id: { in: ids } } })
@@ -161,6 +162,8 @@ export class CalendarService {
       // New time or new bookings: check the bookings that will apply.
       const wanted = bookings ?? current.bookings
       const checked = await this.checkBookings(tx, id, startDate, durationMin, wanted)
+      // Before the event's row: see common/locks.ts.
+      await lockEvent(tx, id)
       if (bookings) await tx.resourceBooking.deleteMany({ where: { eventId: id } })
       await tx.calendarEvent.update({
         where: { id },
@@ -179,16 +182,21 @@ export class CalendarService {
   }
 
   async removeEvent(id: string) {
-    const { count } = await this.prisma.calendarEvent.deleteMany({ where: { id } })
-    if (!count) throw new NotFoundException('Événement introuvable')
+    await this.prisma.$transaction(async (tx) => {
+      await lockEvent(tx, id)
+      const { count } = await tx.calendarEvent.deleteMany({ where: { id } })
+      if (!count) throw new NotFoundException('Événement introuvable')
+    })
   }
 
   /** Idempotent: checking someone in twice returns the existing check-in. */
   async checkIn(dto: CheckInDto) {
-    const existing = await this.prisma.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
-    if (existing) return toCheckIn(existing)
-    const created = await this.prisma.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })
-    return toCheckIn(created)
+    return this.prisma.$transaction(async (tx) => {
+      // Two tablets may send the same person at the same time.
+      await holdPeople(tx, [dto.personId])
+      const existing = await tx.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
+      return toCheckIn(existing ?? (await tx.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })))
+    })
   }
 
   async undoCheckIn(id: string) {
