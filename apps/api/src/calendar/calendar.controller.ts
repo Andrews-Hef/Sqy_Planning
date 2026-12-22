@@ -29,10 +29,9 @@ import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
-import { bookingConflicts } from './rules'
+import { bookingConflicts, EVENT_CATEGORIES } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
-const CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 /** Longest event allowed; also how far back we look for overlapping bookings. */
@@ -55,7 +54,7 @@ export class RegistrationSettingsDto {
 export class CreateEventDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le titre est obligatoire.' }) @MaxLength(120) title: string
-  @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
+  @IsIn(EVENT_CATEGORIES) category: (typeof EVENT_CATEGORIES)[number]
   @IsDateString() start: string
   @IsInt() @Min(0) @Max(MAX_DURATION_MIN) durationMin: number
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) location?: string

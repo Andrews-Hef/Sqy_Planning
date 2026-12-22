@@ -124,7 +124,7 @@ async function main() {
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
-  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, sections }) => ({ id, title, author, ccli, sections: sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, links, sections }) => ({ id, title, author, ccli, links: links as unknown as Prisma.InputJsonValue, sections: sections as unknown as Prisma.InputJsonValue })) })
   await prisma.arrangement.createMany({ data: data.songs.flatMap((x) => x.arrangements.map((a, position) => ({ ...a, songId: x.id, position }))) })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
@@ -151,8 +151,8 @@ async function main() {
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })
-  for (const { personId, maxPerMonth, serviceTypeIds } of data.servicePreferences)
-    await prisma.servicePreference.create({ data: { personId, maxPerMonth, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
+  for (const { serviceTypeIds, ...preference } of data.servicePreferences)
+    await prisma.servicePreference.create({ data: { ...preference, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({

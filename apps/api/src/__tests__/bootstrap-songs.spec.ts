@@ -10,6 +10,7 @@ const song = {
   author: '',
   ccli: '',
   sections: [{ type: 'couplet', text: 'PAROLES' }],
+  links: [{ label: 'Partition', url: 'https://exemple.fr/p' }, 'illisible'],
   createdAt: new Date('2026-01-01T00:00:00Z'),
   arrangements: [{ id: 'a1', songId: 's1', name: 'Standard', key: 'Sol', tempo: null, link: '', chart: 'GRILLE', position: 0 }],
 }
@@ -39,7 +40,7 @@ describe('GET /bootstrap : chants', () => {
   it('un membre ne reçoit que les chants des plans où il est affecté, sans les paroles séparées', async () => {
     const { where, songs } = await load('member')
     expect(where).toEqual({ planItems: { some: { plan: { assignments: { some: { personId: 'p1' } } } } } })
-    expect(songs).toMatchObject([{ id: 's1', key: 'Sol', sections: [], arrangements: [{ chart: 'GRILLE' }] }])
+    expect(songs).toMatchObject([{ id: 's1', key: 'Sol', sections: [], links: [{ label: 'Partition', url: 'https://exemple.fr/p' }], arrangements: [{ chart: 'GRILLE' }] }])
     expect(JSON.stringify(songs)).not.toContain('PAROLES')
   })
 

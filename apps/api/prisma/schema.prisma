@@ -348,6 +348,8 @@ model ServiceType {
   id          String @id @default(uuid())
   name        String
   defaultTime String
+  /// Couleur et nom dans l'agenda, comme pour un événement.
+  category    EventCategory @default(culte)
   sortOrder   Int    @default(0)
   /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
   template    Json   @default("[]")
@@ -786,6 +788,8 @@ model Song {
   ccli      String     @default("")
   /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
   sections  Json       @default("[]")
+  /// Liens dans l'ordre, en plus de celui de chaque arrangement : [{ label, url }], 10 au plus.
+  links     Json       @default("[]")
   createdAt DateTime   @default(now())
   planItems PlanItem[]
   arrangements Arrangement[]
@@ -837,6 +841,8 @@ model ServicePreference {
   maxPerMonth  Int?
   /// Types de célébration préférés. Vide : tous.
   serviceTypes ServiceType[]
+  /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
+  withHousehold Boolean      @default(false)
 
   @@map("service_preferences")
 }

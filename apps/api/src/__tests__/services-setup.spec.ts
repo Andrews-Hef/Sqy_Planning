@@ -53,6 +53,14 @@ describe('CreateServiceTypeDto', () => {
     expect(r.dto.template?.[0].title).toBe('Message')
   })
 
+  it('prend une des catégories des événements, sans l’exiger', async () => {
+    const type = { name: 'Soirée de prière', defaultTime: '19:30' }
+    const r = await check(CreateServiceTypeDto, type)
+    expect([r.errors, r.dto.category]).toEqual([[], undefined])
+    for (const category of ['culte', 'jeunes', 'priere', 'formation', 'communaute']) expect((await check(CreateServiceTypeDto, { ...type, category })).errors).toEqual([])
+    expect((await check(CreateServiceTypeDto, { ...type, category: 'concert' })).errors).toEqual(['category'])
+  })
+
   it('refuse une heure invalide et un élément de modèle mal formé', async () => {
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '25:00' })).errors).toEqual(['defaultTime'])
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '10:00', template: [{ kind: 'video', title: 'X', durationMin: -1 }] })).errors).toEqual(['template'])

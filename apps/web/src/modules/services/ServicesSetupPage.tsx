@@ -1,4 +1,4 @@
-import type { ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import type { EventCategory, ServiceType, Team, TemplateItem } from '@rassemble/shared'
 import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
@@ -9,9 +9,10 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { byLastName, fullName, plural } from '../../lib/format'
+import { byLastName, cn, fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
@@ -82,6 +83,9 @@ function TypesCard() {
                     <span>
                       {plural(planCount, 'plan')}
                     </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className={cn('size-2.5 rounded-full', EVENT_CATEGORIES[type.category].dot)} /> {EVENT_CATEGORIES[type.category].label}
+                    </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id}>{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
@@ -113,6 +117,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const updateServiceType = useAppStore((s) => s.updateServiceType)
   const [name, setName] = useState(type?.name ?? '')
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
+  const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
   const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
   const { error, saving, save } = useSave()
@@ -120,7 +125,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
-    const input = { name: name.trim(), defaultTime, template }
+    const input = { name: name.trim(), defaultTime, category, template }
     if (await save((id) => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds, id)))) onDone()
   }
 
@@ -132,6 +137,15 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
         </Field>
         <Field label="Heure habituelle">
           <Input type="time" value={defaultTime} onChange={(e) => setDefaultTime(e.target.value)} required />
+        </Field>
+        <Field label="Catégorie dans l’agenda" className="sm:col-span-3">
+          <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
+            {Object.entries(EVENT_CATEGORIES).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
         </Field>
       </div>
 

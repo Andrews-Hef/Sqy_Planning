@@ -36,11 +36,12 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Célébrations | Alerte sur les postes vides et les conflits | Fait | |
 | Célébrations | Déroulé du culte, élément par élément | Fait | |
 | Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
+| Célébrations | Catégorie des types de célébration | Fait | Couleur et nom dans l'agenda |
 | Chants | Bibliothèque de chants | Fait | |
 | Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
-| Chants | Fichiers audio et partitions pour répéter | Partiel | Un seul lien par chant |
+| Chants | Fichiers audio et partitions pour répéter | Partiel | Jusqu'à 10 liens nommés par chant. Aucun fichier déposé dans l'application |
 | Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Les paroles d'un chant, ou de tous les chants d'un déroulé (.zip), se téléchargent en texte. Essai dans ProPresenter à faire (tâche 2.1) |
 | Groupes | Création et gestion de groupes | Fait | |
 | Groupes | Calendrier du groupe et réponses de présence | Fait | Seuls le responsable et les admins voient les noms |
@@ -72,7 +73,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
-| Célébrations | Préférences (fréquence, horaires, en famille) | Partiel : fréquence et types de célébration, prises en compte dans la proposition d'affectations. « En famille » reste à faire |
+| Célébrations | Préférences (fréquence, horaires, en famille) | Partiel : fréquence, types de célébration et « en famille », pris en compte dans la proposition d'affectations. Les horaires restent à faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |

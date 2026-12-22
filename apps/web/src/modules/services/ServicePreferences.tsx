@@ -17,10 +17,11 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
   const saveServicePreference = useAppStore((s) => s.saveServicePreference)
   const [maxPerMonth, setMaxPerMonth] = useState(String(saved?.maxPerMonth ?? ''))
   const [typeIds, setTypeIds] = useState(saved?.serviceTypeIds ?? [])
+  const [withHousehold, setWithHousehold] = useState(saved?.withHousehold ?? false)
   const [submitted, setSubmitted] = useState(false)
   const { error, saving, save } = useSave()
 
-  const preference = toPreference(personId, maxPerMonth, typeIds)
+  const preference = toPreference(personId, maxPerMonth, typeIds, withHousehold)
   const unchanged = samePreference(saved, preference)
 
   const submit = async (e: FormEvent) => {
@@ -40,6 +41,13 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
           <CheckboxChips choices={serviceTypes} selected={typeIds} onChange={setTypeIds} />
         </fieldset>
       )}
+      <label className="flex cursor-pointer items-start gap-3">
+        <input type="checkbox" checked={withHousehold} onChange={(e) => setWithHousehold(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-(--accent)" />
+        <span>
+          <span className="block font-medium">Servir en famille</span>
+          <span className="block text-ink-soft">De préférence le même jour que les personnes du même foyer, quand c’est possible.</span>
+        </span>
+      </label>
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex items-center gap-3">
         <Button type="submit" disabled={unchanged || saving}>

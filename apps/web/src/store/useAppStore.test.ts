@@ -57,12 +57,12 @@ describe('écritures d’un formulaire', () => {
     ['updatePlan', () => vi.spyOn(api.plans, 'update'), () => store.updatePlan('p', { title: 'P' })],
     ['addPlanItem', () => vi.spyOn(api.plans, 'addItem'), () => store.addPlanItem('p', { kind: 'item', title: 'I', durationMin: 5 }, 'nouveau')],
     ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
-    ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', template: [] }, [], 'nouveau')],
+    ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', category: 'culte', template: [] }, [], 'nouveau')],
     ['saveTemplate', () => vi.spyOn(api.serviceTypes, 'update'), () => store.saveTemplate('t', [])],
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team, 'nouveau')],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
     ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' }, 'nouveau')],
-    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [] })],
+    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [], withHousehold: false })],
     ['addGroup', () => vi.spyOn(api.groups, 'create'), () => store.addGroup(group, 'nouveau')],
     ['updateGroup', () => vi.spyOn(api.groups, 'update'), () => store.updateGroup('g', group)],
     ['sendGroupMessage', () => vi.spyOn(api.groups, 'send'), () => store.sendGroupMessage('g', 'Bonjour', 'nouveau')],
@@ -145,7 +145,7 @@ describe('annonces', () => {
 })
 
 describe('chants', () => {
-  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
+  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
   const songs = [song('a', 'Aube inventée'), song('b', 'Brise inventée')]
 
   it('un refus de l’API remonte au formulaire et ne change rien à l’écran', async () => {

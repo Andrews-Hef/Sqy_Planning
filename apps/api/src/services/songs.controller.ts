@@ -3,13 +3,13 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, HttpC
 import { OmitType, PartialType, PickType } from '@nestjs/swagger'
 import type { AuthUser, SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
-import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong } from '../common/mappers'
+import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
 import { createOnce } from '../common/once'
-import { checkNewLink, IsWebLink } from '../common/web-link'
+import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -44,6 +44,20 @@ export function checkSections(sections: Section[], previous?: Section[]): { erro
   return { sections: kept }
 }
 
+export const MAX_SONG_LINKS = 10
+
+export class SongLinkDto {
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Donnez un nom à chaque lien.' }) @MaxLength(60) label: string
+  @Transform(trim) @IsString() @MaxLength(500) @IsWebLink('http', 'https') url: string
+}
+
+/** Checked in the service: only a new address has to be valid. */
+export class UpdateSongLinkDto extends OmitType(SongLinkDto, ['url'] as const) {
+  @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(500) url: string
+}
+
+const TOO_MANY_LINKS = { message: `${MAX_SONG_LINKS} liens au plus par chant.` }
+
 export class CreateSongDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le titre est obligatoire.' }) @MaxLength(200) title: string
@@ -51,12 +65,16 @@ export class CreateSongDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(20) key?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(20) ccli?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) @ValidateIf((_, v) => v !== '') @IsWebLink('http', 'https') link?: string
+  /** Beside `link`, in display order. */
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_SONG_LINKS, TOO_MANY_LINKS) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => SongLinkDto) links?: SongLinkDto[]
   @IsArray({ message: 'Ajoutez au moins une section avec des paroles.' })
   @ValidateNested({ each: true }) @Type(() => SongSectionDto) sections: SongSectionDto[]
 }
-export class UpdateSongDto extends PartialType(OmitType(CreateSongDto, ['link'] as const)) {
+export class UpdateSongDto extends PartialType(OmitType(CreateSongDto, ['link', 'links'] as const)) {
   /** Checked in the service: only a changed link has to be valid. */
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) link?: string
+  /** Replaces the whole list. */
+  @IsOptional() @IsArray() @ArrayMaxSize(MAX_SONG_LINKS, TOO_MANY_LINKS) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => UpdateSongLinkDto) links?: UpdateSongLinkDto[]
 }
 
 const MAX_IMPORT = 100
@@ -87,6 +105,8 @@ export function takenTitles(songs: Pick<ImportSongDto, 'title' | 'allowDuplicate
   return taken
 }
 
+const asJson = (links: SongLinkDto[]): Prisma.InputJsonValue => links.map(({ label, url }) => ({ label, url }))
+
 /** Lock held while an import checks titles then writes, so two imports can't cross (people import: …001). */
 const IMPORT_LOCK = 4_742_002
 
@@ -97,8 +117,8 @@ export class SongsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(user: AuthUser, dto: CreateSongDto) {
-    const { key, link, sections, ...rest } = dto
-    const data = { ...rest, sections: this.sections(sections), arrangements: { create: { name: FIRST_ARRANGEMENT, key, link } } }
+    const { key, link, links, sections, ...rest } = dto
+    const data = { ...rest, ...(links && { links: asJson(links) }), sections: this.sections(sections), arrangements: { create: { name: FIRST_ARRANGEMENT, key, link } } }
     return createOnce(
       this.prisma,
       { user, kind: 'song', request: dto },
@@ -115,12 +135,14 @@ export class SongsService {
     const current = await this.prisma.song.findUnique({ where: { id }, include: SONG_INCLUDE })
     // A song always has an arrangement: without one, it is being deleted.
     if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
-    const { id: _id, sections, key, link, ...data } = dto
+    const { id: _id, sections, key, link, links, ...data } = dto
     checkNewLink(link, current.arrangements[0].link, 'http', 'https')
+    if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
     const song = await this.prisma.song.update({
       where: { id },
       data: {
         ...data,
+        ...(links && { links: asJson(links) }),
         ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
         ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
       },

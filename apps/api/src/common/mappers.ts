@@ -33,6 +33,7 @@ import type {
   ServicePreference,
   ServiceType,
   Song,
+  SongLink,
   SongSection,
   Task,
   Team,
@@ -151,6 +152,7 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   id: t.id,
   name: t.name,
   defaultTime: t.defaultTime,
+  category: t.category,
   template: toTemplate(t.template),
 })
 
@@ -169,6 +171,14 @@ export function toSections(json: unknown): SongSection[] {
     }))
 }
 
+/** Links are JSON in the database: keep only well-formed ones, in order. */
+export function toSongLinks(json: unknown): SongLink[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is SongLink => typeof it === 'object' && it !== null && typeof it.label === 'string' && typeof it.url === 'string')
+    .map(({ label, url }) => ({ label, url }))
+}
+
 export const toArrangement = (a: db.Arrangement): Arrangement => ({ id: a.id, name: a.name, key: a.key, tempo: opt(a.tempo), link: a.link, chart: a.chart })
 
 /** Loads a song in the shape toSong expects: the default arrangement comes first. */
@@ -181,6 +191,7 @@ export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song =>
   key: s.arrangements[0]?.key ?? '',
   ccli: s.ccli,
   link: s.arrangements[0]?.link ?? '',
+  links: toSongLinks(s.links),
   sections: toSections(s.sections),
   arrangements: s.arrangements.map(toArrangement),
 })
@@ -202,6 +213,7 @@ export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { 
   personId: p.personId,
   maxPerMonth: opt(p.maxPerMonth),
   serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  withHousehold: p.withHousehold,
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({
