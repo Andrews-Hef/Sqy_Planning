@@ -128,10 +128,13 @@ export function PortalGroup() {
       </Card>
       <GroupRequests group={group} />
       {isMember && <GroupMeetings group={group} />}
-      <Card className="flex h-[60vh] min-h-96 flex-col">
-        <GroupChat groupId={group.id} canPost={isMember} className="flex-1" />
-        {!isMember && <p className="border-t border-line p-3 text-center text-sm text-ink-soft">Rejoignez le groupe pour participer à la discussion.</p>}
-      </Card>
+      {isMember ? (
+        <Card className="flex h-[60vh] min-h-96 flex-col">
+          <GroupChat groupId={group.id} className="flex-1" />
+        </Card>
+      ) : (
+        <EmptyCard>La discussion est réservée aux membres du groupe.</EmptyCard>
+      )}
     </div>
   )
 }
