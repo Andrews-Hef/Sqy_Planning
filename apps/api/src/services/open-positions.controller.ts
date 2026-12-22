@@ -101,11 +101,10 @@ export class OpenPositionsService {
   private async checkSeat(tx: Tx, open: OpenRow, personId: string) {
     const { planId, teamId, position, seats } = open
     const day = new Date(today(open.plan.date))
-    const [taken, unavailable, others] = await Promise.all([
-      tx.assignment.count({ where: { planId, teamId, position, status: { not: 'declined' } } }),
-      tx.unavailability.count({ where: { personId, startDate: { lte: day }, endDate: { gte: day } } }),
-      tx.assignment.findMany({ where: { personId, planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true, ...DURATIONS } } } }),
-    ])
+    // One at a time: a transaction has a single connection.
+    const taken = await tx.assignment.count({ where: { planId, teamId, position, status: { not: 'declined' } } })
+    const unavailable = await tx.unavailability.count({ where: { personId, startDate: { lte: day }, endDate: { gte: day } } })
+    const others = await tx.assignment.findMany({ where: { personId, planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true, ...DURATIONS } } } })
     const refusal = signUpRefusal({ plan: toSlot(open.plan), seats, taken, unavailable: unavailable > 0, otherServices: others.map((a) => toSlot(a.plan)) })
     if (refusal) throw new ConflictException(refusal)
   }
