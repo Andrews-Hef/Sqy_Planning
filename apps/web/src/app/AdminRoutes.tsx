@@ -7,6 +7,9 @@ import { EventRequestsPage } from '../modules/calendar/EventRequestsPage'
 import { EventRegistrationsPage } from '../modules/calendar/EventRegistrationsPage'
 import { HeadcountsPage } from '../modules/calendar/HeadcountsPage'
 import { ResourcesPage } from '../modules/calendar/ResourcesPage'
+import { FormDetailPage } from '../modules/forms/FormDetailPage'
+import { FormEditPage } from '../modules/forms/FormEditPage'
+import { FormsPage } from '../modules/forms/FormsPage'
 import { GivingPage } from '../modules/giving/GivingPage'
 import { GroupDetailPage } from '../modules/groups/GroupDetailPage'
 import { GroupsPage } from '../modules/groups/GroupsPage'
@@ -49,6 +52,10 @@ export default function AdminRoutes() {
         <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
         <Route path="giving" element={<GivingPage />} />
         <Route path="announcements" element={<AnnouncementsPage />} />
+        <Route path="forms" element={<FormsPage />} />
+        <Route path="forms/new" element={<FormEditPage />} />
+        <Route path="forms/:formId" element={<FormDetailPage />} />
+        <Route path="forms/:formId/edit" element={<FormEditPage />} />
         <Route path="tasks" element={<TasksPage />} />
         <Route path="settings" element={<SettingsPage />} />
         <Route path="settings/journal" element={<JournalPage />} />

@@ -64,7 +64,13 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
         </Select>
         <span className="mt-1 block text-xs text-ink-soft">Le type ne change plus une fois le champ créé.</span>
       </Field>
-      {type === 'choice' && <CustomFieldOptions options={options} onChange={setOptions} />}
+      {type === 'choice' && (
+        <CustomFieldOptions
+          options={options}
+          onChange={setOptions}
+          help="Renommer un choix garde les réponses déjà enregistrées. Un choix utilisé sur une fiche ne peut pas être retiré. Une liste enregistrée qui cherche un choix retiré ne s’affiche plus tant que son critère n’est pas corrigé."
+        />
+      )}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>

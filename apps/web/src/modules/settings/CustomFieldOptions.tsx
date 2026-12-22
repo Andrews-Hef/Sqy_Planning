@@ -3,8 +3,8 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Input } from '../../components/ui/Field'
 import { NAME_MAX, OPTIONS_MAX, type OptionDraft } from './customFieldForm'
 
-/** The choices of a list, one per line. Renaming one keeps the values of the fiches. */
-export function CustomFieldOptions({ options, onChange }: { options: OptionDraft[]; onChange: (options: OptionDraft[]) => void }) {
+/** The choices of a list, one per line. `help`: what renaming or removing one does. */
+export function CustomFieldOptions({ options, onChange, help }: { options: OptionDraft[]; onChange: (options: OptionDraft[]) => void; help: string }) {
   return (
     <fieldset>
       <legend className="mb-1.5 text-sm font-medium">Choix *</legend>
@@ -28,7 +28,7 @@ export function CustomFieldOptions({ options, onChange }: { options: OptionDraft
       <Button size="sm" variant="secondary" className="mt-2" disabled={options.length >= OPTIONS_MAX} onClick={() => onChange([...options, { key: crypto.randomUUID(), name: '' }])}>
         <Plus className="size-4" /> Ajouter un choix
       </Button>
-      <p className="mt-2 text-xs text-ink-soft">Renommer un choix garde les réponses déjà enregistrées. Un choix utilisé sur une fiche ne peut pas être retiré. Une liste enregistrée qui cherche un choix retiré ne s’affiche plus tant que son critère n’est pas corrigé.</p>
+      <p className="mt-2 text-xs text-ink-soft">{help}</p>
     </fieldset>
   )
 }

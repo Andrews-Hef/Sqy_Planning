@@ -30,6 +30,9 @@ import type {
   CustomValueInput,
   Donation,
   EventRequest,
+  Form,
+  FormAnswer,
+  FormCount,
   Group,
   GroupJoinRequest,
   Headcount,
@@ -48,14 +51,14 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
+import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type FormInput, type FormUpdate, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
-import { ConnectionError } from '../lib/http'
+import { ApiError, ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
@@ -137,6 +140,15 @@ interface Actions {
   updateTask: (id: string, patch: Partial<TaskInput>) => void
   setTaskDone: (id: string, done: boolean) => void
   removeTask: (id: string) => void
+
+  // Forms (admin). Not optimistic: the server says when answers would be lost.
+  addForm: (input: FormInput & { id: string }) => Promise<void>
+  updateForm: (id: string, input: FormUpdate) => Promise<void>
+  setFormOpen: (id: string, open: boolean) => Promise<void>
+  removeForm: (id: string, confirmedLoss?: number) => Promise<void>
+  // The current user's own response. Not optimistic: the form may have closed or changed.
+  respondToForm: (form: Form, answers: FormAnswer[]) => Promise<void>
+  withdrawFormResponse: (formId: string) => Promise<void>
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -275,9 +287,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[]; formCounts: FormCount[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[]; formCounts: FormCount[] } = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
@@ -308,6 +320,9 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'per
   tasks: [],
   customFields: [],
   customValues: [],
+  forms: [],
+  formResponses: [],
+  formCounts: [],
   publicPage: undefined,
 }
 
@@ -328,6 +343,16 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceTask = (task: Task) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? task : t)) }))
+  const putForm = (form: Form) => set((s) => ({ forms: s.forms.some((f) => f.id === form.id) ? s.forms.map((f) => (f.id === form.id ? form : f)) : [form, ...s.forms] }))
+  /** Writes the user's own response. Refused, the form has closed or changed: show it as it is now. */
+  const answering = async <T>(request: Promise<T>): Promise<T> => {
+    try {
+      return await request
+    } catch (err) {
+      if (err instanceof ApiError) await get().load()
+      throw err
+    }
+  }
   const replaceGroup = (group: Group) =>
     set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
   const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
@@ -363,7 +388,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         const data = await api.bootstrap()
         if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
@@ -477,6 +502,30 @@ export const useAppStore = create<AppState>()((set, get) => {
     removeTask: (id) => {
       set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
       sync(api.tasks.remove(id))
+    },
+
+    // ── Forms ──
+    addForm: async (input) => putForm(await api.forms.create(input)),
+    updateForm: async (id, input) => {
+      putForm(await api.forms.update(id, input))
+      // Answers may have been erased, the admin's own included.
+      if (input.confirmedLoss) await get().load()
+    },
+    setFormOpen: async (id, open) => putForm(await (open ? api.forms.open(id) : api.forms.close(id))),
+    removeForm: async (id, confirmedLoss) => {
+      await api.forms.remove(id, confirmedLoss)
+      set((s) => ({ forms: s.forms.filter((f) => f.id !== id), formResponses: s.formResponses.filter((r) => r.formId !== id), formCounts: s.formCounts.filter((c) => c.formId !== id) }))
+    },
+    respondToForm: async (form, answers) => {
+      const response = await answering(api.forms.respond(form.id, form.revision, answers))
+      set((s) => ({ formResponses: [...s.formResponses.filter((r) => r.formId !== form.id), response] }))
+      // An admin also sees the counts.
+      void get().load()
+    },
+    withdrawFormResponse: async (formId) => {
+      await answering(api.forms.withdraw(formId))
+      set((s) => ({ formResponses: s.formResponses.filter((r) => r.formId !== formId) }))
+      void get().load()
     },
 
     // ── Households ──
