@@ -16,6 +16,8 @@ Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compress
 
 **Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. Le gain de poids reste à mesurer sur le même jeu de cinq ans.
 
+**Mission 47.** La page Tâches et les fiches affichent les dix dernières tâches terminées, puis dix de plus par clic. Les tâches ouvertes restent toutes visibles sur ces deux écrans. Ce changement réduit le nombre de lignes affichées. Le volume de données transmis au démarrage reste inchangé.
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)

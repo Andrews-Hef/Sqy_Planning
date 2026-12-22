@@ -7,7 +7,7 @@ import { todayIn } from '../../lib/churchTime'
 import { useAppStore } from '../../store/useAppStore'
 import { TaskFormModal, type TaskDraft } from './TaskFormModal'
 import { TaskList } from './TaskList'
-import { groupTasks, openTasks } from './taskUtils'
+import { groupTasks } from './taskUtils'
 
 /** Tasks about a person, from their page (admins only): to do first, then done. */
 export function PersonTasksCard({ person }: { person: Person }) {
@@ -15,6 +15,7 @@ export function PersonTasksCard({ person }: { person: Person }) {
   const today = todayIn(useAppStore((s) => s.timeZone))
   const [draft, setDraft] = useState<TaskDraft | null>(null)
   const about = tasks.filter((t) => t.personId === person.id)
+  const { late, upcoming, undated, done } = groupTasks(about, today)
 
   return (
     <Card>
@@ -28,7 +29,7 @@ export function PersonTasksCard({ person }: { person: Person }) {
         }
       />
       {about.length ? (
-        <TaskList tasks={[...openTasks(about, today), ...groupTasks(about, today).done]} today={today} />
+        <TaskList key={person.id} tasks={[...late, ...upcoming, ...undated]} doneTasks={done} today={today} />
       ) : (
         <p className="px-5 py-6 text-center text-sm text-ink-soft">Aucune tâche à son sujet.</p>
       )}

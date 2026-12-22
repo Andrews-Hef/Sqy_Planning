@@ -87,7 +87,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Places limitées et liste d'attente | Fait |
-| Général | Tâches à faire et tableau de bord | Fait (admin), sans rappel ni répétition |
+| Général | Tâches à faire et tableau de bord | Fait (admin) : tâches terminées par groupes de dix sur la page Tâches et la fiche. Sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |
