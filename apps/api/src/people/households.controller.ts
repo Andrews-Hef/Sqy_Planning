@@ -2,6 +2,7 @@ import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotF
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -36,15 +37,6 @@ export class CreateHouseholdDto extends AddHouseholdMembersDto {
 
 export class UpdateHouseholdMemberDto {
   @IsIn(HOUSEHOLD_ROLES, { message: 'Le rôle doit être adulte ou enfant.' }) role: (typeof HOUSEHOLD_ROLES)[number]
-}
-
-/**
- * Holds the household until the end of the transaction. Every change of members takes it first:
- * otherwise two members removed at the same time would each see the other one, and leave it empty.
- */
-export async function lockHousehold(tx: Prisma.TransactionClient, id: string) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "households" WHERE "id" = ${id} FOR UPDATE`
-  return rows.length > 0
 }
 
 export const removeIfEmpty = (tx: Prisma.TransactionClient, id: string) => tx.household.deleteMany({ where: { id, members: { none: {} } } })

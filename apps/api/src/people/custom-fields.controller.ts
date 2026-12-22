@@ -5,11 +5,12 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { lockFields } from '../common/locks'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX, FIELD_TYPES, NAME_MAX, nameRefusal, ONE_LINE, OPTIONS_MAX, optionsRefusal, removalRefusal, TEXT_MAX } from './custom-fields'
-import { FIELD_INCLUDE, listFields, lockFields, toCustomField } from './custom-values'
+import { FIELD_INCLUDE, listFields, toCustomField } from './custom-values'
 
 export class CustomFieldOptionDto {
   /** An existing choice keeps its id, so the fiches keep their value; without one, or with a new one, it is added. */
