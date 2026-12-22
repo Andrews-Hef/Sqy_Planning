@@ -6,7 +6,6 @@ import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
 import { Field, Input } from '../components/ui/Field'
 import { api } from '../lib/api'
-import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 
 export const MIN_PASSWORD_LENGTH = 8
@@ -16,7 +15,6 @@ export function InvitationPage() {
   const { token = '' } = useParams()
   const navigate = useNavigate()
   const setSession = useAuthStore((s) => s.setSession)
-  const clear = useAppStore((s) => s.clear)
   const [info, setInfo] = useState<InvitationInfo | null>(null)
   const [loadError, setLoadError] = useState('')
   const [password, setPassword] = useState('')
@@ -36,7 +34,6 @@ export function InvitationPage() {
     setBusy(true)
     try {
       const res = await api.auth.acceptLink(token, password)
-      clear() // someone else may have been signed in on this browser
       setSession(res)
       navigate(res.user.role === 'admin' ? '/' : '/portal', { replace: true })
     } catch (err) {

@@ -40,6 +40,7 @@ import { api, type AnnouncementInput, type EventPayload, type EventRequestInput,
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { ConnectionError } from '../lib/http'
+import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
 const uid = () => crypto.randomUUID()
@@ -270,13 +271,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
 
     load: async () => {
+      const userId = useAuthStore.getState().session?.user.id
+      // Signed out, or someone else signed in, since the request left.
+      const outdated = () => useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
+        if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
         set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
+        if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
         else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })

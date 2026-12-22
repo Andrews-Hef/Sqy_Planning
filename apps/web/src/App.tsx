@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom'
 import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
@@ -31,7 +30,6 @@ import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
 import { PortalSchedule } from './portal/PortalSchedule'
 import { PublicPage } from './public/PublicPage'
-import { useAppStore } from './store/useAppStore'
 import { useAuthStore } from './store/useAuthStore'
 
 /** Back-office routes are for admins; members are sent to their portal. */
@@ -42,13 +40,7 @@ function RequireAdmin() {
 
 export default function App() {
   const session = useAuthStore((s) => s.session)
-  const clear = useAppStore((s) => s.clear)
   const { pathname } = useLocation()
-
-  // Never show one user's data to the next one on the same browser.
-  useEffect(() => {
-    if (!session) clear()
-  }, [session, clear])
 
   // Invitation / reset links work whether someone is signed in on this browser or not.
   if (pathname.startsWith('/invitation/')) {
