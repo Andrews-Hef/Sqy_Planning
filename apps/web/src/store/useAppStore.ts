@@ -286,7 +286,7 @@ interface Actions {
 
 /** What the API only sends to admins: empty lists for a member. */
 type AdminLists = 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts'
-type Data = Omit<BootstrapData, AdminLists> & Required<Pick<BootstrapData, AdminLists>>
+type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
 
 export type AppState = Data & Status & Actions
 
@@ -331,6 +331,9 @@ const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
 const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
 
 /** A copy of the list with this item added or replaced: a realtime reload may have brought it already. */
+/** A member receives nothing of the others' fiches but their names. */
+const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
+
 const put = <T extends { id: string }>(list: T[], item: T): T[] => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item])
 
 /** The teams once exactly `teamIds` serve on this type. */
@@ -406,7 +409,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         if (outdated()) return
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })

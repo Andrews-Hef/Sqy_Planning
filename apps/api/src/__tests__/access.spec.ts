@@ -76,9 +76,7 @@ describe('mappers', () => {
 
   it('masque les coordonnées pour la vue publique', () => {
     const p = toPublicPerson({ ...person, notes: 'privé' })
-    expect(p).toMatchObject({ firstName: 'Sophie', email: '', phone: '', address: '', city: '' })
-    expect(p.birthdate).toBeUndefined()
-    expect(p.notes).toBeUndefined()
+    for (const field of ['email', 'phone', 'address', 'city', 'birthdate', 'notes']) expect(field in p, field).toBe(false)
   })
 
   it('ne transmet ni le genre, ni les étiquettes, ni la date d’arrivée dans la vue publique', () => {
@@ -88,7 +86,7 @@ describe('mappers', () => {
   })
 
   it('garde le nom et le statut dans la vue publique', () => {
-    expect(toPublicPerson(person)).toEqual({ id: 'p1', firstName: 'Sophie', lastName: 'Martin', email: '', phone: '', address: '', city: '', status: 'membre' })
+    expect(toPublicPerson(person)).toEqual({ id: 'p1', firstName: 'Sophie', lastName: 'Martin', status: 'membre' })
   })
 
   it('convertit un Decimal en nombre', () => {
@@ -140,7 +138,7 @@ describe('GET /bootstrap : fiches des personnes', () => {
 
   it('un membre voit les autres sans genre, étiquettes, date d’arrivée ni coordonnées, mais avec le statut', async () => {
     const other = (await load('member')).people.find((p) => p.id === 'autre')!
-    expect(other).toEqual({ id: 'autre', firstName: 'Marc', lastName: 'Test', email: '', phone: '', address: '', city: '', status: 'participant' })
+    expect(other).toEqual({ id: 'autre', firstName: 'Marc', lastName: 'Test', status: 'participant' })
   })
 
   it('un membre garde sa propre fiche complète', async () => {

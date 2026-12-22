@@ -23,6 +23,9 @@ export interface Person {
   notes?: string
 }
 
+/** What a member receives of someone else's fiche: to name them, and to leave inactive people out of a choice. */
+export type PublicPerson = Pick<Person, 'id' | 'firstName' | 'lastName' | 'status'>
+
 export type HouseholdRole = 'adulte' | 'enfant'
 
 /** People living together. Admins only: members never receive households. */
@@ -711,10 +714,11 @@ export interface BootstrapData {
   /** The church's time zone (IANA name), e.g. "Europe/Paris". */
   timeZone: string
   organization: Organization
-  people: Person[]
+  /** Members: their own fiche, and a PublicPerson for everyone else. */
+  people: (Person | PublicPerson)[]
   teams: Team[]
   serviceTypes: ServiceType[]
-  /** Members: other people's refusals are left out of the assignments. */
+  /** Members: those to come, those of the last day and those where they are scheduled; other people's refusals are left out of the assignments. */
   plans: Plan[]
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]

@@ -1,4 +1,4 @@
-import type { Account, Announcement, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -98,6 +98,16 @@ describe('écritures d’un formulaire', () => {
       expect(useAppStore.getState().registrations).toEqual([saved])
       expect(useAppStore.getState().events[0].registration?.confirmedSeats).toBe(3)
     }
+  })
+})
+
+describe('chargement', () => {
+  it('la fiche d’un autre, reçue sans coordonnées, se lit comme une fiche vide', async () => {
+    const other = { id: 'x', firstName: 'Ana', lastName: 'Essai', status: 'membre' as const }
+    const me = { ...other, id: 'moi', email: 'moi@exemple.fr', phone: '', address: '', city: 'Lyon' }
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ timeZone: 'Europe/Paris', people: [other, me] } as BootstrapData)
+    await useAppStore.getState().load()
+    expect(useAppStore.getState().people).toEqual([{ ...other, email: '', phone: '', address: '', city: '' }, me])
   })
 })
 
