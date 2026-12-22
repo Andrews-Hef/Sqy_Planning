@@ -78,7 +78,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait |
-| Groupes | Partage de fichiers et de liens | À faire |
+| Groupes | Partage de fichiers et de liens | Partiel : liens (20 par groupe), pas de fichiers |
 | Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | Fait |
 | Agenda | Sortie sécurisée des enfants | À faire |

@@ -10,6 +10,7 @@ import type {
   PaymentMethod,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMessage,
   Headcount,
   Household,
@@ -292,6 +293,7 @@ export interface DemoData {
   groups: Group[]
   groupMessages: GroupMessage[]
   groupMeetings: DemoMeeting[]
+  groupLinks: GroupLink[]
   groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
@@ -341,6 +343,13 @@ function createRegistrations(events: CalendarEvent[], people: Person[], byName: 
   signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
   return out
 }
+
+const GROUP_LINKS: GroupLink[] = [
+  { id: 'lien-maison-repas', groupId: 'g-maison-croix-rousse', title: 'Tableau des repas', url: 'https://exemple.fr/repas', note: 'Inscrivez le plat que vous apportez.' },
+  { id: 'lien-maison-photos', groupId: 'g-maison-croix-rousse', title: 'Photos de la sortie de printemps', url: 'https://exemple.fr/photos', note: '' },
+  { id: 'lien-louange-planning', groupId: 'g-louange', title: 'Consignes pour les répétitions', url: 'https://exemple.fr/repetitions', note: 'À relire avant samedi.' },
+  { id: 'lien-ecoute', groupId: 'g-ecoute', title: 'Numéros utiles', url: 'https://exemple.fr/ecoute', note: '' },
+]
 
 export interface DemoMeeting {
   id: string
@@ -632,6 +641,7 @@ export function createDemoData(): DemoData {
     checkIns,
     ...createGroups(people),
     groupMeetings: createGroupMeetings(byName),
+    groupLinks: GROUP_LINKS,
   }
 }
 

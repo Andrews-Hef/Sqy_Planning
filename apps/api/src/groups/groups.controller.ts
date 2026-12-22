@@ -8,7 +8,8 @@ import { Clearable } from '../common/clearable'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { checkGroupManager, findVisibleGroup } from './access'
+import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
+import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
 
 const CATEGORIES = ['maison', 'jeunes', 'etude', 'equipe', 'formation'] as const
@@ -67,10 +68,7 @@ export class GroupsService {
    * answers to one request, or a request sent while an admin adds the person, happen in turn.
    */
   private locked<T>(user: AuthUser, id: string, fn: (tx: Tx, group: Group) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "groups" WHERE "id" = ${id} FOR UPDATE`
-      return fn(tx, await findVisibleGroup(tx, user, id))
-    })
+    return this.prisma.$transaction(async (tx) => fn(tx, await lockVisibleGroup(tx, user, id)))
   }
 
   /** New members no longer have a request. */
@@ -236,5 +234,5 @@ export class GroupsController {
   }
 }
 
-@Module({ controllers: [GroupsController, GroupMeetingsController], providers: [GroupsService, GroupMeetingsService] })
+@Module({ controllers: [GroupsController, GroupMeetingsController, GroupLinksController], providers: [GroupsService, GroupMeetingsService, GroupLinksService] })
 export class GroupsModule {}

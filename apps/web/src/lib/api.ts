@@ -17,6 +17,7 @@ import type {
   EventRequest,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMeeting,
   GroupMessage,
   Headcount,
@@ -117,6 +118,9 @@ type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTim
 export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
 /** A new meeting, repeated or not. */
 export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
+
+/** A link of a group, as its leader types it. */
+export type GroupLinkInput = Pick<GroupLink, 'title' | 'url' | 'note'>
 
 /** What a member types to propose an event. */
 export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
@@ -267,6 +271,9 @@ export const api = {
     updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
+    addLink: (id: string, l: GroupLinkInput) => post<GroupLink>(`/groups/${id}/links`, l),
+    updateLink: (id: string, linkId: string, l: GroupLinkInput) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
+    removeLink: (id: string, linkId: string) => del(`/groups/${id}/links/${linkId}`),
   },
 
   events: {

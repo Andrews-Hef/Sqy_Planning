@@ -13,6 +13,7 @@ import type {
   EventRequest,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMeeting,
   GroupMessage,
   Headcount,
@@ -224,6 +225,8 @@ export const toJoinRequest = (r: db.GroupJoinRequest): GroupJoinRequest => ({
   status: r.status,
   createdAt: r.createdAt.toISOString(),
 })
+
+export const toGroupLink = (l: db.GroupLink): GroupLink => ({ id: l.id, groupId: l.groupId, title: l.title, url: l.url, note: l.note })
 
 export const MEETING_INCLUDE = { responses: { select: { personId: true, answer: true } }, group: { select: { leaderId: true } } } as const
 type MeetingRow = db.GroupMeeting & { responses: { personId: string; answer: db.MeetingAnswer }[]; group: { leaderId: string | null } }

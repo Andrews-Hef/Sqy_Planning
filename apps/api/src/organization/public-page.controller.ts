@@ -2,10 +2,11 @@ import { Body, Controller, Get, Injectable, Patch, UseGuards } from '@nestjs/com
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler'
 import type { PublicAnnouncement, PublicLink, PublicPage, PublicPageSettings } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsBoolean, IsNotEmpty, IsObject, IsString, IsUrl, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsBoolean, IsNotEmpty, IsObject, IsString, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
 import { siteAnnouncementsWhere } from '../announcements/rules'
 import { Public, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
+import { IsWebLink } from '../common/web-link'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -21,11 +22,11 @@ const IfPresent = () => ValidateIf((_, v) => v !== undefined)
 
 export class PublicLinkDto {
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Donnez un nom à chaque lien.' }) @MaxLength(LIMITS.label, { message: tooLong }) label: string
-  /** https only (no javascript:, no http://), and no "https://known-site@other-site". */
+  /** https only: visitors open it from a public page. */
   @Transform(trim)
   @IsString()
   @MaxLength(LIMITS.url, { message: tooLong })
-  @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true, disallow_auth: true }, { message: 'Chaque lien doit être une adresse https://.' })
+  @IsWebLink('https')
   url: string
 }
 

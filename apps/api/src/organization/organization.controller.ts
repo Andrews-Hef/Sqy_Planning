@@ -1,8 +1,9 @@
 import { Body, Controller, Get, Injectable, Module, Patch } from '@nestjs/common'
 import type { Organization, PublicOrganization } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsEmail, IsNotEmpty, IsOptional, IsString, IsUrl, MaxLength, ValidateIf } from 'class-validator'
+import { IsEmail, IsNotEmpty, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator'
 import { Public, Roles } from '../auth/decorators'
+import { IsWebLink } from '../common/web-link'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { PublicPageController, PublicPageService } from './public-page.controller'
@@ -22,7 +23,7 @@ export class UpdateOrganizationDto {
   @IsString()
   @MaxLength(500)
   @ValidateIf((_, v) => v !== '')
-  @IsUrl({ protocols: ['https'], require_protocol: true, require_tld: true }, { message: 'Le lien de don doit être une adresse https://.' })
+  @IsWebLink('https')
   donationUrl?: string
 }
 

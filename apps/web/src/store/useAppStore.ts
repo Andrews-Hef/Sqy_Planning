@@ -31,6 +31,7 @@ import type {
   Household,
   HouseholdMember,
   HouseholdRole,
+  GroupLink,
   GroupMeeting,
   MeetingAnswer,
   OpenPosition,
@@ -41,7 +42,7 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
@@ -189,6 +190,12 @@ interface Actions {
   removeGroupMeeting: (meeting: GroupMeeting) => void
   answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
 
+  // Links of a group, managed by its leader and admins
+  /** Not optimistic: the server checks the address and the number of links. */
+  addGroupLink: (groupId: string, input: GroupLinkInput) => Promise<void>
+  updateGroupLink: (link: GroupLink, input: GroupLinkInput) => Promise<void>
+  removeGroupLink: (link: GroupLink) => void
+
   // Calendar & check-ins
   addEvent: (input: EventInput) => string
   /** Pass `registration: undefined` explicitly to close sign-ups. */
@@ -256,6 +263,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'per
   groups: [],
   groupMessages: [],
   groupMeetings: [],
+  groupLinks: [],
   groupRequests: [],
   events: [],
   resources: [],
@@ -638,6 +646,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groups: s.groups.filter((g) => g.id !== id),
         groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
         groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
+        groupLinks: s.groupLinks.filter((l) => l.groupId !== id),
         groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
       }))
       sync(api.groups.remove(id))
@@ -701,6 +710,20 @@ export const useAppStore = create<AppState>()((set, get) => {
     answerGroupMeeting: (meeting, answer) => {
       replaceMeeting(withAnswer(meeting, get().currentUserId, answer))
       sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
+    },
+
+    // ── Group links ──
+    addGroupLink: async (groupId, input) => {
+      const created = await api.groups.addLink(groupId, input)
+      set((s) => ({ groupLinks: [...s.groupLinks.filter((l) => l.id !== created.id), created] }))
+    },
+    updateGroupLink: async (link, input) => {
+      const saved = await api.groups.updateLink(link.groupId, link.id, input)
+      set((s) => ({ groupLinks: s.groupLinks.map((l) => (l.id === saved.id ? saved : l)) }))
+    },
+    removeGroupLink: (link) => {
+      set((s) => ({ groupLinks: s.groupLinks.filter((l) => l.id !== link.id) }))
+      sync(api.groups.removeLink(link.groupId, link.id))
     },
 
     // ── Calendar & check-ins ──

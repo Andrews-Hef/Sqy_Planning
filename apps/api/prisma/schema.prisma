@@ -287,6 +287,7 @@ model Group {
   members     GroupMember[]
   messages    GroupMessage[]
   meetings    GroupMeeting[]
+  links       GroupLink[]
   access      GroupAccess    @default(open)
   requests    GroupJoinRequest[]
 
@@ -338,6 +339,20 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Lien utile partagé dans un groupe : une adresse web, jamais un fichier.
+model GroupLink {
+  id        String   @id @default(uuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  title     String
+  url       String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([groupId])
+  @@map("group_links")
 }
 
 /// Rencontre datée d'un groupe. Une série crée des rencontres indépendantes.

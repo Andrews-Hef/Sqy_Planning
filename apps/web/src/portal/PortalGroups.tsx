@@ -7,6 +7,7 @@ import { cn, formatRelative } from '../lib/format'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
 import { GroupChat } from '../modules/groups/GroupChat'
+import { GroupLinks } from '../modules/groups/GroupLinks'
 import { GroupMeetings } from '../modules/groups/GroupMeetings'
 import { GroupRequests } from '../modules/groups/GroupRequests'
 import { GROUP_CATEGORIES } from '../modules/groups/groupMeta'
@@ -129,6 +130,7 @@ export function PortalGroup() {
       </Card>
       <GroupRequests group={group} />
       {isMember && <GroupMeetings group={group} />}
+      {isMember && <GroupLinks group={group} />}
       <Card className="flex h-[60vh] min-h-96 flex-col">
         <GroupChat groupId={group.id} canPost={isMember} className="flex-1" />
         {!isMember && <p className="border-t border-line p-3 text-center text-sm text-ink-soft">Rejoignez le groupe pour participer à la discussion.</p>}

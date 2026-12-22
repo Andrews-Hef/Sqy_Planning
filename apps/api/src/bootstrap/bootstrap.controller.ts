@@ -13,6 +13,7 @@ import {
   toDonation,
   toEvent,
   toGroup,
+  toGroupLink,
   toGroupMeetingFor,
   toGroupMessage,
   toHeadcount,
@@ -96,6 +97,11 @@ export class BootstrapService {
 
     // Members never receive headcounts.
     const headcounts = admin ? await this.prisma.headcount.findMany() : null
+    // Same readers as the meetings: members of the group, and admins.
+    const groupLinks = await this.prisma.groupLink.findMany({
+      where: admin ? {} : { group: { members: { some: { personId: user.personId } } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    })
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -117,6 +123,7 @@ export class BootstrapService {
       groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
+      groupLinks: groupLinks.map(toGroupLink),
       groupRequests: joinRequests.filter((r) => visibleGroups.some((g) => g.id === r.groupId)).map(toJoinRequest),
       events: events.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),

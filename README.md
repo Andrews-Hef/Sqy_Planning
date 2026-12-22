@@ -73,6 +73,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
 
+**Liens d'un groupe** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Liens utiles » → « Ajouter » partage une adresse web avec un titre et une note. Seuls les membres du groupe et les admins les voient ; 20 liens au plus par groupe, sans envoi de fichier.
+
 **Entrée dans un groupe** : libre, sur demande ou confidentielle, au choix de l'admin. Le responsable traite les demandes depuis le portail.
 
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
