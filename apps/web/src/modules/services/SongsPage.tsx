@@ -298,7 +298,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
 
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
         {song ? (
           <Button variant="danger" onClick={remove}>
             <Trash2 className="size-4" /> Supprimer
