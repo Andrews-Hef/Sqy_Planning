@@ -44,3 +44,5 @@ export function removalRefusal(current: PathwayStep[], next: { id?: string }[], 
 }
 
 export const occupiedRefusal = (n: number) => `${people(n)} ${n > 1 ? 'suivent' : 'suit'} encore ce parcours. Terminez ou arrêtez ${n > 1 ? 'leur suivi' : 'son suivi'} avant de le supprimer.`
+
+export const historyLossText = (n: number) => `Supprimer ce parcours efface aussi l’historique de ${n > 1 ? `${n} suivis finis` : '1 suivi fini'}.`

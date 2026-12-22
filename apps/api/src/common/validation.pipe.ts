@@ -32,7 +32,7 @@ export const FIELD_LABELS: Record<string, string> = {
   children: 'Enfants',
   choices: 'Valeurs à garder',
   city: 'Ville',
-  confirmedLoss: 'Réponses à effacer',
+  confirmedLoss: 'Nombre d’éléments à effacer',
   contact: 'Contact',
   contains: 'Texte à chercher',
   criteria: 'Critères',

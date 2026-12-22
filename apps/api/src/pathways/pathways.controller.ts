@@ -1,10 +1,11 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { Pathway } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
+import { checkLoss } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
 import { tooLong, trim } from '../common/requests'
 import { updated } from '../common/updated'
@@ -12,7 +13,7 @@ import type { Prisma } from '../generated/prisma/client'
 import { nameKey, ONE_LINE } from '../people/custom-fields'
 import { PrismaService } from '../prisma/prisma.service'
 import { FollowUpsController, FollowUpsService, PlacementsController } from './follow-ups.controller'
-import { DAYS_MAX, isOutdated, NAME_MAX, occupiedRefusal, removalRefusal, STEPS_MAX, stepsRefusal, type RemovedStep } from './rules'
+import { DAYS_MAX, historyLossText, isOutdated, NAME_MAX, occupiedRefusal, removalRefusal, STEPS_MAX, stepsRefusal, type RemovedStep } from './rules'
 
 type Tx = Prisma.TransactionClient
 
@@ -42,6 +43,11 @@ export class UpdatePathwayDto extends PartialType(OmitType(CreatePathwayDto, ['i
   @IsOptional() @IsArray() @ArrayMaxSize(STEPS_MAX) @ArrayUnique((r?: RemovedStepDto) => r?.stepId) @ValidateNested({ each: true }) @Type(() => RemovedStepDto) removedSteps?: RemovedStepDto[]
 }
 
+export class RemovePathwayDto {
+  /** Number of finished follow-ups the admin has agreed to lose. */
+  @IsOptional() @Type(() => Number) @IsInt() @Min(0) confirmedLoss?: number
+}
+
 const NOT_FOUND = 'Parcours introuvable'
 
 /** The pathways and their steps. Who is in them: FollowUpsService. */
@@ -69,13 +75,15 @@ export class PathwaysService {
     })
   }
 
-  /** The follow-ups that are over go with it; it is refused while some go on. */
-  async remove(id: string) {
+  /** The follow-ups that are over go with it, once agreed; it is refused while some go on. */
+  async remove(id: string, { confirmedLoss }: RemovePathwayDto) {
     await this.prisma.$transaction(async (tx) => {
       if (!(await lockPathway(tx, id))) throw new NotFoundException(NOT_FOUND)
       await lockFollowUpsOf(tx, id)
       const active = await tx.pathwayFollowUp.count({ where: { pathwayId: id, active: true } })
       if (active) throw new ConflictException(occupiedRefusal(active))
+      const over = await tx.pathwayFollowUp.count({ where: { pathwayId: id } })
+      checkLoss(over, confirmedLoss, historyLossText(over))
       await tx.pathway.delete({ where: { id } })
     })
   }
@@ -131,8 +139,8 @@ export class PathwaysController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id)
+  remove(@Param('id') id: string, @Query() query: RemovePathwayDto) {
+    return this.service.remove(id, query)
   }
 }
 
