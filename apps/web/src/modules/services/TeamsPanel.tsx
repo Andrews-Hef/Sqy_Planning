@@ -194,10 +194,10 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                   assign(plan.id, { personId: p.id, teamId: team.id, position })
                   onDone()
                 }}
-                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Avatar person={p} size="sm" />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-32">
                   <span className="block text-sm font-medium">{fullName(p)}</span>
                   {!already &&
                     warnings.map((warning) => (
@@ -207,7 +207,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                     ))}
                 </span>
                 {already ? (
-                  <span className="text-xs text-ink-soft">Déjà sur ce plan ({already})</span>
+                  <span className="ml-11 text-xs text-ink-soft sm:ml-0">Déjà sur ce plan ({already})</span>
                 ) : (
                   p.tags?.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
                 )}

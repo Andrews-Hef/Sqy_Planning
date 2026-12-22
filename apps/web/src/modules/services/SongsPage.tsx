@@ -150,8 +150,8 @@ function History({ uses }: { uses: Usage[] }) {
       ) : (
         <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
           {uses.map(({ plan, count }) => (
-            <li key={plan.id} className="flex items-center justify-between gap-2 px-3 py-2">
-              <Link to={`/services/plans/${plan.id}`} className="truncate hover:underline">
+            <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
+              <Link to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
                 {plan.title}
               </Link>
               <span className="shrink-0 text-ink-soft">
