@@ -60,7 +60,7 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
 
   it('servir en famille : proposé avant les autres le jour où le foyer sert, sans que le membre sache rien du foyer', async () => {
     const other = await volunteer('Autre')
-    const relative = await api.newPerson('PRENOM-DU-FOYER')
+    const relative = await api.newPerson('PROCHE-DU-FOYER')
     await prisma.person.update({ where: { id: ids.member }, data: { tags: [RUN] } })
     expect((await call('admin', 'POST', '/households', { name: RUN, members: [{ personId: ids.member, role: 'adulte' }, { personId: relative, role: 'adulte' }] })).status).toBe(201)
 
