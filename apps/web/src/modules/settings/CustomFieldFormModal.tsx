@@ -38,7 +38,7 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
     setError(problem)
     if (problem) return
     const input = toInput(name, type, options)
-    if (await save(() => (field ? updateCustomField(field.id, input) : addCustomField({ ...input, type })))) onClose()
+    if (await save((id) => (field ? updateCustomField(field.id, input) : addCustomField({ ...input, type }, id)))) onClose()
   }
 
   return (

@@ -5,6 +5,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import { lockEvent } from '../common/locks'
 import { toRegistration } from '../common/mappers'
+import { createOnce } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { initialStatus, toPromote, today } from './rules'
@@ -31,7 +32,7 @@ export class RegistrationsService {
   async register(user: AuthUser, eventId: string, dto: CreateRegistrationDto) {
     const admin = isAdmin(user)
     const personId = admin && dto.personId ? dto.personId : user.personId
-    return this.prisma.$transaction(async (tx) => {
+    const create = async (tx: Tx) => {
       await lockEvent(tx, eventId)
       const event = await tx.calendarEvent.findUnique({ where: { id: eventId } })
       if (!event) throw new NotFoundException('Événement introuvable')
@@ -51,6 +52,10 @@ export class RegistrationsService {
       const status = initialStatus(event.capacity, await this.confirmedSeats(tx, eventId), waiting, dto.seats)
       const row = await tx.registration.create({ data: { id: dto.id, eventId, personId, seats: dto.seats, answer: dto.answer ?? '', status } })
       return toRegistration(row)
+    }
+    return createOnce(this.prisma, { user, kind: 'registration', request: { ...dto, eventId } }, create, async (tx, id) => {
+      const row = await tx.registration.findUnique({ where: { id } })
+      return row && toRegistration(row)
     })
   }
 

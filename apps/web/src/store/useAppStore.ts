@@ -56,7 +56,7 @@ import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutFollowed, withoutTaskPerson } from '../modules/tasks/taskUtils'
-import { setDisplayZone } from '../lib/format'
+import { byName, setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
@@ -103,7 +103,7 @@ interface Actions {
 
   // People
   /** Returns its id. `customValues`: only the custom fields that change, saved with the fiche. */
-  addPerson: (input: Omit<Person, 'id'>, customValues?: CustomValueInput[]) => Promise<string>
+  addPerson: (input: Omit<Person, 'id'>, id: string, customValues?: CustomValueInput[]) => Promise<string>
   updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>, customValues?: CustomValueInput[]) => Promise<void>
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
@@ -112,14 +112,14 @@ interface Actions {
   mergePeople: (id: string, request: MergeRequest) => Promise<void>
 
   // Custom fields (admin). Not optimistic: refused when the name is taken or a removed choice is still used.
-  addCustomField: (input: CustomFieldInput & { type: CustomFieldType }) => Promise<void>
+  addCustomField: (input: CustomFieldInput & { type: CustomFieldType }, id: string) => Promise<void>
   updateCustomField: (id: string, input: Partial<CustomFieldInput>) => Promise<void>
   moveCustomField: (id: string, direction: -1 | 1) => Promise<void>
   /** Its values on every fiche are erased. */
   removeCustomField: (id: string) => Promise<void>
 
   // Households (admin). A household without members disappears; fiches are never deleted.
-  addHousehold: (input: Omit<Household, 'id'>) => Promise<void>
+  addHousehold: (input: Omit<Household, 'id'>, id: string) => Promise<void>
   renameHousehold: (id: string, name: string) => Promise<void>
   removeHousehold: (id: string) => void
   addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
@@ -127,28 +127,29 @@ interface Actions {
   removeHouseholdMember: (id: string, personId: string) => void
 
   // Saved lists of fiches (admin): criteria only, the server finds the people
-  /** Creates the list, or replaces it when `id` is given. Not optimistic: refused if its group or team was deleted. Returns its id. */
-  savePersonList: (input: Omit<PersonList, 'id'>, id?: string) => Promise<string>
+  /** Not optimistic: refused if its group or team was deleted. Both return its id. */
+  addPersonList: (input: Omit<PersonList, 'id'>, id: string) => Promise<string>
+  updatePersonList: (id: string, input: Omit<PersonList, 'id'>) => Promise<string>
   removePersonList: (id: string) => void
 
   // Pathways (admin). Never optimistic: someone else may have moved the same person. Refused, everything is reloaded.
-  addPathway: (input: PathwayInput & { id: string }) => Promise<void>
+  addPathway: (input: PathwayInput, id: string) => Promise<void>
   updatePathway: (id: string, input: PathwayUpdate) => Promise<void>
   removePathway: (id: string, confirmedLoss?: number) => Promise<void>
-  placeInPathway: (input: PlacementInput & { id: string }) => Promise<void>
+  placeInPathway: (input: PlacementInput, id: string) => Promise<void>
   assignFollowUp: (id: string, assigneeId: string | null) => Promise<void>
   moveFollowUp: (id: string, fromStepId: string, stepId: string) => Promise<void>
   endFollowUp: (id: string, outcome: PathwayOutcome) => Promise<void>
   resumeFollowUp: (id: string) => Promise<void>
 
   // Tasks (admin)
-  addTask: (input: TaskInput) => Promise<void>
+  addTask: (input: TaskInput, id: string) => Promise<void>
   updateTask: (id: string, patch: Partial<TaskInput>) => Promise<void>
   setTaskDone: (id: string, done: boolean) => void
   removeTask: (id: string) => void
 
   // Forms (admin). Not optimistic: the server says when answers would be lost.
-  addForm: (input: FormInput & { id: string }) => Promise<void>
+  addForm: (input: FormInput, id: string) => Promise<void>
   updateForm: (id: string, input: FormUpdate) => Promise<void>
   setFormOpen: (id: string, open: boolean) => Promise<void>
   removeForm: (id: string, confirmedLoss?: number) => Promise<void>
@@ -158,12 +159,12 @@ interface Actions {
 
   // Services: plans
   /** Returns its id. */
-  addPlan: (input: PlanInput) => Promise<string>
+  addPlan: (input: PlanInput, id: string) => Promise<string>
   updatePlan: (id: string, patch: Partial<PlanInput>) => Promise<void>
   removePlan: (id: string) => void
 
   // Services: order of service
-  addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>) => Promise<void>
+  addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>, id: string) => Promise<void>
   updatePlanItem: (planId: string, itemId: string, patch: Partial<Omit<PlanItem, 'id'>>) => Promise<void>
   removePlanItem: (planId: string, itemId: string) => void
   movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
@@ -183,47 +184,47 @@ interface Actions {
   signUp: (openPositionId: string) => void
 
   // Services: setup (admin)
-  addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[]) => Promise<void>
+  addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[], id: string) => Promise<void>
   updateServiceType: (id: string, patch: Partial<Omit<ServiceType, 'id'>>, teamIds?: string[]) => Promise<void>
   /** Not optimistic: refused while the type still has plans. */
   removeServiceType: (id: string) => Promise<void>
   /** Save a plan's order of service as its type's template. */
   saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => Promise<void>
-  addTeam: (input: Omit<Team, 'id'>) => Promise<void>
+  addTeam: (input: Omit<Team, 'id'>, id: string) => Promise<void>
   updateTeam: (id: string, input: Omit<Team, 'id'>) => Promise<void>
   removeTeam: (id: string) => void
 
   // Services: songs (admin)
   /** Songs and arrangements are saved before the form closes: it shows the server's refusal and keeps the text. */
-  addSong: (input: SongInput) => Promise<void>
+  addSong: (input: SongInput, id: string) => Promise<void>
   updateSong: (id: string, patch: Partial<SongInput>) => Promise<void>
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
   /** Returns its id. */
-  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => Promise<string>
+  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>, id: string) => Promise<string>
   updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => Promise<void>
   setDefaultArrangement: (songId: string, id: string) => void
   removeArrangement: (songId: string, id: string) => void
 
   // Unavailabilities (members: their own)
-  addUnavailability: (input: Omit<Unavailability, 'id'>) => Promise<void>
+  addUnavailability: (input: Omit<Unavailability, 'id'>, id: string) => Promise<void>
   removeUnavailability: (id: string) => void
   /** Replaces a volunteer's preferences (members: their own). */
   saveServicePreference: (preference: ServicePreference) => Promise<void>
 
   // Groups
   /** Returns its id. */
-  addGroup: (input: Omit<Group, 'id' | 'memberIds'>) => Promise<string>
+  addGroup: (input: Omit<Group, 'id' | 'memberIds'>, id: string) => Promise<string>
   updateGroup: (id: string, patch: Partial<Omit<Group, 'id' | 'memberIds'>>) => Promise<void>
   removeGroup: (id: string) => void
   addGroupMembers: (groupId: string, personIds: string[]) => void
   /** The current user joins an open group. */
   joinGroup: (groupId: string) => void
   removeGroupMember: (groupId: string, personId: string) => void
-  sendGroupMessage: (groupId: string, text: string) => Promise<void>
+  sendGroupMessage: (groupId: string, text: string, id: string) => Promise<void>
   /** The current user asks to join; replaces an earlier refusal. */
-  requestToJoin: (groupId: string, message: string) => Promise<void>
+  requestToJoin: (groupId: string, message: string, id: string) => Promise<void>
   /** The author takes back their request. */
   withdrawJoinRequest: (request: GroupJoinRequest) => void
   /** The group's leader or an admin answers; accepting adds the person. */
@@ -231,7 +232,7 @@ interface Actions {
 
   // Group meetings: the group's leader and admins manage them, each member answers for themself
   /** Not optimistic: the server computes the dates of the series. */
-  addGroupMeetings: (groupId: string, input: NewMeetingInput) => Promise<void>
+  addGroupMeetings: (groupId: string, input: NewMeetingInput, id: string) => Promise<void>
   /** Not optimistic: the server checks the new time. */
   updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
   cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
@@ -240,30 +241,30 @@ interface Actions {
 
   // Links of a group, managed by its leader and admins
   /** Not optimistic: the server checks the address and the number of links. */
-  addGroupLink: (groupId: string, input: GroupLinkInput) => Promise<void>
+  addGroupLink: (groupId: string, input: GroupLinkInput, id: string) => Promise<void>
   updateGroupLink: (link: GroupLink, input: GroupLinkInput) => Promise<void>
   removeGroupLink: (link: GroupLink) => void
 
   // Calendar & check-ins
-  addEvent: (input: EventInput) => Promise<void>
+  addEvent: (input: EventInput, id: string) => Promise<void>
   /** Pass `registration: undefined` explicitly to close sign-ups. */
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
   removeEvent: (id: string) => void
 
   // Rooms and equipment (admin)
-  addResource: (input: Omit<Resource, 'id'>) => Promise<void>
+  addResource: (input: Omit<Resource, 'id'>, id: string) => Promise<void>
   updateResource: (id: string, patch: Partial<Omit<Resource, 'id'>>) => Promise<void>
   removeResource: (id: string) => void
 
   // Event sign-ups: members for themselves, admins for anyone
-  register: (eventId: string, input: { seats: number; answer: string; personId?: string }) => Promise<void>
+  register: (eventId: string, input: { seats: number; answer: string; personId?: string }, id: string) => Promise<void>
   cancelRegistration: (id: string) => void
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
 
   // Headcounts, without names (admin)
   /** Not optimistic: refused when someone else has just counted the same event. */
-  addHeadcount: (input: Omit<Headcount, 'id'>) => Promise<void>
+  addHeadcount: (input: Omit<Headcount, 'id'>, id: string) => Promise<void>
   updateHeadcount: (id: string, values: HeadcountValues) => Promise<void>
   removeHeadcount: (id: string) => void
 
@@ -272,9 +273,9 @@ interface Actions {
 
   // Announcements: members propose and manage their pending requests; admins review
   /** Sends a request (pending), signed by the current user. */
-  proposeAnnouncement: (input: AnnouncementInput) => Promise<void>
+  proposeAnnouncement: (input: AnnouncementInput, id: string) => Promise<void>
   /** Admin: creates an announcement already accepted. */
-  addAnnouncement: (input: AnnouncementInput) => Promise<void>
+  addAnnouncement: (input: AnnouncementInput, id: string) => Promise<void>
   updateAnnouncement: (id: string, patch: Partial<AnnouncementInput>) => Promise<void>
   acceptAnnouncement: (id: string) => void
   rejectAnnouncement: (id: string, reason: string) => Promise<void>
@@ -282,9 +283,9 @@ interface Actions {
 
   // Events proposed by members
   /** Not optimistic: refused when too many requests are already waiting. */
-  proposeEvent: (input: EventRequestInput) => Promise<void>
+  proposeEvent: (input: EventRequestInput, id: string) => Promise<void>
   /** Admin. Not optimistic: a room may be taken, and the request then stays pending. */
-  acceptEventRequest: (id: string, event: EventInput) => Promise<void>
+  acceptEventRequest: (requestId: string, event: EventInput, id: string) => Promise<void>
   rejectEventRequest: (id: string, reason: string) => Promise<void>
   removeEventRequest: (id: string) => void
 
@@ -297,7 +298,7 @@ interface Actions {
 
 /** What the API only sends to admins: empty lists for a member. */
 type AdminLists = 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
-type Data = Omit<BootstrapData, AdminLists> & Required<Pick<BootstrapData, AdminLists>>
+type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
 
 export type AppState = Data & Status & Actions
 
@@ -343,6 +344,9 @@ const EMPTY: Data = {
 const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date)
 const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
 
+/** A member receives nothing of the others' fiches but their names. */
+const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
+
 /** A copy of the list with this item added or replaced: a realtime reload may have brought it already. */
 const put = <T extends { id: string }>(list: T[], item: T): T[] => (list.some((x) => x.id === item.id) ? list.map((x) => (x.id === item.id ? item : x)) : [...list, item])
 
@@ -368,9 +372,13 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
   const replaceTask = (task: Task) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? task : t)) }))
+  const putPersonList = (list: PersonList) => {
+    set((s) => ({ personLists: put(s.personLists, list).sort(byName) }))
+    return list.id
+  }
   /** The latest first. */
   const putForm = (form: Form) => set((s) => ({ forms: put(s.forms, form).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }))
-  const putPathway = (pathway: Pathway) => set((s) => ({ pathways: put(s.pathways, pathway).sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
+  const putPathway = (pathway: Pathway) => set((s) => ({ pathways: put(s.pathways, pathway).sort(byName) }))
   const putFollowUp = (f: PathwayFollowUp) => set((s) => ({ pathwayFollowUps: put(s.pathwayFollowUps, f) }))
   /** Writes what someone else may have changed meanwhile (a form being answered, a pathway). Refused: show it as it is now. */
   const answering = async <T>(request: Promise<T>): Promise<T> => {
@@ -417,7 +425,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         if (outdated()) return
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
@@ -439,8 +447,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── People ──
-    addPerson: async (input, customValues = []) => {
-      const person = await api.people.create({ ...input, id: uid(), customValues })
+    addPerson: async (input, id, customValues = []) => {
+      const person = await api.people.create({ ...input, id, customValues })
       set((s) => ({ people: put(s.people, person), customValues: withValues(s.customValues, person.id, customValues) }))
       return person.id
     },
@@ -486,8 +494,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Custom fields ──
-    addCustomField: async (input) => {
-      const field = await api.customFields.create(input)
+    addCustomField: async (input, id) => {
+      const field = await api.customFields.create({ ...input, id })
       set((s) => ({ customFields: [...s.customFields.filter((f) => f.id !== field.id), field] }))
     },
     updateCustomField: async (id, input) => {
@@ -504,19 +512,16 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Saved lists ──
-    savePersonList: async (input, id) => {
-      const list = id ? await api.personLists.update({ ...input, id }) : await api.personLists.create({ ...input, id: uid() })
-      set((s) => ({ personLists: [...s.personLists.filter((l) => l.id !== list.id), list].sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
-      return list.id
-    },
+    addPersonList: async (input, id) => putPersonList(await api.personLists.create({ ...input, id })),
+    updatePersonList: async (id, input) => putPersonList(await api.personLists.update({ ...input, id })),
     removePersonList: (id) => {
       set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
       sync(api.personLists.remove(id))
     },
 
     // ── Tasks ──
-    addTask: async (input) => {
-      const task = await api.tasks.create({ ...input, id: uid() })
+    addTask: async (input, id) => {
+      const task = await api.tasks.create({ ...input, id })
       set((s) => ({ tasks: put(s.tasks, task) }))
     },
     updateTask: async (id, patch) => {
@@ -532,7 +537,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Pathways ──
-    addPathway: async (input) => putPathway(await answering(api.pathways.create(input))),
+    addPathway: async (input, id) => putPathway(await answering(api.pathways.create({ ...input, id }))),
     updatePathway: async (id, input) => {
       putPathway(await answering(api.pathways.update(id, input)))
       // The people of a removed step are now in another one.
@@ -542,14 +547,14 @@ export const useAppStore = create<AppState>()((set, get) => {
       await answering(api.pathways.remove(id, confirmedLoss))
       set((s) => ({ pathways: s.pathways.filter((p) => p.id !== id), pathwayFollowUps: s.pathwayFollowUps.filter((f) => f.pathwayId !== id) }))
     },
-    placeInPathway: async (input) => putFollowUp(await answering(api.pathways.place(input))),
+    placeInPathway: async (input, id) => putFollowUp(await answering(api.pathways.place({ ...input, id }))),
     assignFollowUp: async (id, assigneeId) => putFollowUp(await answering(api.pathwayFollowUps.assign(id, assigneeId))),
     moveFollowUp: async (id, fromStepId, stepId) => putFollowUp(await answering(api.pathwayFollowUps.move(id, fromStepId, stepId))),
     endFollowUp: async (id, outcome) => putFollowUp(await answering(api.pathwayFollowUps.end(id, outcome))),
     resumeFollowUp: async (id) => putFollowUp(await answering(api.pathwayFollowUps.resume(id))),
 
     // ── Forms ──
-    addForm: async (input) => putForm(await api.forms.create(input)),
+    addForm: async (input, id) => putForm(await api.forms.create({ ...input, id })),
     updateForm: async (id, input) => {
       putForm(await api.forms.update(id, input))
       // Answers may have been erased, the admin's own included.
@@ -573,8 +578,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Households ──
-    addHousehold: async (input) => {
-      const household = await api.households.create({ ...input, id: uid() })
+    addHousehold: async (input, id) => {
+      const household = await api.households.create({ ...input, id })
       set((s) => ({ households: put(s.households, household) }))
     },
     renameHousehold: async (id, name) => {
@@ -600,8 +605,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Plans ── (the server fills the order of service from its template)
-    addPlan: async (input) => {
-      const plan = await api.plans.create({ ...input, id: uid() })
+    addPlan: async (input, id) => {
+      const plan = await api.plans.create({ ...input, id })
       set((s) => ({ plans: put(s.plans, plan).sort(byDate) }))
       return plan.id
     },
@@ -613,8 +618,8 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.plans.remove(id))
     },
 
-    addPlanItem: async (planId, input) => {
-      replacePlan(await api.plans.addItem(planId, { ...input, id: uid() }))
+    addPlanItem: async (planId, input, id) => {
+      replacePlan(await api.plans.addItem(planId, { ...input, id }))
     },
     updatePlanItem: async (planId, itemId, patch) => {
       replacePlan(await api.plans.updateItem(planId, itemId, nullify(patch)))
@@ -684,8 +689,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Services setup ──
-    addServiceType: async (input, teamIds) => {
-      const type = await api.serviceTypes.create({ ...input, id: uid(), teamIds })
+    addServiceType: async (input, teamIds, id) => {
+      const type = await api.serviceTypes.create({ ...input, id, teamIds })
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), teams: servingOn(s.teams, type.id, teamIds) }))
     },
     updateServiceType: async (id, patch, teamIds) => {
@@ -701,8 +706,8 @@ export const useAppStore = create<AppState>()((set, get) => {
       }))
     },
     saveTemplate: (serviceTypeId, items) => get().updateServiceType(serviceTypeId, { template: items }),
-    addTeam: async (input) => {
-      const team = await api.teams.create({ ...input, id: uid() })
+    addTeam: async (input, id) => {
+      const team = await api.teams.create({ ...input, id })
       set((s) => ({ teams: put(s.teams, team) }))
     },
     updateTeam: async (id, { leaderId, ...rest }) => {
@@ -720,8 +725,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Songs ──
-    addSong: async (input) => {
-      putSong(await api.songs.create({ ...input, id: uid() }))
+    addSong: async (input, id) => {
+      putSong(await api.songs.create({ ...input, id }))
     },
     updateSong: async (id, patch) => {
       putSong(await api.songs.update(id, patch))
@@ -741,8 +746,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         await get().load()
       }
     },
-    addArrangement: async (songId, input) => {
-      const id = uid()
+    addArrangement: async (songId, input, id) => {
       replaceSong(await api.arrangements.create(songId, { ...input, id }))
       return id
     },
@@ -760,8 +764,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Unavailabilities ──
-    addUnavailability: async (input) => {
-      const added = await api.unavailabilities.create({ ...input, id: uid() })
+    addUnavailability: async (input, id) => {
+      const added = await api.unavailabilities.create({ ...input, id })
       set((s) => ({ unavailabilities: put(s.unavailabilities, added).sort((a, b) => a.startDate.localeCompare(b.startDate)) }))
     },
     removeUnavailability: (id) => {
@@ -774,8 +778,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Groups ──
-    addGroup: async (input) => {
-      const group = await api.groups.create({ ...input, id: uid() })
+    addGroup: async (input, id) => {
+      const group = await api.groups.create({ ...input, id })
       set((s) => ({ groups: put(s.groups, group) }))
       return group.id
     },
@@ -811,12 +815,12 @@ export const useAppStore = create<AppState>()((set, get) => {
       // Their answers to upcoming meetings are removed too: reload to get the new totals.
       sync(api.groups.removeMember(groupId, personId), () => void get().load())
     },
-    sendGroupMessage: async (groupId, text) => {
-      const message = await api.groups.send(groupId, { id: uid(), text })
+    sendGroupMessage: async (groupId, text, id) => {
+      const message = await api.groups.send(groupId, { id, text })
       set((s) => ({ groupMessages: put(s.groupMessages, message) }))
     },
-    requestToJoin: async (groupId, message) => {
-      const request = await api.groups.requestJoin(groupId, { id: uid(), message })
+    requestToJoin: async (groupId, message, id) => {
+      const request = await api.groups.requestJoin(groupId, { id, message })
       set((s) => ({ groupRequests: [...s.groupRequests.filter((r) => !(r.groupId === groupId && r.personId === request.personId)), request] }))
     },
     withdrawJoinRequest: (request) => {
@@ -829,8 +833,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Group meetings ──
-    addGroupMeetings: async (groupId, input) => {
-      const created = await api.groups.addMeetings(groupId, input)
+    addGroupMeetings: async (groupId, input, id) => {
+      const created = await api.groups.addMeetings(groupId, { ...input, id })
       set((s) => ({ groupMeetings: [...s.groupMeetings.filter((m) => !created.some((c) => c.id === m.id)), ...created] }))
     },
     updateGroupMeeting: async (meeting, patch) => {
@@ -850,8 +854,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Group links ──
-    addGroupLink: async (groupId, input) => {
-      const created = await api.groups.addLink(groupId, input)
+    addGroupLink: async (groupId, input, id) => {
+      const created = await api.groups.addLink(groupId, { ...input, id })
       set((s) => ({ groupLinks: [...s.groupLinks.filter((l) => l.id !== created.id), created] }))
     },
     updateGroupLink: async (link, input) => {
@@ -864,8 +868,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Calendar & check-ins ──
-    addEvent: async (input) => {
-      const event = await api.events.create({ ...(eventPayload(input) as EventPayload), id: uid() })
+    addEvent: async (input, id) => {
+      const event = await api.events.create({ ...(eventPayload(input) as EventPayload), id })
       set((s) => ({ events: put(s.events, event).sort(byStart) }))
     },
     updateEvent: async (id, patch) => {
@@ -885,8 +889,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Rooms and equipment ──
-    addResource: async (input) => {
-      const resource = await api.resources.create({ ...input, id: uid() })
+    addResource: async (input, id) => {
+      const resource = await api.resources.create({ ...input, id })
       set((s) => ({ resources: put(s.resources, resource) }))
     },
     updateResource: async (id, patch) => {
@@ -903,8 +907,8 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Event sign-ups ── (the server decides confirmed / waiting list)
-    register: async (eventId, input) => {
-      const saved = await api.events.register(eventId, { ...input, id: uid() })
+    register: async (eventId, input, id) => {
+      const saved = await api.events.register(eventId, { ...input, id })
       // The realtime reload may have brought it already, with the right counts.
       if (get().registrations.some((r) => r.id === saved.id)) return
       const seats = saved.status === 'confirmed' ? 'confirmedSeats' : 'waitlistSeats'
@@ -945,8 +949,8 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) }))
       sync(api.checkIns.remove(checkInId))
     },
-    addHeadcount: async (input) => {
-      const created = await api.headcounts.create({ ...input, id: uid() })
+    addHeadcount: async (input, id) => {
+      const created = await api.headcounts.create({ ...input, id })
       // The realtime reload may have brought it already.
       set((s) => ({ headcounts: [...s.headcounts.filter((h) => h.id !== created.id), created] }))
     },
@@ -969,11 +973,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Announcements ──
-    proposeAnnouncement: async (input) => {
-      putAnnouncement(await api.announcements.create({ ...input, id: uid() }))
+    proposeAnnouncement: async (input, id) => {
+      putAnnouncement(await api.announcements.create({ ...input, id }))
     },
-    addAnnouncement: async (input) => {
-      putAnnouncement(await api.announcements.create({ ...input, id: uid(), accept: true }))
+    addAnnouncement: async (input, id) => {
+      putAnnouncement(await api.announcements.create({ ...input, id, accept: true }))
     },
     updateAnnouncement: async (id, patch) => {
       replaceAnnouncement(await api.announcements.update(id, nullify(patch)))
@@ -991,12 +995,12 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Events proposed by members ──
-    proposeEvent: async (input) => {
-      const request = await api.eventRequests.create({ ...input, id: uid() })
+    proposeEvent: async (input, id) => {
+      const request = await api.eventRequests.create({ ...input, id })
       set((s) => ({ eventRequests: [...s.eventRequests.filter((r) => r.id !== request.id), request] }))
     },
-    acceptEventRequest: async (id, input) => {
-      const { request, event } = await api.eventRequests.accept(id, { ...(eventPayload(input) as EventPayload), id: uid() })
+    acceptEventRequest: async (requestId, input, id) => {
+      const { request, event } = await api.eventRequests.accept(requestId, { ...(eventPayload(input) as EventPayload), id })
       replaceEventRequest(request)
       // A reload may have brought the event already.
       set((s) => ({ events: [...s.events.filter((e) => e.id !== event.id), event].sort(byStart) }))

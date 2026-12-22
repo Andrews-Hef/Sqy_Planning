@@ -6,6 +6,15 @@ import type { Prisma } from '../generated/prisma/client'
 export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
   user.role === 'admin' ? {} : { planItems: { some: { plan: { assignments: { some: { personId: user.personId } } } } } }
 
+const DAY_MS = 24 * 3_600_000
+
+/**
+ * Plans a user may load: all of them for admins. Members get those to come, those of the last day, which
+ * the portal still shows once started, and every one where they are scheduled, even if they declined.
+ */
+export const plansWhere = (user: AuthUser, now = new Date()): Prisma.PlanWhereInput =>
+  user.role === 'admin' ? {} : { OR: [{ date: { gte: new Date(now.getTime() - DAY_MS) } }, { assignments: { some: { personId: user.personId } } }] }
+
 /**
  * Who belongs to a team. There is no membership table: as for the suggestions in
  * the planning, it is whoever carries the team's tag, plus its leader. Only admins

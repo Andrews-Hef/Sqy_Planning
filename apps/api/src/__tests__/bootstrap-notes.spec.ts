@@ -38,11 +38,11 @@ const load = (role: 'admin' | 'member') => new BootstrapService(prisma, organiza
 describe('GET /bootstrap : notes de suivi', () => {
   it('ne les envoie jamais à un membre, même les siennes', async () => {
     const data = await load('member')
-    expect(data.people.find((p) => p.id === 'p1')?.email).toBe('p1@exemple.fr')
+    expect(data.people.find((p) => p.id === 'p1')).toMatchObject({ email: 'p1@exemple.fr' })
     expect(JSON.stringify(data)).not.toContain('note de')
   })
 
   it('les envoie à un admin', async () => {
-    expect((await load('admin')).people.map((p) => p.notes)).toEqual(['note de p1', 'note de p2'])
+    expect((await load('admin')).people).toMatchObject([{ notes: 'note de p1' }, { notes: 'note de p2' }])
   })
 })

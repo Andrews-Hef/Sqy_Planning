@@ -33,8 +33,6 @@ function PathwayForm({ current, onClose, onSaved }: Omit<Props, 'draft'> & { cur
   const followUps = useAppStore((s) => s.pathwayFollowUps)
   // The pathway as it was opened, even if someone else changes it meanwhile: the API then refuses.
   const [pathway] = useState(current)
-  // Kept between two tries: a form sent twice is created once.
-  const [id] = useState(() => current?.id ?? crypto.randomUUID())
   const [name, setName] = useState(current?.name ?? '')
   const [steps, setSteps] = useState(() => toStepDrafts(current))
   const [targets, setTargets] = useState<Targets>({})
@@ -49,7 +47,11 @@ function PathwayForm({ current, onClose, onSaved }: Omit<Props, 'draft'> & { cur
     setError(problem)
     if (problem) return
     const input = toInput(name, steps, removed, targets)
-    if (await save(() => (pathway ? updatePathway(id, input) : addPathway({ id, name: input.name, steps: input.steps })))) onSaved(id)
+    await save(async (id) => {
+      if (pathway) await updatePathway(pathway.id, input)
+      else await addPathway({ name: input.name, steps: input.steps }, id)
+      onSaved(pathway?.id ?? id)
+    })
   }
 
   return (

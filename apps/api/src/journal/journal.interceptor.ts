@@ -2,6 +2,7 @@ import { Injectable, Logger, type CallHandler, type ExecutionContext, type NestI
 import type { Request } from 'express'
 import { tap, type Observable } from 'rxjs'
 import type { AuthUser } from '@rassemble/shared'
+import { isReplay } from '../common/once'
 import { PrismaService } from '../prisma/prisma.service'
 import { journalLine, routeOf, type Route } from './routes'
 
@@ -20,7 +21,7 @@ export class JournalInterceptor implements NestInterceptor {
     const route = routeOf(ctx.getClass(), ctx.getHandler())
     if (!route) return next.handle()
     const req = ctx.switchToHttp().getRequest<Request & { user?: AuthUser }>()
-    return next.handle().pipe(tap((result) => void this.record(route, req, result)))
+    return next.handle().pipe(tap((result) => void (isReplay(result) || this.record(route, req, result))))
   }
 
   /** Never rejects. */

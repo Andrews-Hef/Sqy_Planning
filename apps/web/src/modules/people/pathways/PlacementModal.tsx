@@ -31,8 +31,6 @@ function PlacementForm({ onClose, pathway: knownPathway, person }: Omit<Props, '
   const pathways = useAppStore((s) => s.pathways)
   const followUps = useAppStore((s) => s.pathwayFollowUps)
   const placeInPathway = useAppStore((s) => s.placeInPathway)
-  // Kept between two tries: a form sent twice places the person once.
-  const [id] = useState(() => crypto.randomUUID())
   const [personId, setPersonId] = useState(person?.id ?? '')
   const [pathwayId, setPathwayId] = useState(knownPathway?.id ?? '')
   const [stepId, setStepId] = useState('')
@@ -46,7 +44,7 @@ function PlacementForm({ onClose, pathway: knownPathway, person }: Omit<Props, '
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!step) return
-    if (await save(() => placeInPathway({ id, pathwayId, personId, stepId: step.id, assigneeId: assigneeId || undefined }))) onClose()
+    if (await save((id) => placeInPathway({ pathwayId, personId, stepId: step.id, assigneeId: assigneeId || undefined }, id))) onClose()
   }
 
   return (

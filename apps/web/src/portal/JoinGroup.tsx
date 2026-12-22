@@ -59,7 +59,7 @@ function RequestForm({ groupId, onClose }: { groupId: string; onClose: () => voi
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (await save(() => requestToJoin(groupId, message.trim()))) onClose()
+    if (await save((id) => requestToJoin(groupId, message.trim(), id))) onClose()
   }
 
   return (

@@ -59,7 +59,7 @@ interface Props {
   member?: boolean
   submitLabel: string
   /** Rejects when the API refuses: the form stays open and says why. */
-  onSubmit: (input: AnnouncementInput) => Promise<void>
+  onSubmit: (input: AnnouncementInput, id: string) => Promise<void>
   onCancel: () => void
 }
 
@@ -92,7 +92,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       eventTime: draft.eventDate && draft.eventTime ? draft.eventTime : undefined,
       channels: CHANNELS.map((c) => c.id).filter((c) => draft.channels.includes(c)),
     }
-    await save(() => onSubmit(input))
+    await save((id) => onSubmit(input, id))
   }
 
   return (

@@ -5,6 +5,7 @@
  * waits for the other, and the database cancels one of them (answered with a 409). A transaction may
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
+ *  Before all of them, the id of what is being created: createOnce (once.ts).
  *  0. who is an admin: lockAdmins
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches

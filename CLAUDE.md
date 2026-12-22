@@ -130,6 +130,9 @@ apps/api/
 - Un `update` Prisma avec `include` passe par `updated()` (`apps/api/src/common/updated.ts`).
 - Un nouveau `JournalType` s'ajoute aussi à `TYPE_LABEL` dans `apps/api/src/journal/routes.ts` et dans `journalUtils.ts`.
 - Un membre ne reçoit dans `/bootstrap` que les chants des plans où il est affecté, sans `sections` (`songsWhere`, `toSongFor`).
+- Un membre ne reçoit que les célébrations à venir, celles de la veille et celles où il est affecté (`plansWhere`), et des autres fiches seulement `PublicPerson` : ne rien calculer dans le portail sur tout l'historique.
+- Toute création avec un id choisi par l'application passe par `createOnce` (`apps/api/src/common/once.ts`) : un formulaire renvoyé après une coupure rend l'élément déjà créé. Rendre son résultat tel quel (le journal reconnaît un renvoi par `isReplay`) et l'ajouter à `once.db.spec.ts`. Côté web : `save((id) => action(…, id))`, `useSave` garde l'id jusqu'à l'enregistrement ; `renew()` si le texte devient un autre envoi.
+- Recherche : `SearchInput`. Tri : `byLastName` / `byName` (`lib/format.ts`). Focus après un bouton qui disparaît : `useFocusKeeper`, déjà branché pour toute l'application.
 
 ## Déploiement
 

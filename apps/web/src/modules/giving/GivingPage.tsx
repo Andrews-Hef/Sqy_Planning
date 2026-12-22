@@ -1,10 +1,11 @@
-import { Repeat, Search } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { Input, Select } from '../../components/ui/Field'
+import { Select } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { dayFormatter, todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatEuro, formatEuroExact, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -86,20 +87,16 @@ export function GivingPage() {
         <Card className="min-w-0 xl:col-span-2">
           <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
             <h2 className="mr-auto font-semibold">Historique des transactions</h2>
-            <div className="relative w-full sm:w-52">
-              <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-              <Input
-                type="search"
-                aria-label="Rechercher un donateur"
-                placeholder="Donateur…"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value)
-                  setShown(PAGE)
-                }}
-                className="pl-9"
-              />
-            </div>
+            <SearchInput
+              className="w-full sm:w-52"
+              aria-label="Rechercher un donateur"
+              placeholder="Donateur…"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value)
+                setShown(PAGE)
+              }}
+            />
             <Select
               aria-label="Filtrer par affectation"
               value={fund}

@@ -49,7 +49,7 @@ import { OrganizationModule, OrganizationService } from '../organization/organiz
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
 import { PrismaService } from '../prisma/prisma.service'
-import { isInTeam, isOffered, songsWhere } from '../services/rules'
+import { isInTeam, isOffered, plansWhere, songsWhere } from '../services/rules'
 
 @Injectable()
 export class BootstrapService {
@@ -60,7 +60,7 @@ export class BootstrapService {
 
   /**
    * Admins get everything. Members get the shared data (plans, groups, events…),
-   * other people without contact details, and only their own check-ins and gifts.
+   * other people's names only, and only their own check-ins and gifts.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
@@ -71,7 +71,8 @@ export class BootstrapService {
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
-      this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
+      // Years of past plans were most of what a member received.
+      this.prisma.plan.findMany({ where: plansWhere(user), include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
       // Members only get the songs they serve on: the whole library weighs far more than the rest.
       this.prisma.song.findMany({ where: songsWhere(user), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),

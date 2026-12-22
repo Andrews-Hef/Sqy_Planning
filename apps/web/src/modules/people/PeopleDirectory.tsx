@@ -1,14 +1,15 @@
 import type { ListCriteria, MembershipStatus, Person } from '@rassemble/shared'
-import { ChevronRight, ListPlus, Search, SearchX, X } from 'lucide-react'
+import { ChevronRight, ListPlus, SearchX, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { ALL_STATUSES, Badge, MEMBERSHIP_LABEL, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Input, Select } from '../../components/ui/Field'
+import { Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { cn, fullName, normalize, plural } from '../../lib/format'
+import { SearchInput } from '../../components/ui/SearchInput'
+import { byLastName, cn, fullName, normalize, plural } from '../../lib/format'
 import { tagsOf } from './listUtils'
 
 interface Props {
@@ -38,7 +39,7 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
       .filter((p) => status === 'all' || p.status === status)
       .filter((p) => !tag || p.tags?.includes(tag))
       .filter((p) => !q || normalize(`${p.firstName} ${p.lastName} ${p.email} ${p.phone} ${p.city}`).includes(q))
-      .sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr'))
+      .sort(byLastName)
   }, [people, query, status, tag])
 
   const hasFilters = query || status !== 'all' || tag
@@ -66,17 +67,13 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
 
       <Card>
         <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
-          <div className="relative min-w-56 flex-1">
-            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-            <Input
-              type="search"
-              aria-label="Rechercher une personne"
-              placeholder="Rechercher par nom, e-mail, téléphone, ville…"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              className="pl-9"
-            />
-          </div>
+          <SearchInput
+            className="min-w-56 flex-1"
+            aria-label="Rechercher une personne"
+            placeholder="Rechercher par nom, e-mail, téléphone, ville…"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
           <Select aria-label="Filtrer par tag" value={tag} onChange={(e) => setTag(e.target.value)} className="w-auto min-w-44">
             <option value="">Tous les tags</option>
             {tags.map((t) => (

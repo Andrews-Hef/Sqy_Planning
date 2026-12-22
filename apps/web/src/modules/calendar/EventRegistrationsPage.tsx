@@ -12,7 +12,7 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
-import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { addMinutes, byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
@@ -217,12 +217,12 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
   const { error, saving, save } = useSave()
-  const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    if (!(await save(() => register(eventId, { personId, seats, answer: answer.trim() })))) return
+    if (!(await save((id) => register(eventId, { personId, seats, answer: answer.trim() }, id)))) return
     setPersonId('')
     setSeats(1)
     setAnswer('')

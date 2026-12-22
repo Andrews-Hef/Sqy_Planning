@@ -7,6 +7,7 @@ import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
@@ -81,11 +82,12 @@ export class GroupsService {
 
   /** The leader is always a member. */
   create(user: AuthUser, dto: CreateGroupDto) {
-    return this.prisma.$transaction(async (tx) => {
+    const create = async (tx: Tx) => {
       const { id, leaderId } = await tx.group.create({ data: { ...dto, leaderId: dto.leaderId || null } })
       if (leaderId) await this.addTo(tx, id, [leaderId])
       return findVisibleGroup(tx, user, id)
-    })
+    }
+    return createOnce(this.prisma, { user, kind: 'group', request: dto }, create, async (tx, id) => ((await tx.group.count({ where: { id } })) ? findVisibleGroup(tx, user, id) : null))
   }
 
   /** A group that becomes confidential forgets its requests: their authors must no longer see it. */
@@ -126,13 +128,17 @@ export class GroupsService {
   /** Asks to join. Replaces an earlier refusal; a second pending request is refused by the database. */
   async requestJoin(user: AuthUser, groupId: string, dto: JoinRequestDto) {
     const { personId } = user
-    const row = await this.locked(user, groupId, async (tx, group) => {
+    const create = async (tx: Tx) => {
+      const group = await lockVisibleGroup(tx, user, groupId)
       if (group.memberIds.includes(personId)) throw new ConflictException('Vous faites déjà partie de ce groupe.')
       if (group.access !== 'request') throw new ConflictException('Ce groupe ne prend pas de demandes.')
       await tx.groupJoinRequest.deleteMany({ where: { groupId, personId, status: 'rejected' } })
-      return tx.groupJoinRequest.create({ data: { id: dto.id, groupId, personId, message: dto.message ?? '' } })
+      return toJoinRequest(await tx.groupJoinRequest.create({ data: { id: dto.id, groupId, personId, message: dto.message ?? '' } }))
+    }
+    return createOnce(this.prisma, { user, kind: 'group', request: { ...dto, groupId } }, create, async (tx, id) => {
+      const row = await tx.groupJoinRequest.findUnique({ where: { id } })
+      return row && toJoinRequest(row)
     }).catch(rethrowPending)
-    return toJoinRequest(row)
   }
 
   /** The author takes back their request, or clears a refusal. For anyone else it does not exist. */
@@ -172,8 +178,15 @@ export class GroupsService {
   async send(user: AuthUser, groupId: string, dto: MessageDto) {
     const group = await findVisibleGroup(this.prisma, user, groupId)
     if (!isAdmin(user) && !group.memberIds.includes(user.personId)) throw new ForbiddenException('Rejoignez le groupe pour écrire')
-    const message = await this.prisma.groupMessage.create({ data: { id: dto.id, groupId, personId: user.personId, text: dto.text.trim() } })
-    return toGroupMessage(message)
+    return createOnce(
+      this.prisma,
+      { user, kind: 'message', request: { ...dto, groupId } },
+      async (tx) => toGroupMessage(await tx.groupMessage.create({ data: { id: dto.id, groupId, personId: user.personId, text: dto.text.trim() } })),
+      async (tx, id) => {
+        const row = await tx.groupMessage.findUnique({ where: { id } })
+        return row && toGroupMessage(row)
+      },
+    )
   }
 }
 

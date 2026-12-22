@@ -6,7 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
+import { addMinutes, byLastName, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
@@ -103,7 +103,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
         })}
       </ol>
 
-      <QuickAdd songs={songs} onAdd={(item) => addPlanItem(plan.id, item)} />
+      <QuickAdd songs={songs} onAdd={(item, id) => addPlanItem(plan.id, item, id)} />
 
       <Modal open={editing !== null} onClose={() => setEditing(null)} title="Modifier l’élément">
         {editing && <ItemEditor plan={plan} item={editing} onDone={() => setEditing(null)} />}
@@ -115,7 +115,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
 /** Library song whose title matches exactly (accents and case ignored). */
 const findSong = (songs: Song[], title: string) => songs.find((x) => normalize(x.title) === normalize(title.trim()))
 
-function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem, 'id'>) => Promise<void> }) {
+function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem, 'id'>, id: string) => Promise<void> }) {
   const [kind, setKind] = useState<PlanItemKind>('item')
   const [title, setTitle] = useState('')
   const [duration, setDuration] = useState(5)
@@ -127,7 +127,7 @@ function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem
     const song = kind === 'song' ? findSong(songs, title) : undefined
     const item = { kind, title: song?.title ?? title.trim(), durationMin: kind === 'header' ? 0 : Math.max(0, duration), ...(song && { songId: song.id }) }
     // What was typed meanwhile stays.
-    if (await save(() => onAdd(item))) setTitle((now) => (now === title ? '' : now))
+    if (await save((id) => onAdd(item, id))) setTitle((now) => (now === title ? '' : now))
   }
 
   return (
@@ -193,7 +193,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
 
   // Suggest people serving on this plan first.
   const serving = new Set(plan.assignments.map((a) => a.personId))
-  const sorted = [...people].sort((a, b) => Number(serving.has(b.id)) - Number(serving.has(a.id)) || a.lastName.localeCompare(b.lastName, 'fr'))
+  const sorted = [...people].sort((a, b) => Number(serving.has(b.id)) - Number(serving.has(a.id)) || byLastName(a, b))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()

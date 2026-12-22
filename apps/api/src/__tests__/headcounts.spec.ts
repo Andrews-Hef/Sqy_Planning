@@ -17,6 +17,8 @@ import type { OrganizationService } from '../organization/organization.controlle
 import type { PrismaService } from '../prisma/prisma.service'
 import type { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
+import { creationTable } from './creations'
+import { ADMIN } from './users'
 
 const PAST = new Date('2020-01-05T09:00:00Z')
 const FUTURE = '2099-01-04T09:00:00.000Z'
@@ -75,6 +77,7 @@ class FakeDb {
       this.counts.map((c) => ({ ...c, event: this.events.find((e) => e.id === c.eventId) ?? null, plan: this.plans.find((p) => p.id === c.planId) ?? null })),
   }
   $queryRaw = async () => []
+  creation = creationTable()
   $transaction = async <T>(fn: (tx: this) => Promise<T>) => {
     const before = [this.counts, this.events, this.plans] as const
     try {
@@ -95,33 +98,33 @@ beforeEach(() => {
 
 describe('comptages', () => {
   it('note un total, avec ou sans détail, pour un événement ou une célébration', async () => {
-    expect(await service.create({ id: 'h1', eventId: 'e-past', total: 80 })).toEqual({ id: 'h1', eventId: 'e-past', planId: undefined, total: 80, adults: undefined, children: undefined })
-    expect(await service.create({ planId: 'p-past', total: 80, adults: 60, children: 20 })).toMatchObject({ planId: 'p-past', adults: 60, children: 20 })
+    expect(await service.create(ADMIN, { id: 'h1', eventId: 'e-past', total: 80 })).toEqual({ id: 'h1', eventId: 'e-past', planId: undefined, total: 80, adults: undefined, children: undefined })
+    expect(await service.create(ADMIN, { planId: 'p-past', total: 80, adults: 60, children: 20 })).toMatchObject({ planId: 'p-past', adults: 60, children: 20 })
   })
 
   it('un seul comptage par événement ou célébration', async () => {
-    await service.create({ planId: 'p-past', total: 80 })
-    await expect(service.create({ planId: 'p-past', total: 90 })).rejects.toThrow('Un comptage existe déjà')
+    await service.create(ADMIN, { planId: 'p-past', total: 80 })
+    await expect(service.create(ADMIN, { planId: 'p-past', total: 90 })).rejects.toThrow('Un comptage existe déjà')
     expect(db.counts).toMatchObject([{ total: 80 }])
   })
 
   it('refuse un événement ou une célébration à venir, inconnu, ou les deux à la fois', async () => {
-    await expect(service.create({ eventId: 'e-future', total: 1 })).rejects.toThrow(ConflictException)
-    await expect(service.create({ planId: 'p-future', total: 1 })).rejects.toThrow(ConflictException)
-    await expect(service.create({ planId: 'e-past', total: 1 })).rejects.toThrow(NotFoundException)
-    await expect(service.create({ total: 1 })).rejects.toThrow(BadRequestException)
-    await expect(service.create({ eventId: 'e-past', planId: 'p-past', total: 1 })).rejects.toThrow(BadRequestException)
+    await expect(service.create(ADMIN, { eventId: 'e-future', total: 1 })).rejects.toThrow(ConflictException)
+    await expect(service.create(ADMIN, { planId: 'p-future', total: 1 })).rejects.toThrow(ConflictException)
+    await expect(service.create(ADMIN, { planId: 'e-past', total: 1 })).rejects.toThrow(NotFoundException)
+    await expect(service.create(ADMIN, { total: 1 })).rejects.toThrow(BadRequestException)
+    await expect(service.create(ADMIN, { eventId: 'e-past', planId: 'p-past', total: 1 })).rejects.toThrow(BadRequestException)
     expect(db.counts).toEqual([])
   })
 
   it('le détail complet fait le total ; partiel, il ne le dépasse pas', async () => {
-    await expect(service.create({ eventId: 'e-past', total: 80, adults: 60, children: 10 })).rejects.toThrow('Adultes et enfants font 70, pas 80.')
-    await expect(service.create({ eventId: 'e-past', total: 80, children: 81 })).rejects.toThrow('Le détail dépasse le total.')
-    expect(await service.create({ eventId: 'e-past', total: 80, children: 0 })).toMatchObject({ children: 0, adults: undefined })
+    await expect(service.create(ADMIN, { eventId: 'e-past', total: 80, adults: 60, children: 10 })).rejects.toThrow('Adultes et enfants font 70, pas 80.')
+    await expect(service.create(ADMIN, { eventId: 'e-past', total: 80, children: 81 })).rejects.toThrow('Le détail dépasse le total.')
+    expect(await service.create(ADMIN, { eventId: 'e-past', total: 80, children: 0 })).toMatchObject({ children: 0, adults: undefined })
   })
 
   it('se modifie (un détail absent est effacé) et se supprime', async () => {
-    await service.create({ id: 'h1', eventId: 'e-past', total: 80, adults: 60, children: 20 })
+    await service.create(ADMIN, { id: 'h1', eventId: 'e-past', total: 80, adults: 60, children: 20 })
     expect(await service.update('h1', { total: 85, adults: 70 })).toMatchObject({ total: 85, adults: 70, children: undefined })
     await expect(service.update('h1', { total: 10, adults: 11 })).rejects.toThrow(BadRequestException)
     await service.remove('h1')
@@ -142,15 +145,15 @@ describe('événement ou plan déjà compté', () => {
   const plans = () => new PlansService(db as unknown as PrismaService, {} as OpenPositionsService)
 
   it('ne peut pas être déplacé dans le futur, et garde alors son ancienne date', async () => {
-    await service.create({ id: 'h1', eventId: 'e-past', total: 80 })
-    await service.create({ id: 'h2', planId: 'p-past', total: 80 })
+    await service.create(ADMIN, { id: 'h1', eventId: 'e-past', total: 80 })
+    await service.create(ADMIN, { id: 'h2', planId: 'p-past', total: 80 })
     await expect(events().updateEvent('e-past', { start: FUTURE })).rejects.toThrow('Un comptage est déjà noté')
     await expect(plans().update('p-past', { date: FUTURE })).rejects.toThrow('Un comptage est déjà noté')
     expect([db.events[0].start, db.plans[0].date]).toEqual([PAST, PAST])
   })
 
   it('reste modifiable, et déplaçable une fois le comptage supprimé', async () => {
-    await service.create({ id: 'h1', planId: 'p-past', total: 80 })
+    await service.create(ADMIN, { id: 'h1', planId: 'p-past', total: 80 })
     await plans().update('p-past', { title: 'Culte de Noël', date: '2020-01-12T09:00:00Z' })
     expect(db.plans[0].title).toBe('Culte de Noël')
     await service.remove('h1')
@@ -175,7 +178,7 @@ describe('migration', () => {
 
 describe('export CSV', () => {
   it('du plus récent au plus ancien, à l’heure de l’église, formules neutralisées, détail absent laissé vide', async () => {
-    await service.create({ eventId: 'e-past', total: 80, children: 0 })
+    await service.create(ADMIN, { eventId: 'e-past', total: 80, children: 0 })
     expect(await service.exportCsv()).toBe('\uFEFF"Date";"Heure";"Type";"Titre";"Total";"Adultes";"Enfants"\r\n"2020-01-05";"10:00";"Événement";"\'=Concert";"80";"";"0"\r\n')
     const csv = headcountsCsv([
       { start: PAST, kind: 'plan', title: 'Ancien', total: 1 },

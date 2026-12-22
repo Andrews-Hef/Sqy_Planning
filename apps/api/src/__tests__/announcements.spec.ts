@@ -9,6 +9,7 @@ import { today } from '../calendar/rules'
 import { toAnnouncementFor } from '../common/mappers'
 import type * as db from '../generated/prisma/client'
 import type { PrismaService } from '../prisma/prisma.service'
+import { creationTable } from './creations'
 
 const admin: AuthUser = { id: 'u-admin', email: 'a@exemple.fr', role: 'admin', personId: 'p-admin' }
 const sophie: AuthUser = { id: 'u1', email: 's@exemple.fr', role: 'member', personId: 'p1' }
@@ -152,6 +153,8 @@ function fakePrisma() {
   const rows = new Map<string, db.Announcement>()
   const matches = (r: db.Announcement, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => r[k as keyof db.Announcement] === v)
   const prisma = {
+    $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+    creation: creationTable(),
     announcement: {
       create: async ({ data }: { data: Partial<db.Announcement> }) => {
         const r = row({ ...data, id: data.id ?? `gen-${rows.size + 1}`, createdAt: new Date() } as Partial<db.Announcement>)
