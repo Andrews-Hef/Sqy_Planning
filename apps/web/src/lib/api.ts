@@ -29,6 +29,8 @@ import type {
   GroupMeeting,
   GroupMessage,
   Headcount,
+  HistoryData,
+  HistoryScope,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -173,6 +175,8 @@ export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'perso
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
+  /** Admins only: a part of what /bootstrap leaves out. */
+  history: (scope: HistoryScope) => get<Partial<HistoryData>>(`/history/${scope}`),
 
   auth: {
     changePassword: (currentPassword: string, password: string) => post<AuthResponse>('/auth/password', { currentPassword, password }),

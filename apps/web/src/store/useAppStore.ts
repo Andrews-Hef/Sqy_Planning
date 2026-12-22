@@ -32,6 +32,8 @@ import type {
   Group,
   GroupJoinRequest,
   Headcount,
+  HistoryData,
+  HistoryScope,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -50,7 +52,7 @@ import type {
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type FormInput, type FormUpdate, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type PathwayInput, type PathwayUpdate, type PlacementInput, type RegistrationInput, type TaskInput } from '../lib/api'
-import { withoutSettledRequests } from '../modules/groups/groupUtils'
+import { withOneMore, withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
@@ -59,6 +61,7 @@ import { withoutAssignee, withoutFollowed, withoutTaskPerson } from '../modules/
 import type { Changes } from '../lib/changes'
 import { byName, setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
+import { withHistory } from './history'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
@@ -84,6 +87,8 @@ interface Status {
   status: 'idle' | 'loading' | 'ready' | 'error'
   /** Last error shown to the user (toast). */
   error: string | null
+  /** The parts of the history that the open pages show. Absent: being read, or no page shows it. */
+  history: Partial<Record<HistoryScope, 'ready' | { error: string }>>
 }
 
 /**
@@ -94,6 +99,10 @@ interface Status {
 interface Actions {
   /** Load (or reload) everything the user may see. */
   load: () => Promise<void>
+  /** A page shows this part of the history (admin): reads it, now and with every `load`. Returns the function to close it. See `useHistory`. */
+  openHistory: (scope: HistoryScope) => () => void
+  /** Reads it again after a failure. */
+  readHistory: (scope: HistoryScope) => Promise<void>
   clear: () => void
   dismissError: () => void
 
@@ -298,7 +307,7 @@ interface Actions {
 }
 
 /** What the API only sends to admins: empty lists for a member. */
-type AdminLists = 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
+type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
 type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
 
 export type AppState = Data & Status & Actions
@@ -318,6 +327,7 @@ const EMPTY: Data = {
   checkIns: [],
   groups: [],
   groupMessages: [],
+  messageCounts: [],
   groupMeetings: [],
   groupLinks: [],
   groupRequests: [],
@@ -410,10 +420,16 @@ export const useAppStore = create<AppState>()((set, get) => {
     )
   }
 
+  /** What the open pages show, one entry per page. */
+  let opened: HistoryScope[] = []
+  /** Number of `load` started: each one reads the history of the open pages again. */
+  let loads = 0
+
   return {
     ...EMPTY,
     status: 'idle',
     error: null,
+    history: {},
 
     load: async () => {
       const userId = useAuthStore.getState().session?.user.id
@@ -421,20 +437,48 @@ export const useAppStore = create<AppState>()((set, get) => {
       const outdated = () => useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
+      loads++
       try {
         const data = await api.bootstrap()
+        const read = new Map<HistoryScope, Partial<HistoryData>>()
+        // Again for the pages opened meanwhile: nothing they show may be missing from what is set below.
+        for (let left = opened; left.length > 0; left = opened.filter((x) => !read.has(x))) {
+          await Promise.all(left.map(async (scope) => read.set(scope, await api.history(scope))))
+        }
         if (outdated()) return
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, ...withHistory(data, [...read.values()]), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
+        // The pages still waiting for their history say why; the others keep what they show.
+        set((s) => ({ history: Object.fromEntries(opened.map((x) => [x, s.history[x] ?? { error: (err as Error).message }])) }))
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
         else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })
       }
     },
-    clear: () => set({ ...EMPTY, status: 'idle', error: null }),
+    openHistory: (scope) => {
+      opened = [...opened, scope]
+      void get().readHistory(scope)
+      return () => {
+        opened = opened.toSpliced(opened.indexOf(scope), 1)
+        if (!opened.includes(scope)) set((s) => ({ history: { ...s.history, [scope]: undefined } }))
+      }
+    },
+    readHistory: async (scope) => {
+      const before = loads
+      // A `load` started since reads it too, and more recently; a closed page no longer needs it.
+      const outdated = () => loads !== before || !opened.includes(scope)
+      set((s) => ({ history: { ...s.history, [scope]: undefined } }))
+      try {
+        const part = await api.history(scope)
+        if (!outdated()) set((s) => ({ ...withHistory(s, [part]), history: { ...s.history, [scope]: 'ready' } }))
+      } catch (err) {
+        if (!outdated()) set((s) => ({ history: { ...s.history, [scope]: { error: (err as Error).message } } }))
+      }
+    },
+    clear: () => set({ ...EMPTY, status: 'idle', error: null, history: {} }),
     dismissError: () => set({ error: null }),
 
     // ── Church information ──
@@ -818,7 +862,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     sendGroupMessage: async (groupId, text, id) => {
       const message = await api.groups.send(groupId, { id, text })
-      set((s) => ({ groupMessages: put(s.groupMessages, message) }))
+      set((s) => ({
+        // Already there: a realtime reload has counted it too.
+        messageCounts: s.groupMessages.some((m) => m.id === message.id) ? s.messageCounts : withOneMore(s.messageCounts, groupId),
+        groupMessages: put(s.groupMessages, message),
+      }))
     },
     requestToJoin: async (groupId, message, id) => {
       const request = await api.groups.requestJoin(groupId, { id, message })

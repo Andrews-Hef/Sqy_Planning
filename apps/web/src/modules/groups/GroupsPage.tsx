@@ -12,6 +12,7 @@ import type { Group, GroupCategory } from '@rassemble/shared'
 import { GroupBadges } from './GroupBadges'
 import { GroupFormModal } from './GroupFormModal'
 import { GROUP_CATEGORIES } from './groupMeta'
+import { messagesOf } from './groupUtils'
 
 export function GroupsPage() {
   const groups = useAppStore((s) => s.groups)
@@ -78,7 +79,7 @@ export function GroupsPage() {
 
 function GroupCard({ group }: { group: Group }) {
   const peopleById = usePeopleById()
-  const messageCount = useAppStore((s) => s.groupMessages.filter((m) => m.groupId === group.id).length)
+  const messageCount = useAppStore((s) => messagesOf(s.messageCounts, group.id))
   const leader = group.leaderId ? peopleById.get(group.leaderId) : undefined
   const members = group.memberIds.map((id) => peopleById.get(id)).filter((p) => p !== undefined)
   const cat = GROUP_CATEGORIES[group.category]

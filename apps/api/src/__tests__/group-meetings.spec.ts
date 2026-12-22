@@ -4,6 +4,7 @@ import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
+import { HistoryController } from '../bootstrap/history.controller'
 import { isRealDay } from '../common/days'
 import { toGroupMeetingFor } from '../common/mappers'
 import { GroupsService } from '../groups/groups.controller'
@@ -57,7 +58,7 @@ function setup() {
         const m = meetings.find((x) => x.id === where.id && x.groupId === where.groupId)
         return m ? full(m) : null
       },
-      findMany: async ({ where }: any) => meetings.filter((m) => !where.group || isMember(m.groupId, where.group.members.some.personId)).map(full),
+      findMany: async ({ where }: any) => meetings.filter((m) => (where.groupId ? m.groupId === where.groupId : isMember(m.groupId, where.group.members.some.personId))).map(full),
       update: async ({ where, data }: any) => {
         const defined = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined))
         meetings = meetings.map((m) => (m.id === where.id ? { ...m, ...defined } : m))
@@ -92,6 +93,7 @@ function setup() {
     service: new GroupMeetingsService(prisma),
     groups: new GroupsService(prisma),
     bootstrap: async (u: AuthUser) => (await new BootstrapService(prisma, organization).load(u)).groupMeetings,
+    history: async (u: AuthUser) => (await new HistoryController(prisma).group('g1', u)).groupMeetings!,
     addPast: (id = 'passee') => meetings.push({ id, groupId: 'g1', start: new Date(Date.now() - 7_200_000), end: new Date(Date.now() - 3_600_000), location: '', note: '', cancelled: false, createdAt: new Date() }),
     addAnswer: (a: Answer) => answers.push(a),
     setLeader: (id: string | null) => void (leaders.g1 = id),
@@ -288,7 +290,9 @@ describe('GET /bootstrap : rencontres', () => {
 
     const names = (list: GroupMeeting[]) => list[0].responses?.map((r) => `${r.personId}:${r.answer}`).sort()
     expect(names(await t.bootstrap(leader))).toEqual(['paul:no', 'sophie:yes'])
-    expect(names(await t.bootstrap(admin))).toEqual(['paul:no', 'sophie:yes'])
+    // An admin outside the group reads them from its page.
+    expect(await t.bootstrap(admin)).toEqual([])
+    expect(names(await t.history(admin))).toEqual(['paul:no', 'sophie:yes'])
   })
 
   it('le responsable d’un autre groupe ne voit pas les noms', () => {
