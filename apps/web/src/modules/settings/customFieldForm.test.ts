@@ -22,8 +22,16 @@ describe('formulaire d’un champ personnalisé', () => {
   it('dit combien de fiches perdent une valeur', () => {
     const field = { id: 'c1', name: 'Métier' }
     const value = (personId: string, fieldId = 'c1') => ({ personId, fieldId, value: false })
-    expect(removalQuestion(field, [value('a'), value('b'), value('a', 'c2')])).toContain('effacée sur 2 fiches.')
-    expect(removalQuestion(field, [value('a')])).toContain('effacée sur 1 fiche.')
-    expect(removalQuestion(field, [value('a', 'c2')])).toContain('Aucune fiche ne l’utilise.')
+    expect(removalQuestion(field, [value('a'), value('b'), value('a', 'c2')], [])).toContain('effacée sur 2 fiches.')
+    expect(removalQuestion(field, [value('a')], [])).toContain('effacée sur 1 fiche.')
+    expect(removalQuestion(field, [value('a', 'c2')], [])).toContain('Aucune fiche ne l’utilise.')
+  })
+
+  it('nomme les listes qui ne s’afficheront plus', () => {
+    const list = (name: string, fieldId: string) => ({ id: name, name, criteria: { custom: [{ fieldId, empty: true as const }] } })
+    const ask = (...lists: ReturnType<typeof list>[]) => removalQuestion({ id: 'c1', name: 'Métier' }, [], lists)
+    expect(ask(list('A', 'c1'), list('B', 'c2'))).toContain('La liste « A » ne s’affichera plus')
+    expect(ask(list('A', 'c1'), list('B', 'c1'))).toContain('Les listes « A », « B » ne s’afficheront plus')
+    expect(ask(list('B', 'c2'))).not.toContain('liste')
   })
 })

@@ -418,7 +418,8 @@ export const useAppStore = create<AppState>()((set, get) => {
           items: plan.items.map((it) => (it.personId === id ? { ...it, personId: undefined } : it)),
         })),
       }))
-      sync(api.people.remove(id))
+      // Freed seats may confirm people on the waiting lists: reload to see it.
+      sync(api.people.remove(id), () => void get().load())
     },
     importPeople: async (request) => {
       const result = await api.people.import(request)

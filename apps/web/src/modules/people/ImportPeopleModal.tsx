@@ -1,6 +1,6 @@
-import type { ImportField, ImportMapping, ImportPreview, ImportResult, ImportRow } from '@rassemble/shared'
+import type { ImportField, ImportMapping, ImportPreview, ImportResult, ImportRow, ImportTarget } from '@rassemble/shared'
 import { AlertTriangle, CheckCircle2, Copy, Download, FileUp, Info } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Select } from '../../components/ui/Field'
@@ -41,6 +41,8 @@ type Tab = ImportRow['status']
 /** Import of fiches from a CSV file: mapping, preview, then one all-or-nothing write. */
 export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const importPeople = useAppStore((s) => s.importPeople)
+  const customFields = useAppStore((s) => s.customFields)
+  const targets = useMemo((): { field: ImportTarget; label: string }[] => [...FIELDS, ...customFields.map((f) => ({ field: `custom:${f.id}` as const, label: f.name }))], [customFields])
   const inputRef = useRef<HTMLInputElement>(null)
   /** Id of the latest preview request. */
   const request = useRef(0)
@@ -103,7 +105,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     runPreview({ file: next, defaultGender: '' })
   }
 
-  const setColumn = (field: ImportField, value: string) => {
+  const setColumn = (field: ImportTarget, value: string) => {
     if (!file) return
     const next = { ...mapping, [field]: value === '' ? null : Number(value) }
     setInclude(new Set())
@@ -177,7 +179,8 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-sm text-ink-soft">
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
-              Fichier CSV (virgules ou points-virgules), 1 000 lignes et 1 Mo au maximum. Dates au format JJ/MM/AAAA ou AAAA-MM-JJ. L’import crée seulement des fiches : aucun accès à
+              Fichier CSV (virgules ou points-virgules), 1 000 lignes et 1 Mo au maximum. Dates au format JJ/MM/AAAA ou AAAA-MM-JJ.
+              {customFields.length > 0 && ' Une colonne qui porte le nom d’un champ personnalisé est reconnue ; aucun champ ni choix n’est créé.'} L’import crée seulement des fiches : aucun accès à
               l’application, aucune invitation. Rien n’est enregistré avant la confirmation.
             </p>
           </div>
@@ -211,7 +214,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
                 Correspondance des colonnes
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
-                {FIELDS.map(({ field, label }) => (
+                {targets.map(({ field, label }) => (
                   <Field key={field} label={label}>
                     <Select aria-label={`Colonne pour ${label.replace(' *', '')}`} value={mapping[field] ?? ''} onChange={(e) => setColumn(field, e.target.value)}>
                       <option value="">— Ne pas importer —</option>

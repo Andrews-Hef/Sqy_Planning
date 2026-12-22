@@ -11,7 +11,7 @@ import { useAppStore } from '../../store/useAppStore'
  */
 export function useListPeople(listId: string) {
   const people = useAppStore((s) => s.people)
-  const source = useAppStore(useShallow((s) => [s.people, s.groups, s.teams, s.households]))
+  const source = useAppStore(useShallow((s) => [s.people, s.groups, s.teams, s.households, s.customFields, s.customValues]))
   const fetcher = useCallback(() => api.personLists.people(listId), [listId])
   const { data, loading, error, retry } = useFetched(fetcher, source)
 

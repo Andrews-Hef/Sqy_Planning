@@ -6,7 +6,7 @@ describe('toCsv', () => {
     expect(toCsv([['=1+1', 'a"b'], ['x;y', '']])).toBe('"\'=1+1";"a""b"\r\n"x;y";""\r\n')
   })
 
-  it.each(['=A1', '+33', '-2', '@cmd', '\t=A1', '\r=A1'])('neutralise une cellule lue comme une formule : %j', (value) => {
+  it.each(['=A1', '+33', '-2', '@cmd', '\t=A1', '\r=A1', "'=A1"])('neutralise une cellule lue comme une formule : %j', (value) => {
     expect(toCsv([[value]])).toBe(`"'${value}"\r\n`)
   })
 

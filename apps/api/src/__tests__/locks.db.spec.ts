@@ -24,6 +24,7 @@ const KEEP = { firstName: 'kept', lastName: 'kept', gender: 'kept', email: 'kept
 
 describe.skipIf(!url)('écritures au même instant, vraie base', () => {
   let prisma: PrismaService
+  let registrations: RegistrationsService
   let merge: MergeService
   let people: PeopleService
   let groups: GroupsService
@@ -46,8 +47,9 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
   beforeAll(async () => {
     vi.stubEnv('DATABASE_URL', url)
     prisma = new PrismaService()
-    merge = new MergeService(prisma, new RegistrationsService(prisma))
-    people = new PeopleService(prisma)
+    registrations = new RegistrationsService(prisma)
+    merge = new MergeService(prisma, registrations)
+    people = new PeopleService(prisma, registrations)
     groups = new GroupsService(prisma)
     plans = new PlansService(prisma, new OpenPositionsService(prisma))
     typeId = (await prisma.serviceType.create({ data: { name: RUN, defaultTime: '10:00', sortOrder: 999, template: [] } })).id
@@ -57,6 +59,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     await prisma.plan.deleteMany({ where: { title: RUN } })
     await prisma.serviceType.deleteMany({ where: { name: RUN } })
     await prisma.group.deleteMany({ where: { name: RUN } })
+    await prisma.calendarEvent.deleteMany({ where: { title: RUN } })
     await prisma.person.deleteMany({ where: { lastName: RUN } })
     await prisma.$disconnect()
     vi.unstubAllEnvs()
@@ -68,7 +71,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       const { id: planId, items } = await plan([{ personId: absorbed }, { personId: absorbed }, { personId: kept }, { personId: absorbed }])
       const group = await prisma.group.create({ data: { name: RUN, category: 'maison', leaderId: absorbed, members: { create: [{ personId: absorbed }] } } })
       await together(
-        i % 2 ? people.remove(absorbed) : merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }),
+        i % 2 ? people.remove(admin, absorbed) : merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }),
         ...items.map((it) => plans.updateItem(planId, it.id, { personId: kept })),
         groups.addMembers(admin, group.id, [kept, absorbed]),
         groups.update(admin, group.id, { leaderId: kept }),
@@ -90,6 +93,46 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       }
     } finally {
       await prisma.team.delete({ where: { id: team.id } })
+    }
+  })
+
+  const event = () => prisma.calendarEvent.create({ data: { title: RUN, category: 'communaute', start: new Date('2030-01-06T09:00:00Z'), durationMin: 60, checkInEnabled: false, registrationEnabled: true, capacity: 2, maxPerSignup: 2 } })
+  const signUp = (eventId: string, personId: string, seats = 1) => registrations.register(admin, eventId, { personId, seats })
+  const statuses = async (eventId: string) => (await prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } })).map((r) => [r.personId, r.status])
+
+  it('supprimer une fiche donne ses places à la liste d’attente, dans l’ordre, pour chaque événement', async () => {
+    const [leaving, a, b, c] = [await person(), await person(), await person(), await person()]
+    const [first, second] = [await event(), await event()]
+    for (const { id } of [first, second]) await signUp(id, leaving, 2)
+    for (const id of [a, b, c]) await signUp(first.id, id)
+    await signUp(second.id, c, 2)
+    expect(await statuses(first.id)).toEqual([[leaving, 'confirmed'], [a, 'waitlist'], [b, 'waitlist'], [c, 'waitlist']])
+    await people.remove(admin, leaving)
+    expect(await statuses(first.id)).toEqual([[a, 'confirmed'], [b, 'confirmed'], [c, 'waitlist']])
+    expect(await statuses(second.id)).toEqual([[c, 'confirmed']])
+  })
+
+  it('fiches supprimées ou fusionnées pendant des inscriptions : ni interblocage, ni place libre avec des gens en attente', async () => {
+    for (let i = 0; i < ROUNDS; i++) {
+      const [x, y, kept, waiting] = [await person(), await person(), await person(), await person()]
+      const [e1, e2] = [(await event()).id, (await event()).id]
+      for (const e of [e1, e2]) for (const id of [x, y, waiting]) await signUp(e, id)
+      const [late1, late2] = [await person(), await person()]
+      await together(
+        people.remove(admin, x),
+        i % 2 ? people.remove(admin, y) : merge.merge(admin, kept, { absorbedId: y, choices: KEEP }),
+        signUp(e1, late1),
+        signUp(e2, late1),
+        signUp(e2, late2),
+        signUp(e1, kept),
+        people.remove(admin, late2),
+      )
+      for (const e of [e1, e2]) {
+        const rows = await prisma.registration.findMany({ where: { eventId: e } })
+        const seats = rows.filter((r) => r.status === 'confirmed').length
+        expect(seats).toBeLessThanOrEqual(2)
+        if (rows.some((r) => r.status === 'waitlist')) expect(seats).toBe(2)
+      }
     }
   })
 

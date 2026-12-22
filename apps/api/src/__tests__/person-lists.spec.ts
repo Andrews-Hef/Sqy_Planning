@@ -1,7 +1,7 @@
 import 'reflect-metadata'
 import { BadRequestException, ConflictException, ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import type { ListCriteria, Person } from '@rassemble/shared'
+import type { CustomCriterion, CustomField, CustomValue, ListCriteria, Person } from '@rassemble/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
@@ -27,7 +27,7 @@ const person = (id: string, patch: Partial<Person> = {}): Person => ({
   ...patch,
 })
 
-const ctx = (patch: Partial<ListContext> = {}): ListContext => ({ today: '2026-12-21', group: null, team: null, housedIds: new Set(), ...patch })
+const ctx = (patch: Partial<ListContext> = {}): ListContext => ({ today: '2026-12-21', group: null, team: null, housedIds: new Set(), fields: [], customValue: () => undefined, ...patch })
 const ids = (people: Person[], criteria: ListCriteria, context = ctx()) => selectPeople(people, criteria, context).map((p) => p.id)
 
 describe('règles : un critère à la fois', () => {
@@ -97,6 +97,61 @@ describe('règles : un critère à la fois', () => {
   })
 })
 
+describe('règles : champs personnalisés', () => {
+  const field = (id: string, type: CustomField['type'], options: CustomField['options'] = []): CustomField => ({ id, name: `Champ ${id}`, type, options })
+  const fields = [field('text', 'text'), field('date', 'date'), field('flag', 'boolean'), field('choice', 'choice', [{ id: 'o1', name: 'A' }, { id: 'o2', name: 'B' }, { id: 'o3', name: 'C' }])]
+  /** Fiches a, b, c… hold these values, in order. */
+  const found = (criterion: CustomCriterion, ...values: (CustomValue | undefined)[]) => {
+    const names = [...'abcdef'].slice(0, values.length)
+    return ids(names.map((n) => person(n)), { custom: [criterion] }, ctx({ fields, customValue: (id, fieldId) => (fieldId === criterion.fieldId ? values[names.indexOf(id)] : undefined) })).join('')
+  }
+  const problem = (criterion: CustomCriterion, known = fields) => listProblems({ custom: [criterion] }, { group: null, team: null, fields: known }).join(' ')
+
+  it('texte : contient, sans accents ni casse ; un champ vide ne contient rien', () => {
+    expect(found({ fieldId: 'text', contains: 'ELEC' }, 'Électricien', 'Plombier', undefined, 'électro')).toBe('ad')
+    expect(found({ fieldId: 'text', contains: 'a+' }, 'A+', 'A-')).toBe('a')
+  })
+
+  it('date : bornes comprises, une seule possible ; une fiche sans date n’entre jamais', () => {
+    const days = ['2026-01-01', '2026-06-15', '2026-12-31', undefined]
+    expect(found({ fieldId: 'date', from: '2026-06-15' }, ...days)).toBe('bc')
+    expect(found({ fieldId: 'date', to: '2026-06-15' }, ...days)).toBe('ab')
+    expect(found({ fieldId: 'date', from: '2026-01-02', to: '2026-12-30' }, ...days)).toBe('b')
+  })
+
+  it('oui / non : « Non » n’est pas « non renseigné »', () => {
+    expect(found({ fieldId: 'flag', flag: true }, true, false, undefined)).toBe('a')
+    expect(found({ fieldId: 'flag', flag: false }, true, false, undefined)).toBe('b')
+    expect(found({ fieldId: 'flag', empty: true }, true, false, undefined)).toBe('c')
+  })
+
+  it('choix : un parmi plusieurs, ou vide', () => {
+    expect(found({ fieldId: 'choice', options: ['o1', 'o3'] }, 'o1', 'o2', 'o3', undefined)).toBe('ac')
+    expect(found({ fieldId: 'choice', empty: true }, 'o1', undefined)).toBe('b')
+  })
+
+  it('plusieurs champs se combinent par « et »', () => {
+    const custom = [{ fieldId: 'flag', flag: true }, { fieldId: 'text', empty: true as const }]
+    const values: Record<string, CustomValue> = { 'a|flag': true, 'b|flag': true, 'b|text': 'x' }
+    expect(ids([person('a'), person('b'), person('c')], { custom }, ctx({ fields, customValue: (id, f) => values[`${id}|${f}`] }))).toEqual(['a'])
+  })
+
+  it('champ ou choix supprimé : un message, même s’il reste un des choix demandés', () => {
+    expect(problem({ fieldId: 'parti', empty: true })).toContain('n’existe plus')
+    expect(problem({ fieldId: 'choice', options: ['o1', 'parti'] })).toContain('« Champ choice » : un des choix demandés n’existe plus')
+    expect(problem({ fieldId: 'choice', options: ['o1', 'o2'] })).toBe('')
+  })
+
+  it('critère incomplet, mélangé ou d’un autre type : refusé, jamais ignoré', () => {
+    for (const criterion of [{}, { contains: '' }, { contains: '\u0301' }, { options: [] }]) expect(problem({ fieldId: 'text', ...criterion }), JSON.stringify(criterion)).toContain('précisez')
+    for (const criterion of [{ flag: true }, { from: '2026-01-01' }, { contains: 'x', empty: true as const }]) expect(problem({ fieldId: 'text', ...criterion }), JSON.stringify(criterion)).toContain('ne convient pas')
+    expect(problem({ fieldId: 'date', from: '2026-02-01', to: '2026-01-01' })).toContain('après la dernière')
+    // What the cleaning keeps, so that it is refused above.
+    expect(cleanCriteria({ custom: [{ fieldId: 'text', contains: '' }, { fieldId: 'flag', flag: false }] })).toEqual({ custom: [{ fieldId: 'text', contains: '' }, { fieldId: 'flag', flag: false }] })
+    expect(cleanCriteria({ custom: [] })).toEqual({})
+  })
+})
+
 describe('règles : ensemble', () => {
   it('les critères se combinent par « et », dans l’ordre reçu', () => {
     const people = [person('c', { status: 'visiteur' }), person('a', { status: 'visiteur', city: 'Paris' }), person('b'), person('d', { status: 'visiteur', city: 'lyon' })]
@@ -105,7 +160,7 @@ describe('règles : ensemble', () => {
   })
 
   it('un groupe, une équipe ou un critère inconnus sont signalés', () => {
-    const none = { group: null, team: null }
+    const none = { group: null, team: null, fields: [] }
     expect(listProblems({ status: 'membre' }, none)).toEqual([])
     expect(listProblems({ groupId: 'g' }, none)).toEqual([expect.stringContaining('Le groupe choisi n’existe plus')])
     expect(listProblems({ groupId: 'g', teamId: 't' }, none)).toHaveLength(2)
@@ -133,6 +188,7 @@ class FakeDb {
   people: db.Person[] = []
   groups = new Map<string, string[]>()
 
+  $transaction = <T>(read: (tx: this) => Promise<T>) => read(this)
   personList = {
     create: async ({ data }: { data: { id: string; name: string; criteria: object } }) => {
       const row = { ...data, criteria: data.criteria as db.Prisma.JsonObject, createdAt: new Date() }
@@ -156,7 +212,8 @@ class FakeDb {
     },
   }
   team = { findUnique: async () => null }
-  customField = { findMany: async () => [{ id: 'c1', name: 'Métier', type: 'text', position: 0, options: [] }] }
+  fields = [{ id: 'c1', name: 'Métier', type: 'text', position: 0, options: [] }]
+  customField = { findMany: async () => this.fields }
   customValue = { findMany: async () => ['a', 'b'].map((personId) => ({ personId, fieldId: 'c1', text: `Métier de ${personId}`, date: null, flag: null, optionId: null })) }
 }
 
@@ -204,6 +261,18 @@ describe('PersonListsService', () => {
     await expect(service.exportCsv('l')).rejects.toThrow(ConflictException)
   })
 
+  it('champ personnalisé : la liste suit les fiches ; champ supprimé, un message et aucune fiche', async () => {
+    fake.people.push(row('c'))
+    await service.create({ id: 'l', name: 'Métier vide', criteria: { custom: [{ fieldId: 'c1', empty: true }] } })
+    expect(await service.people('l')).toEqual({ personIds: ['c'], problems: [] })
+    await service.update('l', { name: 'Métier', criteria: { custom: [{ fieldId: 'c1', contains: 'METIER de b' }] } })
+    expect((await service.people('l')).personIds).toEqual(['b'])
+    fake.fields = []
+    expect(await service.people('l')).toEqual({ personIds: [], problems: [expect.stringContaining('champ personnalisé choisi n’existe plus')] })
+    await expect(service.exportCsv('l')).rejects.toThrow(ConflictException)
+    await expect(service.update('l', { name: 'Métier', criteria: { custom: [{ fieldId: 'c1', empty: true }] } })).rejects.toThrow(BadRequestException)
+  })
+
   it('exporte les seules fiches de la liste, au format de l’export existant', async () => {
     await service.create({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
     const lines = (await service.exportCsv('l')).trim().split('\r\n')
@@ -247,6 +316,7 @@ describe('validation', () => {
       joined: { from: '2026-01-01', to: '2026-12-31' },
       missing: ['email', 'phone', 'address'],
       household: false,
+      custom: [{ fieldId: 'c1', empty: true }, { fieldId: 'c2', contains: 'x' }, { fieldId: 'c3', from: '2026-01-01', to: '2026-12-31' }, { fieldId: 'c4', flag: false }, { fieldId: 'c5', options: ['o1'] }],
     }
     expect(await check(all)).toEqual([])
   })
@@ -262,6 +332,10 @@ describe('validation', () => {
     expect(await check({ age: { min: -1 } })).toEqual(['Critères › Tranche d’âge › Âge minimum : 0 au minimum.'])
     expect(await check({ joined: { from: '2026-02-31' } })).toEqual(['Critères › Date d’arrivée › Du : date invalide.'])
     expect(await check({ tags: { values: ['A'], match: 'none' } })).toHaveLength(1)
+    expect(await check({ custom: [{ fieldId: 'c', from: '2026-02-31' }] })).toEqual(['Critères › Champ personnalisé 1 › Du : date invalide.'])
+    expect(await check({ custom: [{ fieldId: 'c', empty: false }] })).toEqual(['Critères › Champ personnalisé 1 › Champ non renseigné : choix non reconnu.'])
+    expect(await check({ custom: [{ fieldId: 'c', flag: null }] })).toEqual(['Critères › Champ personnalisé 1 › Oui ou non : champ obligatoire.'])
+    expect(await check({ custom: [{ fieldId: 'c', flag: true }, { fieldId: 'c', flag: false }] })).toEqual(['Critères › Champ personnalisé : la liste contient un doublon.'])
     expect(await check('tout')).not.toEqual([])
     expect(await check(undefined)).not.toEqual([])
   })

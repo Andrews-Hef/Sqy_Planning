@@ -31,7 +31,8 @@ export function CustomFieldsCard() {
     }
   }
   const remove = (field: CustomField) => {
-    if (confirm(removalQuestion(field, useAppStore.getState().customValues))) void run(() => removeCustomField(field.id))
+    const { customValues, personLists } = useAppStore.getState()
+    if (confirm(removalQuestion(field, customValues, personLists))) void run(() => removeCustomField(field.id))
   }
 
   return (

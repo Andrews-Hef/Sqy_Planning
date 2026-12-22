@@ -1,11 +1,12 @@
-import { BadRequestException, ForbiddenException, type ExecutionContext } from '@nestjs/common'
+import { BadRequestException, ConflictException, ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import type { Person } from '@rassemble/shared'
+import type { CustomField, Person, PersonCustomValue } from '@rassemble/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { decodeCsv, neutralize, parseCsv, toCsv, unneutralize } from '../people/csv'
+import { customColumns, importTargets, toCustomValue } from '../people/custom-fields'
 import { PeopleImportController, PeopleImportService } from '../people/import.controller'
-import { analyzeImport, MAX_ROWS, parseDate, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
+import { analyzeImport, mappingErrors, MAX_ROWS, parseDate, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const b64 = (s: string | Uint8Array) => Buffer.from(s).toString('base64')
@@ -116,6 +117,66 @@ describe('analyse des lignes', () => {
   })
 })
 
+const FIELDS: CustomField[] = [
+  { id: 'metier', name: 'Métier', type: 'text', options: [] },
+  { id: 'charte', name: 'Charte signée le', type: 'date', options: [] },
+  { id: 'permis', name: '+ Permis', type: 'boolean', options: [] },
+  { id: 'taille', name: 'Taille', type: 'choice', options: [{ id: 'o1', name: 'Été' }, { id: 'o2', name: 'A+' }, { id: 'o3', name: 'A-' }] },
+]
+
+describe('champs personnalisés', () => {
+  const custom = importTargets(FIELDS)
+  const analyzeCustom = (csv: string) => {
+    const file = read(csv)
+    return analyzeImport(file, suggestMapping(file.headers, custom), [], { today: TODAY, defaultGender: 'F', custom })
+  }
+  const row = (titles: string, cells: string) => analyzeCustom(`Prénom;Nom;${titles}\nAnne;Leroy;${cells}\n`)[0]
+  const values = (titles: string, cells: string) => row(titles, cells).custom?.map((c) => [c.fieldId, toCustomValue(c.columns)])
+
+  it('reconnaît la colonne par le nom du champ, avant les synonymes, et garde la ponctuation', () => {
+    expect(suggestMapping(['Prénom', 'Nom', 'METIER', '+ permis', 'permis'], custom)).toEqual({ firstName: 0, lastName: 1, 'custom:metier': 2, 'custom:permis': 3 })
+    const comments = importTargets([{ id: 'c', name: 'Commentaires', type: 'text', options: [] }])
+    expect(suggestMapping(['Notes', 'Commentaires'], comments)).toEqual({ notes: 0, 'custom:c': 1 })
+  })
+
+  it('lit chaque type ; une cellule vide n’est pas une valeur', () => {
+    expect(values('Métier;Charte signée le;+ Permis;Taille', 'Graphiste;06/09/2026;Non;ete')).toEqual([['metier', 'Graphiste'], ['charte', '2026-09-06'], ['permis', false], ['taille', 'o1']])
+    expect(values('Charte signée le;+ Permis;Taille', '2030-01-02;VRAI;A-')).toEqual([['charte', '2030-01-02'], ['permis', true], ['taille', 'o3']])
+    expect(values('Métier;Charte signée le;+ Permis;Taille', ' ;;;')).toEqual([])
+  })
+
+  it.each([
+    ['Métier', 'x'.repeat(201), 'Métier : 200 caractères au maximum.'],
+    ['Métier', '"a\nb"', 'Métier : texte sur une ligne attendu.'],
+    ['Charte signée le', '30/02/2026', 'Charte signée le : cette date n’existe pas.'],
+    ['Charte signée le', '01/01/2101', 'Charte signée le : date invalide.'],
+    ['+ Permis', 'peut-être', '+ Permis : oui ou non attendu.'],
+    ['Taille', 'A', 'Taille : ce choix ne figure pas dans la liste du champ.'],
+  ])('%s : valeur refusée, avec la raison', (title, cell, reason) => {
+    expect(row(title, cell)).toMatchObject({ status: 'error', errors: [reason] })
+  })
+
+  it('refuse une colonne associée deux fois, ou un champ inconnu', () => {
+    const names = { firstName: 0, lastName: 1 }
+    expect(mappingErrors({ ...names, 'custom:metier': 1 }, 3, custom)).toEqual(['La même colonne est associée à « Nom » et à « Métier ».'])
+    expect(mappingErrors({ ...names, 'custom:x': 2 }, 3, custom)).toEqual(['Champ inconnu : custom:x.'])
+    expect(mappingErrors({ ...names, 'custom:metier': 2 }, 3, custom)).toEqual([])
+  })
+
+  it('aller-retour : l’export réimporté redonne les mêmes valeurs, titres et textes neutralisés compris', () => {
+    const texts = ['=1+1', "'=1+1", '@cmd', '-2', 'Éléonore ; « çà »', 'dit "oui"', "l'été", "'"]
+    const people = texts.map((_, i): Person => ({ id: `p${i}`, firstName: `P${i}`, lastName: 'Test', gender: 'F', email: '', phone: '', address: '', city: '', status: 'membre', tags: [], joinedAt: '2020-01-02' }))
+    const all = people.flatMap(({ id: personId }, i): PersonCustomValue[] => [
+      { personId, fieldId: 'metier', value: texts[i] },
+      { personId, fieldId: 'charte', value: '2031-12-01' },
+      { personId, fieldId: 'permis', value: i % 2 === 0 },
+      { personId, fieldId: 'taille', value: `o${(i % 3) + 1}` },
+    ])
+    const rows = analyzeCustom(peopleCsv(people, customColumns({ fields: FIELDS, values: all })))
+    expect(rows.flatMap((r, i) => r.custom!.map((c) => ({ personId: `p${i}`, fieldId: c.fieldId, value: toCustomValue(c.columns) })))).toEqual(all)
+  })
+})
+
 describe('export', () => {
   it('neutralise les formules', () => {
     expect(neutralize('=SOMME(A1)')).toBe("'=SOMME(A1)")
@@ -124,6 +185,8 @@ describe('export', () => {
     expect(neutralize('+33 6 12 34 56 78')).toBe("'+33 6 12 34 56 78")
     expect(neutralize('Anne')).toBe('Anne')
     expect(unneutralize("'+33 6 12 34 56 78")).toBe('+33 6 12 34 56 78')
+    // A text that already starts like a neutralised one comes back whole too.
+    for (const value of ["'=1+1", "''-2", "'cause", "'"]) expect(unneutralize(neutralize(value)), value).toBe(value)
     expect(toCsv([['=1+1', 'a"b']])).toBe('\uFEFF"\'=1+1";"a""b"\r\n')
   })
 
@@ -157,10 +220,17 @@ describe('export', () => {
 
 describe('écriture', () => {
   function service(existing: ExistingPerson[] = []) {
-    const createMany = vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
-    const tx = { person: { findMany: vi.fn(async () => existing), createMany }, $executeRaw: vi.fn(async () => 1) }
+    const createMany = vi.fn(async ({ data }: { data: { id: string }[] }) => ({ count: data.length }))
+    const createValues = vi.fn(async ({ data }: { data: unknown[] }) => ({ count: data.length }))
+    const tx = {
+      person: { findMany: vi.fn(async () => existing), createMany },
+      customField: { findMany: async () => FIELDS },
+      customValue: { createMany: createValues },
+      $queryRaw: async () => [],
+      $executeRaw: vi.fn(async () => 1),
+    }
     const prisma = { ...tx, $transaction: vi.fn(async (fn: (t: typeof tx) => unknown) => fn(tx)) }
-    return { svc: new PeopleImportService(prisma as unknown as PrismaService), createMany, prisma }
+    return { svc: new PeopleImportService(prisma as unknown as PrismaService), createMany, createValues, prisma }
   }
   const mapping = { firstName: 0, lastName: 1, gender: 2, email: 3 }
 
@@ -176,7 +246,23 @@ describe('écriture', () => {
   it('crée un doublon seulement s’il est coché, sans toucher la fiche existante', async () => {
     const { svc, createMany } = service([{ id: 'p1', firstName: 'Anne', lastName: 'Leroy', email: '' }])
     expect(await svc.import({ file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\n'), mapping, includeDuplicates: [2] })).toEqual({ created: 1, skippedDuplicates: 0 })
-    expect(createMany.mock.calls[0][0].data[0]).not.toHaveProperty('id')
+    expect(createMany.mock.calls[0][0].data[0].id).not.toBe('p1')
+  })
+
+  it('enregistre les champs personnalisés des seules fiches créées', async () => {
+    const { svc, createMany, createValues } = service([{ id: 'p1', firstName: 'Anne', lastName: 'Leroy', email: '' }])
+    await svc.import({ file: b64('Prénom;Nom;Genre;Métier\nAnne;Leroy;F;Notaire\nMarc;Durand;M;Graphiste\n'), mapping: { firstName: 0, lastName: 1, gender: 2, 'custom:metier': 3 } })
+    const { id } = createMany.mock.calls[0][0].data[0]
+    expect(createValues.mock.calls[0][0].data).toEqual([{ personId: id, fieldId: 'metier', text: 'Graphiste', date: null, flag: null, optionId: null }])
+  })
+
+  it('champ supprimé depuis l’aperçu : tout est refusé, avec la raison', async () => {
+    const { svc, createMany } = service()
+    const request = { file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\n'), mapping: { ...mapping, 'custom:parti': 3, email: null } }
+    await expect(svc.import(request)).rejects.toThrow(ConflictException)
+    await expect(svc.preview(request)).rejects.toThrow('n’existe plus')
+    expect(createMany).not.toHaveBeenCalled()
+    expect((await svc.preview({ ...request, mapping: { ...mapping, 'custom:parti': null } })).counts.ready).toBe(1)
   })
 
   it('ne crée rien si une seule ligne est en erreur', async () => {

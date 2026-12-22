@@ -18,10 +18,11 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
+import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkGroupManager, findVisibleGroup } from './access'
-import { isRealDay, seriesDates, wallClock, zonedInstant } from './rules'
+import { seriesDates, wallClock, zonedInstant } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
