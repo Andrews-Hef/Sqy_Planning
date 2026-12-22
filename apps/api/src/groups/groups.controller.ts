@@ -5,6 +5,7 @@ import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { holdPeople } from '../common/locks'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -73,6 +74,7 @@ export class GroupsService {
 
   /** New members no longer have a request. */
   private async addTo(tx: Tx, groupId: string, personIds: string[]) {
+    await holdPeople(tx, personIds)
     await tx.groupMember.createMany({ data: personIds.map((personId) => ({ groupId, personId })), skipDuplicates: true })
     await tx.groupJoinRequest.deleteMany({ where: { groupId, personId: { in: personIds } } })
   }

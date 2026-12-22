@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotF
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
-import { lockHousehold } from '../common/locks'
+import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -55,10 +55,12 @@ export class HouseholdsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create({ id, name, members }: CreateHouseholdDto) {
-    const household = await this.prisma.household
-      .create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE })
+    return this.prisma
+      .$transaction(async (tx) => {
+        await holdPeople(tx, members.map((m) => m.personId))
+        return toHousehold(await tx.household.create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE }))
+      })
       .catch(rethrowTaken)
-    return toHousehold(household)
   }
 
   async rename(id: string, { name }: UpdateHouseholdDto) {
@@ -75,6 +77,7 @@ export class HouseholdsService {
     return this.prisma
       .$transaction(async (tx) => {
         if (!(await lockHousehold(tx, id))) throw new NotFoundException(NOT_FOUND)
+        await holdPeople(tx, members.map((m) => m.personId))
         await tx.householdMember.createMany({ data: members.map(({ personId, role }) => ({ householdId: id, personId, role })) })
         return toHousehold(await tx.household.findUniqueOrThrow({ where: { id }, include: HOUSEHOLD_INCLUDE }))
       })
