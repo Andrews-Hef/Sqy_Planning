@@ -34,6 +34,7 @@ import {
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
+import { isRealDay } from '../common/days'
 import { toAnnouncement } from '../common/mappers'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
@@ -86,8 +87,6 @@ export class ReviewAnnouncementDto extends RefusalDto {
 }
 
 type Fields = Omit<CreateAnnouncementDto, 'id' | 'accept'>
-
-const isRealDay = (d: string) => !Number.isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d
 
 /** Checks the dates once merged with the stored values; returns the columns to write. */
 function columns(dto: Partial<Fields>, current?: { startDate: string; endDate: string; eventDate?: string | null; eventTime?: string | null }) {

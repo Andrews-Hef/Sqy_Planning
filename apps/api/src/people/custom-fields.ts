@@ -3,6 +3,7 @@
  * La gestion des champs est dans custom-fields.controller.ts, l'enregistrement des valeurs dans custom-values.ts.
  */
 import type { CustomField, CustomFieldOption, CustomFieldType, CustomValue, PersonCustomValue } from '@rassemble/shared'
+import { isRealDay } from '../common/days'
 import type * as db from '../generated/prisma/client'
 import { FIELD_LABEL, type ExtraColumns } from './import'
 
@@ -60,13 +61,6 @@ export type ValueColumns = Pick<db.CustomValue, 'text' | 'date' | 'flag' | 'opti
 
 const EMPTY: ValueColumns = { text: null, date: null, flag: null, optionId: null }
 
-/** YYYY-MM-DD, and a day that exists. */
-function isDay(value: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < DAY_MIN || value > DAY_MAX) return false
-  const date = new Date(`${value}T00:00:00Z`)
-  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value)
-}
-
 /**
  * What to store for a value typed on a fiche: its columns, null to empty the field, or why it is refused.
  * `false` is a value: only null and a blank text empty a field.
@@ -78,7 +72,7 @@ export function readInput(field: Pick<CustomField, 'name' | 'type' | 'options'>,
     case 'boolean':
       return typeof value === 'boolean' ? { columns: { ...EMPTY, flag: value } } : refuse('oui ou non attendu')
     case 'date':
-      return typeof value === 'string' && isDay(value) ? { columns: { ...EMPTY, date: new Date(value) } } : refuse('date invalide')
+      return typeof value === 'string' && isRealDay(value) && value >= DAY_MIN && value <= DAY_MAX ? { columns: { ...EMPTY, date: new Date(value) } } : refuse('date invalide')
     case 'choice':
       return field.options.some((o) => o.id === value) ? { columns: { ...EMPTY, optionId: value as string } } : refuse('ce choix n’existe pas ou plus')
     case 'text': {

@@ -206,7 +206,7 @@ describe('AnnouncementsService : droits et changements d’état', () => {
     await expect(service.create(sophie, dto({ startDate: '2099-01-10', endDate: '2099-01-09' }))).rejects.toThrow(BadRequestException)
     await expect(service.create(sophie, dto({ eventTime: '10:00' }))).rejects.toThrow(BadRequestException)
     await expect(service.create(sophie, dto({ startDate: '2000-01-01', endDate: '2000-01-02' }))).rejects.toThrow(BadRequestException)
-    await expect(service.create(sophie, dto({ endDate: '2099-02-30' }))).rejects.toThrow(BadRequestException)
+    for (const endDate of ['2099-02-30', '9999-12-31']) await expect(service.create(sophie, dto({ endDate }))).rejects.toThrow(BadRequestException)
   })
 
   it('un membre modifie et retire sa demande tant qu’elle n’est pas traitée', async () => {
