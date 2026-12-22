@@ -113,7 +113,7 @@ export function EventRegistrationsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 xl:grid-cols-3">
-          <div className="space-y-6 xl:col-span-2">
+          <div className="min-w-0 space-y-6 xl:col-span-2">
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (
               <RegistrationTable
