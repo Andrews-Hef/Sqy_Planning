@@ -8,6 +8,7 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { staffing } from '../services/planUtils'
+import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
   const people = useAppStore((s) => s.people)
@@ -106,6 +107,8 @@ export function HomePage() {
           </ul>
         </Card>
       </div>
+
+      <MyTasksCard className="mt-6" />
 
       <h2 className="mt-10 mb-3 font-semibold">Modules</h2>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">

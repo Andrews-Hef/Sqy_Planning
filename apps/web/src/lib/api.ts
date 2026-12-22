@@ -41,6 +41,7 @@ import type {
   Resource,
   ServiceType,
   Song,
+  Task,
   Team,
   Unavailability,
   ImportPreview,
@@ -123,6 +124,9 @@ export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'duration
 
 /** People counted: the total, and the optional detail. */
 export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
+
+/** What an admin types for a task. */
+export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
 
 /** Typed client for the REST API. */
 export const api = {
@@ -217,6 +221,12 @@ export const api = {
     remove: (id: string) => del(`/person-lists/${id}`),
     /** Who is in the list right now. */
     people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
+  },
+
+  tasks: {
+    create: (t: TaskInput & { id: string }) => post<Task>('/tasks', t),
+    update: (id: string, t: Partial<TaskInput> & { done?: boolean }) => patch<Task>(`/tasks/${id}`, t),
+    remove: (id: string) => del(`/tasks/${id}`),
   },
 
   households: {

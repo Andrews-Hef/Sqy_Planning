@@ -24,6 +24,7 @@ import { SongReportPage } from './modules/services/SongReportPage'
 import { SongsPage } from './modules/services/SongsPage'
 import { JournalPage } from './modules/settings/JournalPage'
 import { SettingsPage } from './modules/settings/SettingsPage'
+import { TasksPage } from './modules/tasks/TasksPage'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
@@ -88,6 +89,7 @@ export default function App() {
             <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
             <Route path="giving" element={<GivingPage />} />
             <Route path="announcements" element={<AnnouncementsPage />} />
+            <Route path="tasks" element={<TasksPage />} />
             <Route path="settings" element={<SettingsPage />} />
             <Route path="settings/journal" element={<JournalPage />} />
           </Route>
