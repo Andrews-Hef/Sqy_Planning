@@ -10,6 +10,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { GroupsService } from '../groups/groups.controller'
+import { HouseholdsService } from '../people/households.controller'
 import { MergeService } from '../people/merge.controller'
 import { PeopleService } from '../people/people.controller'
 import { PrismaService } from '../prisma/prisma.service'
@@ -133,6 +134,25 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         expect(seats).toBeLessThanOrEqual(2)
         if (rows.some((r) => r.status === 'waitlist')) expect(seats).toBe(2)
       }
+    }
+  })
+
+  it('foyer rejoint pendant la suppression de la fiche : jamais de foyer vide', async () => {
+    const households = new HouseholdsService(prisma)
+    try {
+      for (let i = 0; i < ROUNDS * 3; i++) {
+        const [leaving, other] = [await person(), await person()]
+        const member = (personId: string) => ({ personId, role: 'adulte' as const })
+        const { id } = await households.create({ name: RUN, members: [member(other)] })
+        await together(
+          people.remove(admin, leaving),
+          i % 2 ? households.create({ name: RUN, members: [member(leaving)] }) : households.addMembers(id, { members: [member(leaving)] }),
+          households.removeMember(id, other),
+        )
+        expect(await prisma.household.count({ where: { name: RUN, members: { none: {} } } })).toBe(0)
+      }
+    } finally {
+      await prisma.household.deleteMany({ where: { name: RUN } })
     }
   })
 
