@@ -2,15 +2,17 @@ import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundExcepti
 import { PartialType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
+import { keepAnAdmin } from '../accounts/accounts.controller'
 import { Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { Clearable } from '../common/clearable'
+import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
 import { CustomFieldsController, CustomFieldsService, CustomValueDto } from './custom-fields.controller'
-import { holdFields, writeCustomValues } from './custom-values'
-import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
+import { writeCustomValues } from './custom-values'
+import { HouseholdsController, HouseholdsService, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
 import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
@@ -83,10 +85,10 @@ export class PeopleService {
   async remove(id: string) {
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
-      const membership = await tx.householdMember.findUnique({ where: { personId: id } })
-      if (membership) await lockHousehold(tx, membership.householdId)
+      await keepAnAdmin(tx, id)
+      const households = await lockPeople(tx, [id])
       await tx.person.delete({ where: { id } })
-      if (membership) await removeIfEmpty(tx, membership.householdId)
+      for (const household of households) await removeIfEmpty(tx, household)
     })
   }
 

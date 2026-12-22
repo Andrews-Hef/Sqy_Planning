@@ -1,4 +1,4 @@
-/** Champs personnalisés : lecture, verrous et enregistrement des valeurs. Les règles sont dans custom-fields.ts. */
+/** Champs personnalisés : lecture et enregistrement des valeurs. Les règles sont dans custom-fields.ts. */
 import { BadRequestException, ConflictException } from '@nestjs/common'
 import type { CustomField, CustomValueInput, PersonCustomValue } from '@rassemble/shared'
 import type * as db from '../generated/prisma/client'
@@ -6,14 +6,6 @@ import type { Prisma } from '../generated/prisma/client'
 import { readInput, toCustomValue } from './custom-fields'
 
 type Tx = Prisma.TransactionClient
-
-const LOCK = 'custom-fields'
-
-/** Held to change the fields, until the end of the transaction: one change at a time, and no value being written. */
-export const lockFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${LOCK}))) AS l`
-
-/** Held to write values: the fields stay as they are. Always taken before a fiche, to avoid deadlocks. */
-export const holdFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${LOCK}))) AS l`
 
 export const FIELD_INCLUDE = { options: { select: { id: true, name: true }, orderBy: { position: 'asc' } } } as const
 

@@ -2,7 +2,9 @@ import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotF
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
+import { updated } from '../common/updated'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -38,15 +40,6 @@ export class UpdateHouseholdMemberDto {
   @IsIn(HOUSEHOLD_ROLES, { message: 'Le rôle doit être adulte ou enfant.' }) role: (typeof HOUSEHOLD_ROLES)[number]
 }
 
-/**
- * Holds the household until the end of the transaction. Every change of members takes it first:
- * otherwise two members removed at the same time would each see the other one, and leave it empty.
- */
-export async function lockHousehold(tx: Prisma.TransactionClient, id: string) {
-  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "households" WHERE "id" = ${id} FOR UPDATE`
-  return rows.length > 0
-}
-
 export const removeIfEmpty = (tx: Prisma.TransactionClient, id: string) => tx.household.deleteMany({ where: { id, members: { none: {} } } })
 
 const NOT_FOUND = 'Foyer introuvable'
@@ -63,14 +56,16 @@ export class HouseholdsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create({ id, name, members }: CreateHouseholdDto) {
-    const household = await this.prisma.household
-      .create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE })
+    return this.prisma
+      .$transaction(async (tx) => {
+        await holdPeople(tx, members.map((m) => m.personId))
+        return toHousehold(await tx.household.create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE }))
+      })
       .catch(rethrowTaken)
-    return toHousehold(household)
   }
 
   async rename(id: string, { name }: UpdateHouseholdDto) {
-    return toHousehold(await this.prisma.household.update({ where: { id }, data: { name }, include: HOUSEHOLD_INCLUDE }))
+    return toHousehold(updated(await this.prisma.household.update({ where: { id }, data: { name }, include: HOUSEHOLD_INCLUDE })))
   }
 
   /** Deletes the household and its links; the fiches stay. */
@@ -83,6 +78,7 @@ export class HouseholdsService {
     return this.prisma
       .$transaction(async (tx) => {
         if (!(await lockHousehold(tx, id))) throw new NotFoundException(NOT_FOUND)
+        await holdPeople(tx, members.map((m) => m.personId))
         await tx.householdMember.createMany({ data: members.map(({ personId, role }) => ({ householdId: id, personId, role })) })
         return toHousehold(await tx.household.findUniqueOrThrow({ where: { id }, include: HOUSEHOLD_INCLUDE }))
       })

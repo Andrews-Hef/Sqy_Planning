@@ -3,13 +3,12 @@ import type { AuthUser, MergeChoices, MergePreview, MergeRequest, MergeSource, P
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
-import { lockEvent, RegistrationsService } from '../calendar/registrations.controller'
+import { RegistrationsService } from '../calendar/registrations.controller'
+import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
-import { holdFields } from './custom-values'
-import { lockHousehold } from './households.controller'
 import { mergedFields, NOTES_MAX, pairRows, type MergeIds } from './merge'
 import { planRelations, type MergeContext } from './merge-relations'
 
@@ -78,7 +77,7 @@ export class MergeService {
     }
   }
 
-  /** Events both are signed up for, and their households: other writes lock these before touching a fiche. */
+  /** Events both are signed up for, and their households: what lockPeople must have seen before it holds the fiches. */
   private async shared(tx: Tx, ids: MergeIds) {
     const where = { personId: { in: [ids.kept, ids.absorbed] } }
     const registrations = await tx.registration.findMany({ where, select: { personId: true, eventId: true } })
@@ -89,19 +88,11 @@ export class MergeService {
     }
   }
 
-  /**
-   * Holds everything the merge relies on until the end of the transaction. Custom fields, events and households
-   * first, in the same order as sign-ups and household changes, to avoid deadlocks. Once the two
-   * fiches are held, no other request can attach anything to them (foreign keys wait for the lock).
-   */
+  /** Holds everything the merge relies on until the end of the transaction: see the order in common/locks.ts. */
   private async lock(tx: Tx, ids: MergeIds) {
     await holdFields(tx)
     const held = await this.shared(tx, ids)
-    for (const id of held.events) await lockEvent(tx, id)
-    for (const id of held.households) await lockHousehold(tx, id)
-    await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" IN (${ids.kept}, ${ids.absorbed}) ORDER BY "id" FOR UPDATE`
-    // A volunteer may be answering right now.
-    await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" IN (${ids.kept}, ${ids.absorbed}) ORDER BY "id" FOR UPDATE`
+    await lockPeople(tx, [ids.kept, ids.absorbed])
     const now = await this.shared(tx, ids)
     if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException('Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.')
   }

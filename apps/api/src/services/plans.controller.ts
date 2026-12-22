@@ -4,12 +4,13 @@ import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { ArrangementsController, ArrangementsService } from './arrangements.controller'
-import { lockSchedule, OpenPositionsController, OpenPositionsService } from './open-positions.controller'
+import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
 import { PreferencesController, PreferencesService } from './preferences.controller'
 import { ProposalController, ProposalService } from './proposal.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
@@ -114,10 +115,11 @@ export class PlansService {
   // ── Order of service ──
 
   async addItem(planId: string, dto: CreateItemDto) {
-    await this.get(planId)
-    const last = await this.prisma.planItem.aggregate({ where: { planId }, _max: { position: true } })
-    await this.prisma.planItem.create({
-      data: { ...dto, ...(await this.songChoice(dto)), planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin },
+    const song = await this.songChoice(dto)
+    await this.prisma.$transaction(async (tx) => {
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const last = await tx.planItem.aggregate({ where: { planId }, _max: { position: true } })
+      await tx.planItem.create({ data: { ...dto, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
     })
     return this.get(planId)
   }
@@ -141,26 +143,37 @@ export class PlansService {
 
   async removeItem(planId: string, itemId: string) {
     await this.ensureItem(planId, itemId)
-    await this.prisma.$transaction(async (tx) => {
+    await this.reorder(planId, async (tx, ids) => {
       await tx.planItem.delete({ where: { id: itemId } })
-      // Keep positions contiguous.
-      const items = await tx.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { id: true } })
-      await Promise.all(items.map((it, position) => tx.planItem.update({ where: { id: it.id }, data: { position } })))
+      return ids.filter((id) => id !== itemId)
     })
     return this.get(planId)
   }
 
   async moveItem(planId: string, itemId: string, direction: -1 | 1) {
     await this.ensureItem(planId, itemId)
-    await this.prisma.$transaction(async (tx) => {
-      const items = await tx.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { id: true } })
-      const from = items.findIndex((it) => it.id === itemId)
+    await this.reorder(planId, async (_tx, ids) => {
+      const from = ids.indexOf(itemId)
+      if (from < 0) throw new NotFoundException('Élément introuvable')
       const to = from + direction
-      if (to < 0 || to >= items.length) return
-      ;[items[from], items[to]] = [items[to], items[from]]
-      await Promise.all(items.map((it, position) => tx.planItem.update({ where: { id: it.id }, data: { position } })))
+      if (to >= 0 && to < ids.length) [ids[from], ids[to]] = [ids[to], ids[from]]
+      return ids
     })
     return this.get(planId)
+  }
+
+  /**
+   * Gives every item its place, 0 to n, in the order `change` returns. One change at a time per plan:
+   * two quick clicks would otherwise read the same order, and leave two items at the same place.
+   */
+  private reorder(planId: string, change: (tx: Prisma.TransactionClient, ids: string[]) => Promise<string[]>) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const items = await tx.planItem.findMany({ where: { planId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, position: true } })
+      const places = new Map(items.map((it) => [it.id, it.position]))
+      const ids = await change(tx, items.map((it) => it.id))
+      for (const [position, id] of ids.entries()) if (places.get(id) !== position) await tx.planItem.update({ where: { id }, data: { position } })
+    })
   }
 
   /**

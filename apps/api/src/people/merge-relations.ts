@@ -263,10 +263,8 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
   /** One request per person and group, and none once the merged person is a member of it. */
   joinRequests: async (ctx) => {
     const { tx, kept, absorbed } = ctx
-    const [rows, memberships] = await Promise.all([
-      tx.groupJoinRequest.findMany({ where: both(ctx) }),
-      tx.groupMember.findMany({ where: both(ctx) }),
-    ])
+    const rows = await tx.groupJoinRequest.findMany({ where: both(ctx) })
+    const memberships = await tx.groupMember.findMany({ where: both(ctx) })
     const joined = new Set(memberships.map((m) => m.groupId))
     const settled = rows.filter((r) => joined.has(r.groupId))
     const { pairs, alone } = pairRows(rows.filter((r) => !joined.has(r.groupId)), ctx, (r) => r.groupId)

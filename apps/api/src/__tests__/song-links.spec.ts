@@ -68,4 +68,12 @@ describe('modification', () => {
     expect(JSON.stringify(update.mock.calls[1][0].data)).toContain('"link":""')
     await expect(save({ link: null })).rejects.toThrow()
   })
+
+  it('un chant supprimé pendant la modification est introuvable, sans erreur interne', async () => {
+    const deleting = { song: { findUnique: async () => ({ ...row, arrangements: [] }) } } as unknown as PrismaService
+    await expect(new SongsService(deleting).update('s1', { key: 'Sol' })).rejects.toThrow('Chant introuvable')
+    // Deleted between Prisma's write and the reading that follows.
+    const deleted = { song: { findUnique: async () => row, update: async () => null } } as unknown as PrismaService
+    await expect(new SongsService(deleted).update('s1', { key: 'Sol' })).rejects.toThrow('Élément introuvable')
+  })
 })

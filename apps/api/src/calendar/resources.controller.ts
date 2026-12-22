@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer'
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { lockBookings } from '../common/locks'
 import { toResource } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -58,8 +59,11 @@ export class ResourcesService {
 
   /** Also removes the resource from every event that booked it. */
   async remove(id: string) {
-    const { count } = await this.prisma.resource.deleteMany({ where: { id } })
-    if (!count) throw new NotFoundException('Salle ou matériel introuvable')
+    await this.prisma.$transaction(async (tx) => {
+      await lockBookings(tx)
+      const { count } = await tx.resource.deleteMany({ where: { id } })
+      if (!count) throw new NotFoundException('Salle ou matériel introuvable')
+    })
   }
 }
 

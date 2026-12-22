@@ -44,10 +44,11 @@ class FakeDb {
     },
   }
   user = {
+    count: async () => 1,
     findUnique: async ({ where }: { where: { id: string } }) => this.users.find((u) => u.id === where.id) ?? null,
     update: async ({ where, data }: { where: { id: string }; data: { role?: string } }) => Object.assign(this.users.find((u) => u.id === where.id)!, data.role && { role: data.role }),
   }
-  /** The only raw query: is this account an admin's? */
+  /** The locks, and one question: is this account an admin's? */
   $queryRaw = async (_: TemplateStringsArray, id: string) => this.users.filter((u) => u.id === id && u.role === 'admin')
   $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
 }

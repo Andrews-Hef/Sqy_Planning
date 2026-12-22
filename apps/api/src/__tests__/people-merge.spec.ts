@@ -137,9 +137,9 @@ class FakeDb {
       if (!this.tables.householdMember.rows.some((m) => m.householdId === where.id)) await this.households.deleteMany({ where: { id: where.id } })
     },
   }
-  $queryRaw = async (sql: TemplateStringsArray, ...values: string[]) => {
+  $queryRaw = async (sql: TemplateStringsArray, ...values: (string | string[])[]) => {
     this.sql.push(`${sql.join('?')} ${values.join(',')}`)
-    return []
+    return sql[0].includes('"registrations"') ? this.tables.registration.rows.map((r) => ({ id: r.eventId })) : []
   }
 
   private all = () => [this.people, this.households, this.calendarEvent, ...Object.values(this.tables)]
@@ -324,7 +324,7 @@ describe('fusion : conflits d’unicité', () => {
       { id: '3', personId: 'autre', status: 'confirmed' },
     ])
     expect(db.sql[0]).toContain('custom-fields')
-    expect(db.sql[1]).toContain('registrations:e1')
+    expect(db.sql[2]).toContain('registrations:e1')
   })
 
   it('deux inscriptions de même état : le plus grand nombre de places, jamais la somme', () => {
@@ -538,9 +538,11 @@ describe('fusion : demande et droits', () => {
     expect(db.people.rows).toHaveLength(3)
   })
 
-  it('verrouille les deux fiches avant de lire ce qui sera écrit', async () => {
+  it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
-    expect(db.sql[1]).toMatch(/"people".*FOR UPDATE k,a/)
+    const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'plan_items', 'assignments', 'people'])
+    expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
   })
 
   it('exige un choix valable pour chaque champ', async () => {

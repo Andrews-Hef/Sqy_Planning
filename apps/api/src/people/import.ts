@@ -181,6 +181,8 @@ export function readFile(base64: string): ReadFile {
   if (bytes.length === 0) throw new CsvError('Le fichier est vide.')
   if (bytes.length > MAX_BYTES) throw new CsvError('Le fichier dépasse 1 Mo.')
   const { text, encoding } = decodeCsv(bytes)
+  // Not a text file, or a damaged one. The database refuses this character.
+  if (text.includes('\0')) throw new CsvError('Le fichier contient des caractères illisibles. Enregistrez-le de nouveau en CSV (UTF-8).')
   const { delimiter, rows, lines } = parseCsv(text)
   if (rows.length === 0) throw new CsvError('Le fichier est vide.')
   const [headers, ...data] = rows

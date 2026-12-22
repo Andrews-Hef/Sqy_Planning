@@ -32,6 +32,7 @@ class FakeDb {
     return { id, name: this.households.get(id)!, createdAt: new Date(), members: this.members.filter((m) => m.householdId === id) }
   }
 
+  user = { count: async () => 1 }
   person = {
     findUnique: async ({ where }: { where: { id: string } }) => (this.people.has(where.id) ? { id: where.id } : null),
     delete: async ({ where }: { where: { id: string } }) => {
@@ -58,7 +59,6 @@ class FakeDb {
     },
   }
   householdMember = {
-    findUnique: async ({ where }: { where: { personId: string } }) => this.members.find((m) => m.personId === where.personId) ?? null,
     createMany: async ({ data }: { data: Member[] }) => this.add(data),
     updateMany: async ({ where, data }: { where: Omit<Member, 'role'>; data: Pick<Member, 'role'> }) => {
       const found = this.members.filter((m) => m.personId === where.personId && m.householdId === where.householdId)
@@ -71,7 +71,14 @@ class FakeDb {
       return { count: before - this.members.length }
     },
   }
-  $queryRaw = async (_sql: TemplateStringsArray, id: string) => {
+  $queryRaw = async (sql: TemplateStringsArray, id: string | string[]) => {
+    if (typeof id !== 'string') {
+      // Before a fiche is deleted: its household is held.
+      const held = sql[0].includes('"households"') ? this.members.filter((m) => id.includes(m.personId)).map((m) => ({ id: m.householdId })) : []
+      this.locks.push(...held.map((h) => h.id))
+      return held
+    }
+    if (!sql[0].includes('"households"')) return []
     this.locks.push(id)
     return this.households.has(id) ? [{ id }] : []
   }

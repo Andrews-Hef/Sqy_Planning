@@ -20,6 +20,7 @@ import {
 import { Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -98,7 +99,7 @@ export class SetupService {
         ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
       },
     })
-    return toServiceType(type)
+    return toServiceType(updated(type))
   }
 
   async removeType(id: string) {
@@ -142,7 +143,7 @@ export class SetupService {
       },
       include: TEAM_INCLUDE,
     })
-    return toTeam(team)
+    return toTeam(updated(team))
   }
 
   /** Deleting a team also deletes its assignments (cascade): the UI warns first. */

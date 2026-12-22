@@ -3,6 +3,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
+import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
 import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -33,18 +34,6 @@ type OpenRow = Prisma.OpenPositionGetPayload<{ include: typeof OPEN_INCLUDE }>
 const toSlot = (plan: { date: Date; items: { durationMin: number }[] }) => ({ start: plan.date, durationMin: plan.items.reduce((n, it) => n + it.durationMin, 0) })
 
 const CLOSED = 'Ce poste n’est plus ouvert aux inscriptions.'
-
-/**
- * Taken by every write of an assignment, before reading what it relies on, and held until the end of
- * the transaction. The plan's lock keeps two people from taking
- * the same last seat; a person's keeps them from being scheduled twice at the same time
- * on two plans. Always taken in this order, people sorted by id.
- */
-export async function lockSchedule(tx: Tx, planId: string, personIds: string[]) {
-  for (const key of [`plan:${planId}`, ...[...personIds].sort().map((id) => `service:${id}`)]) {
-    await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${key}))) AS l`
-  }
-}
 
 @Injectable()
 export class OpenPositionsService {
@@ -112,11 +101,10 @@ export class OpenPositionsService {
   private async checkSeat(tx: Tx, open: OpenRow, personId: string) {
     const { planId, teamId, position, seats } = open
     const day = new Date(today(open.plan.date))
-    const [taken, unavailable, others] = await Promise.all([
-      tx.assignment.count({ where: { planId, teamId, position, status: { not: 'declined' } } }),
-      tx.unavailability.count({ where: { personId, startDate: { lte: day }, endDate: { gte: day } } }),
-      tx.assignment.findMany({ where: { personId, planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true, ...DURATIONS } } } }),
-    ])
+    // One at a time: a transaction has a single connection.
+    const taken = await tx.assignment.count({ where: { planId, teamId, position, status: { not: 'declined' } } })
+    const unavailable = await tx.unavailability.count({ where: { personId, startDate: { lte: day }, endDate: { gte: day } } })
+    const others = await tx.assignment.findMany({ where: { personId, planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true, ...DURATIONS } } } })
     const refusal = signUpRefusal({ plan: toSlot(open.plan), seats, taken, unavailable: unavailable > 0, otherServices: others.map((a) => toSlot(a.plan)) })
     if (refusal) throw new ConflictException(refusal)
   }

@@ -1,5 +1,5 @@
-import { BadRequestException, ValidationPipe } from '@nestjs/common'
-import { getMetadataStorage, IS_OPTIONAL, ValidationTypes, type ValidationError, type ValidatorOptions } from 'class-validator'
+import { type ArgumentMetadata, BadRequestException, ValidationPipe } from '@nestjs/common'
+import { getMetadataStorage, IS_DATE_STRING, IS_OPTIONAL, isDateString, ValidationTypes, type ValidationError, type ValidatorOptions } from 'class-validator'
 import { isClearable } from './clearable'
 
 /** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
@@ -223,37 +223,70 @@ export function validationMessages(errors: ValidationError[]): string[] {
   return [...messages.slice(0, MAX_MESSAGES), others > 1 ? `Et ${others} autres erreurs.` : 'Et une autre erreur.']
 }
 
+/** `2027-02-30`, `2027-W01` or `20270101` pass @IsDateString(), then become an invalid date or silently another day. */
+function isRealDate(value: string) {
+  const day = value.slice(0, 10)
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(value)) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
+}
+
 /**
+ * What the rules of the DTO let through, and must not reach the database.
  * @IsOptional() (hence PartialType) lets null through like an absent field, and the database then
- * refuses it with a 500, or `new Date(null)` stores 1970. Reports every null not marked @Clearable().
+ * refuses it with a 500, or `new Date(null)` stores 1970. Reports every null not marked @Clearable(),
+ * and every date that does not exist.
  */
-function forbiddenNulls(target: object): ValidationError[] {
+function forbiddenValues(target: object): ValidationError[] {
   const rules = rulesOf(target)
   return Object.entries(target).flatMap(([property, value]: [string, unknown]): ValidationError[] => {
     const own = rules.filter((r) => r.propertyName === property)
     // Without @IsOptional(), the field's own rules have already refused null.
     if (value === null) return own.some((r) => r.name === IS_OPTIONAL) && !own.some(isClearable) ? [{ target, property, value, constraints: { isNotEmpty: '' } }] : []
+    const date = own.find((r) => r.name === IS_DATE_STRING)
+    // Otherwise the rule itself has already refused it.
+    if (date && isDateString(value, date.constraints?.[0]) && !isRealDate(String(value))) return [{ target, property, value, constraints: { [IS_DATE_STRING]: typeof date.message === 'string' ? date.message : '' } }]
     if (typeof value !== 'object' || !own.some((r) => r.type === ValidationTypes.NESTED_VALIDATION)) return []
-    const children = Array.isArray(value) ? value.flatMap((item, i) => withNulls(value, String(i), item)) : forbiddenNulls(value)
+    const children = Array.isArray(value) ? value.flatMap((item, i) => forbiddenIn(value, String(i), item)) : forbiddenValues(value)
     return children.length ? [{ target, property, value, children }] : []
   })
 }
 
-/** The nulls of one item of a list, under its index. */
-function withNulls(target: object, property: string, item: unknown): ValidationError[] {
-  const children = typeof item === 'object' && item !== null ? forbiddenNulls(item) : []
+/** The same for one item of a list, under its index. */
+function forbiddenIn(target: object, property: string, item: unknown): ValidationError[] {
+  const children = typeof item === 'object' && item !== null ? forbiddenValues(item) : []
   return children.length ? [{ target, property, value: item, children }] : []
 }
 
-class NullSafeValidationPipe extends ValidationPipe {
+/** Deeper than anything the app sends. Beyond a few thousand levels, reading the body would overflow the stack. */
+const MAX_DEPTH = 20
+
+/**
+ * Refuses, in any text of the request, what PostgreSQL cannot store: the NUL character, and half of
+ * a two-part character (an emoji cut in the middle). Runs before the DTO rules, on addresses too.
+ */
+function checkReadable(value: unknown, depth = 0) {
+  if (typeof value === 'string') {
+    if (value.includes('\0') || /\p{Surrogate}/u.test(value)) throw new BadRequestException('Un texte contient un caractère illisible : effacez-le et retapez-le.')
+  } else if (typeof value === 'object' && value !== null) {
+    if (depth === MAX_DEPTH) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
+    for (const item of Object.values(value)) checkReadable(item, depth + 1)
+  }
+}
+
+class SafeValidationPipe extends ValidationPipe {
+  override async transform(value: unknown, metadata: ArgumentMetadata) {
+    // 'custom' is the signed-in user, not something the request contains.
+    if (metadata.type !== 'custom') checkReadable(value)
+    return super.transform(value, metadata)
+  }
+
   protected override async validate(dto: object, options?: ValidatorOptions) {
-    return [...(await super.validate(dto, options)), ...forbiddenNulls(dto)]
+    return [...(await super.validate(dto, options)), ...forbiddenValues(dto)]
   }
 }
 
 /** Global pipe: checks request bodies against the DTOs, with messages readable by the person using the app. */
 export const createValidationPipe = () =>
-  new NullSafeValidationPipe({
+  new SafeValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
     transform: true,
