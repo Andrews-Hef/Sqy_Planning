@@ -26,7 +26,7 @@ import {
   toResource,
   seatCounts,
   toServiceType,
-  toSong,
+  toSongFor,
   toTeam,
   toUnavailability,
 } from '../common/mappers'
@@ -38,7 +38,7 @@ import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { PrismaService } from '../prisma/prisma.service'
-import { isInTeam, isOffered } from '../services/rules'
+import { isInTeam, isOffered, songsWhere } from '../services/rules'
 
 @Injectable()
 export class BootstrapService {
@@ -61,7 +61,8 @@ export class BootstrapService {
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
       this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
       this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: { date: 'asc' } }),
-      this.prisma.song.findMany({ include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
+      // Members only get the songs they serve on: the whole library weighs far more than the rest.
+      this.prisma.song.findMany({ where: songsWhere(user), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
       // Members only read the chat of the groups they belong to.
@@ -110,7 +111,7 @@ export class BootstrapService {
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlanFor(user)),
       openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
-      songs: songs.map(toSong),
+      songs: songs.map(toSongFor(user)),
       unavailabilities: unavailabilities.map(toUnavailability),
       groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),

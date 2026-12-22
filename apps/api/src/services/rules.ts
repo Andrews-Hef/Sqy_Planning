@@ -1,4 +1,10 @@
+import type { AuthUser } from '@rassemble/shared'
 import { overlaps, type Slot } from '../calendar/rules'
+import type { Prisma } from '../generated/prisma/client'
+
+/** Songs a user may load: all of them for admins, those of the plans they are scheduled on for a member. */
+export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
+  user.role === 'admin' ? {} : { planItems: { some: { plan: { assignments: { some: { personId: user.personId } } } } } }
 
 /**
  * Who belongs to a team. There is no membership table: as for the suggestions in
