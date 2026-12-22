@@ -42,7 +42,7 @@ export function HomePage() {
         <Kpi color="#dc2626" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {next && (
           <Card className="lg:col-span-2" style={{ '--accent': '#16a34a' } as CSSProperties}>
             <CardHeader

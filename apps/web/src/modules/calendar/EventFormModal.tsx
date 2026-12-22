@@ -6,16 +6,18 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatTime, localDay, localTime } from '../../lib/format'
+import { editedInstant, todayIn, wallClock } from '../../lib/churchTime'
+import { addMinutes, cn, formatTime, plural } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
 import { availability, EVENT_CATEGORIES } from './calendarUtils'
 
 interface Props {
   open: boolean
   onClose: () => void
-  /** Day preselected for a new event. */
-  defaultDate?: Date
+  /** Day (YYYY-MM-DD) preselected for a new event. */
+  defaultDate?: string
   /** Event to edit; omitted to create one. */
   event?: CalendarEvent
 }
@@ -31,9 +33,8 @@ export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
         event={event}
         submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
         onClose={onClose}
-        onSubmit={(input) => {
-          if (event) updateEvent(event.id, input)
-          else addEvent(input)
+        onSubmit={async (input) => {
+          await (event ? updateEvent(event.id, input) : addEvent(input))
           onClose()
         }}
       />
@@ -42,14 +43,14 @@ export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
 }
 
 interface FormProps {
-  defaultDate?: Date
+  defaultDate?: string
   /** Values to start from: the event being edited, or a member's request. */
   initial?: EventInput
   /** Event being edited: its own bookings are not conflicts. */
   event?: CalendarEvent
   submitLabel: string
   /** If it fails, the message is shown and the form stays open. */
-  onSubmit: (input: EventInput) => void | Promise<void>
+  onSubmit: (input: EventInput) => Promise<void>
   onClose: () => void
 }
 
@@ -57,12 +58,13 @@ interface FormProps {
 export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, onClose }: FormProps) {
   const events = useAppStore((s) => s.events)
   const resources = useAppStore((s) => s.resources)
-  const start0 = initial ? new Date(initial.start) : undefined
+  const timeZone = useAppStore((s) => s.timeZone)
+  const start0 = initial && wallClock(initial.start, timeZone)
 
   const [title, setTitle] = useState(initial?.title ?? '')
   const [category, setCategory] = useState<EventCategory>(initial?.category ?? 'communaute')
-  const [date, setDate] = useState(() => localDay(start0 ?? defaultDate ?? new Date()))
-  const [time, setTime] = useState(start0 ? localTime(start0) : '19:00')
+  const [date, setDate] = useState(() => start0?.date ?? defaultDate ?? todayIn(timeZone))
+  const [time, setTime] = useState(start0?.time ?? '19:00')
   const [duration, setDuration] = useState(initial?.durationMin ?? 90)
   const [location, setLocation] = useState(initial?.location ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -73,10 +75,9 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
     const r = initial?.registration
     return { capacity: r?.capacity, deadline: r?.deadline, maxPerSignup: r?.maxPerSignup ?? 1, question: r?.question ?? '' }
   })
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
-  const startIso = date && time ? new Date(`${date}T${time}`).toISOString() : ''
+  const startIso = editedInstant(date, time, timeZone, initial?.start) ?? ''
   const slot = { start: startIso, durationMin: Math.max(0, duration) }
   const rooms = resources.filter((r) => r.kind === 'room')
   const equipment = resources.filter((r) => r.kind === 'equipment')
@@ -91,9 +92,9 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
     return a && b.quantity > a.free
   })
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !date || !time) return setError('Le titre, la date et l’heure sont requis.')
+    if (!title.trim() || !startIso) return setError('Le titre, la date et l’heure sont requis.')
     if (conflicts.length) return setError('Certaines salles ou certains matériels ne sont plus disponibles sur ce créneau.')
     if (registrationOn && registration.capacity != null && registration.capacity < 1) return setError('Le nombre de places doit être d’au moins 1.')
     if (registrationOn && registration.deadline && registration.deadline > date) return setError('La date limite d’inscription doit être avant l’événement.')
@@ -110,13 +111,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
       bookings,
       registration: registrationOn ? { ...registration, question: registration.question.trim() } : undefined,
     }
-    setSaving(true)
-    try {
-      await onSubmit(input)
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    void save(() => onSubmit(input))
   }
 
   const busyLabel = (takenBy: CalendarEvent[]) =>
@@ -214,7 +209,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{r.name}</p>
                         <p className={cn('text-xs', over ? 'text-red-700' : 'text-ink-soft')}>
-                          {a ? `${a.free} disponible${a.free > 1 ? 's' : ''} sur ${r.quantity}` : `${r.quantity} en tout`}
+                          {a ? `${plural(a.free, 'disponible')} sur ${r.quantity}` : `${r.quantity} en tout`}
                           {a && a.takenBy.length > 0 && ` · aussi pour ${a.takenBy.map((e) => `« ${e.title} »`).join(', ')}`}
                         </p>
                       </div>
@@ -275,7 +270,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
             </Field>
             <p className="text-xs text-ink-soft sm:col-span-3">
               Une fois les places prises, les suivants passent en liste d’attente. Ils sont confirmés dans l’ordre d’arrivée quand une place se libère.
-              {event?.registration && ` ${event.registration.confirmedSeats} place(s) déjà prise(s).`}
+              {event?.registration && ` ${plural(event.registration.confirmedSeats, 'place déjà prise', 'places déjà prises')}.`}
             </p>
           </div>
         )}

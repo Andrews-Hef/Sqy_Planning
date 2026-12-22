@@ -10,7 +10,8 @@ import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { downloadBlob } from '../../lib/download'
-import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
+import { formatDateYear, isUpcoming, normalize, plural } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementsPanel } from './ArrangementsPanel'
 import { ImportSongsModal } from './ImportSongsModal'
@@ -149,8 +150,8 @@ function History({ uses }: { uses: Usage[] }) {
       ) : (
         <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
           {uses.map(({ plan, count }) => (
-            <li key={plan.id} className="flex items-center justify-between gap-2 px-3 py-2">
-              <Link to={`/services/plans/${plan.id}`} className="truncate hover:underline">
+            <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
+              <Link to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
                 {plan.title}
               </Link>
               <span className="shrink-0 text-ink-soft">
@@ -216,8 +217,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
   const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft) } : emptyDraft()))
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
   const set = (k: keyof Omit<Draft, 'sections'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
   const lyricsRequired = !song || hasLyrics(song)
@@ -231,22 +231,13 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
     const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), sections }
-    setError('')
-    setSaving(true)
-    try {
-      if (song) await updateSong(song.id, clean)
-      else await addSong(clean)
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => (song ? updateSong(song.id, clean) : addSong(clean)))) onDone()
   }
 
   const remove = () => {
     if (!song) return
     const n = uses.length
-    const warn = n ? ` Il est utilisé dans ${n} plan${n > 1 ? 's' : ''} : ces éléments garderont leur titre.` : ''
+    const warn = n ? ` Il est utilisé dans ${plural(n, 'plan')} : ces éléments garderont leur titre.` : ''
     if (!confirm(`Supprimer « ${song.title} » de la bibliothèque ?${warn}`)) return
     removeSong(song.id)
     onRemoved?.()

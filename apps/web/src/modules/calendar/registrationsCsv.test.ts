@@ -11,6 +11,7 @@ describe('export des inscriptions', () => {
     expect(csv).toContain(`"'=HYPERLINK(""http://exemple.invalid"")"`)
     expect(csv).toContain(`"'=Question"`)
     expect(csv).toContain('"Essai";"Ana";"ana@exemple.fr";"";"2";"Confirmé"')
+    expect(csv).toContain('"01/12/2026 11:00:00"')
   })
 
   it('garde une ligne quand la fiche a disparu', () => {

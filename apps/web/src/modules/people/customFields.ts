@@ -1,6 +1,6 @@
 /** Custom fields of the fiches: what the screens show and send. The API checks every value again. */
 import type { CustomField, CustomValue, CustomValueInput, PersonCustomValue } from '@rassemble/shared'
-import { dayIso, formatDateYear } from '../../lib/format'
+import { formatDateYear } from '../../lib/format'
 import type { FieldComparison } from './mergeUtils'
 
 /** Same limits as the API. */
@@ -17,7 +17,7 @@ export const valuesOf = (all: PersonCustomValue[], personId?: string): CustomVal
 export function customText(field: CustomField, value: CustomValue | undefined): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
-  if (field.type === 'date') return formatDateYear(dayIso(value))
+  if (field.type === 'date') return formatDateYear(value)
   if (field.type === 'choice') return field.options.find((o) => o.id === value)?.name ?? ''
   return value
 }

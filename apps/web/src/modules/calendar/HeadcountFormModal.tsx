@@ -5,6 +5,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { formatDateYear, formatTime } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEntry } from './calendarUtils'
 import { draftFrom, readDraft, targetOf } from './headcountUtils'
@@ -35,8 +36,7 @@ function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
   const updateHeadcount = useAppStore((s) => s.updateHeadcount)
   const [entryId, setEntryId] = useState(entries[0]?.id ?? '')
   const [draft, setDraft] = useState(() => draftFrom(headcount))
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -44,16 +44,7 @@ function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
     const result = readDraft(draft)
     if (!entry) return setError('Choisissez un événement ou une célébration.')
     if ('problem' in result) return setError(result.problem)
-    setError('')
-    setSaving(true)
-    try {
-      if (headcount) await updateHeadcount(headcount.id, result.values)
-      else await addHeadcount({ ...targetOf(entry), ...result.values })
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => (headcount ? updateHeadcount(headcount.id, result.values) : addHeadcount({ ...targetOf(entry), ...result.values })))) onClose()
   }
 
   const numberInput = (field: keyof typeof draft) => (

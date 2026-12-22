@@ -1,5 +1,6 @@
 import type { Plan, ProposedAssignment, ServicePreference } from '@rassemble/shared'
-import { dayFormatter, formatDateYear } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
+import { formatDateYear } from '../../lib/format'
 
 /** Same limit as the API. */
 export const MAX_PER_MONTH = 31

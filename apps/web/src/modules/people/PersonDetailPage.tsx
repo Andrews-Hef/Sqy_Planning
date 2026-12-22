@@ -8,6 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
@@ -18,6 +19,7 @@ import { personRemovalNotice } from '../tasks/taskUtils'
 import { AccessCard } from './AccessCard'
 import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
+import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
@@ -26,19 +28,12 @@ type HistoryEntry =
   | { kind: 'serve'; date: string; planId: string; planTitle: string; label: string; status: AssignmentStatus }
   | { kind: 'checkin'; date: string; eventName: string }
 
-function age(birthdate: string) {
-  const b = new Date(birthdate)
-  const now = new Date()
-  let a = now.getFullYear() - b.getFullYear()
-  if (now < new Date(now.getFullYear(), b.getMonth(), b.getDate())) a--
-  return a
-}
-
 export function PersonDetailPage() {
   const { personId } = useParams()
   const navigate = useNavigate()
   const person = useAppStore((s) => s.people.find((p) => p.id === personId))
   const isMe = useAppStore((s) => s.currentUserId === personId)
+  const timeZone = useAppStore((s) => s.timeZone)
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
@@ -74,7 +69,7 @@ export function PersonDetailPage() {
   if (!person) {
     return (
       <Card>
-        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable">
+        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable" page>
           <Link to="/people" className="font-semibold text-(--accent) hover:underline">
             Retour à l’annuaire
           </Link>
@@ -131,7 +126,7 @@ export function PersonDetailPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6">
           <Card>
             <CardHeader title="Coordonnées" />
@@ -160,7 +155,7 @@ export function PersonDetailPage() {
                 )}
               </Info>
               <Info icon={<Cake />} label="Naissance">
-                {person.birthdate ? `${formatDateYear(person.birthdate)} (${age(person.birthdate)} ans)` : '—'}
+                {person.birthdate ? `${formatDateYear(person.birthdate)} (${ageOn(person.birthdate, todayIn(timeZone))} ans)` : '—'}
               </Info>
               <Info icon={<CalendarCheck />} label="Arrivé(e) le">
                 {person.joinedAt ? formatDateYear(person.joinedAt) : '—'}
@@ -298,8 +293,8 @@ export function PersonDetailPage() {
         <PersonForm
           initial={person}
           onCancel={() => setEditing(false)}
-          onSubmit={(draft, customValues) => {
-            updatePerson(person.id, draft, customValues)
+          onSubmit={async (draft, customValues) => {
+            await updatePerson(person.id, draft, customValues)
             setEditing(false)
           }}
         />

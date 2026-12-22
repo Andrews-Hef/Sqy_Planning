@@ -10,6 +10,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
@@ -47,6 +48,7 @@ function ChurchCard() {
   const updateOrganization = useAppStore((s) => s.updateOrganization)
   const [draft, setDraft] = useState<Organization>(organization)
   const [saved, setSaved] = useState(false)
+  const { error, saving, save } = useSave()
 
   const set = (key: keyof Organization, value: string) => {
     setDraft((d) => ({ ...d, [key]: value }))
@@ -57,11 +59,11 @@ function ChurchCard() {
   // The API checks it too; this only explains the problem before saving.
   const donationUrlInvalid = draft.donationUrl.trim() !== '' && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(draft.donationUrl.trim())
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (nameMissing || donationUrlInvalid || !dirty) return
     const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
-    updateOrganization(trimmed)
+    if (!(await save(() => updateOrganization(trimmed)))) return
     setDraft(trimmed)
     setSaved(true)
   }
@@ -98,13 +100,14 @@ function ChurchCard() {
             Le portail membre affiche un bouton « Faire un don » vers ce lien. Laisser vide pour masquer le don en ligne.
           </span>
         </Field>
+        {error && <ErrorMessage className="sm:col-span-2">{error}</ErrorMessage>}
         <div className="flex items-center justify-end gap-3 sm:col-span-2">
           {saved && !dirty && (
             <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
               <Check className="size-4" /> Enregistré
             </span>
           )}
-          <Button type="submit" disabled={!dirty || nameMissing || donationUrlInvalid}>
+          <Button type="submit" disabled={!dirty || nameMissing || donationUrlInvalid || saving}>
             Enregistrer
           </Button>
         </div>
@@ -120,8 +123,7 @@ function AdminsCard() {
   const peopleById = usePeopleById()
   const me = useAuthStore((s) => s.session?.user.id)
   const [candidate, setCandidate] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, saving: busy, save: run } = useSave()
 
   const label = (personId: string) => {
     const p = peopleById.get(personId)
@@ -130,18 +132,6 @@ function AdminsCard() {
   const byName = (a: { personId: string }, b: { personId: string }) => label(a.personId).localeCompare(label(b.personId), 'fr')
   const admins = accounts.filter((a) => a.role === 'admin').sort(byName)
   const members = accounts.filter((a) => a.role === 'member').sort(byName)
-
-  const run = async (fn: () => Promise<void>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await fn()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
 
   const promote = (e: FormEvent) => {
     e.preventDefault()
@@ -184,7 +174,7 @@ function AdminsCard() {
                   <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
                     {label(a.personId)}
                   </Link>
-                  <p className="truncate text-xs text-ink-soft">{a.email}</p>
+                  <p className="text-xs break-all text-ink-soft">{a.email}</p>
                 </div>
                 {a.status === 'invited' && <Badge tone="amber">Invitation en attente</Badge>}
                 {isMe ? (

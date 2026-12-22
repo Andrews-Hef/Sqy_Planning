@@ -27,9 +27,9 @@ export function DataGate({ children }: { children: ReactNode }) {
 
   if (status === 'error') {
     return (
-      <div className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+      <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
         <CircleAlert className="size-8 text-red-500" />
-        <p className="font-semibold">Impossible de charger les données.</p>
+        <h1 className="font-semibold">Impossible de charger les données.</h1>
         <p className="text-sm text-ink-soft">
           {useAppStore.getState().error}
           {interrupted && ' Nouvel essai automatique dans quelques instants.'}

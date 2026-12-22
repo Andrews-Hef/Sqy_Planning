@@ -70,7 +70,10 @@ apps/web/src/
   lib/api.ts            # client REST typé (token, rafraîchissement sur 401, x-socket-id)
   lib/realtime.ts       # Socket.IO : recharge les données sur « invalidate »
   lib/format.ts         # dates fr-FR, cn() (avec tailwind-merge), normalize()…
-  store/useAppStore.ts  # données (/api/bootstrap) + actions optimistes qui appellent l'API
+  lib/churchTime.ts     # jours et heures de l'église, quel que soit le fuseau de l'appareil
+  lib/useSave.ts        # envoi d'un formulaire : attente, refus affiché, saisie gardée
+  lib/pageTitle.ts      # titre de l'onglet du navigateur
+  store/useAppStore.ts  # données (/api/bootstrap) + actions qui appellent l'API
   store/useAuthStore.ts # session JWT (localStorage, clé rassemble-auth)
   modules/<module>/     # pages et composants propres à chaque module
   modules/settings/     # Réglages (admin) : informations de l'église, administrateurs
@@ -99,7 +102,7 @@ apps/api/
 ### Conventions
 
 - **Couleur d'accent par module** : `AppLayout` définit la variable CSS `--accent` à partir de `MODULES`. Dans les composants, utiliser `bg-(--accent)`, `text-(--accent)`, `bg-(--accent)/10`, etc., plutôt que des couleurs en dur.
-- **Toute modification de données passe par une action du store**, qui met à jour l'état tout de suite puis appelle l'API (`sync()`) ; en cas d'erreur, un toast s'affiche et les données sont rechargées. Les ids des créations sont générés côté client (UUID). Les composants lisent avec des sélecteurs fins : `useAppStore((s) => s.people)`.
+- **Toute modification de données passe par une action du store.** Derrière un formulaire, l'action rend une promesse et le formulaire l'attend avec `useSave` : rien ne change à l'écran avant l'accord de l'API, un refus s'affiche et la saisie reste. Un simple clic (supprimer, déplacer, cocher) est optimiste, avec `sync()` : l'état change tout de suite et, en cas d'erreur, un toast s'affiche et les données sont rechargées. Les ids des créations sont générés côté client (UUID). Les composants lisent avec des sélecteurs fins : `useAppStore((s) => s.people)`.
 - **Erreurs** : seul un 401 au rafraîchissement déconnecte ; une API injoignable (`ConnectionError`, `lib/http.ts`) garde la session et `lib/reconnect.ts` réessaie de plus en plus rarement. Côté API, textes de validation dans `common/validation.pipe.ts` (ajouter à `FIELD_LABELS` le nom français de tout nouveau champ de DTO, un test le vérifie) et erreurs de Nest dans `common/api-exception.filter.ts`.
 - **Permissions** : tout endpoint demande un JWT (sauf `@Public`). Écritures réservées aux admins (`@Roles('admin')`), sauf ce qu'un membre fait pour lui-même (répondre à ses affectations, rejoindre un groupe libre, demander à rejoindre, quitter un groupe, écrire dans ses groupes) : vérifier dans le service. Un membre donne par le lien SumUp réglé dans Réglages (`donationUrl`, https ou vide, jamais renvoyé par le `GET /organization` public) ; seul un admin enregistre un don (`POST /donations`). Pour un membre, `/bootstrap` ne renvoie des autres que le nom et le statut (`toPublicPerson` : ni coordonnées, ni genre, étiquettes ou date d’arrivée, donc ces champs sont optionnels dans `Person`) et ne renvoie que ses propres dons et check-ins.
 - **Comptes** : un compte (`User`) est lié à une fiche (`Person`). Pas d'envoi d'e-mail : l'admin crée un accès et reçoit un lien à usage unique (`/invitation/:token`, seul le hash SHA-256 est stocké) qu'il transmet lui-même. `tokenVersion` est incrémenté à chaque changement de mot de passe ou de rôle : le guard relit l'utilisateur à chaque requête, donc les anciennes sessions sont coupées immédiatement. Un admin ne peut ni se rétrograder, ni retirer son propre accès, ni supprimer sa propre fiche. Tout changement de mot de passe passe par `passwordColumns` (`auth/tokens.ts`) : sessions coupées et lien en attente annulé. Les routes `/api/auth/*` sont limitées en débit (`@nestjs/throttler`, par IP ; `trust proxy` activé derrière Caddy).
@@ -110,10 +113,13 @@ apps/api/
 - Textes visibles en français (y compris les messages d'erreur de l'API), dates via les helpers de `lib/format.ts` (`fr-FR`).
 - Accessibilité : `aria-label` sur les boutons icône, onglets toujours par `components/ui/Tabs.tsx` (flèches, Début, Fin, panneau relié), fermeture des modales avec Échap.
 - Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `app/AdminRoutes.tsx` (administration : fichier jamais envoyé aux membres) ou dans `App.tsx` (portail), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
-- Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, un jour de l'église (service, annonce, date limite, indisponibilité) se compare avec `todayIn(timeZone)` / `dayFormatter(timeZone)`, `localToday` / `localDay` seulement pour ce qui est propre à l'appareil, pluriels par `plural`.
+- Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, pluriels par `plural`.
+- Jours et heures sont toujours ceux de l'église : saisie par `zonedInstant` / `editedInstant`, lecture par `wallClock` / `dayFormatter` / `todayIn` (`lib/churchTime.ts`), affichage par `lib/format.ts`. Un jour sans heure reste un texte AAAA-MM-JJ, jamais une `Date`.
+- Un seul `h1` par page, sans saut de niveau ; page introuvable : `EmptyState` avec `page`. Erreur d'un champ : prop `error` de `Field`, qui l'annonce et la relie au champ.
+- Grille : toujours `grid-cols-1` avant `lg:` / `xl:grid-cols-…`, sinon elle déborde sur téléphone.
 - Toute écriture d'une affectation prend `lockSchedule` (`apps/api/src/common/locks.ts`) puis relit avant d'écrire. Un admin affecte qui il veut : seul un doublon sur le même plan est refusé.
 - Un champ texte qui devient une adresse web : `IsWebLink` à la création, `checkNewLink` à la modification (une ancienne valeur inchangée passe). Le refus s'affiche dans le formulaire : l'action du store attend l'API au lieu d'être optimiste.
-- Dates en toutes lettres : toujours par `lib/format.ts` (il écrit « 1er » et lit un jour sans heure à midi).
+- Dates en toutes lettres : toujours par `lib/format.ts` (il écrit « 1er » et montre l'heure de l'église).
 - Un plan n'a ni lieu ni catégorie : ne rien afficher plutôt qu'une valeur devinée.
 - **Verrous** : tous dans `apps/api/src/common/locks.ts`, avec l'ordre à respecter ; le lire avant d'écrire une transaction. Une nouvelle relation vers `Person` s'ajoute aussi à `lockPeople`.
 - Un jour AAAA-MM-JJ se vérifie avec `isRealDay` (`apps/api/src/common/days.ts`). Supprimer une fiche fait avancer les listes d'attente (`promote`).

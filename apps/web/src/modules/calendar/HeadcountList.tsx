@@ -14,7 +14,7 @@ export function HeadcountList({ rows, onEdit }: { rows: HeadcountRow[]; onEdit: 
         return (
           <li key={headcount.id} className="flex items-center gap-3 px-5 py-3">
             <div className="min-w-0 flex-1">
-              <div className="truncate font-medium">{entry.title}</div>
+              <div className="font-medium break-words">{entry.title}</div>
               <div className="text-sm text-ink-soft">
                 {formatDateYear(entry.start)} · {formatTime(entry.start)}
               </div>

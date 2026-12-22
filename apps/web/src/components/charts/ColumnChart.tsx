@@ -94,7 +94,8 @@ export function ColumnChart({ columns, caption, heading, formatTick = String, la
         <div className="ml-12 flex text-xs text-ink-soft">
           {columns.map((c, i) => (
             <span key={c.key} className="flex min-w-0 flex-1 justify-center pt-2 whitespace-nowrap">
-              {i % every === 0 && c.label}
+              {/* More than six would touch on a phone. */}
+              {i % every === 0 && <span className={cn((i / every) % 2 === 1 && columns.length / every > 6 && 'max-sm:hidden')}>{c.label}</span>}
             </span>
           ))}
         </div>

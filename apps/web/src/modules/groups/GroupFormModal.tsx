@@ -1,8 +1,10 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { Group, GroupAccess, GroupCategory } from '@rassemble/shared'
 import { GROUP_ACCESS, GROUP_CATEGORIES } from './groupMeta'
@@ -35,16 +37,15 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
   const [schedule, setSchedule] = useState(group?.schedule ?? '')
   const [location, setLocation] = useState(group?.location ?? '')
   const [access, setAccess] = useState<GroupAccess>(group?.access ?? 'open')
-  const [error, setError] = useState('')
+  const [nameError, setNameError] = useState('')
+  const { error, saving, save } = useSave()
 
   const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!name.trim()) {
-      setError('Le nom du groupe est requis.')
-      return
-    }
+    setNameError(name.trim() ? '' : 'Le nom du groupe est requis.')
+    if (!name.trim()) return
     const input = {
       name: name.trim(),
       category,
@@ -54,18 +55,17 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       location: location.trim(),
       access,
     }
-    if (group) {
-      updateGroup(group.id, input)
-      onSaved?.(group.id)
-    } else {
-      onSaved?.(addGroup({ ...input, memberIds: [] }))
-    }
-    onClose()
+    const saved = await save(async () => {
+      if (group) await updateGroup(group.id, input)
+      const id = group?.id ?? (await addGroup(input))
+      onSaved?.(id)
+    })
+    if (saved) onClose()
   }
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Field label="Nom *" error={error}>
+      <Field label="Nom *" error={nameError}>
         <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Groupe de maison — Part-Dieu" />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -112,11 +112,14 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       <Field label="Description">
         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} />
       </Field>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">{group ? 'Enregistrer' : 'Créer le groupe'}</Button>
+        <Button type="submit" disabled={saving}>
+          {group ? 'Enregistrer' : 'Créer le groupe'}
+        </Button>
       </div>
     </form>
   )

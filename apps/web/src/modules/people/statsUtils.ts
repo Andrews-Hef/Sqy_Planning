@@ -3,7 +3,8 @@ import type { BarRow } from '../../components/charts/BarList'
 import type { Column } from '../../components/charts/ColumnChart'
 import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { toCsv } from '../../lib/csv'
-import { dayFormatter, formatMonth } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
+import { formatMonth } from '../../lib/format'
 import type { Period } from '../../lib/period'
 
 /** This month and the eleven before it. */

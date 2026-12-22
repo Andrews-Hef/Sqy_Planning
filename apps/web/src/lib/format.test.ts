@@ -1,42 +1,29 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayIso, formatDateYear, formatDayMonth, formatLongDate, formatRelative, formatShortDate, localDay, localTime, localToday } from './format'
+import { formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllEnvs()
 })
 
-describe('jours et heures de l’appareil', () => {
-  it('donne le jour et l’heure locaux, avec des zéros', () => {
-    const d = new Date(2027, 0, 4, 9, 5)
-    expect(localDay(d)).toBe('2027-01-04')
-    expect(localDay(d.toISOString())).toBe('2027-01-04')
-    expect(localTime(d)).toBe('09:05')
-  })
-
-  it('donne le jour local même juste avant et juste après minuit', () => {
-    vi.useFakeTimers()
-    // At one of these two, the UTC day differs from the local one, unless the device is itself in UTC.
-    for (const [h, m] of [[0, 5], [23, 55]]) {
-      vi.setSystemTime(new Date(2027, 5, 15, h, m))
-      expect(localToday()).toBe('2027-06-15')
-    }
-  })
-
-  it('lit un jour à midi, sans décalage', () => {
-    expect(localDay(dayIso('2027-03-28'))).toBe('2027-03-28')
-  })
-})
-
 describe('dates en toutes lettres', () => {
-  it.each(['America/Martinique', 'Europe/Paris', 'Pacific/Auckland'])('un jour sans heure reste le même : %s', async (zone) => {
-    vi.stubEnv('TZ', zone)
-    // The formats take the zone of the device when the file is loaded.
-    vi.resetModules()
-    const { formatDateYear, formatLongDate, formatShortDate } = await import('./format')
+  it.each(['America/Martinique', 'Europe/Paris', 'Pacific/Auckland', 'Pacific/Kiritimati'])('sont celles de l’église sur un appareil réglé sur %s', (device) => {
+    vi.stubEnv('TZ', device)
+    // A day without a time stays the same.
     expect(formatLongDate('2026-12-23')).toBe('Mercredi 23 décembre')
     expect(formatDateYear('2026-12-23')).toBe('23 décembre 2026')
     expect(formatShortDate('2026-12-23')).toBe('23 déc.')
+    expect(formatWeekday('2026-12-23')).toBe('mer. 23')
+    expect(formatMonth('2027-01')).toBe('janvier 2027')
+    // 00:15 at the church, still the day before in Martinique.
+    expect(`${formatLongDate('2027-07-13T22:15:00Z')} ${formatTime('2027-07-13T22:15:00Z')}`).toBe('Mercredi 14 juillet 00:15')
+    expect(formatDateTime('2026-12-01T10:00:00Z')).toBe('01/12/2026 11:00:00')
+  })
+
+  it('suivent le fuseau donné par l’API', () => {
+    setDisplayZone('America/Martinique')
+    expect(`${formatLongDate('2027-01-05T01:00:00Z')} ${formatTime('2027-01-05T01:00:00Z')}`).toBe('Lundi 4 janvier 21:00')
+    setDisplayZone('Europe/Paris')
   })
 
   it('écrit « 1er » le premier jour du mois seulement', () => {
@@ -49,8 +36,8 @@ describe('dates en toutes lettres', () => {
 
   it('l’écrit aussi pour une date ancienne', () => {
     vi.useFakeTimers()
-    vi.setSystemTime(new Date(2027, 0, 20, 12))
-    expect(formatRelative(new Date(2027, 0, 1, 12).toISOString())).toBe('1er janv.')
-    expect(formatRelative(new Date(2027, 0, 19, 12).toISOString())).toBe('hier')
+    vi.setSystemTime(new Date('2027-01-20T12:00:00Z'))
+    expect(formatRelative('2027-01-01T12:00:00Z')).toBe('1er janv.')
+    expect(formatRelative('2027-01-19T12:00:00Z')).toBe('hier')
   })
 })

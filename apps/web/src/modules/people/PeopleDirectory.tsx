@@ -8,7 +8,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { cn, fullName, normalize } from '../../lib/format'
+import { cn, fullName, normalize, plural } from '../../lib/format'
 import { tagsOf } from './listUtils'
 
 interface Props {
@@ -172,7 +172,7 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
           </div>
         )}
         <div className="border-t border-line px-4 py-3 text-xs text-ink-soft">
-          {filtered.length} résultat{filtered.length > 1 ? 's' : ''}
+          {plural(filtered.length, 'résultat')}
         </div>
       </Card>
     </>

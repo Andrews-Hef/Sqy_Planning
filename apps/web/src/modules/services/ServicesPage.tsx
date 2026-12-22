@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
-import { formatDuration, formatLongDate, formatTime, isUpcoming } from '../../lib/format'
+import { formatDuration, formatLongDate, formatTime, isUpcoming, plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 import { PlanFormModal } from './PlanFormModal'
@@ -49,9 +49,9 @@ export function ServicesPage() {
               <section key={type.id}>
                 <h2 className="mb-3 flex items-baseline gap-2 font-semibold">
                   {type.name}
-                  <span className="text-sm font-normal text-ink-soft">{typePlans.length} plan{typePlans.length > 1 ? 's' : ''}</span>
+                  <span className="text-sm font-normal text-ink-soft">{plural(typePlans.length, 'plan')}</span>
                 </h2>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {typePlans.map((plan) => (
                     <PlanCard key={plan.id} plan={plan} />
                   ))}
@@ -106,7 +106,7 @@ function PlanCard({ plan }: { plan: Plan }) {
               <b className="text-ink">{confirmed}</b>/{needed} confirmés
             </span>
             {pending > 0 && <span className="text-amber-700">{pending} en attente</span>}
-            {declined > 0 && <span className="text-red-600">{declined} refusé{declined > 1 ? 's' : ''}</span>}
+            {declined > 0 && <span className="text-red-600">{plural(declined, 'refusé')}</span>}
           </div>
         </div>
       </Card>
