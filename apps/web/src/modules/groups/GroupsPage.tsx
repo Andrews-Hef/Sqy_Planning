@@ -115,7 +115,7 @@ function GroupCard({ group }: { group: Group }) {
               ))}
             </div>
             <span className="ml-2 text-xs text-ink-soft">
-              {members.length} membre{members.length > 1 ? 's' : ''}
+              {plural(members.length, 'membre')}
               {leader && ` · resp. ${fullName(leader)}`}
             </span>
           </div>

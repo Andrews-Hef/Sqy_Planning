@@ -165,7 +165,7 @@ export function CheckInPage() {
                     </li>
                   )
                 })}
-                {results.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">Personne trouvée. Ajoutez un visiteur ci-dessous.</li>}
+                {results.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">Aucune personne trouvée. Ajoutez un visiteur ci-dessous.</li>}
               </ul>
             )}
           </Card>

@@ -10,7 +10,7 @@ import { cn, fullName } from '../lib/format'
 import { usePageScroll } from '../lib/pageScroll'
 import { usePageTitle } from '../lib/pageTitle'
 import { useAppStore } from '../store/useAppStore'
-import { useAuthStore } from '../store/useAuthStore'
+import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
 
 export const PORTAL_TABS = [
@@ -28,7 +28,7 @@ export function PortalLayout() {
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
-  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  const isAdmin = useIsAdmin()
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)

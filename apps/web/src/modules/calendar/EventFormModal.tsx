@@ -209,7 +209,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
                       <div className="min-w-0 flex-1">
                         <p className="font-medium">{r.name}</p>
                         <p className={cn('text-xs', over ? 'text-red-700' : 'text-ink-soft')}>
-                          {a ? `${a.free} disponible${a.free > 1 ? 's' : ''} sur ${r.quantity}` : `${r.quantity} en tout`}
+                          {a ? `${plural(a.free, 'disponible')} sur ${r.quantity}` : `${r.quantity} en tout`}
                           {a && a.takenBy.length > 0 && ` · aussi pour ${a.takenBy.map((e) => `« ${e.title} »`).join(', ')}`}
                         </p>
                       </div>

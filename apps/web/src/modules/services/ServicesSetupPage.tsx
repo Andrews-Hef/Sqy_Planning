@@ -9,7 +9,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { fullName } from '../../lib/format'
+import { fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { ServicesNav } from './ServicesNav'
@@ -80,7 +80,7 @@ function TypesCard() {
                       <ListOrdered className="size-3.5" /> {type.template.length ? `Modèle de ${type.template.length} éléments` : 'Pas de modèle'}
                     </span>
                     <span>
-                      {planCount} plan{planCount > 1 ? 's' : ''}
+                      {plural(planCount, 'plan')}
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -198,7 +198,7 @@ function TeamsCard() {
 
   const remove = (team: Team) => {
     const n = plans.reduce((sum, p) => sum + p.assignments.filter((a) => a.teamId === team.id).length, 0)
-    const warn = n ? ` Ses ${n} affectation${n > 1 ? 's' : ''} dans les plans seront aussi supprimée${n > 1 ? 's' : ''}.` : ''
+    const warn = n ? ` ${plural(n, 'affectation dans les plans sera aussi supprimée', 'affectations dans les plans seront aussi supprimées')}.` : ''
     if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) removeTeam(team.id)
   }
 
@@ -226,7 +226,7 @@ function TeamsCard() {
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{team.name}</p>
                   <p className="mt-0.5 text-sm text-ink-soft">
-                    {leader ? `Responsable : ${fullName(leader)}` : 'Pas de responsable'} · {team.positions.length} poste{team.positions.length > 1 ? 's' : ''}
+                    {leader ? `Responsable : ${fullName(leader)}` : 'Pas de responsable'} · {plural(team.positions.length, 'poste')}
                   </p>
                   <p className="mt-1 text-sm">{team.positions.join(' · ') || <span className="text-amber-700">Aucun poste</span>}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">

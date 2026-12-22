@@ -6,7 +6,7 @@ import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../components/ui/Field'
-import { formatShortDate, formatTime } from '../lib/format'
+import { formatShortDate, formatTime, plural } from '../lib/format'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
 import { EventCard } from '../modules/calendar/EventCard'
 import { useSave } from '../lib/useSave'
@@ -92,7 +92,7 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <Badge tone={waiting ? 'amber' : 'green'}>{waiting ? 'Liste d’attente' : 'Inscription confirmée'}</Badge>
       <span className="text-ink-soft">
-        {registration.seats} place{registration.seats > 1 ? 's' : ''}
+        {plural(registration.seats, 'place')}
         {registration.answer && ` · ${registration.answer}`}
       </span>
       {waiting && <span className="w-full text-xs text-ink-soft">Votre inscription sera confirmée automatiquement si une place se libère.</span>}

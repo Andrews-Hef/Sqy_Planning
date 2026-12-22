@@ -9,6 +9,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
 import { todayIn } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
@@ -50,7 +51,7 @@ export function AnnouncementsPage() {
         title="Annonces"
         subtitle={
           lists.pending.length > 0
-            ? `${lists.pending.length} demande${lists.pending.length > 1 ? 's' : ''} à traiter`
+            ? `${plural(lists.pending.length, 'demande')} à traiter`
             : 'Aucune demande en attente'
         }
         actions={

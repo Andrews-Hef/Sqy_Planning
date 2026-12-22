@@ -3,6 +3,7 @@ import { Button } from '../components/ui/Button'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../components/ui/Field'
 import { draftInput, draftProblems, EMPTY_DRAFT, REQUEST_LIMITS, type EventRequestDraft } from '../modules/calendar/eventRequestUtils'
+import { useSave } from '../lib/useSave'
 import { useAppStore } from '../store/useAppStore'
 
 /** A member proposes an event. What was typed is kept if the server refuses it. */
@@ -12,8 +13,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
   const proposeEvent = useAppStore((s) => s.proposeEvent)
   const [draft, setDraft] = useState(EMPTY_DRAFT)
   const [tried, setTried] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, saving: sending, save } = useSave()
   const rooms = resources.filter((r) => r.kind === 'room')
   const errors = tried ? draftProblems(draft, timeZone) : {}
   const set = <K extends keyof EventRequestDraft>(k: K, v: EventRequestDraft[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -23,14 +23,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
     setTried(true)
     setError('')
     if (Object.keys(draftProblems(draft, timeZone)).length) return
-    setSending(true)
-    try {
-      await proposeEvent(draftInput(draft, timeZone))
-      onSent()
-    } catch (err) {
-      setError((err as Error).message)
-      setSending(false)
-    }
+    if (await save(() => proposeEvent(draftInput(draft, timeZone)))) onSent()
   }
 
   return (

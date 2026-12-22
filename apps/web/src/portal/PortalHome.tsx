@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { todayIn } from '../lib/churchTime'
-import { addMinutes, cn, formatLongDate, formatTime, isUpcoming } from '../lib/format'
+import { addMinutes, cn, formatLongDate, formatTime, isUpcoming, plural } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { isShownOn } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
@@ -33,7 +33,7 @@ export function PortalHome() {
         <h1 className="text-3xl font-bold tracking-tight">Bonjour {me?.firstName} 👋</h1>
         <p className="mt-1 text-ink-soft">
           {pending.length > 0
-            ? `Vous avez ${pending.length} demande${pending.length > 1 ? 's' : ''} de service en attente de réponse.`
+            ? `Vous avez ${plural(pending.length, 'demande')} de service en attente de réponse.`
             : 'Heureux de vous retrouver !'}
         </p>
       </div>

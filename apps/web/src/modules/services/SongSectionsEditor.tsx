@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, ClipboardPaste, Copy, Plus, Trash2 } from 'lucide-r
 import { useId, useRef, useState } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Input, Select, Textarea } from '../../components/ui/Field'
+import { plural } from '../../lib/format'
 import { hasText, parseLyrics, SECTION_TYPES, sectionLabel, toDraft, type DraftSection } from './songText'
 
 /** Larger touch targets on phones. */
@@ -158,7 +159,7 @@ function PastePanel({ hasSections, onSplit, onCancel }: { hasSections: boolean; 
       <div className="flex flex-wrap items-center justify-end gap-2">
         {parsed.length > 0 && (
           <span className="mr-auto text-xs text-ink-soft" role="status">
-            {parsed.length} section{parsed.length > 1 ? 's' : ''} trouvée{parsed.length > 1 ? 's' : ''}
+            {plural(parsed.length, 'section trouvée', 'sections trouvées')}
           </span>
         )}
         <Button variant="ghost" size="sm" onClick={onCancel}>

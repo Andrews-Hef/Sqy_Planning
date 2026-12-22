@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { historyLabel, PREFERS_OTHERS } from './proposalUtils'
 import { useProposal } from './useProposal'
@@ -12,8 +13,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
   const acceptProposal = useAppStore((s) => s.acceptProposal)
   const { proposal, error: loadError, reload } = useProposal(planId)
   const [removed, setRemoved] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
 
   const kept = proposal?.lines.filter((l) => !removed.includes(l.personId)) ?? []
 
@@ -25,15 +25,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    setError('')
-    try {
-      await acceptProposal(planId, kept)
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => acceptProposal(planId, kept))) onDone()
   }
 
   const problem = loadError || error

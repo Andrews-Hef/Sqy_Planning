@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CustomFieldFormModal } from './CustomFieldFormModal'
 import { CUSTOM_TYPE_LABEL, FIELDS_MAX, removalQuestion } from './customFieldForm'
@@ -15,23 +16,11 @@ export function CustomFieldsCard() {
   const removeCustomField = useAppStore((s) => s.removeCustomField)
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<CustomField>()
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, saving: busy, save } = useSave()
   const full = fields.length >= FIELDS_MAX
 
-  const run = async (action: () => Promise<void>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await action()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
   const remove = (field: CustomField) => {
-    if (confirm(removalQuestion(field, useAppStore.getState().customValues))) void run(() => removeCustomField(field.id))
+    if (confirm(removalQuestion(field, useAppStore.getState().customValues))) void save(() => removeCustomField(field.id))
   }
 
   return (
@@ -61,10 +50,10 @@ export function CustomFieldsCard() {
                   </p>
                 </div>
                 <div className="flex">
-                  <IconButton aria-label={`Monter « ${f.name} »`} title="Monter" disabled={busy || i === 0} onClick={() => void run(() => moveCustomField(f.id, -1))}>
+                  <IconButton aria-label={`Monter « ${f.name} »`} title="Monter" disabled={busy || i === 0} onClick={() => void save(() => moveCustomField(f.id, -1))}>
                     <ArrowUp className="size-4" />
                   </IconButton>
-                  <IconButton aria-label={`Descendre « ${f.name} »`} title="Descendre" disabled={busy || i === fields.length - 1} onClick={() => void run(() => moveCustomField(f.id, 1))}>
+                  <IconButton aria-label={`Descendre « ${f.name} »`} title="Descendre" disabled={busy || i === fields.length - 1} onClick={() => void save(() => moveCustomField(f.id, 1))}>
                     <ArrowDown className="size-4" />
                   </IconButton>
                   <IconButton aria-label={`Modifier « ${f.name} »`} title="Modifier" disabled={busy} onClick={() => setEditing(f)}>
