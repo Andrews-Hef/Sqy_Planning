@@ -289,8 +289,8 @@ export function PersonDetailPage() {
         <PersonForm
           initial={person}
           onCancel={() => setEditing(false)}
-          onSubmit={(draft, customValues) => {
-            updatePerson(person.id, draft, customValues)
+          onSubmit={async (draft, customValues) => {
+            await updatePerson(person.id, draft, customValues)
             setEditing(false)
           }}
         />

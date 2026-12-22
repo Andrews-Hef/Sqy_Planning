@@ -93,7 +93,8 @@ export function AnnouncementsPage() {
 
 function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) {
   const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
-  const reviewAnnouncement = useAppStore((s) => s.reviewAnnouncement)
+  const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
+  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
   const [editing, setEditing] = useState(false)
   const [refusing, setRefusing] = useState(false)
@@ -106,7 +107,7 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
-        <Button size="sm" onClick={() => reviewAnnouncement(a.id, 'accepted')}>
+        <Button size="sm" onClick={() => acceptAnnouncement(a.id)}>
           <Check className="size-4" /> Accepter
         </Button>
       )}
@@ -141,7 +142,7 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
           }}
         />
       </Modal>
-      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => reviewAnnouncement(a.id, 'rejected', reason)} />
+      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
   )
 }

@@ -10,6 +10,7 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { ServicesNav } from './ServicesNav'
 
@@ -114,14 +115,13 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
   const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, template }
-    if (type) updateServiceType(type.id, input, teamIds)
-    else addServiceType(input, teamIds)
-    onDone()
+    if (await save(() => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds)))) onDone()
   }
 
   return (
@@ -172,11 +172,12 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
         )}
       </div>
 
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" disabled={!name.trim() || saving}>
           {type ? 'Enregistrer' : 'Créer le type'}
         </Button>
       </div>
@@ -270,19 +271,17 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
   const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
 
   const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const clean = positions.map((p) => p.trim()).filter(Boolean)
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
     const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (team) updateTeam(team.id, input)
-    else addTeam(input)
-    onDone()
+    if (await save(() => (team ? updateTeam(team.id, input) : addTeam(input)))) onDone()
   }
 
   return (
@@ -341,7 +340,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" disabled={!name.trim() || saving}>
           {team ? 'Enregistrer' : 'Créer l’équipe'}
         </Button>
       </div>

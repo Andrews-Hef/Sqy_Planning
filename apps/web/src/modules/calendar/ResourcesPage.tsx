@@ -3,11 +3,13 @@ import { ChevronLeft, ChevronRight, DoorOpen, Package, Pencil, Plus, Trash2 } fr
 import { useMemo, useState, type FormEvent } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { addDays, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { EVENT_CATEGORIES, overlaps } from './calendarUtils'
@@ -217,8 +219,9 @@ function ResourceForm({ resource, kind, onDone }: { resource?: Resource; kind: R
   const [description, setDescription] = useState(resource?.description ?? '')
   const [capacity, setCapacity] = useState(resource?.capacity?.toString() ?? '')
   const [quantity, setQuantity] = useState(resource?.quantity ?? 1)
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return
     const input = {
@@ -228,9 +231,7 @@ function ResourceForm({ resource, kind, onDone }: { resource?: Resource; kind: R
       capacity: kind === 'room' && capacity ? Math.max(1, Number(capacity)) : undefined,
       quantity: kind === 'room' ? 1 : Math.max(1, quantity),
     }
-    if (resource) updateResource(resource.id, input)
-    else addResource(input)
-    onDone()
+    if (await save(() => (resource ? updateResource(resource.id, input) : addResource(input)))) onDone()
   }
 
   return (
@@ -250,11 +251,12 @@ function ResourceForm({ resource, kind, onDone }: { resource?: Resource; kind: R
       <Field label="Description (facultatif)">
         <Textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={500} placeholder={kind === 'room' ? 'Étage, équipements…' : 'Où le trouver, accessoires…'} />
       </Field>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" disabled={!name.trim() || saving}>
           {resource ? 'Enregistrer' : 'Ajouter'}
         </Button>
       </div>

@@ -1,10 +1,11 @@
 import { Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
+import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
-import { ALL_STATUSES } from '../../components/ui/Badge'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { todayIn } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { CustomValueInput, Person } from '@rassemble/shared'
 import { CustomFieldInputs } from './CustomFieldInputs'
@@ -34,8 +35,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface Props {
   initial?: Person
-  /** `customValues`: the custom fields changed in the form. */
-  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[]) => void
+  /** `customValues`: the custom fields changed in the form. If it rejects, the form stays open and says why. */
+  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[]) => Promise<void>
   onCancel: () => void
 }
 
@@ -61,6 +62,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const [custom, setCustom] = useState(initialCustom)
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({})
   const [newTag, setNewTag] = useState('')
+  const { error, saving, save } = useSave()
   const [errors, setErrors] = useState<Partial<Record<keyof PersonDraft, string>>>({})
 
   const knownTags = useMemo(() => tagsOf(people), [people])
@@ -92,7 +94,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       birthdate: draft.birthdate || undefined,
       notes: draft.notes?.trim() || undefined,
     }
-    onSubmit(person, changedValues(customFields, initialCustom, custom))
+    void save(() => onSubmit(person, changedValues(customFields, initialCustom, custom)))
   }
 
   return (
@@ -170,11 +172,15 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
         <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations utiles pour l’équipe pastorale…" />
       </Field>
 
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onCancel}>
           Annuler
         </Button>
-        <Button type="submit">{initial ? 'Enregistrer' : 'Ajouter la personne'}</Button>
+        <Button type="submit" disabled={saving}>
+          {initial ? 'Enregistrer' : 'Ajouter la personne'}
+        </Button>
       </div>
     </form>
   )

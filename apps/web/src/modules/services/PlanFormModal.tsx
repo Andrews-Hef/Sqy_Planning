@@ -4,6 +4,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { addDays, editedInstant, mondayOf, todayIn, wallClock } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 
@@ -57,7 +58,7 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
   const [series, setSeries] = useState(plan?.series ?? '')
   const [date, setDate] = useState(start0?.date ?? nextSunday(todayIn(timeZone)))
   const [time, setTime] = useState(start0?.time ?? serviceTypes[0].defaultTime)
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
   const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
 
   const changeType = (id: string) => {
@@ -69,7 +70,7 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
     if (!plan) setTime(next.defaultTime)
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const start = editedInstant(date, time, timeZone, plan?.date)
     if (!title.trim() || !start) {
@@ -77,13 +78,12 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
       return
     }
     const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: start }
-    if (plan) {
-      updatePlan(plan.id, input)
-      onSaved?.(plan.id)
-    } else {
-      onSaved?.(addPlan(input))
-    }
-    onClose()
+    const saved = await save(async () => {
+      if (plan) await updatePlan(plan.id, input)
+      const id = plan?.id ?? (await addPlan(input))
+      onSaved?.(id)
+    })
+    if (saved) onClose()
   }
 
   return (
@@ -123,7 +123,9 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">{plan ? 'Enregistrer' : 'Créer le plan'}</Button>
+        <Button type="submit" disabled={saving}>
+          {plan ? 'Enregistrer' : 'Créer le plan'}
+        </Button>
       </div>
     </form>
   )

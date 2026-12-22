@@ -35,6 +35,66 @@ describe('champ vidé à l’écran', () => {
   })
 })
 
+describe('écritures d’un formulaire', () => {
+  const refusal = new Error('Refus d’essai.')
+  const store = useAppStore.getState()
+  const day = { date: '2027-01-03T09:30:00.000Z' }
+  const { id: _id, registration: _r, ...eventInput } = event
+  const person = { firstName: 'Ana', lastName: 'Essai', email: '', phone: '', address: '', city: '', status: 'visiteur' as const }
+  const group = { name: 'G', category: 'maison' as const, description: '', schedule: '', location: '', access: 'open' as const }
+  const team = { name: 'E', tag: 'E', positions: [], serviceTypeIds: [] }
+  const room = { name: 'S', kind: 'room' as const, description: '', quantity: 1 }
+
+  it.each<[string, () => { mockRejectedValue: (e: Error) => unknown }, () => Promise<unknown>]>([
+    ['updateOrganization', () => vi.spyOn(api.organization, 'update'), () => store.updateOrganization({ name: 'X' })],
+    ['addPerson', () => vi.spyOn(api.people, 'create'), () => store.addPerson(person)],
+    ['updatePerson', () => vi.spyOn(api.people, 'update'), () => store.updatePerson('x', { notes: 'N' })],
+    ['addHousehold', () => vi.spyOn(api.households, 'create'), () => store.addHousehold({ name: 'F', members: [] })],
+    ['renameHousehold', () => vi.spyOn(api.households, 'rename'), () => store.renameHousehold('h', 'F')],
+    ['addTask', () => vi.spyOn(api.tasks, 'create'), () => store.addTask({ title: 'T', details: '' })],
+    ['updateTask', () => vi.spyOn(api.tasks, 'update'), () => store.updateTask('t', { title: 'T' })],
+    ['addPlan', () => vi.spyOn(api.plans, 'create'), () => store.addPlan({ serviceTypeId: 't', title: 'P', ...day })],
+    ['updatePlan', () => vi.spyOn(api.plans, 'update'), () => store.updatePlan('p', { title: 'P' })],
+    ['addPlanItem', () => vi.spyOn(api.plans, 'addItem'), () => store.addPlanItem('p', { kind: 'item', title: 'I', durationMin: 5 })],
+    ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
+    ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', template: [] }, [])],
+    ['saveTemplate', () => vi.spyOn(api.serviceTypes, 'update'), () => store.saveTemplate('t', [])],
+    ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team)],
+    ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
+    ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' })],
+    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [] })],
+    ['addGroup', () => vi.spyOn(api.groups, 'create'), () => store.addGroup(group)],
+    ['updateGroup', () => vi.spyOn(api.groups, 'update'), () => store.updateGroup('g', group)],
+    ['sendGroupMessage', () => vi.spyOn(api.groups, 'send'), () => store.sendGroupMessage('g', 'Bonjour')],
+    ['requestToJoin', () => vi.spyOn(api.groups, 'requestJoin'), () => store.requestToJoin('g', 'Bonjour')],
+    ['addEvent', () => vi.spyOn(api.events, 'create'), () => store.addEvent(eventInput)],
+    ['updateEvent', () => vi.spyOn(api.events, 'update'), () => store.updateEvent('e', { title: 'E' })],
+    ['addResource', () => vi.spyOn(api.resources, 'create'), () => store.addResource(room)],
+    ['updateResource', () => vi.spyOn(api.resources, 'update'), () => store.updateResource('s', room)],
+    ['register', () => vi.spyOn(api.events, 'register'), () => store.register('e', { seats: 1, answer: 'Oui' })],
+    ['rejectAnnouncement', () => vi.spyOn(api.announcements, 'review'), () => store.rejectAnnouncement('a', 'Motif')],
+    ['rejectEventRequest', () => vi.spyOn(api.eventRequests, 'reject'), () => store.rejectEventRequest('r', 'Motif')],
+  ])('%s : le refus remonte au formulaire et rien ne change à l’écran', async (_name, spy, write) => {
+    spy().mockRejectedValue(refusal)
+    useAppStore.setState({ plans: [plan], events: [event], error: null })
+    const before = useAppStore.getState()
+    await expect(write()).rejects.toBe(refusal)
+    expect(useAppStore.getState()).toBe(before)
+  })
+
+  it('une inscription compte ses places une seule fois, même si le temps réel l’a déjà apportée', async () => {
+    const open = { ...event, registration: { maxPerSignup: 4, question: '', confirmedSeats: 1, waitlistSeats: 0 } } as CalendarEvent
+    const saved = { id: 'i', eventId: 'e', personId: 'x', seats: 2, answer: '', status: 'confirmed' as const, createdAt: '2026-12-01T10:00:00.000Z' }
+    vi.spyOn(api.events, 'register').mockResolvedValue(saved)
+    useAppStore.setState({ events: [open], registrations: [] })
+    for (let i = 0; i < 2; i++) {
+      await store.register('e', { seats: 2, answer: '' })
+      expect(useAppStore.getState().registrations).toEqual([saved])
+      expect(useAppStore.getState().events[0].registration?.confirmedSeats).toBe(3)
+    }
+  })
+})
+
 describe('tâches d’un admin rétrogradé', () => {
   it('restent à l’écran, sans responsable', async () => {
     const account: Account = { id: 'u', personId: 'x', email: 'x@exemple.fr', role: 'admin', status: 'active' }

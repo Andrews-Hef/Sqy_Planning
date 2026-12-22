@@ -2,7 +2,9 @@ import { MessagesSquare, SendHorizontal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Avatar } from '../../components/ui/Avatar'
 import { IconButton } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { cn, formatRelative } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 
 /** Simple group chat; messages are posted as the current user. */
@@ -12,6 +14,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
   const send = useAppStore((s) => s.sendGroupMessage)
   const peopleById = usePeopleById()
   const [text, setText] = useState('')
+  const { error, saving, save } = useSave()
   const listRef = useRef<HTMLOListElement>(null)
 
   const messages = useMemo(
@@ -24,12 +27,12 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight })
   }, [messages.length])
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const t = text.trim()
-    if (!t) return
-    send(groupId, t)
-    setText('')
+    if (!t || saving) return
+    // What was typed meanwhile stays.
+    if (await save(() => send(groupId, t))) setText((now) => (now === text ? '' : now))
   }
 
   return (
@@ -64,6 +67,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
           )
         })}
       </ol>
+      {error && <ErrorMessage className="mx-3 mb-2">{error}</ErrorMessage>}
       <form onSubmit={submit} className="flex items-center gap-2 border-t border-line p-3">
         <input
           aria-label="Votre message"

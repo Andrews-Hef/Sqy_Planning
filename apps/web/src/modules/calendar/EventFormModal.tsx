@@ -9,6 +9,7 @@ import { Modal } from '../../components/ui/Modal'
 import { editedInstant, todayIn, wallClock } from '../../lib/churchTime'
 import { addMinutes, cn, formatTime } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
 import { availability, EVENT_CATEGORIES } from './calendarUtils'
 
@@ -32,9 +33,8 @@ export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
         event={event}
         submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
         onClose={onClose}
-        onSubmit={(input) => {
-          if (event) updateEvent(event.id, input)
-          else addEvent(input)
+        onSubmit={async (input) => {
+          await (event ? updateEvent(event.id, input) : addEvent(input))
           onClose()
         }}
       />
@@ -50,7 +50,7 @@ interface FormProps {
   event?: CalendarEvent
   submitLabel: string
   /** If it fails, the message is shown and the form stays open. */
-  onSubmit: (input: EventInput) => void | Promise<void>
+  onSubmit: (input: EventInput) => Promise<void>
   onClose: () => void
 }
 
@@ -75,8 +75,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
     const r = initial?.registration
     return { capacity: r?.capacity, deadline: r?.deadline, maxPerSignup: r?.maxPerSignup ?? 1, question: r?.question ?? '' }
   })
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const startIso = editedInstant(date, time, timeZone, initial?.start) ?? ''
   const slot = { start: startIso, durationMin: Math.max(0, duration) }
@@ -93,7 +92,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
     return a && b.quantity > a.free
   })
 
-  const submit = async (e: FormEvent) => {
+  const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!title.trim() || !startIso) return setError('Le titre, la date et l’heure sont requis.')
     if (conflicts.length) return setError('Certaines salles ou certains matériels ne sont plus disponibles sur ce créneau.')
@@ -112,13 +111,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
       bookings,
       registration: registrationOn ? { ...registration, question: registration.question.trim() } : undefined,
     }
-    setSaving(true)
-    try {
-      await onSubmit(input)
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    void save(() => onSubmit(input))
   }
 
   const busyLabel = (takenBy: CalendarEvent[]) =>

@@ -5,10 +5,12 @@ import { Avatar } from '../../components/ui/Avatar'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Input, Select } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { useCalendarEntries } from './calendarUtils'
@@ -28,6 +30,7 @@ export function CheckInPage() {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [visitor, setVisitor] = useState({ firstName: '', lastName: '' })
+  const { error, saving, save } = useSave()
 
   // Check-in-able entries from a week ago to two weeks ahead.
   const [now] = useState(() => Date.now())
@@ -74,23 +77,22 @@ export function CheckInPage() {
     setQuery('')
   }
 
-  const addVisitor = (e: FormEvent) => {
+  const addVisitor = async (e: FormEvent) => {
     e.preventDefault()
     if (!visitor.firstName.trim() || !visitor.lastName.trim()) return
-    const id = addPerson({
+    const person = {
       firstName: visitor.firstName.trim(),
       lastName: visitor.lastName.trim(),
-      gender: 'F',
+      gender: 'F' as const,
       email: '',
       phone: '',
       address: '',
       city: '',
-      status: 'visiteur',
+      status: 'visiteur' as const,
       tags: ['Nouveau'],
       joinedAt: todayIn(timeZone),
-    })
-    doCheckIn(id)
-    setVisitor({ firstName: '', lastName: '' })
+    }
+    if (await save(async () => doCheckIn(await addPerson(person)))) setVisitor({ firstName: '', lastName: '' })
   }
 
   const newcomers = checkIns.filter((c) => peopleById.get(c.personId)?.status === 'visiteur').length
@@ -175,10 +177,11 @@ export function CheckInPage() {
             <form onSubmit={addVisitor} className="flex flex-wrap gap-2">
               <Input aria-label="Prénom" placeholder="Prénom" value={visitor.firstName} onChange={(e) => setVisitor({ ...visitor, firstName: e.target.value })} className="min-w-36 flex-1" />
               <Input aria-label="Nom" placeholder="Nom" value={visitor.lastName} onChange={(e) => setVisitor({ ...visitor, lastName: e.target.value })} className="min-w-36 flex-1" />
-              <Button type="submit" disabled={!visitor.firstName.trim() || !visitor.lastName.trim()}>
+              <Button type="submit" disabled={!visitor.firstName.trim() || !visitor.lastName.trim() || saving}>
                 Créer et pointer
               </Button>
             </form>
+            {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
           </Card>
         </div>
 

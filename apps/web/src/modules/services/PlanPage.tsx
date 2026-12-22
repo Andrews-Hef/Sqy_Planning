@@ -4,9 +4,11 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { deletionNotice } from '../calendar/headcountUtils'
 import { OrderOfService } from './OrderOfService'
@@ -35,6 +37,7 @@ export function PlanPage() {
   const [lyrics, setLyrics] = useState(false)
   const [charts, setCharts] = useState(false)
   const [templateSaved, setTemplateSaved] = useState(false)
+  const { error, saving, save } = useSave()
 
   if (!plan) {
     return (
@@ -51,15 +54,12 @@ export function PlanPage() {
   const { needed, confirmed, pending, declined } = staffing(plan, teams)
 
   /** The order of service (without who leads each item) becomes the template of this plan's type. */
-  const asTemplate = () => {
+  const asTemplate = async () => {
     if (!serviceType) return
     const replace = serviceType.template.length > 0 ? ` Il remplacera le modèle actuel (${serviceType.template.length} éléments).` : ''
     if (!confirm(`Enregistrer ce déroulé comme modèle de « ${serviceType.name} » ? Les prochains plans de ce type partiront de ce déroulé.${replace}`)) return
-    saveTemplate(
-      serviceType.id,
-      plan.items.map(({ kind, title, durationMin, description, songId }) => ({ kind, title, durationMin, ...(description && { description }), ...(songId && { songId }) })),
-    )
-    setTemplateSaved(true)
+    const items = plan.items.map(({ kind, title, durationMin, description, songId }) => ({ kind, title, durationMin, ...(description && { description }), ...(songId && { songId }) }))
+    setTemplateSaved(await save(() => saveTemplate(serviceType.id, items)))
   }
 
   const remove = () => {
@@ -87,7 +87,7 @@ export function PlanPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0} title="Les prochains plans de ce type partiront de ce déroulé">
+            <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0 || saving} title="Les prochains plans de ce type partiront de ce déroulé">
               {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
               {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
             </Button>
@@ -105,6 +105,8 @@ export function PlanPage() {
             </Button>
           </div>
         </div>
+
+        {error && <ErrorMessage className="mt-4">{error}</ErrorMessage>}
 
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
           <Kpi label="Postes" value={needed} />

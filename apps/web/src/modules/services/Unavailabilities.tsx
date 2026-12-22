@@ -5,6 +5,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 
 const label = (start: string, end: string) => (start === end ? `Le ${formatDateYear(start)}` : `Du ${formatDateYear(start)} au ${formatDateYear(end)}`)
@@ -22,18 +23,17 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
   const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
 
   // Past periods are kept in the database but not worth showing.
   const mine = all.filter((u) => u.personId === personId && u.endDate >= today)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     if (!startDate || !endDate) return setError('Indiquez les deux dates.')
     if (endDate < startDate) return setError('La date de fin doit être après la date de début.')
-    addUnavailability({ personId, startDate, endDate, reason: reason.trim() })
-    setReason('')
+    if (await save(() => addUnavailability({ personId, startDate, endDate, reason: reason.trim() }))) setReason('')
   }
 
   return (
@@ -77,7 +77,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
         <Field label="Raison (facultatif)">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Vacances, déplacement…" />
         </Field>
-        <Button type="submit">
+        <Button type="submit" disabled={saving}>
           <Plus className="size-4" /> Ajouter
         </Button>
       </form>

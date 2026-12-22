@@ -7,11 +7,13 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
 import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
@@ -214,12 +216,13 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const [personId, setPersonId] = useState('')
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
+  const { error, saving, save } = useSave()
   const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    register(eventId, { personId, seats, answer: answer.trim() })
+    if (!(await save(() => register(eventId, { personId, seats, answer: answer.trim() })))) return
     setPersonId('')
     setSeats(1)
     setAnswer('')
@@ -247,7 +250,8 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
             <Input value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={500} />
           </Field>
         )}
-        <Button type="submit" disabled={!personId} className="w-full">
+        {error && <ErrorMessage>{error}</ErrorMessage>}
+        <Button type="submit" disabled={!personId || saving} className="w-full">
           <UserPlus className="size-4" /> Inscrire
         </Button>
       </form>

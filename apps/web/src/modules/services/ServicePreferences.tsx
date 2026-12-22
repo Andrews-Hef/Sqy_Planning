@@ -1,7 +1,9 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { CheckboxChips } from '../../components/ui/CheckboxChips'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { MAX_PER_MONTH, samePreference, toPreference } from './proposalUtils'
 
@@ -12,18 +14,18 @@ import { MAX_PER_MONTH, samePreference, toPreference } from './proposalUtils'
 export function ServicePreferences({ personId, intro }: { personId: string; intro?: string }) {
   const saved = useAppStore((s) => s.servicePreferences.find((p) => p.personId === personId))
   const serviceTypes = useAppStore((s) => s.serviceTypes)
-  const save = useAppStore((s) => s.saveServicePreference)
+  const saveServicePreference = useAppStore((s) => s.saveServicePreference)
   const [maxPerMonth, setMaxPerMonth] = useState(String(saved?.maxPerMonth ?? ''))
   const [typeIds, setTypeIds] = useState(saved?.serviceTypeIds ?? [])
   const [submitted, setSubmitted] = useState(false)
+  const { error, saving, save } = useSave()
 
   const preference = toPreference(personId, maxPerMonth, typeIds)
   const unchanged = samePreference(saved, preference)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    save(preference)
-    setSubmitted(true)
+    setSubmitted(await save(() => saveServicePreference(preference)))
   }
 
   return (
@@ -38,8 +40,9 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
           <CheckboxChips choices={serviceTypes} selected={typeIds} onChange={setTypeIds} />
         </fieldset>
       )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex items-center gap-3">
-        <Button type="submit" disabled={unchanged}>
+        <Button type="submit" disabled={unchanged || saving}>
           Enregistrer
         </Button>
         <span role="status" className="text-ink-soft">

@@ -4,10 +4,12 @@ import { useState, type FormEvent } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../components/ui/Field'
 import { formatShortDate, formatTime } from '../lib/format'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
 import { EventCard } from '../modules/calendar/EventCard'
+import { useSave } from '../lib/useSave'
 import { useAppStore } from '../store/useAppStore'
 import { MyEventRequests } from './MyEventRequests'
 
@@ -112,6 +114,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
   const settings = event.registration!
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
+  const { error, saving, save } = useSave()
   const full = settings.capacity != null && (settings.waitlistSeats > 0 || settings.confirmedSeats + seats > settings.capacity)
 
   if (!registrationOpen(event, timeZone)) {
@@ -120,7 +123,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    register(event.id, { seats, answer: answer.trim() })
+    void save(() => register(event.id, { seats, answer: answer.trim() }))
   }
 
   return (
@@ -147,10 +150,11 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
             <Input value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={500} />
           </Field>
         )}
-        <Button type="submit" variant={full ? 'secondary' : 'primary'}>
+        <Button type="submit" variant={full ? 'secondary' : 'primary'} disabled={saving}>
           {full ? 'Rejoindre la liste d’attente' : 'Je m’inscris'}
         </Button>
       </div>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
     </form>
   )
 }
