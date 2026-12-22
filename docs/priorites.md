@@ -63,8 +63,8 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 
 | Module | Fonction | État |
 |---|---|---|
-| Personnes | Champs personnalisés sur les fiches | Fait (admin) : pas encore dans l'import ni dans les critères des listes |
-| Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer |
+| Personnes | Champs personnalisés sur les fiches | Fait (admin) : aussi dans l'import, l'export et les critères des listes |
+| Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer, champs personnalisés |
 | Personnes | Fusion des fiches en double | Fait |
 | Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | À faire |
