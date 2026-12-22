@@ -124,6 +124,8 @@ describe('export', () => {
     expect(neutralize('+33 6 12 34 56 78')).toBe("'+33 6 12 34 56 78")
     expect(neutralize('Anne')).toBe('Anne')
     expect(unneutralize("'+33 6 12 34 56 78")).toBe('+33 6 12 34 56 78')
+    // A text that already starts like a neutralised one comes back whole too.
+    for (const value of ["'=1+1", "''-2", "'cause", "'"]) expect(unneutralize(neutralize(value)), value).toBe(value)
     expect(toCsv([['=1+1', 'a"b']])).toBe('\uFEFF"\'=1+1";"a""b"\r\n')
   })
 
