@@ -55,6 +55,11 @@ class ProbeController {
     throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' })
   }
 
+  @Get('postgres/:code')
+  postgres(@Param('code') originalCode: string) {
+    throw new Prisma.PrismaClientKnownRequestError('Database error', { code: 'P2010', clientVersion: 'x', meta: { driverAdapterError: { cause: { originalCode } } } })
+  }
+
   @Get('forbidden')
   forbidden() {
     throw new ForbiddenException('Accès réservé aux administrateurs')
@@ -162,6 +167,12 @@ describe('erreurs de Nest, d’Express et de la base', () => {
     const internal = { status: 500, message: 'Erreur interne. Réessayez dans quelques instants.' }
     expect(await call('/crash')).toEqual(internal)
     expect(await call('/database')).toEqual(internal)
+  })
+
+  it('une valeur refusée par PostgreSQL ou un interblocage n’est pas une panne', async () => {
+    for (const code of ['22008', '54000']) expect((await call(`/postgres/${code}`)).status, code).toBe(400)
+    for (const code of ['40P01', '40001']) expect(await call(`/postgres/${code}`), code).toEqual({ status: 409, message: 'Ces données viennent d’être modifiées par quelqu’un d’autre. Réessayez.' })
+    expect((await call('/postgres/42P01')).status).toBe(500)
   })
 
   it('les messages écrits dans l’API ne changent pas', async () => {
