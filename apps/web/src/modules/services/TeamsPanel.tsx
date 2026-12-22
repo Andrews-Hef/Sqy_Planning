@@ -13,6 +13,7 @@ import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
 import { OpenPositionControl } from './OpenPositionControl'
 import { ProposalButton } from './ProposalButton'
 import { conflictFor, conflictLabel, positionsFor, teamsForPlan } from './planUtils'
+import { servicesThatMonth, unmetWishes } from './proposalUtils'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
   confirmed: 'bg-green-50 text-green-700 border-green-200',
@@ -143,6 +144,8 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
   const people = useAppStore((s) => s.people)
   const plans = useAppStore((s) => s.plans)
   const unavailabilities = useAppStore((s) => s.unavailabilities)
+  const preferences = useAppStore((s) => s.servicePreferences)
+  const timeZone = useAppStore((s) => s.timeZone)
   const assign = useAppStore((s) => s.assign)
   const [query, setQuery] = useState('')
 
@@ -150,18 +153,24 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
 
   const candidates = useMemo(() => {
     const q = normalize(query.trim())
+    const services = servicesThatMonth(plan, plans, timeZone)
     return people
       .filter((p) => p.status !== 'inactif')
       .filter((p) => !q || normalize(fullName(p)).includes(q))
-      .map((p) => ({ p, warning: busy.has(p.id) ? 'already' : conflictLabel(conflictFor(p.id, plan, plans, unavailabilities)) }))
-      // Free team members first, then other free people, then those with a conflict or already on this plan.
+      .map((p) => {
+        const conflict = conflictLabel(conflictFor(p.id, plan, plans, unavailabilities))
+        const wishes = unmetWishes(preferences.find((x) => x.personId === p.id), plan, services.get(p.id) ?? 0)
+        return { p, last: !!conflict || busy.has(p.id), wishes: wishes.length, warnings: [conflict, ...wishes].filter(Boolean) }
+      })
+      // Free team members first (those it suits before the others), then other free people, then those with a conflict or already on this plan.
       .sort(
         (a, b) =>
-          Number(!!a.warning) - Number(!!b.warning) ||
+          Number(a.last) - Number(b.last) ||
           Number(!!b.p.tags?.includes(team.tag)) - Number(!!a.p.tags?.includes(team.tag)) ||
+          a.wishes - b.wishes ||
           a.p.lastName.localeCompare(b.p.lastName, 'fr'),
       )
-  }, [people, query, team.tag, plan, plans, unavailabilities, busy])
+  }, [people, query, team.tag, plan, plans, unavailabilities, preferences, timeZone, busy])
 
   return (
     <div>
@@ -173,7 +182,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
         La personne recevra une demande <b>en attente</b> de confirmation.
       </p>
       <ul className="-mx-2 max-h-80 overflow-y-auto">
-        {candidates.map(({ p, warning }) => {
+        {candidates.map(({ p, warnings }) => {
           const already = busy.get(p.id)
           return (
             <li key={p.id}>
@@ -189,11 +198,12 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 <Avatar person={p} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-sm font-medium">{fullName(p)}</span>
-                  {!already && warning && (
-                    <span className="flex items-center gap-1 text-xs text-amber-700">
-                      <TriangleAlert className="size-3 shrink-0" /> {warning}
-                    </span>
-                  )}
+                  {!already &&
+                    warnings.map((warning) => (
+                      <span key={warning} className="flex items-center gap-1 text-xs text-amber-700">
+                        <TriangleAlert className="size-3 shrink-0" /> {warning}
+                      </span>
+                    ))}
                 </span>
                 {already ? (
                   <span className="text-xs text-ink-soft">Déjà sur ce plan ({already})</span>

@@ -83,7 +83,9 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Tâches** : les administrateurs notent ce qu'il y a à faire, avec une date limite, un responsable et une personne concernée si besoin. Les membres ne les voient pas. L'application n'envoie aucun rappel.
 
-**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé.
+**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé. Quand un admin affecte quelqu'un à la main, l'application signale ses préférences non respectées, sans l'empêcher.
+
+**Liens des chants** : une adresse http:// ou https:// est demandée pour un chant ou un arrangement. Un ancien lien écrit autrement est gardé tant qu'on ne le change pas.
 
 **Statistiques** : Personnes → « Statistiques » (admin). Évolution des fiches par date d'arrivée, statuts, âges, participation aux groupes, équipes et foyers, présences comptées par mois, avec export CSV. Des totaux seulement, sans aucun nom.
 

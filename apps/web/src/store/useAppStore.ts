@@ -47,7 +47,7 @@ import { create } from 'zustand'
 import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
-import { patchSong, withArrangements } from '../modules/services/songArrangements'
+import { withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
 import { ConnectionError } from '../lib/http'
@@ -162,13 +162,15 @@ interface Actions {
   removeTeam: (id: string) => void
 
   // Services: songs (admin)
-  addSong: (input: SongInput) => string
-  updateSong: (id: string, patch: Partial<SongInput>) => void
+  /** Songs and arrangements are saved before the form closes: it shows the server's refusal and keeps the text. */
+  addSong: (input: SongInput) => Promise<void>
+  updateSong: (id: string, patch: Partial<SongInput>) => Promise<void>
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
-  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => string
-  updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => void
+  /** Returns its id. */
+  addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => Promise<string>
+  updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => Promise<void>
   setDefaultArrangement: (songId: string, id: string) => void
   removeArrangement: (songId: string, id: string) => void
 
@@ -302,6 +304,8 @@ export const useAppStore = create<AppState>()((set, get) => {
   const patchArrangements = (songId: string, fn: (arrangements: Arrangement[]) => Arrangement[]) =>
     set((s) => ({ songs: s.songs.map((x) => (x.id === songId ? withArrangements(x, fn(x.arrangements)) : x)) }))
   const replaceSong = (song: Song) => set((s) => ({ songs: s.songs.map((x) => (x.id === song.id ? song : x)) }))
+  /** Added or changed, in the order of titles. */
+  const putSong = (song: Song) => set((s) => ({ songs: [...s.songs.filter((x) => x.id !== song.id), song].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
@@ -612,15 +616,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Songs ──
-    addSong: (input) => {
-      const id = uid()
-      set((s) => ({ songs: [...s.songs, { ...input, id, arrangements: [] }].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.create({ ...input, id }), replaceSong)
-      return id
+    addSong: async (input) => {
+      putSong(await api.songs.create({ ...input, id: uid() }))
     },
-    updateSong: (id, patch) => {
-      set((s) => ({ songs: s.songs.map((x) => (x.id === id ? patchSong(x, patch) : x)).sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
-      sync(api.songs.update(id, patch), replaceSong)
+    updateSong: async (id, patch) => {
+      putSong(await api.songs.update(id, patch))
     },
     removeSong: (id) => {
       set((s) => ({
@@ -637,15 +637,13 @@ export const useAppStore = create<AppState>()((set, get) => {
         await get().load()
       }
     },
-    addArrangement: (songId, input) => {
+    addArrangement: async (songId, input) => {
       const id = uid()
-      patchArrangements(songId, (list) => [...list, { ...input, id }])
-      sync(api.arrangements.create(songId, { ...input, id }), replaceSong)
+      replaceSong(await api.arrangements.create(songId, { ...input, id }))
       return id
     },
-    updateArrangement: (songId, id, patch) => {
-      patchArrangements(songId, (list) => list.map((a) => (a.id === id ? { ...a, ...patch } : a)))
-      sync(api.arrangements.update(songId, id, nullify(patch)), replaceSong)
+    updateArrangement: async (songId, id, patch) => {
+      replaceSong(await api.arrangements.update(songId, id, nullify(patch)))
     },
     setDefaultArrangement: (songId, id) => {
       patchArrangements(songId, (list) => [...list].sort((a, b) => Number(b.id === id) - Number(a.id === id)))

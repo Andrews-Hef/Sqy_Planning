@@ -210,12 +210,14 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
   )
 }
 
+/** The link is checked by the API only, whose message is shown here. */
 function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs: Song[]; uses: Usage[]; onDone: () => void; onRemoved?: () => void }) {
   const addSong = useAppStore((s) => s.addSong)
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
   const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft) } : emptyDraft()))
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = (k: keyof Omit<Draft, 'sections'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
   const lyricsRequired = !song || hasLyrics(song)
@@ -223,15 +225,22 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
   const several = song !== undefined && song.arrangements.length > 1
   const similar = useMemo(() => similarTitles(draft.title, songs, song?.id), [draft.title, songs, song?.id])
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!draft.title.trim()) return setError('Le titre est obligatoire.')
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
     const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), sections }
-    if (song) updateSong(song.id, clean)
-    else addSong(clean)
-    onDone()
+    setError('')
+    setSaving(true)
+    try {
+      if (song) await updateSong(song.id, clean)
+      else await addSong(clean)
+      onDone()
+    } catch (err) {
+      setError((err as Error).message)
+      setSaving(false)
+    }
   }
 
   const remove = () => {
@@ -289,7 +298,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
 
       {error && <ErrorMessage>{error}</ErrorMessage>}
 
-      <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line pt-4">
         {song ? (
           <Button variant="danger" onClick={remove}>
             <Trash2 className="size-4" /> Supprimer
@@ -301,7 +310,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
           <Button variant="secondary" onClick={onDone}>
             Annuler
           </Button>
-          <Button type="submit">{song ? 'Enregistrer' : 'Ajouter'}</Button>
+          <Button type="submit" disabled={saving}>{song ? 'Enregistrer' : 'Ajouter'}</Button>
         </div>
       </div>
     </form>

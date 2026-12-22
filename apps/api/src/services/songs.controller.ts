@@ -1,12 +1,13 @@
 import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, InternalServerErrorException, Logger, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import { PartialType, PickType } from '@nestjs/swagger'
+import { OmitType, PartialType, PickType } from '@nestjs/swagger'
 import type { SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import type { Prisma } from '../generated/prisma/client'
 import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong } from '../common/mappers'
+import { checkNewLink, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -47,11 +48,14 @@ export class CreateSongDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) author?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(20) key?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(20) ccli?: string
-  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) link?: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) @ValidateIf((_, v) => v !== '') @IsWebLink('http', 'https') link?: string
   @IsArray({ message: 'Ajoutez au moins une section avec des paroles.' })
   @ValidateNested({ each: true }) @Type(() => SongSectionDto) sections: SongSectionDto[]
 }
-export class UpdateSongDto extends PartialType(CreateSongDto) {}
+export class UpdateSongDto extends PartialType(OmitType(CreateSongDto, ['link'] as const)) {
+  /** Checked in the service: only a changed link has to be valid. */
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) link?: string
+}
 
 const MAX_IMPORT = 100
 
@@ -105,6 +109,7 @@ export class SongsService {
     const current = await this.prisma.song.findUnique({ where: { id }, include: SONG_INCLUDE })
     if (!current) throw new NotFoundException('Chant introuvable')
     const { id: _id, sections, key, link, ...data } = dto
+    checkNewLink(link, current.arrangements[0]?.link ?? '', 'http', 'https')
     return toSong(
       await this.prisma.song.update({
         where: { id },
