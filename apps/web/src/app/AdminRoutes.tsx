@@ -1,0 +1,59 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { AppLayout } from '../components/layout/AppLayout'
+import { AnnouncementsPage } from '../modules/announcements/AnnouncementsPage'
+import { CalendarPage } from '../modules/calendar/CalendarPage'
+import { CheckInPage } from '../modules/calendar/CheckInPage'
+import { EventRequestsPage } from '../modules/calendar/EventRequestsPage'
+import { EventRegistrationsPage } from '../modules/calendar/EventRegistrationsPage'
+import { HeadcountsPage } from '../modules/calendar/HeadcountsPage'
+import { ResourcesPage } from '../modules/calendar/ResourcesPage'
+import { GivingPage } from '../modules/giving/GivingPage'
+import { GroupDetailPage } from '../modules/groups/GroupDetailPage'
+import { GroupsPage } from '../modules/groups/GroupsPage'
+import { HomePage } from '../modules/home/HomePage'
+import { PeoplePage } from '../modules/people/PeoplePage'
+import { PersonDetailPage } from '../modules/people/PersonDetailPage'
+import { StatsPage } from '../modules/people/StatsPage'
+import { PlanPage } from '../modules/services/PlanPage'
+import { ServicesGridPage } from '../modules/services/ServicesGridPage'
+import { ServicesPage } from '../modules/services/ServicesPage'
+import { ServicesSetupPage } from '../modules/services/ServicesSetupPage'
+import { SongReportPage } from '../modules/services/SongReportPage'
+import { SongsPage } from '../modules/services/SongsPage'
+import { JournalPage } from '../modules/settings/JournalPage'
+import { SettingsPage } from '../modules/settings/SettingsPage'
+import { TasksPage } from '../modules/tasks/TasksPage'
+
+/** Every page of the back office. Loaded by AdminArea, for admins only. */
+export default function AdminRoutes() {
+  return (
+    <Routes>
+      <Route element={<AppLayout />}>
+        <Route index element={<HomePage />} />
+        <Route path="people" element={<PeoplePage />} />
+        <Route path="people/stats" element={<StatsPage />} />
+        <Route path="people/:personId" element={<PersonDetailPage />} />
+        <Route path="services" element={<ServicesPage />} />
+        <Route path="services/plans/:planId" element={<PlanPage />} />
+        <Route path="services/grid" element={<ServicesGridPage />} />
+        <Route path="services/songs" element={<SongsPage />} />
+        <Route path="services/songs/report" element={<SongReportPage />} />
+        <Route path="services/setup" element={<ServicesSetupPage />} />
+        <Route path="groups" element={<GroupsPage />} />
+        <Route path="groups/:groupId" element={<GroupDetailPage />} />
+        <Route path="calendar" element={<CalendarPage />} />
+        <Route path="calendar/check-in" element={<CheckInPage />} />
+        <Route path="calendar/headcounts" element={<HeadcountsPage />} />
+        <Route path="calendar/resources" element={<ResourcesPage />} />
+        <Route path="calendar/requests" element={<EventRequestsPage />} />
+        <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
+        <Route path="giving" element={<GivingPage />} />
+        <Route path="announcements" element={<AnnouncementsPage />} />
+        <Route path="tasks" element={<TasksPage />} />
+        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings/journal" element={<JournalPage />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

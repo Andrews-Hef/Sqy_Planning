@@ -1,4 +1,5 @@
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
+import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
@@ -26,7 +27,7 @@ export function PortalSchedule() {
           {upcoming.map((x) => (
             <ScheduleCard key={x.assignment.id} item={x} />
           ))}
-          {upcoming.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun service prévu.</Card>}
+          {upcoming.length === 0 && <EmptyCard>Aucun service prévu.</EmptyCard>}
         </div>
       </section>
 
@@ -39,6 +40,13 @@ export function PortalSchedule() {
         <h2 className="mb-3 font-semibold">Mes indisponibilités</h2>
         <Card className="p-4">
           <Unavailabilities personId={me} intro="Indiquez les jours où vous ne pouvez pas servir : les responsables le verront au moment de faire le planning." />
+        </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mes préférences</h2>
+        <Card className="p-4">
+          <ServicePreferences personId={me} intro="Facultatif. Seuls vous et les administrateurs voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
         </Card>
       </section>
 

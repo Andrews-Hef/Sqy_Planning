@@ -1,7 +1,8 @@
-import { ArrowLeft, Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
+import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -10,7 +11,10 @@ import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
+import { ServicePreferences } from '../services/ServicePreferences'
 import { Unavailabilities } from '../services/Unavailabilities'
+import { PersonTasksCard } from '../tasks/PersonTasksCard'
+import { personRemovalNotice } from '../tasks/taskUtils'
 import { AccessCard } from './AccessCard'
 import { HouseholdCard } from './HouseholdCard'
 import { MergePeopleModal } from './MergePeopleModal'
@@ -37,6 +41,8 @@ export function PersonDetailPage() {
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
   const allGroups = useAppStore((s) => s.groups)
+  const tasks = useAppStore((s) => s.tasks)
+  const accounts = useAppStore((s) => s.accounts)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const [editing, setEditing] = useState(false)
@@ -82,7 +88,7 @@ export function PersonDetailPage() {
   const attendedCount = past.filter((h) => h.kind === 'checkin').length
 
   const remove = () => {
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(tasks, accounts, person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }
@@ -90,9 +96,7 @@ export function PersonDetailPage() {
 
   return (
     <>
-      <Link to="/people" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Personnes
-      </Link>
+      <BackLink to="/people">Personnes</BackLink>
 
       {/* Profile header */}
       <Card className="mb-6 overflow-hidden">
@@ -170,6 +174,13 @@ export function PersonDetailPage() {
             </div>
           </Card>
 
+          <Card>
+            <CardHeader title="Préférences de service" subtitle="Prises en compte quand une célébration propose des bénévoles." />
+            <div className="px-5 py-4">
+              <ServicePreferences key={person.id} personId={person.id} />
+            </div>
+          </Card>
+
           {groups.length > 0 && (
             <Card>
               <CardHeader title="Groupes" />
@@ -204,6 +215,8 @@ export function PersonDetailPage() {
             <Stat label="Présences enregistrées" value={attendedCount} />
             <Stat label="Fois au service" value={servedCount} />
           </div>
+
+          <PersonTasksCard key={`taches-${person.id}`} person={person} />
 
           {upcoming.length > 0 && (
             <Card>

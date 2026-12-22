@@ -1,0 +1,77 @@
+import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
+import { Transform } from 'class-transformer'
+import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
+import { CurrentUser } from '../auth/decorators'
+import { toGroupLink } from '../common/mappers'
+import { IsWebLink } from '../common/web-link'
+import type { Prisma } from '../generated/prisma/client'
+import { PrismaService } from '../prisma/prisma.service'
+import { checkGroupManager, lockVisibleGroup } from './access'
+
+export const MAX_GROUP_LINKS = 20
+const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
+
+export class CreateGroupLinkDto {
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Donnez un titre au lien.' }) @MaxLength(100) title: string
+  @Transform(trim) @IsString() @MaxLength(500) @IsWebLink('http', 'https') url: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(300) note?: string
+}
+export class UpdateGroupLinkDto extends PartialType(CreateGroupLinkDto) {}
+
+@Injectable()
+export class GroupLinksService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  /** Runs `fn` for the group's leader or an admin, one write at a time per group: two additions cannot both take the last place. */
+  private managed<T>(user: AuthUser, groupId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction(async (tx) => {
+      checkGroupManager(user, await lockVisibleGroup(tx, user, groupId))
+      return fn(tx)
+    })
+  }
+
+  create(user: AuthUser, groupId: string, dto: CreateGroupLinkDto) {
+    return this.managed(user, groupId, async (tx) => {
+      if ((await tx.groupLink.count({ where: { groupId } })) >= MAX_GROUP_LINKS) throw new ConflictException(`${MAX_GROUP_LINKS} liens au plus par groupe.`)
+      return toGroupLink(await tx.groupLink.create({ data: { ...dto, groupId } }))
+    })
+  }
+
+  update(user: AuthUser, groupId: string, id: string, dto: UpdateGroupLinkDto) {
+    return this.managed(user, groupId, async (tx) => {
+      const [row] = await tx.groupLink.updateManyAndReturn({ where: { id, groupId }, data: dto })
+      if (!row) throw new NotFoundException('Lien introuvable')
+      return toGroupLink(row)
+    })
+  }
+
+  remove(user: AuthUser, groupId: string, id: string) {
+    return this.managed(user, groupId, async (tx) => {
+      const { count } = await tx.groupLink.deleteMany({ where: { id, groupId } })
+      if (!count) throw new NotFoundException('Lien introuvable')
+    })
+  }
+}
+
+/** Open to members: the service checks who leads the group. Links are read in /bootstrap. */
+@Controller('groups/:groupId/links')
+export class GroupLinksController {
+  constructor(private readonly service: GroupLinksService) {}
+
+  @Post()
+  create(@CurrentUser() user: AuthUser, @Param('groupId') groupId: string, @Body() dto: CreateGroupLinkDto) {
+    return this.service.create(user, groupId, dto)
+  }
+
+  @Patch(':id')
+  update(@CurrentUser() user: AuthUser, @Param('groupId') groupId: string, @Param('id') id: string, @Body() dto: UpdateGroupLinkDto) {
+    return this.service.update(user, groupId, id, dto)
+  }
+
+  @Delete(':id') @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('groupId') groupId: string, @Param('id') id: string) {
+    return this.service.remove(user, groupId, id)
+  }
+}

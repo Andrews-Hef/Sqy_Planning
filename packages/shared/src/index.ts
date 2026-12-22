@@ -39,6 +39,58 @@ export interface HouseholdMember {
   role: HouseholdRole
 }
 
+export type ContactField = 'email' | 'phone' | 'address'
+
+/** What a saved list looks for: a fiche must meet every criterion present. Never the notes, never the gifts. */
+export interface ListCriteria {
+  status?: MembershipStatus
+  /** `all`: carries every tag; `any`: at least one. */
+  tags?: { values: string[]; match: 'all' | 'any' }
+  /** Compared without accents, case or punctuation. */
+  city?: string
+  groupId?: string
+  teamId?: string
+  /** In years, both included. Someone without a birth date never matches. */
+  age?: { min?: number; max?: number }
+  /** Arrival date, YYYY-MM-DD, both included. */
+  joined?: { from?: string; to?: string }
+  /** Every one of them is empty on the fiche. */
+  missing?: ContactField[]
+  /** In a household, or in none. */
+  household?: boolean
+}
+
+/** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
+export interface PersonList {
+  id: string
+  name: string
+  criteria: ListCriteria
+}
+
+/** GET /api/person-lists/:id/people */
+export interface PersonListResult {
+  personIds: string[]
+  /** Why the list cannot be worked out (its group was deleted…); `personIds` is then empty and means nothing. */
+  problems: string[]
+}
+
+/** Something the admins have to do. Admins only: like the follow-up notes, never sent to a member. */
+export interface Task {
+  id: string
+  title: string
+  /** May be empty. */
+  details: string
+  /** Last day to do it, YYYY-MM-DD in the church's time zone. */
+  dueDate?: string
+  /** Account (not fiche) of the admin in charge. Absent: nobody, or someone who is no longer an admin. */
+  assigneeId?: string
+  /** Fiche the task is about. */
+  personId?: string
+  createdAt: string // ISO
+  /** Absent while the task is to do. */
+  doneAt?: string // ISO
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -145,6 +197,15 @@ export interface Unavailability {
   reason: string
 }
 
+/** What a volunteer wishes, seen by them and the admins only. No entry: no preference. */
+export interface ServicePreference {
+  personId: string
+  /** At most, per calendar month. Absent: no limit. */
+  maxPerMonth?: number
+  /** Types of plan they prefer. Empty: all of them. */
+  serviceTypeIds: string[]
+}
+
 export interface Assignment {
   id: string
   personId: string
@@ -171,6 +232,22 @@ export interface OpenPosition {
   position: string
   /** People wanted in total, including those an admin scheduled. Someone who declined takes no seat. */
   seats: number
+}
+
+/** Volunteers the API suggests for the empty seats of a plan (admins only). Nothing is saved until an admin confirms the lines. */
+export interface PlanProposal {
+  lines: ProposedAssignment[]
+  /** Seats nobody can take, with the reason in French. */
+  empty: { teamId: string; position: string; seats: number; reason: string }[]
+}
+
+export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamId' | 'position'> {
+  /** Day of their latest service before this plan, YYYY-MM-DD. Absent: never served. */
+  lastServedOn?: string
+  /** Services in the year before this plan. */
+  servedCount: number
+  /** They prefer other types of plan: only suggested when nobody else can. */
+  prefersOtherTypes: boolean
 }
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
@@ -232,6 +309,15 @@ export interface GroupMeeting {
   myAnswer?: MeetingAnswer
   /** Who answered what: only for admins and the group's leader. */
   responses?: { personId: string; answer: MeetingAnswer }[]
+}
+
+/** A useful link shared in a group: an address only, never a file. */
+export interface GroupLink {
+  id: string
+  groupId: string
+  title: string
+  url: string // http:// or https://
+  note: string
 }
 
 export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
@@ -517,11 +603,15 @@ export interface BootstrapData {
   songs: Song[]
   /** Admins: everyone's. Members: their own only. */
   unavailabilities: Unavailability[]
+  /** Admins: everyone's. Members: their own only. */
+  servicePreferences: ServicePreference[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
   /** Admins: every group's. Members: only those of the groups they belong to. */
   groupMeetings: GroupMeeting[]
+  /** Members: only for the groups they belong to. Oldest first. */
+  groupLinks: GroupLink[]
   /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
   groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
@@ -539,6 +629,9 @@ export interface BootstrapData {
   households?: Household[]
   /** Admins only. */
   headcounts?: Headcount[]
+  personLists?: PersonList[]
+  /** Admins only. */
+  tasks?: Task[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -603,6 +696,7 @@ export type JournalType =
   | 'event'
   | 'eventRequest'
   | 'group'
+  | 'groupLink'
   | 'headcount'
   | 'household'
   | 'meeting'
@@ -610,13 +704,16 @@ export type JournalType =
   | 'openPosition'
   | 'organization'
   | 'person'
+  | 'personList'
   | 'plan'
   | 'planItem'
   | 'publicPage'
   | 'registration'
   | 'resource'
+  | 'servicePreference'
   | 'serviceType'
   | 'song'
+  | 'task'
   | 'team'
   | 'unavailability'
 
@@ -678,4 +775,43 @@ export interface MergePreview {
   warnings: string[]
   /** Reasons why the merge is refused, empty when it is possible. */
   blockers: string[]
+}
+
+// ─── Statistiques (admin) ─────────────────────────────────────────────────
+
+/** GET /api/stats?from&to: totals only, never a name or an id. */
+export interface CommunityStats {
+  /** Days covered, YYYY-MM-DD, both included. `to` is never after today. */
+  from: string
+  to: string
+  /** Fiches today, whatever the period. */
+  total: number
+  /** Today's statuses: the past ones are not kept anywhere. */
+  statuses: Record<MembershipStatus, number>
+  /** People who are not `inactif`, today. */
+  active: {
+    total: number
+    /** In years, both included; the last bracket has no `max`. */
+    ages: { min: number; max?: number; count: number }[]
+    withoutBirthdate: number
+    inGroup: number
+    inTeam: number
+    inHousehold: number
+  }
+  /** Every month of the period, oldest first. The first and last ones only cover the days of the period. */
+  months: StatsMonth[]
+}
+
+export interface StatsMonth {
+  /** YYYY-MM */
+  month: string
+  /** Fiches whose arrival date is in this month. */
+  arrivals: number
+  /** Today's fiches that had arrived by the end of this month. */
+  people: number
+  /** Number of headcounts. */
+  headcounts: number
+  /** Sum of the headcounts and mean of one; null without headcount, which does not mean zero. Never mixed with the check-ins. */
+  attendance: number | null
+  averageAttendance: number | null
 }

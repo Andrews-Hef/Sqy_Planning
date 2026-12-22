@@ -7,7 +7,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -27,12 +27,13 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d,
   notes: 'NOTE-PRIVEE',
-  user: { email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
+  servicePreference: { maxPerMonth: 2, serviceTypes: [{ name: 'M-servicePreference' }] },
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
   joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],
@@ -47,6 +48,7 @@ const row = {
   eventRequests: [
     { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
   ],
+  tasks: [{ title: 'M-tasks', details: 'DETAIL-PRIVE', dueDate: d, createdAt: d, doneAt: null }],
 } as unknown as PersonalDataRow
 
 /** What proves that each relation reaches the file. */
@@ -69,11 +71,11 @@ describe('données d’une personne : rien n’est oublié', () => {
   })
 
   it.each(relations)('la relation %s figure dans le fichier', (relation) => {
-    expect(JSON.stringify(personalData(row, 'admin'))).toContain(PROOF[relation] ?? `M-${relation}`)
+    expect(JSON.stringify(personalData(row, [], 'admin'))).toContain(PROOF[relation] ?? `M-${relation}`)
   })
 
   it('toutes les colonnes de la fiche figurent dans le fichier', () => {
-    const file = personalData(row, 'admin')
+    const file = personalData(row, [], 'admin')
     expect(file.fiche).toEqual({
       identifiant: 'p1',
       prenom: 'Zoé',
@@ -93,7 +95,24 @@ describe('données d’une personne : rien n’est oublié', () => {
 
   it('accepte une fiche sans compte, sans foyer et sans activité', () => {
     const empty = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Array.isArray(v) ? [] : v]))
-    expect(personalData({ ...empty, user: null, household: null, birthdate: null, notes: null } as unknown as PersonalDataRow, 'admin')).toMatchObject({ compte: null, foyer: null, notesDeSuivi: null, dons: [] })
+    expect(personalData({ ...empty, user: null, household: null, servicePreference: null, birthdate: null, notes: null } as unknown as PersonalDataRow, [], 'admin')).toMatchObject({ compte: null, foyer: null, preferencesDeService: null, notesDeSuivi: null, dons: [] })
+  })
+})
+
+describe('données d’une personne : abonnement et journal', () => {
+  it('dit si un abonnement à l’agenda existe et depuis quand, sans son adresse', () => {
+    expect(personalData(row, [], 'self').abonnementAgenda).toEqual({ actif: true, creeLe: d.toISOString() })
+    expect(personalData({ ...row, user: null }, [], 'self').abonnementAgenda).toEqual({ actif: false })
+    expect(PERSONAL_DATA_SELECT.user.select.calendarSubscription).toEqual({ select: { createdAt: true } })
+  })
+
+  it('n’écrit d’une ligne du journal que la date, l’action et le type, même si la base renvoyait l’objet', () => {
+    const line = { createdAt: d, action: 'delete', type: 'person', objectId: 'ID-AUTRUI' } as unknown as JournalRow
+    const old = { createdAt: d, action: 'create', type: 'ancien-type' } as JournalRow
+    expect(personalData(row, [line, old], 'admin').journalDeSesActions).toEqual([
+      { date: d.toISOString(), action: 'suppression', objet: 'Fiche personne' },
+      { date: d.toISOString(), action: 'création', objet: 'ancien-type' },
+    ])
   })
 })
 
@@ -103,19 +122,19 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
   })
 
   it.each(['admin', 'self'] as const)('n’écrit aucun secret (%s), même si la base en renvoyait', (audience) => {
-    expect(JSON.stringify(personalData(row, audience))).not.toMatch(/SECRET|987654|hash|token/i)
+    expect(JSON.stringify(personalData(row, [], audience))).not.toMatch(/SECRET|987654|hash|token/i)
   })
 
   it('ne nomme plus à la personne un groupe confidentiel qu’elle a quitté, mais garde ses messages', () => {
     const secret = { id: 'secret', name: 'NOM-CONFIDENTIEL', access: 'confidential' }
     const left = { ...row, messages: [{ text: 'mon texte', sentAt: d, group: secret }], meetingResponses: [{ answer: 'yes', updatedAt: d, meeting: { start: d, group: secret } }] } as unknown as PersonalDataRow
-    const mine = personalData(left, 'self')
+    const mine = personalData(left, [], 'self')
     expect(mine.messages).toMatchObject([{ groupe: GROUP_HIDDEN, texte: 'mon texte' }])
     expect(JSON.stringify(mine)).not.toContain('NOM-CONFIDENTIEL')
-    expect(personalData(left, 'admin').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
+    expect(personalData(left, [], 'admin').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
 
     const member = { ...left, memberships: [{ joinedAt: d, groupId: 'secret', group: { name: secret.name } }] }
-    expect(personalData(member, 'self').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
+    expect(personalData(member, [], 'self').messages[0].groupe).toBe('NOM-CONFIDENTIEL')
   })
 
   it('ne lit d’un groupe, d’une équipe, d’un plan ou d’un foyer que le nom et la date', () => {
@@ -132,11 +151,18 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
 
 describe('données d’une personne : droits', () => {
   const asked: string[] = []
+  let journalAsked: unknown
   const prisma = {
     person: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         asked.push(where.id)
         return where.id === 'p1' ? row : null
+      },
+    },
+    journalEntry: {
+      findMany: async ({ where, select }: { where: { authorId: string }; select: unknown }) => {
+        journalAsked = { where, select }
+        return [{ createdAt: d, action: 'update', type: 'song' }]
       },
     },
   } as unknown as PrismaService
@@ -162,7 +188,26 @@ describe('données d’une personne : droits', () => {
   })
 
   it('ne dit pas que des notes existent quand il n’y en a pas', () => {
-    for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes }, 'self').notesDeSuivi).toBe(NOTES_NONE)
+    for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes }, [], 'self').notesDeSuivi).toBe(NOTES_NONE)
+  })
+
+  it('lit le journal d’après le compte de la personne, jamais l’objet modifié', async () => {
+    const file = await controller.forPerson('p1')
+    expect(journalAsked).toEqual({ where: { authorId: 'u1' }, select: { createdAt: true, action: true, type: true } })
+    expect(file.journalDeSesActions).toEqual([{ date: d.toISOString(), action: 'modification', objet: 'Chant' }])
+  })
+
+  it('un admin reçoit les tâches sur la personne ; elle-même sait seulement qu’il y en a', () => {
+    expect(personalData(row, [], 'admin').taches).toEqual([{ titre: 'M-tasks', detail: 'DETAIL-PRIVE', dateLimite: '2026-01-02', creeeLe: d.toISOString(), faiteLe: null }])
+    const mine = personalData(row, [], 'self')
+    expect(mine.taches).toBe(TASKS_HIDDEN)
+    expect(JSON.stringify(mine)).not.toMatch(/M-tasks|DETAIL-PRIVE/)
+    expect(personalData({ ...row, tasks: [] }, [], 'self').taches).toBe(TASKS_NONE)
+  })
+
+  it('compte les tâches confiées au compte, sans dire lesquelles', () => {
+    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true } })
+    expect(personalData(row, [], 'admin').compte?.nombreDeTachesConfiees).toBe(3)
   })
 
   it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {

@@ -4,10 +4,12 @@ import type { AuthUser, Group } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { checkGroupManager, findVisibleGroup } from './access'
+import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
+import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
 
 const CATEGORIES = ['maison', 'jeunes', 'etude', 'equipe', 'formation'] as const
@@ -18,7 +20,7 @@ class CreateGroupDto {
   @IsString() @MinLength(1) @MaxLength(120) name: string
   @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
   @IsOptional() @IsString() @MaxLength(1000) description?: string
-  @IsOptional() @IsString() leaderId?: string
+  @Clearable() @IsString() leaderId?: string | null
   @IsOptional() @IsString() @MaxLength(120) schedule?: string
   @IsOptional() @IsString() @MaxLength(200) location?: string
   @IsOptional() @IsIn(ACCESS) access?: (typeof ACCESS)[number]
@@ -66,10 +68,7 @@ export class GroupsService {
    * answers to one request, or a request sent while an admin adds the person, happen in turn.
    */
   private locked<T>(user: AuthUser, id: string, fn: (tx: Tx, group: Group) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "groups" WHERE "id" = ${id} FOR UPDATE`
-      return fn(tx, await findVisibleGroup(tx, user, id))
-    })
+    return this.prisma.$transaction(async (tx) => fn(tx, await lockVisibleGroup(tx, user, id)))
   }
 
   /** New members no longer have a request. */
@@ -235,5 +234,5 @@ export class GroupsController {
   }
 }
 
-@Module({ controllers: [GroupsController, GroupMeetingsController], providers: [GroupsService, GroupMeetingsService] })
+@Module({ controllers: [GroupsController, GroupMeetingsController, GroupLinksController], providers: [GroupsService, GroupMeetingsService, GroupLinksService] })
 export class GroupsModule {}

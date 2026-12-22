@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer'
 import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { CalendarModule, CalendarService, CreateEventDto, MAX_DURATION_MIN } from '../calendar/calendar.controller'
+import { Clearable } from '../common/clearable'
 import { toEventRequest } from '../common/mappers'
 import { RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -21,7 +22,7 @@ export class CreateEventRequestDto {
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200, { message: tooLong }) location?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(1000, { message: tooLong }) description?: string
   /** Room wished for: checked against the calendar only when an admin accepts. */
-  @IsOptional() @IsString() roomId?: string
+  @Clearable() @IsString() roomId?: string | null
 }
 
 @Injectable()

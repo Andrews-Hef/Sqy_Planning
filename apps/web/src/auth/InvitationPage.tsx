@@ -4,9 +4,9 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input } from '../components/ui/Field'
 import { api } from '../lib/api'
-import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 
 export const MIN_PASSWORD_LENGTH = 8
@@ -16,7 +16,6 @@ export function InvitationPage() {
   const { token = '' } = useParams()
   const navigate = useNavigate()
   const setSession = useAuthStore((s) => s.setSession)
-  const clear = useAppStore((s) => s.clear)
   const [info, setInfo] = useState<InvitationInfo | null>(null)
   const [loadError, setLoadError] = useState('')
   const [password, setPassword] = useState('')
@@ -36,7 +35,6 @@ export function InvitationPage() {
     setBusy(true)
     try {
       const res = await api.auth.acceptLink(token, password)
-      clear() // someone else may have been signed in on this browser
       setSession(res)
       navigate(res.user.role === 'admin' ? '/' : '/portal', { replace: true })
     } catch (err) {
@@ -85,11 +83,7 @@ export function InvitationPage() {
               <Field label="Confirmer le mot de passe">
                 <Input type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
               </Field>
-              {error && (
-                <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-                  {error}
-                </p>
-              )}
+              {error && <ErrorMessage>{error}</ErrorMessage>}
               <Button type="submit" className="w-full" disabled={busy}>
                 <KeyRound className="size-4" /> {busy ? 'Enregistrement…' : 'Enregistrer et me connecter'}
               </Button>

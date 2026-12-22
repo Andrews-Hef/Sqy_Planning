@@ -1,13 +1,8 @@
 import type { Plan, Song } from '@rassemble/shared'
 import { toCsv } from '../../lib/csv'
 import { dayFormatter, isUpcoming, normalize } from '../../lib/format'
+import type { Period } from '../../lib/period'
 import { songUsage, usageBy, type Usage } from './songUsage'
-
-/** Days are YYYY-MM-DD in the church's time zone, both included. */
-export interface Period {
-  from: string
-  to: string
-}
 
 /** A past celebration where the song was scheduled, `count` times in its order of service. */
 export interface ReportDate {
@@ -36,13 +31,6 @@ export interface SongReport {
 export function defaultPeriod(timeZone: string, now = new Date()): Period {
   const year = dayFormatter(timeZone)(now.toISOString()).slice(0, 4)
   return { from: `${year}-01-01`, to: `${year}-12-31` }
-}
-
-const isDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s))
-
-export function periodError({ from, to }: Period): string | undefined {
-  if (!isDay(from) || !isDay(to)) return 'Choisissez une date de début et une date de fin.'
-  if (from > to) return 'La date de fin ne peut pas être avant la date de début.'
 }
 
 const mostUsedFirst = (a: ReportRow, b: ReportRow) => b.dates.length - a.dates.length || a.title.localeCompare(b.title, 'fr')

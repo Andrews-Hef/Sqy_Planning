@@ -13,10 +13,12 @@ import type {
   BootstrapData,
   CalendarEvent,
   CheckIn,
+  CommunityStats,
   Donation,
   EventRequest,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMeeting,
   GroupMessage,
   Headcount,
@@ -29,16 +31,21 @@ import type {
   JournalPage,
   Organization,
   Person,
+  PersonList,
+  PersonListResult,
   PublicOrganization,
   PublicPage,
   PublicPageSettings,
   Plan,
   PlanItem,
+  PlanProposal,
   Registration,
   RegistrationSettings,
   Resource,
+  ServicePreference,
   ServiceType,
   Song,
+  Task,
   Team,
   Unavailability,
   ImportPreview,
@@ -52,6 +59,7 @@ import type {
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
+import type { Period } from './period'
 import { ConnectionError, readBody, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
@@ -116,11 +124,17 @@ export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' |
 /** A new meeting, repeated or not. */
 export type NewMeetingInput = MeetingInput & { everyWeeks?: 1 | 2; occurrences?: number }
 
+/** A link of a group, as its leader types it. */
+export type GroupLinkInput = Pick<GroupLink, 'title' | 'url' | 'note'>
+
 /** What a member types to propose an event. */
 export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'durationMin' | 'location' | 'description' | 'roomId'>
 
 /** People counted: the total, and the optional detail. */
 export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
+
+/** What an admin types for a task. */
+export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
 
 /** Typed client for the REST API. */
 export const api = {
@@ -143,6 +157,9 @@ export const api = {
     get: () => get<PublicPage>('/public-page'),
     update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
+
+  /** Admins only: totals, without any name. */
+  stats: (period: Period) => get<CommunityStats>(`/stats?${new URLSearchParams({ from: period.from, to: period.to })}`),
 
   /** Admins only. One page, most recent first; `cursor` comes from the previous one. */
   journal: (filters: JournalFilters, cursor?: number) =>
@@ -188,11 +205,17 @@ export const api = {
     remove: (id: string) => del(`/unavailabilities/${id}`),
   },
 
+  servicePreferences: {
+    /** Replaces the whole preference; without `maxPerMonth`, no limit. */
+    save: ({ personId, ...p }: ServicePreference) => request<ServicePreference>('PUT', `/service-preferences/${personId}`, p),
+  },
+
   people: {
     create: (p: New<Person>) => post<Person>('/people', p),
     update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
-    exportCsv: () => get<string>('/people/export'),
+    /** The whole directory, or the fiches of a saved list. */
+    exportCsv: (listId?: string) => get<string>(`/people/export${listId ? `?list=${encodeURIComponent(listId)}` : ''}`),
     importTemplate: () => get<string>('/people/import/template'),
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
@@ -205,6 +228,21 @@ export const api = {
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
     myData: () => get<object>('/me/data'),
+  },
+
+  personLists: {
+    create: (l: PersonList) => post<PersonList>('/person-lists', l),
+    /** Replaces the name and all the criteria. */
+    update: ({ id, ...l }: PersonList) => patch<PersonList>(`/person-lists/${id}`, l),
+    remove: (id: string) => del(`/person-lists/${id}`),
+    /** Who is in the list right now. */
+    people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
+  },
+
+  tasks: {
+    create: (t: TaskInput & { id: string }) => post<Task>('/tasks', t),
+    update: (id: string, t: Partial<TaskInput> & { done?: boolean }) => patch<Task>(`/tasks/${id}`, t),
+    remove: (id: string) => del(`/tasks/${id}`),
   },
 
   households: {
@@ -227,6 +265,13 @@ export const api = {
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
     unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+  },
+
+  proposals: {
+    /** Volunteers suggested for the empty seats: nothing is saved. */
+    get: (planId: string) => get<PlanProposal>(`/plans/${planId}/proposal`),
+    /** All or nothing: refused when a line is no longer possible. */
+    accept: (planId: string, assignments: Pick<Assignment, 'personId' | 'teamId' | 'position'>[]) => post<Plan>(`/plans/${planId}/proposal`, { assignments }),
   },
 
   openPositions: {
@@ -255,6 +300,9 @@ export const api = {
     updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
+    addLink: (id: string, l: GroupLinkInput) => post<GroupLink>(`/groups/${id}/links`, l),
+    updateLink: (id: string, linkId: string, l: GroupLinkInput) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
+    removeLink: (id: string, linkId: string) => del(`/groups/${id}/links/${linkId}`),
   },
 
   events: {

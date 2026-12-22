@@ -1,7 +1,8 @@
-import { ArrowLeft, Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
+import { Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -11,6 +12,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { AddMembersButton } from './AddMembersButton'
 import { GroupBadges } from './GroupBadges'
 import { GroupChat } from './GroupChat'
+import { GroupLinks } from './GroupLinks'
 import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
 import { GroupRequests } from './GroupRequests'
@@ -44,7 +46,7 @@ export function GroupDetailPage() {
     .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || a.lastName.localeCompare(b.lastName, 'fr'))
 
   const remove = () => {
-    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion et ses rencontres ?`)) {
+    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres et ses liens ?`)) {
       removeGroup(group.id)
       navigate('/groups')
     }
@@ -52,9 +54,7 @@ export function GroupDetailPage() {
 
   return (
     <>
-      <Link to="/groups" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Groupes
-      </Link>
+      <BackLink to="/groups">Groupes</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -91,6 +91,7 @@ export function GroupDetailPage() {
 
       <GroupRequests group={group} className="mb-6" />
       <GroupMeetings group={group} className="mb-6" />
+      <GroupLinks group={group} className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">

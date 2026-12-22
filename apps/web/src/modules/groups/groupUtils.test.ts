@@ -1,6 +1,6 @@
 import type { Group, GroupJoinRequest } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { groupsToDiscover, leaveWarning, pendingRequests, requestOf, withoutSettledRequests } from './groupUtils'
+import { groupsToDiscover, leaveWarning, linkHost, pendingRequests, requestOf, withoutSettledRequests } from './groupUtils'
 
 const group = (over: Partial<Group> = {}): Group => ({ id: 'g', name: 'Jardin', category: 'maison', description: '', schedule: '', location: '', access: 'request', memberIds: [], ...over })
 const request = (id: string, over: Partial<GroupJoinRequest> = {}): GroupJoinRequest => ({ id, groupId: 'g', personId: id, message: '', status: 'pending', createdAt: '2026-12-21T10:00:00.000Z', ...over })
@@ -13,6 +13,12 @@ describe('groupUtils', () => {
     expect(ids(withoutSettledRequests(requests, group({ memberIds: ['paul'] })))).toEqual(['lea', 'autre'])
     expect(ids(withoutSettledRequests(requests, group({ access: 'confidential' })))).toEqual(['autre'])
     expect(withoutSettledRequests(requests, group())).toEqual(requests)
+  })
+
+  it('montre le vrai site d’un lien', () => {
+    expect(linkHost('https://www.exemple.fr/exemple.org?a=1')).toBe('www.exemple.fr')
+    expect(linkHost('http://exemple.fr:8080')).toBe('exemple.fr:8080')
+    expect(linkHost('illisible')).toBe('illisible')
   })
 
   it('trouve les demandes en attente d’un groupe et celle d’une personne', () => {

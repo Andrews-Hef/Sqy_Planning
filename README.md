@@ -73,9 +73,19 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
 
+**Liens d'un groupe** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Liens utiles » → « Ajouter » partage une adresse web avec un titre et une note. Seuls les membres du groupe et les admins les voient ; 20 liens au plus par groupe, sans envoi de fichier.
+
 **Entrée dans un groupe** : libre, sur demande ou confidentielle, au choix de l'admin. Le responsable traite les demandes depuis le portail.
 
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
+
+**Listes de fiches** : Personnes → « Nouvelle liste » (admin). Une liste garde des critères (statut, étiquettes, ville, groupe, équipe, âge, date d’arrivée, coordonnées manquantes, foyer), pas des noms : elle se met à jour à chaque ouverture et s'exporte en CSV. Si le groupe ou l'équipe choisis sont supprimés, la liste l'indique et n'affiche personne.
+
+**Tâches** : les administrateurs notent ce qu'il y a à faire, avec une date limite, un responsable et une personne concernée si besoin. Les membres ne les voient pas. L'application n'envoie aucun rappel.
+
+**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé.
+
+**Statistiques** : Personnes → « Statistiques » (admin). Évolution des fiches par date d'arrivée, statuts, âges, participation aux groupes, équipes et foyers, présences comptées par mois, avec export CSV. Des totaux seulement, sans aucun nom.
 
 **Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 

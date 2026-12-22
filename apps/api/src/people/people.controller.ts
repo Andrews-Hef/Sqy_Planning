@@ -3,10 +3,12 @@ import { PartialType } from '@nestjs/swagger'
 import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
+import { Clearable } from '../common/clearable'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
+import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
 import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
@@ -23,11 +25,11 @@ class CreatePersonDto {
   @IsOptional() @IsString() @MaxLength(40) phone?: string
   @IsOptional() @IsString() @MaxLength(200) address?: string
   @IsOptional() @IsString() @MaxLength(100) city?: string
-  @IsOptional() @IsDateString() birthdate?: string
+  @Clearable() @IsDateString() birthdate?: string | null
   @IsIn(STATUSES) status: (typeof STATUSES)[number]
   @IsArray() @IsString({ each: true }) tags: string[]
   @IsDateString() joinedAt: string
-  @IsOptional() @IsString() @MaxLength(NOTES_MAX) notes?: string
+  @Clearable() @IsString() @MaxLength(NOTES_MAX) notes?: string | null
 }
 
 class UpdatePersonDto extends PartialType(CreatePersonDto) {}
@@ -58,7 +60,7 @@ export class PeopleService {
     return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous. A household left empty goes too. */
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too. */
   async remove(id: string) {
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
@@ -98,7 +100,7 @@ export class PeopleController {
 
 @Module({
   imports: [CalendarModule],
-  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PeopleController],
-  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService],
+  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, PeopleController],
+  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService, PersonListsService],
 })
 export class PeopleModule {}

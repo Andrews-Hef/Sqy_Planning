@@ -1,7 +1,7 @@
 import { CalendarPlus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { formatRelative } from '../lib/format'
 import { EventRequestCard } from '../modules/calendar/EventRequestCard'
 import { REQUEST_LIMITS, splitRequests } from '../modules/calendar/eventRequestUtils'
@@ -38,7 +38,7 @@ export function MyEventRequests() {
       )}
 
       {pending.length + reviewed.length === 0 ? (
-        <Card className="px-4 py-6 text-center text-sm text-ink-soft">Proposez un événement : les responsables le relisent avant de l’ajouter à l’agenda.</Card>
+        <EmptyCard>Proposez un événement : les responsables le relisent avant de l’ajouter à l’agenda.</EmptyCard>
       ) : (
         <div className="space-y-3">
           {pending.map((r) => (

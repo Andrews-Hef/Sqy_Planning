@@ -1,0 +1,180 @@
+import type { ListCriteria, MembershipStatus, Person } from '@rassemble/shared'
+import { ChevronRight, ListPlus, Search, SearchX, X } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { Avatar } from '../../components/ui/Avatar'
+import { ALL_STATUSES, Badge, MEMBERSHIP_LABEL, MembershipBadge } from '../../components/ui/Badge'
+import { Button } from '../../components/ui/Button'
+import { Card } from '../../components/ui/Card'
+import { Input, Select } from '../../components/ui/Field'
+import { EmptyState } from '../../components/ui/PageHeader'
+import { cn, fullName, normalize } from '../../lib/format'
+import { tagsOf } from './listUtils'
+
+interface Props {
+  people: Person[]
+  /** Offered while filtering by status or tag, with these filters as criteria. The text search is not a criterion. */
+  onSaveAsList?: (criteria: ListCriteria) => void
+}
+
+/** Fiches with quick filters: the whole directory, or those of a saved list. */
+export function PeopleDirectory({ people, onSaveAsList }: Props) {
+  const navigate = useNavigate()
+  const [query, setQuery] = useState('')
+  const [status, setStatus] = useState<MembershipStatus | 'all'>('all')
+  const [tag, setTag] = useState('')
+
+  const tags = useMemo(() => tagsOf(people), [people])
+
+  const counts = useMemo(() => {
+    const c: Record<string, number> = { all: people.length }
+    for (const p of people) c[p.status] = (c[p.status] ?? 0) + 1
+    return c
+  }, [people])
+
+  const filtered = useMemo(() => {
+    const q = normalize(query.trim())
+    return people
+      .filter((p) => status === 'all' || p.status === status)
+      .filter((p) => !tag || p.tags?.includes(tag))
+      .filter((p) => !q || normalize(`${p.firstName} ${p.lastName} ${p.email} ${p.phone} ${p.city}`).includes(q))
+      .sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr') || a.firstName.localeCompare(b.firstName, 'fr'))
+  }, [people, query, status, tag])
+
+  const hasFilters = query || status !== 'all' || tag
+
+  return (
+    <>
+      {/* Status filter pills */}
+      <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrer par statut">
+        {(['all', ...ALL_STATUSES] as const).map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={status === s}
+            onClick={() => setStatus(s)}
+            className={cn(
+              'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
+              status === s ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+            )}
+          >
+            {s === 'all' ? 'Tous' : MEMBERSHIP_LABEL[s]}
+            <span className={cn('ml-1.5 text-xs', status === s ? 'text-white' : 'text-ink-soft')}>{counts[s] ?? 0}</span>
+          </button>
+        ))}
+      </div>
+
+      <Card>
+        <div className="flex flex-wrap items-center gap-3 border-b border-line p-4">
+          <div className="relative min-w-56 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              type="search"
+              aria-label="Rechercher une personne"
+              placeholder="Rechercher par nom, e-mail, téléphone, ville…"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="pl-9"
+            />
+          </div>
+          <Select aria-label="Filtrer par tag" value={tag} onChange={(e) => setTag(e.target.value)} className="w-auto min-w-44">
+            <option value="">Tous les tags</option>
+            {tags.map((t) => (
+              <option key={t} value={t}>
+                {t}
+              </option>
+            ))}
+          </Select>
+          {onSaveAsList && (status !== 'all' || tag) && (
+            <Button variant="ghost" size="sm" onClick={() => onSaveAsList({ ...(status !== 'all' && { status }), ...(tag && { tags: { values: [tag], match: 'all' } }) })}>
+              <ListPlus className="size-3.5" /> Enregistrer en liste
+            </Button>
+          )}
+          {hasFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                setQuery('')
+                setStatus('all')
+                setTag('')
+              }}
+            >
+              <X className="size-3.5" /> Effacer les filtres
+            </Button>
+          )}
+        </div>
+
+        {filtered.length === 0 ? (
+          <EmptyState icon={<SearchX className="size-6" />} title="Aucune personne trouvée">
+            {hasFilters ? 'Essayez un autre terme de recherche ou retirez des filtres.' : 'Aucune fiche ne répond à ces critères pour le moment.'}
+          </EmptyState>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                  <th className="px-4 py-3">Nom</th>
+                  <th className="hidden px-4 py-3 md:table-cell">Contact</th>
+                  <th className="px-4 py-3">Statut</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">Tags</th>
+                  <th className="w-8" />
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-line">
+                {filtered.map((p) => (
+                  <tr
+                    key={p.id}
+                    onClick={() => navigate(`/people/${p.id}`)}
+                    className="cursor-pointer transition hover:bg-(--accent)/4"
+                  >
+                    <td className="px-4 py-3">
+                      <div className="flex items-center gap-3">
+                        <Avatar person={p} />
+                        <div>
+                          {/* Real link for keyboard users and middle-click. */}
+                          <a
+                            href={`/people/${p.id}`}
+                            onClick={(e) => {
+                              e.preventDefault()
+                              e.stopPropagation()
+                              navigate(`/people/${p.id}`)
+                            }}
+                            className="font-semibold text-ink hover:underline"
+                          >
+                            {fullName(p)}
+                          </a>
+                          <div className="text-xs text-ink-soft">{p.city}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td className="hidden px-4 py-3 md:table-cell">
+                      <div className="text-ink">{p.email}</div>
+                      <div className="text-xs text-ink-soft">{p.phone}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <MembershipBadge status={p.status} />
+                    </td>
+                    <td className="hidden px-4 py-3 lg:table-cell">
+                      <div className="flex flex-wrap gap-1">
+                        {p.tags?.map((t) => (
+                          <Badge key={t}>{t}</Badge>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="pr-4 text-slate-300">
+                      <ChevronRight className="size-4" />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        <div className="border-t border-line px-4 py-3 text-xs text-ink-soft">
+          {filtered.length} résultat{filtered.length > 1 ? 's' : ''}
+        </div>
+      </Card>
+    </>
+  )
+}

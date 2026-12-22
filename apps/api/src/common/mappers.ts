@@ -13,20 +13,25 @@ import type {
   EventRequest,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMeeting,
   GroupMessage,
   Headcount,
   Household,
+  ListCriteria,
   OpenPosition,
   Person,
+  PersonList,
   Plan,
   PlanItem,
   Registration,
   Resource,
   ReviewedRequest,
+  ServicePreference,
   ServiceType,
   Song,
   SongSection,
+  Task,
   Team,
   TemplateItem,
   Unavailability,
@@ -75,6 +80,19 @@ export const toHousehold = (h: db.Household & { members: { personId: string; rol
   id: h.id,
   name: h.name,
   members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
+})
+
+export const toPersonList = (l: db.PersonList): PersonList => ({ id: l.id, name: l.name, criteria: l.criteria as ListCriteria })
+
+export const toTask = (t: db.Task): Task => ({
+  id: t.id,
+  title: t.title,
+  details: t.details,
+  dueDate: t.dueDate ? day(t.dueDate) : undefined,
+  assigneeId: opt(t.assigneeId),
+  personId: opt(t.personId),
+  createdAt: t.createdAt.toISOString(),
+  doneAt: t.doneAt?.toISOString(),
 })
 
 /** Teams are always loaded with the ids of their service types. */
@@ -143,12 +161,23 @@ export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song =>
   arrangements: s.arrangements.map(toArrangement),
 })
 
+/** Members play from the chart and never see the separate lyrics: these stay with the admins. */
+export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song => (user.role === 'admin' ? toSong(s) : { ...toSong(s), sections: [] })
+
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
   personId: u.personId,
   startDate: day(u.startDate),
   endDate: day(u.endDate),
   reason: u.reason,
+})
+
+export const PREFERENCE_INCLUDE = { serviceTypes: { select: { id: true } } } as const
+
+export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { id: string }[] }): ServicePreference => ({
+  personId: p.personId,
+  maxPerMonth: opt(p.maxPerMonth),
+  serviceTypeIds: p.serviceTypes.map((t) => t.id),
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({
@@ -220,6 +249,8 @@ export const toJoinRequest = (r: db.GroupJoinRequest): GroupJoinRequest => ({
   status: r.status,
   createdAt: r.createdAt.toISOString(),
 })
+
+export const toGroupLink = (l: db.GroupLink): GroupLink => ({ id: l.id, groupId: l.groupId, title: l.title, url: l.url, note: l.note })
 
 export const MEETING_INCLUDE = { responses: { select: { personId: true, answer: true } }, group: { select: { leaderId: true } } } as const
 type MeetingRow = db.GroupMeeting & { responses: { personId: string; answer: db.MeetingAnswer }[]; group: { leaderId: string | null } }

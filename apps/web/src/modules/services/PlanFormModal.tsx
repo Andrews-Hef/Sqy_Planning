@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { localDay, localTime } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 
@@ -14,16 +15,10 @@ interface Props {
   onSaved?: (planId: string) => void
 }
 
-const toLocalParts = (iso: string) => {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
-}
-
 function nextSunday() {
   const d = new Date()
   d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7))
-  return d.toISOString()
+  return localDay(d)
 }
 
 export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
@@ -45,9 +40,7 @@ function PlanForm(props: Omit<Props, 'open'>) {
           <Button variant="secondary" onClick={props.onClose}>
             Fermer
           </Button>
-          <Link to="/services/setup" onClick={props.onClose} className="inline-flex h-10 items-center rounded-xl bg-(--accent) px-4 font-semibold text-white">
-            Configurer
-          </Link>
+          <ButtonLink to="/services/setup">Configurer</ButtonLink>
         </div>
       </div>
     )
@@ -60,12 +53,11 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
   const addPlan = useAppStore((s) => s.addPlan)
   const updatePlan = useAppStore((s) => s.updatePlan)
 
-  const initial = plan ? toLocalParts(plan.date) : { date: toLocalParts(nextSunday()).date, time: serviceTypes[0].defaultTime }
   const [serviceTypeId, setServiceTypeId] = useState(plan?.serviceTypeId ?? serviceTypes[0].id)
   const [title, setTitle] = useState(plan?.title ?? serviceTypes[0].name)
   const [series, setSeries] = useState(plan?.series ?? '')
-  const [date, setDate] = useState(initial.date)
-  const [time, setTime] = useState(initial.time)
+  const [date, setDate] = useState(() => (plan ? localDay(plan.date) : nextSunday()))
+  const [time, setTime] = useState(plan ? localTime(plan.date) : serviceTypes[0].defaultTime)
   const [error, setError] = useState('')
   const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
 
@@ -126,7 +118,7 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
             : 'Ce type n’a pas encore de modèle : le déroulé partira vide. Depuis un plan, « Enregistrer comme modèle » en crée un.'}
         </p>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler

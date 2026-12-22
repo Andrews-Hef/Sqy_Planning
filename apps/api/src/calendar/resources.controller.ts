@@ -3,6 +3,7 @@ import { PartialType } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toResource } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -14,7 +15,7 @@ export class CreateResourceDto {
   @IsIn(['room', 'equipment']) kind: 'room' | 'equipment'
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) description?: string
   /** Rooms: how many people fit; null clears it. */
-  @IsOptional() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
+  @Clearable() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
   /** Equipment: number of units. Ignored (1) for rooms. */
   @IsOptional() @IsInt() @Min(1) @Max(10_000) quantity?: number
 }

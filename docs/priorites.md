@@ -64,21 +64,21 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Module | Fonction | État |
 |---|---|---|
 | Personnes | Champs personnalisés sur les fiches | À faire |
-| Personnes | Listes enregistrées à partir de critères | Partiel : filtres par statut et étiquette |
+| Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer |
 | Personnes | Fusion des fiches en double | Fait |
 | Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | À faire |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |
-| Personnes | Statistiques sur la communauté | Partiel : quelques chiffres sur l'accueil |
-| Célébrations | Affectation automatique des bénévoles | À faire |
+| Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
+| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
 | Célébrations | Préférences (fréquence, horaires, en famille) | À faire |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | À faire |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait |
-| Groupes | Partage de fichiers et de liens | À faire |
+| Groupes | Partage de fichiers et de liens | Partiel : liens (20 par groupe), pas de fichiers |
 | Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | Fait |
 | Agenda | Sortie sécurisée des enfants | À faire |
@@ -86,7 +86,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Places limitées et liste d'attente | Fait |
-| Général | Tâches à faire et tableau de bord | Partiel : tableau de bord, sans tâches |
+| Général | Tâches à faire et tableau de bord | Fait (admin), sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |

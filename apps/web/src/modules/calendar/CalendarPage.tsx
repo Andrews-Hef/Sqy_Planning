@@ -2,7 +2,7 @@ import type { CalendarEvent } from '@rassemble/shared'
 import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -100,7 +100,7 @@ export function CalendarPage() {
                     'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-1.5 text-left transition hover:bg-slate-50',
                     i % 7 === 6 && 'border-r-0',
                     i >= 35 && 'border-b-0',
-                    !inMonth && 'bg-slate-50/60 text-slate-400',
+                    !inMonth && 'bg-slate-50/60 text-slate-500',
                     isSelected && 'bg-(--accent)/5 ring-2 ring-(--accent) ring-inset',
                   )}
                 >
@@ -222,18 +222,14 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
             </Button>
           )}
           {entry.kind === 'plan' && (
-            <Link to={`/services/plans/${entry.id}`}>
-              <Button variant="secondary">
-                <ExternalLink className="size-4" /> Voir le plan
-              </Button>
-            </Link>
+            <ButtonLink to={`/services/plans/${entry.id}`} variant="secondary">
+              <ExternalLink className="size-4" /> Voir le plan
+            </ButtonLink>
           )}
           {entry.checkInEnabled && (
-            <Link to={`/calendar/check-in?event=${entry.id}`}>
-              <Button>
-                <UserCheck className="size-4" /> Pointage
-              </Button>
-            </Link>
+            <ButtonLink to={`/calendar/check-in?event=${entry.id}`}>
+              <UserCheck className="size-4" /> Pointage
+            </ButtonLink>
           )}
         </>
       }

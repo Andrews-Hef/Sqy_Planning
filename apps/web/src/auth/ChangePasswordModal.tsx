@@ -1,6 +1,7 @@
 import { Check } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { api } from '../lib/api'
@@ -67,11 +68,7 @@ export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose:
           <Field label="Confirmer le nouveau mot de passe">
             <Input type="password" autoComplete="new-password" required value={confirm} onChange={(e) => setConfirm(e.target.value)} />
           </Field>
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
           <div className="flex justify-end gap-2">
             <Button variant="secondary" onClick={close}>
               Annuler

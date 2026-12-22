@@ -17,6 +17,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   event: 'Événement',
   eventRequest: 'Événement proposé',
   group: 'Groupe',
+  groupLink: 'Lien de groupe',
   headcount: 'Comptage des présents',
   household: 'Foyer',
   meeting: 'Rencontre de groupe',
@@ -24,13 +25,16 @@ const TYPE_LABEL: Record<JournalType, string> = {
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
   person: 'Fiche personne',
+  personList: 'Liste de fiches',
   plan: 'Célébration',
   planItem: 'Élément de déroulé',
   publicPage: 'Page publique',
   registration: 'Inscription',
   resource: 'Salle ou matériel',
+  servicePreference: 'Préférences d’un bénévole',
   serviceType: 'Type de célébration',
   song: 'Chant',
+  task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',
 }
@@ -48,6 +52,7 @@ export const authorLabel = ({ author }: Pick<JournalEntry, 'author'>) => (author
 
 const PAGES: Partial<Record<JournalType, string>> = {
   person: '/people/',
+  personList: '/people?list=',
   plan: '/services/plans/',
   group: '/groups/',
   event: '/calendar/events/',

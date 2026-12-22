@@ -36,6 +36,7 @@ model User {
   createdAt       DateTime  @default(now())
 
   calendarSubscription CalendarSubscription?
+  tasks                Task[]
 
   @@map("users")
 }
@@ -97,6 +98,8 @@ model Person {
   household        HouseholdMember?
   meetingResponses GroupMeetingResponse[]
   joinRequests     GroupJoinRequest[]
+  tasks            Task[]
+  servicePreference ServicePreference?
 
   @@index([lastName])
   @@map("people")
@@ -130,6 +133,42 @@ model HouseholdMember {
   @@map("household_members")
 }
 
+/// Liste de fiches : seulement ses critères, jamais les personnes trouvées. Visible des admins seulement.
+model PersonList {
+  id        String   @id @default(uuid())
+  name      String
+  /// ListCriteria (@rassemble/shared). Les groupes et équipes y sont cités par leur id, sans clé étrangère.
+  criteria  Json
+  createdAt DateTime @default(now())
+
+  @@map("person_lists")
+}
+
+// ─── Tâches ───────────────────────────────────────────────────────────────
+
+/// Tâche des admins. Le détail peut parler d'une personne : comme les notes, jamais envoyé à un membre.
+/// Une tâche n'est supprimée que par un admin : les deux liens sont vidés quand leur cible disparaît.
+model Task {
+  id         String    @id @default(uuid())
+  title      String
+  details    String    @default("")
+  /// Dernier jour pour la faire (inclus, fuseau APP_TIME_ZONE).
+  dueDate    DateTime? @db.Date
+  /// Compte admin chargé de la tâche. Vidé aussi quand le compte n'est plus admin (accounts.controller.ts).
+  assigneeId String?
+  assignee   User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Fiche concernée.
+  personId   String?
+  person     Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// Null tant qu'elle est à faire.
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([assigneeId])
+  @@index([personId])
+  @@map("tasks")
+}
+
 // ─── Célébrations ─────────────────────────────────────────────────────────
 
 model Team {
@@ -158,6 +197,8 @@ model ServiceType {
   template    Json   @default("[]")
   plans       Plan[]
   teams       Team[]
+  /// Préférences des bénévoles qui citent ce type.
+  preferences ServicePreference[]
 
   @@map("service_types")
 }
@@ -276,6 +317,7 @@ model Group {
   members     GroupMember[]
   messages    GroupMessage[]
   meetings    GroupMeeting[]
+  links       GroupLink[]
   access      GroupAccess    @default(open)
   requests    GroupJoinRequest[]
 
@@ -327,6 +369,20 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Lien utile partagé dans un groupe : une adresse web, jamais un fichier.
+model GroupLink {
+  id        String   @id @default(uuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  title     String
+  url       String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([groupId])
+  @@map("group_links")
 }
 
 /// Rencontre datée d'un groupe. Une série crée des rencontres indépendantes.
@@ -615,6 +671,18 @@ model Unavailability {
 
   @@index([personId])
   @@map("unavailabilities")
+}
+
+/// Ce qu'un bénévole souhaite, visible de lui et des admins seulement. Pas de ligne : aucune préférence.
+model ServicePreference {
+  personId     String        @id
+  person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Services au plus par mois civil. Absent : pas de limite.
+  maxPerMonth  Int?
+  /// Types de célébration préférés. Vide : tous.
+  serviceTypes ServiceType[]
+
+  @@map("service_preferences")
 }
 
 // ─── Annonces ─────────────────────────────────────────────────────────────

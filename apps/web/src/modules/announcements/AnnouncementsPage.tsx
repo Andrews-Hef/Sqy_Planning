@@ -7,11 +7,11 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn } from '../../lib/format'
+import { cn, localToday } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
-import { announcementText, localToday } from './announcementUtils'
+import { announcementText } from './announcementUtils'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
 

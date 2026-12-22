@@ -6,11 +6,13 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { assigneeLossNotice } from '../tasks/taskUtils'
 import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
@@ -111,6 +113,7 @@ function ChurchCard() {
 
 function AdminsCard() {
   const accounts = useAppStore((s) => s.accounts)
+  const tasks = useAppStore((s) => s.tasks)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const peopleById = usePeopleById()
   const me = useAuthStore((s) => s.session?.user.id)
@@ -150,7 +153,7 @@ function AdminsCard() {
   }
 
   const demote = (id: string, personId: string) => {
-    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.`)) return
+    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.${assigneeLossNotice(tasks, id)}`)) return
     void run(() => updateAccount(id, { role: 'member' }))
   }
 
@@ -219,11 +222,7 @@ function AdminsCard() {
           , carte « Accès à l’application ».
         </p>
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
   )

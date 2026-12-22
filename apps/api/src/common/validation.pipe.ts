@@ -1,5 +1,6 @@
 import { BadRequestException, ValidationPipe } from '@nestjs/common'
-import { getMetadataStorage, type ValidationError } from 'class-validator'
+import { getMetadataStorage, IS_OPTIONAL, ValidationTypes, type ValidationError, type ValidatorOptions } from 'class-validator'
+import { isClearable } from './clearable'
 
 /** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
 export const FIELD_LABELS: Record<string, string> = {
@@ -8,10 +9,13 @@ export const FIELD_LABELS: Record<string, string> = {
   access: 'Entrée dans le groupe',
   address: 'Adresse',
   adults: 'Adultes',
+  age: 'Tranche d’âge',
   allowDuplicate: 'Doublon autorisé',
   amount: 'Montant',
   answer: 'Réponse',
   arrangementId: 'Arrangement',
+  assigneeId: 'Admin chargé de la tâche',
+  assignments: 'Affectation',
   audience: 'Public concerné',
   author: 'Auteur',
   birthdate: 'Date de naissance',
@@ -28,6 +32,7 @@ export const FIELD_LABELS: Record<string, string> = {
   choices: 'Valeurs à garder',
   city: 'Ville',
   contact: 'Contact',
+  criteria: 'Critères',
   currentPassword: 'Mot de passe actuel',
   cursor: 'Page',
   date: 'Date',
@@ -35,8 +40,11 @@ export const FIELD_LABELS: Record<string, string> = {
   defaultGender: 'Genre par défaut',
   defaultTime: 'Heure habituelle',
   description: 'Description',
+  details: 'Détail',
   direction: 'Sens du déplacement',
+  done: 'Tâche faite',
   donationUrl: 'Lien de don',
+  dueDate: 'Date limite',
   durationMin: 'Durée en minutes',
   email: 'E-mail',
   enabled: 'Mise en ligne',
@@ -52,11 +60,14 @@ export const FIELD_LABELS: Record<string, string> = {
   from: 'Du',
   fund: 'Affectation du don',
   gender: 'Genre',
+  groupId: 'Groupe',
+  household: 'Foyer',
   id: 'Identifiant',
   includeDuplicates: 'Doublons à créer',
   intro: 'Présentation',
   isDefault: 'Arrangement par défaut',
   joinedAt: 'Date d’arrivée',
+  joined: 'Date d’arrivée',
   key: 'Tonalité',
   kind: 'Type',
   label: 'Nom du lien',
@@ -64,12 +75,18 @@ export const FIELD_LABELS: Record<string, string> = {
   leaderId: 'Responsable',
   link: 'Lien',
   links: 'Lien',
+  list: 'Liste',
   location: 'Lieu',
+  match: 'Étiquettes à avoir',
   mapping: 'Correspondance des colonnes',
+  max: 'Âge maximum',
+  maxPerMonth: 'Services par mois au plus',
   maxPerSignup: 'Places par inscription',
   members: 'Membre',
   message: 'Message',
   method: 'Moyen de paiement',
+  min: 'Âge minimum',
+  missing: 'Coordonnée manquante',
   name: 'Nom',
   note: 'Note',
   notes: 'Notes',
@@ -118,6 +135,7 @@ export const FIELD_LABELS: Record<string, string> = {
   total: 'Total',
   type: 'Type',
   url: 'Adresse web',
+  values: 'Étiquettes',
   website: 'Site web',
 }
 
@@ -159,10 +177,11 @@ const rank = (rule: string) => (RULES.includes(rule) ? RULES.indexOf(rule) : RUL
 /** Beyond this, the answer only says how many other fields are wrong. */
 const MAX_MESSAGES = 5
 
+const rulesOf = (target: object) => getMetadataStorage().getTargetValidationMetadatas(target.constructor, '', false, false)
+
 /** Parameter of a rule on a DTO field, e.g. 80 for @MaxLength(80). */
 function ruleLimit(target: object, property: string, rule: string): unknown {
-  const rules = getMetadataStorage().getTargetValidationMetadatas(target.constructor, '', false, false)
-  return rules.find((m) => m.propertyName === property && m.name === rule)?.constraints?.[0]
+  return rulesOf(target).find((m) => m.propertyName === property && m.name === rule)?.constraints?.[0]
 }
 
 /** `sections.1.text` → « Section 2 › Texte ». */
@@ -198,9 +217,37 @@ export function validationMessages(errors: ValidationError[]): string[] {
   return [...messages.slice(0, MAX_MESSAGES), others > 1 ? `Et ${others} autres erreurs.` : 'Et une autre erreur.']
 }
 
+/**
+ * @IsOptional() (hence PartialType) lets null through like an absent field, and the database then
+ * refuses it with a 500, or `new Date(null)` stores 1970. Reports every null not marked @Clearable().
+ */
+function forbiddenNulls(target: object): ValidationError[] {
+  const rules = rulesOf(target)
+  return Object.entries(target).flatMap(([property, value]: [string, unknown]): ValidationError[] => {
+    const own = rules.filter((r) => r.propertyName === property)
+    // Without @IsOptional(), the field's own rules have already refused null.
+    if (value === null) return own.some((r) => r.name === IS_OPTIONAL) && !own.some(isClearable) ? [{ target, property, value, constraints: { isNotEmpty: '' } }] : []
+    if (typeof value !== 'object' || !own.some((r) => r.type === ValidationTypes.NESTED_VALIDATION)) return []
+    const children = Array.isArray(value) ? value.flatMap((item, i) => withNulls(value, String(i), item)) : forbiddenNulls(value)
+    return children.length ? [{ target, property, value, children }] : []
+  })
+}
+
+/** The nulls of one item of a list, under its index. */
+function withNulls(target: object, property: string, item: unknown): ValidationError[] {
+  const children = typeof item === 'object' && item !== null ? forbiddenNulls(item) : []
+  return children.length ? [{ target, property, value: item, children }] : []
+}
+
+class NullSafeValidationPipe extends ValidationPipe {
+  protected override async validate(dto: object, options?: ValidatorOptions) {
+    return [...(await super.validate(dto, options)), ...forbiddenNulls(dto)]
+  }
+}
+
 /** Global pipe: checks request bodies against the DTOs, with messages readable by the person using the app. */
 export const createValidationPipe = () =>
-  new ValidationPipe({
+  new NullSafeValidationPipe({
     whitelist: true,
     forbidNonWhitelisted: true,
     transform: true,

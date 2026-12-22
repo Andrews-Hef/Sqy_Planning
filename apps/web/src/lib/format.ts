@@ -5,6 +5,8 @@ const longDateYear = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: '
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
+const pad = (n: number) => String(n).padStart(2, '0')
+
 const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** "Dimanche 21 décembre" */
@@ -36,6 +38,14 @@ export const formatEuro = (n: number) => euro.format(n)
 /** "12,50 €" — keeps cents when there are some. */
 export const formatEuroExact = (n: number) => (Number.isInteger(n) ? euro.format(n) : euroCents.format(n))
 
+const percent = new Intl.NumberFormat('fr-FR', { style: 'percent', maximumFractionDigits: 0 })
+/** 0.256 → "26 %" */
+export const formatPercent = (share: number) => percent.format(share)
+
+const monthYear = new Intl.DateTimeFormat('fr-FR', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+/** "2026-01" → "janvier 2026" */
+export const formatMonth = (month: string) => monthYear.format(new Date(`${month}-01T00:00:00Z`))
+
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
 
@@ -43,8 +53,11 @@ export const formatDuration = (minutes: number) => {
   if (minutes < 60) return `${minutes} min`
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`
+  return m ? `${h} h ${pad(m)}` : `${h} h`
 }
+
+/** "1 chant", "3 chants" */
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n > 1 ? many : one}`
 
 export const fullName = (p: { firstName: string; lastName: string }) => `${p.firstName} ${p.lastName}`
 
@@ -62,6 +75,21 @@ export function dayFormatter(timeZone: string) {
   const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
   return (iso: string) => day.format(new Date(iso))
 }
+
+/** Day (YYYY-MM-DD) and time (HH:mm) on this device, as date and time inputs expect them. */
+export function localDay(date: Date | string) {
+  const d = new Date(date)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+export function localTime(date: Date | string) {
+  const d = new Date(date)
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+/** Today as YYYY-MM-DD on this device. */
+export const localToday = () => localDay(new Date())
+
+/** A YYYY-MM-DD day read at noon, so the time zone never shifts it. */
+export const dayIso = (d: string) => `${d}T12:00:00`
 
 /** Join class names, letting later Tailwind classes override earlier conflicting ones. */
 export const cn = (...classes: (string | false | null | undefined)[]) => twMerge(classes.filter(Boolean).join(' '))

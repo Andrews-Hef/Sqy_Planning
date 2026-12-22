@@ -35,7 +35,7 @@ describe('UpdateOrganizationDto', () => {
   })
 
   it('refuse un lien de don javascript:, http:// ou qui n’est pas une adresse', async () => {
-    for (const donationUrl of ['javascript:alert(1)', 'http://pay.sumup.com/b2c/QEXEMPLE', 'data:text/html,x', 'pay.sumup.com/b2c/QEXEMPLE', 'https://', 'ftp://exemple.fr']) {
+    for (const donationUrl of ['javascript:alert(1)', 'http://pay.sumup.com/b2c/QEXEMPLE', 'data:text/html,x', 'pay.sumup.com/b2c/QEXEMPLE', 'https://', 'ftp://exemple.fr', 'https://pay.sumup.com@exemple.fr']) {
       const { errors: e } = await errors({ donationUrl })
       expect(e, donationUrl).toEqual(['donationUrl'])
     }

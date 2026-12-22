@@ -29,6 +29,7 @@ async function main() {
     prisma.eventRequest.deleteMany(),
     prisma.donation.deleteMany(),
     prisma.unavailability.deleteMany(),
+    prisma.servicePreference.deleteMany(),
     prisma.checkIn.deleteMany(),
     prisma.headcount.deleteMany(),
     prisma.registration.deleteMany(),
@@ -37,6 +38,7 @@ async function main() {
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
     prisma.groupMeeting.deleteMany(),
+    prisma.groupLink.deleteMany(),
     prisma.groupMember.deleteMany(),
     prisma.group.deleteMany(),
     prisma.assignment.deleteMany(),
@@ -46,8 +48,10 @@ async function main() {
     prisma.song.deleteMany(),
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
+    prisma.task.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
+    prisma.personList.deleteMany(),
     prisma.person.deleteMany(),
   ])
 
@@ -85,12 +89,25 @@ async function main() {
   await prisma.household.createMany({ data: data.households.map(({ id, name }) => ({ id, name })) })
   await prisma.householdMember.createMany({ data: data.households.flatMap((h) => h.members.map((m) => ({ ...m, householdId: h.id }))) })
 
+  await prisma.personList.createMany({ data: data.personLists.map((l) => ({ ...l, criteria: l.criteria as Prisma.InputJsonObject })) })
+
   console.log('Comptes…')
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')
   await prisma.user.createMany({
     data: data.people
       .filter((p) => p.email)
       .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const) })),
+  })
+
+  const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } })
+  await prisma.task.createMany({
+    data: data.tasks.map(({ mine, ...t }) => ({
+      ...t,
+      assigneeId: mine ? adminId : null,
+      dueDate: t.dueDate ? date(t.dueDate) : null,
+      createdAt: date(t.createdAt),
+      doneAt: t.doneAt ? date(t.doneAt) : null,
+    })),
   })
 
   console.log('Équipes, types de célébration, plans…')
@@ -123,6 +140,8 @@ async function main() {
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })
+  for (const { personId, maxPerMonth, serviceTypeIds } of data.servicePreferences)
+    await prisma.servicePreference.create({ data: { personId, maxPerMonth, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({
@@ -135,6 +154,7 @@ async function main() {
   await prisma.groupJoinRequest.createMany({ data: data.groupRequests.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.groupMeeting.createMany({ data: data.groupMeetings.map(({ responses: _r, ...m }) => m) })
   await prisma.groupMeetingResponse.createMany({ data: data.groupMeetings.flatMap((m) => m.responses.map((r) => ({ ...r, meetingId: m.id }))) })
+  await prisma.groupLink.createMany({ data: data.groupLinks })
 
   console.log('Agenda, présences, dons…')
   await prisma.resource.createMany({ data: data.resources.map((r) => ({ ...r, capacity: r.capacity ?? null })) })

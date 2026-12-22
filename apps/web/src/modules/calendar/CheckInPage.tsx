@@ -7,7 +7,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
+import { formatShortDate, formatTime, fullName, localToday, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { useCalendarEntries } from './calendarUtils'
@@ -85,7 +85,7 @@ export function CheckInPage() {
       city: '',
       status: 'visiteur',
       tags: ['Nouveau'],
-      joinedAt: new Date().toISOString().slice(0, 10),
+      joinedAt: localToday(),
     })
     doCheckIn(id)
     setVisitor({ firstName: '', lastName: '' })

@@ -1,6 +1,7 @@
 import { Body, Controller, Injectable, Module, Post } from '@nestjs/common'
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toDonation } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -10,7 +11,7 @@ const METHODS = ['carte', 'virement', 'cheque', 'especes'] as const
 class CreateDonationDto {
   @IsOptional() @IsUUID() id?: string
   /** Whose gift it is (omit for anonymous). */
-  @IsOptional() @IsString() personId?: string
+  @Clearable() @IsString() personId?: string | null
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(1) @Max(100_000) amount: number
   @IsIn(FUNDS) fund: (typeof FUNDS)[number]
   @IsIn(METHODS) method: (typeof METHODS)[number]

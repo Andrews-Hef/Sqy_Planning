@@ -5,10 +5,12 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { CopyField } from '../../components/ui/CopyField'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { formatDateYear, formatRelative } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { assigneeLossNotice } from '../tasks/taskUtils'
 
 const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrateur' }
 
@@ -16,6 +18,7 @@ const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrat
 export function AccessCard({ person }: { person: Person }) {
   const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
   const me = useAuthStore((s) => s.session?.user.id)
+  const tasksNotice = useAppStore((s) => (account ? assigneeLossNotice(s.tasks, account.id) : ''))
   const createAccount = useAppStore((s) => s.createAccount)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const newAccountLink = useAppStore((s) => s.newAccountLink)
@@ -94,7 +97,11 @@ export function AccessCard({ person }: { person: Person }) {
                 value={account.role}
                 disabled={isMe || busy}
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
-                onChange={(e) => void run(() => updateAccount(account.id, { role: e.target.value as Role }))}
+                onChange={(e) => {
+                  const next = e.target.value as Role
+                  if (next === 'member' && tasksNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${tasksNotice}`)) return
+                  void run(() => updateAccount(account.id, { role: next }))
+                }}
               >
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                   <option key={r} value={r}>
@@ -122,7 +129,7 @@ export function AccessCard({ person }: { person: Person }) {
                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
                     disabled={busy}
                     onClick={() => {
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.`)) void run(() => removeAccount(account.id))
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${tasksNotice}`)) void run(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès
@@ -135,11 +142,7 @@ export function AccessCard({ person }: { person: Person }) {
 
         {link && <LinkBox person={person} email={account?.email ?? email} {...link} onDone={() => setLink(null)} />}
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
   )

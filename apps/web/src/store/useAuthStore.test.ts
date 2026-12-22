@@ -13,7 +13,8 @@ const { saved } = vi.hoisted(() => {
 })
 
 import { api } from '../lib/api'
-import { useAuthStore } from './useAuthStore'
+import { useAppStore } from './useAppStore'
+import { adoptStoredSession, useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
 const auth = (n: number): AuthResponse => ({
@@ -79,6 +80,69 @@ describe('renouvellement de la session', () => {
     answer(json(200, auth(2)))
     expect(await pending).toBe('ended')
     expect(session()).toBeNull()
+  })
+})
+
+describe('plusieurs onglets', () => {
+  /** What another tab leaves in localStorage. */
+  const otherTab = (session: AuthResponse | null) => saved.set('rassemble-auth', JSON.stringify({ state: { session }, version: 0 }))
+  const refreshToken = (init: RequestInit) => (JSON.parse(String(init.body)) as { refreshToken: string }).refreshToken
+
+  it('renouvelle avec la session laissée par un changement de mot de passe', async () => {
+    const mock = serve(async () => json(200, auth(2)))
+    otherTab(auth(5))
+    await api.bootstrap()
+    expect(refreshToken(mock.mock.calls.find(([url]) => url === '/api/auth/refresh')![1])).toBe('refresh-5')
+  })
+
+  it('un refus n’efface pas la session arrivée entre-temps', async () => {
+    serve(async () => {
+      otherTab(auth(5))
+      return json(401, { message: 'Session expirée' })
+    })
+    expect(await useAuthStore.getState().refresh()).toBe('refreshed')
+    expect(session()?.refreshToken).toBe('refresh-5')
+    expect(saved.get('rassemble-auth')).toContain('refresh-5')
+  })
+
+  it('un renouvellement ne rétablit pas une session fermée ailleurs', async () => {
+    serve(async () => {
+      otherTab(null)
+      return json(200, auth(2))
+    })
+    expect(await useAuthStore.getState().refresh()).toBe('ended')
+    expect(session()).toBeNull()
+    expect(saved.get('rassemble-auth')).not.toContain('refresh')
+  })
+
+  it('ne rejoue pas une requête sous le nom d’une autre personne', async () => {
+    const mock = serve(async () => json(200, auth(2)))
+    otherTab({ ...auth(2), user: { ...auth(2).user, id: 'u2' } })
+    await expect(api.bootstrap()).rejects.toThrow('Session expirée')
+    expect(mock).toHaveBeenCalledTimes(1)
+    expect(session()?.user.id).toBe('u2')
+  })
+
+  it('un stockage vidé déconnecte ; une session inchangée garde le même objet', () => {
+    const before = session()
+    adoptStoredSession()
+    expect(session()).toBe(before)
+    saved.clear()
+    adoptStoredSession()
+    expect(session()).toBeNull()
+  })
+})
+
+describe('données affichées', () => {
+  it('ignore une réponse arrivée après le changement de personne', async () => {
+    let answer: (r: Response) => void = () => {}
+    vi.stubGlobal('fetch', () => new Promise((resolve) => (answer = resolve)))
+    const pending = useAppStore.getState().load()
+    useAuthStore.getState().setSession({ ...auth(3), user: { ...auth(3).user, id: 'u2' } })
+    useAppStore.getState().clear()
+    answer(json(200, { people: [{ id: 'p1' }] }))
+    await pending
+    expect(useAppStore.getState()).toMatchObject({ status: 'idle', people: [] })
   })
 })
 

@@ -8,11 +8,13 @@ import type {
   Registration,
   Resource,
   Role,
+  ServicePreference,
   ServiceType,
   Song,
   SongImportInput,
   SongInput,
   SongImportResult,
+  Task,
   Team,
   TemplateItem,
   Unavailability,
@@ -31,21 +33,25 @@ import type {
   Household,
   HouseholdMember,
   HouseholdRole,
+  GroupLink,
   GroupMeeting,
   MeetingAnswer,
   OpenPosition,
   Person,
+  PersonList,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
+import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
 import { ConnectionError } from '../lib/http'
+import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
 const uid = () => crypto.randomUUID()
@@ -108,6 +114,17 @@ interface Actions {
   setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
   removeHouseholdMember: (id: string, personId: string) => void
 
+  // Saved lists of fiches (admin): criteria only, the server finds the people
+  /** Creates the list, or replaces it when `id` is given. Not optimistic: refused if its group or team was deleted. Returns its id. */
+  savePersonList: (input: Omit<PersonList, 'id'>, id?: string) => Promise<string>
+  removePersonList: (id: string) => void
+
+  // Tasks (admin)
+  addTask: (input: TaskInput) => void
+  updateTask: (id: string, patch: Partial<TaskInput>) => void
+  setTaskDone: (id: string, done: boolean) => void
+  removeTask: (id: string) => void
+
   // Services: plans
   addPlan: (input: PlanInput) => string
   updatePlan: (id: string, patch: Partial<PlanInput>) => void
@@ -123,6 +140,8 @@ interface Actions {
   assign: (planId: string, input: AssignmentInput) => void
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
   unassign: (planId: string, assignmentId: string) => void
+  /** Schedules the lines kept from a proposal. Not optimistic: the server checks them again, all or nothing. */
+  acceptProposal: (planId: string, lines: AssignmentInput[]) => Promise<void>
 
   // Services: open positions (admins open and close, members sign themselves up)
   openPosition: (input: Omit<OpenPosition, 'id'>) => void
@@ -156,6 +175,8 @@ interface Actions {
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>) => void
   removeUnavailability: (id: string) => void
+  /** Replaces a volunteer's preferences (members: their own). */
+  saveServicePreference: (preference: ServicePreference) => void
 
   // Groups
   addGroup: (input: Omit<Group, 'id'>) => string
@@ -181,6 +202,12 @@ interface Actions {
   cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
   removeGroupMeeting: (meeting: GroupMeeting) => void
   answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
+
+  // Links of a group, managed by its leader and admins
+  /** Not optimistic: the server checks the address and the number of links. */
+  addGroupLink: (groupId: string, input: GroupLinkInput) => Promise<void>
+  updateGroupLink: (link: GroupLink, input: GroupLinkInput) => Promise<void>
+  removeGroupLink: (link: GroupLink) => void
 
   // Calendar & check-ins
   addEvent: (input: EventInput) => string
@@ -232,9 +259,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
@@ -245,10 +272,12 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { a
   openPositions: [],
   songs: [],
   unavailabilities: [],
+  servicePreferences: [],
   checkIns: [],
   groups: [],
   groupMessages: [],
   groupMeetings: [],
+  groupLinks: [],
   groupRequests: [],
   events: [],
   resources: [],
@@ -259,6 +288,8 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts'> & { a
   accounts: [],
   households: [],
   headcounts: [],
+  personLists: [],
+  tasks: [],
   publicPage: undefined,
 }
 
@@ -274,6 +305,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
+  const replaceTask = (task: Task) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? task : t)) }))
   const replaceGroup = (group: Group) =>
     set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
   const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
@@ -300,13 +332,18 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
 
     load: async () => {
+      const userId = useAuthStore.getState().session?.user.id
+      // Signed out, or someone else signed in, since the request left.
+      const outdated = () => useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
         const data = await api.bootstrap()
+        if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
+        if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
         else if (!(err instanceof ConnectionError)) set({ error: (err as Error).message })
@@ -348,7 +385,9 @@ export const useAppStore = create<AppState>()((set, get) => {
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
+        tasks: withoutTaskPerson(s.tasks, id, s.accounts),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
+        servicePreferences: s.servicePreferences.filter((p) => p.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
           ...plan,
@@ -366,6 +405,36 @@ export const useAppStore = create<AppState>()((set, get) => {
     mergePeople: async (id, request) => {
       await api.people.merge(id, request)
       await get().load()
+    },
+
+    // ── Saved lists ──
+    savePersonList: async (input, id) => {
+      const list = id ? await api.personLists.update({ ...input, id }) : await api.personLists.create({ ...input, id: uid() })
+      set((s) => ({ personLists: [...s.personLists.filter((l) => l.id !== list.id), list].sort((a, b) => a.name.localeCompare(b.name, 'fr')) }))
+      return list.id
+    },
+    removePersonList: (id) => {
+      set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
+      sync(api.personLists.remove(id))
+    },
+
+    // ── Tasks ──
+    addTask: (input) => {
+      const id = uid()
+      set((s) => ({ tasks: [...s.tasks, { ...input, id, createdAt: new Date().toISOString() }] }))
+      sync(api.tasks.create({ ...input, id }), replaceTask)
+    },
+    updateTask: (id, patch) => {
+      set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+      sync(api.tasks.update(id, nullify(patch)), replaceTask)
+    },
+    setTaskDone: (id, done) => {
+      set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, doneAt: done ? new Date().toISOString() : undefined } : t)) }))
+      sync(api.tasks.update(id, { done }), replaceTask)
+    },
+    removeTask: (id) => {
+      set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
+      sync(api.tasks.remove(id))
     },
 
     // ── Households ──
@@ -406,7 +475,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     updatePlan: (id, patch) => {
       set((s) => ({ plans: s.plans.map((p) => (p.id === id ? { ...p, ...patch } : p)).sort(byDate) }))
-      sync(api.plans.update(id, patch), replacePlan)
+      sync(api.plans.update(id, nullify(patch)), replacePlan)
     },
     removePlan: (id) => {
       set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
@@ -451,6 +520,9 @@ export const useAppStore = create<AppState>()((set, get) => {
       patchPlan(planId, (p) => ({ ...p, assignments: p.assignments.filter((a) => a.id !== assignmentId) }))
       sync(api.plans.unassign(planId, assignmentId), replacePlan)
     },
+    acceptProposal: async (planId, lines) => {
+      replacePlan(await api.proposals.accept(planId, lines.map(({ personId, teamId, position }) => ({ personId, teamId, position }))))
+    },
 
     // ── Open positions ──
     openPosition: (input) => {
@@ -476,7 +548,11 @@ export const useAppStore = create<AppState>()((set, get) => {
         ...p,
         assignments: [...p.assignments.filter((a) => a.id !== id), { id, personId, teamId, position, status: 'confirmed' }],
       }))
-      sync(api.openPositions.signUp(openPositionId, id), replacePlan)
+      sync(api.openPositions.signUp(openPositionId, id), (plan) => {
+        replacePlan(plan)
+        // A member only holds the songs of the plans they serve on: get those of this one.
+        void get().load()
+      })
     },
 
     // ── Services setup ──
@@ -505,7 +581,11 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeServiceType: async (id) => {
       await api.serviceTypes.remove(id)
-      set((s) => ({ serviceTypes: s.serviceTypes.filter((t) => t.id !== id), teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })) }))
+      set((s) => ({
+        serviceTypes: s.serviceTypes.filter((t) => t.id !== id),
+        teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })),
+        servicePreferences: s.servicePreferences.map((p) => ({ ...p, serviceTypeIds: p.serviceTypeIds.filter((x) => x !== id) })),
+      }))
     },
     saveTemplate: (serviceTypeId, items) => get().updateServiceType(serviceTypeId, { template: items }),
     addTeam: (input) => {
@@ -587,6 +667,10 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({ unavailabilities: s.unavailabilities.filter((u) => u.id !== id) }))
       sync(api.unavailabilities.remove(id))
     },
+    saveServicePreference: (preference) => {
+      set((s) => ({ servicePreferences: [...s.servicePreferences.filter((p) => p.personId !== preference.personId), preference] }))
+      sync(api.servicePreferences.save(preference))
+    },
 
     // ── Groups ──
     addGroup: (input) => {
@@ -614,6 +698,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         groups: s.groups.filter((g) => g.id !== id),
         groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
         groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
+        groupLinks: s.groupLinks.filter((l) => l.groupId !== id),
         groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
       }))
       sync(api.groups.remove(id))
@@ -679,6 +764,20 @@ export const useAppStore = create<AppState>()((set, get) => {
       sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
     },
 
+    // ── Group links ──
+    addGroupLink: async (groupId, input) => {
+      const created = await api.groups.addLink(groupId, input)
+      set((s) => ({ groupLinks: [...s.groupLinks.filter((l) => l.id !== created.id), created] }))
+    },
+    updateGroupLink: async (link, input) => {
+      const saved = await api.groups.updateLink(link.groupId, link.id, input)
+      set((s) => ({ groupLinks: s.groupLinks.map((l) => (l.id === saved.id ? saved : l)) }))
+    },
+    removeGroupLink: (link) => {
+      set((s) => ({ groupLinks: s.groupLinks.filter((l) => l.id !== link.id) }))
+      sync(api.groups.removeLink(link.groupId, link.id))
+    },
+
     // ── Calendar & check-ins ──
     addEvent: (input) => {
       const id = uid()
@@ -695,7 +794,7 @@ export const useAppStore = create<AppState>()((set, get) => {
       const merged: EventInput = { ...base, ...(current.registration && { registration: current.registration }), ...patch }
       set((s) => ({ events: s.events.map((e) => (e.id === id ? withSettings(merged, id, current) : e)).sort((a, b) => a.start.localeCompare(b.start)) }))
       // More seats may confirm people on the waiting list: reload to see it.
-      sync(api.events.update(id, eventPayload(patch)), () => void get().load())
+      sync(api.events.update(id, nullify(eventPayload(patch))), () => void get().load())
     },
     removeEvent: (id) => {
       set((s) => ({
@@ -874,7 +973,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     updateAccount: async (id, patch) => {
       const account = await api.accounts.update(id, patch)
-      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id) }) }))
     },
     newAccountLink: async (id) => {
       const { account, link } = await api.accounts.newLink(id)
@@ -883,7 +982,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeAccount: async (id) => {
       await api.accounts.remove(id)
-      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }))
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id) }))
     },
   }
 })

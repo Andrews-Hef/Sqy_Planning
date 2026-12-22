@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post } from '@nestjs/common'
+import { BadRequestException, Body, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
 import type { ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
 import { IsArray, IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength } from 'class-validator'
 import { Roles } from '../auth/decorators'
@@ -7,6 +7,7 @@ import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { FIELDS, FIELD_LABEL, MAX_BYTES, analyzeImport, mappingErrors, peopleCsv, readFile, suggestMapping, type ExistingPerson, type ReadFile } from './import'
+import { PersonListsService } from './lists.controller'
 
 export class ImportDto {
   /** The CSV file, base64-encoded (1 MB at most once decoded). */
@@ -14,6 +15,11 @@ export class ImportDto {
   @IsOptional() @IsObject() mapping?: ImportMapping
   @IsOptional() @IsIn(['F', 'M']) defaultGender?: 'F' | 'M'
   @IsOptional() @IsArray() @IsInt({ each: true }) includeDuplicates?: number[]
+}
+
+export class ExportQueryDto {
+  /** Id of a saved list: only its fiches. */
+  @IsOptional() @IsString() list?: string
 }
 
 /** Lock held while an import checks duplicates then writes, so two imports can't cross. */
@@ -114,13 +120,16 @@ export const TEMPLATE_CSV = toCsv([FIELDS.map((f) => FIELD_LABEL[f])])
 @Roles('admin')
 @Controller('people')
 export class PeopleImportController {
-  constructor(private readonly service: PeopleImportService) {}
+  constructor(
+    private readonly service: PeopleImportService,
+    private readonly lists: PersonListsService,
+  ) {}
 
   @Get('export')
   @Header('content-type', 'text/csv; charset=utf-8')
   @Header('cache-control', 'no-store')
-  exportCsv() {
-    return this.service.exportCsv()
+  exportCsv(@Query() { list }: ExportQueryDto) {
+    return list === undefined ? this.service.exportCsv() : this.lists.exportCsv(list)
   }
 
   @Get('import/template')

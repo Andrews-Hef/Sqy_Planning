@@ -41,13 +41,14 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
         <Input autoFocus type="search" aria-label="Rechercher" placeholder="Rechercher une personne…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
       </div>
-      <ul className="-mx-2 max-h-80 overflow-y-auto" role="listbox" aria-multiselectable={!single}>
+      <ul className="-mx-2 max-h-80 overflow-y-auto">
         {candidates.map((p) => {
           const on = selected.includes(p.id)
           return (
-            <li key={p.id} role="option" aria-selected={on}>
+            <li key={p.id}>
               <button
                 type="button"
+                aria-pressed={on}
                 onClick={() => toggle(p.id)}
                 className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6', on && 'bg-(--accent)/8')}
               >

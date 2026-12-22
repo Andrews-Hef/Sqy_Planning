@@ -5,7 +5,9 @@ import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { Logo } from '../components/layout/Sidebar'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Avatar } from '../components/ui/Avatar'
+import { IconButton } from '../components/ui/Button'
 import { cn, fullName } from '../lib/format'
+import { usePageScroll } from '../lib/pageScroll'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
@@ -21,6 +23,7 @@ export const PORTAL_TABS = [
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
 export function PortalLayout() {
   const { pathname } = useLocation()
+  usePageScroll()
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
@@ -48,25 +51,13 @@ export function PortalLayout() {
               <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => setChangingPassword(true)}
-            aria-label="Changer mon mot de passe"
-            title="Changer mon mot de passe"
-            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
-          >
+          <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">
             <KeyRound className="size-4" />
-          </button>
+          </IconButton>
           <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Se déconnecter"
-            title="Se déconnecter"
-            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
-          >
+          <IconButton onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">
             <LogOut className="size-4" />
-          </button>
+          </IconButton>
         </div>
         {/* Desktop tabs */}
         <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">

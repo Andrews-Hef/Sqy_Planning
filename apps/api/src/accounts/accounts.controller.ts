@@ -70,13 +70,18 @@ export class AccountsService {
     const roleChanged = dto.role !== undefined && dto.role !== user.role
     // Admins can't demote themselves: there is always at least one admin left.
     if (roleChanged && user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer vos propres droits d’administrateur')
-    const updated = await this.prisma.user
-      .update({
-        where: { id },
-        data: {
-          ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
-          ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 } }),
-        },
+    const updated = await this.prisma
+      .$transaction(async (tx) => {
+        const saved = await tx.user.update({
+          where: { id },
+          data: {
+            ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
+            ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 } }),
+          },
+        })
+        // Tasks are for admins: a member keeps none, and they show up again without anyone in charge.
+        if (saved.role !== 'admin') await tx.task.updateMany({ where: { assigneeId: id }, data: { assigneeId: null } })
+        return saved
       })
       .catch(rethrowConflict)
     return toAccount(updated)
@@ -94,7 +99,7 @@ export class AccountsService {
     return { account: toAccount(updated), link: { token, expiresAt: expiresAt.toISOString() } }
   }
 
-  /** Remove the access (the person stays in the directory). */
+  /** Remove the access (the person stays in the directory, and their tasks stay without anyone in charge). */
   async remove(actor: AuthUser, id: string) {
     const user = await this.get(id)
     if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer votre propre accès')

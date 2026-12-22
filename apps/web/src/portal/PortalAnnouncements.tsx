@@ -2,12 +2,12 @@ import type { Announcement } from '@rassemble/shared'
 import { CheckCircle2, Megaphone, Pencil, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
-import { formatRelative } from '../lib/format'
+import { formatRelative, localToday } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { AnnouncementForm } from '../modules/announcements/AnnouncementForm'
-import { isShownOn, localToday } from '../modules/announcements/announcementUtils'
+import { isShownOn } from '../modules/announcements/announcementUtils'
 import { useAppStore } from '../store/useAppStore'
 
 /** Member view: propose an announcement, follow my requests, read what is announced now. */
@@ -66,7 +66,7 @@ export function PortalAnnouncements() {
       <section>
         <h2 className="mb-3 font-semibold">Mes demandes</h2>
         {mine.length === 0 ? (
-          <Card className="px-4 py-6 text-center text-sm text-ink-soft">Vous n’avez encore proposé aucune annonce.</Card>
+          <EmptyCard>Vous n’avez encore proposé aucune annonce.</EmptyCard>
         ) : (
           <div className="space-y-3">
             {mine.map((a) => (
@@ -79,7 +79,7 @@ export function PortalAnnouncements() {
       <section>
         <h2 className="mb-3 font-semibold">En ce moment</h2>
         {current.length === 0 ? (
-          <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucune annonce pour le moment.</Card>
+          <EmptyCard>Aucune annonce pour le moment.</EmptyCard>
         ) : (
           <div className="space-y-3">
             {current.map((a) => (

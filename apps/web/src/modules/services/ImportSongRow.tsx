@@ -1,10 +1,10 @@
 import { ChevronDown, Copy } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Input } from '../../components/ui/Field'
-import { cn } from '../../lib/format'
+import { cn, plural } from '../../lib/format'
 import type { TextEncoding } from '../../lib/textFile'
 import { SongSectionsEditor } from './SongSectionsEditor'
-import { plural, splitSong, type FileDraft, type ImportCheck } from './songImport'
+import { splitSong, type FileDraft, type ImportCheck } from './songImport'
 import { hasText, sectionLabel, toDraft } from './songText'
 
 const ENCODING_LABEL: Record<TextEncoding, string> = { 'utf-8': 'UTF-8', 'utf-16': 'UTF-16', 'windows-1252': 'Windows-1252' }

@@ -1,6 +1,6 @@
-import { CalendarDays, HandCoins, House, ListMusic, Megaphone, MessagesSquare, Settings, Users, type LucideIcon } from 'lucide-react'
+import { CalendarDays, HandCoins, House, ListChecks, ListMusic, Megaphone, MessagesSquare, Settings, Users, type LucideIcon } from 'lucide-react'
 
-export type ModuleId = 'home' | 'people' | 'services' | 'groups' | 'calendar' | 'giving' | 'announcements' | 'settings'
+export type ModuleId = 'home' | 'people' | 'services' | 'groups' | 'calendar' | 'giving' | 'announcements' | 'tasks' | 'settings'
 
 export interface ModuleDef {
   id: ModuleId
@@ -22,6 +22,7 @@ export const MODULES: ModuleDef[] = [
   { id: 'calendar', label: 'Agenda', description: 'Événements à venir et pointage des arrivées', path: '/calendar', icon: CalendarDays, color: '#0891b2', ready: true },
   { id: 'giving', label: 'Dons', description: 'Suivi des dons et cotisations', path: '/giving', icon: HandCoins, color: '#ea580c', ready: true },
   { id: 'announcements', label: 'Annonces', description: 'Demandes d’annonces à relire et diffuser', path: '/announcements', icon: Megaphone, color: '#db2777', ready: true },
+  { id: 'tasks', label: 'Tâches', description: 'Ce que les administrateurs ont à faire', path: '/tasks', icon: ListChecks, color: '#b45309', ready: true },
 ]
 
 /** Settings page: not a module (absent from Home), but it has its own label and accent. */

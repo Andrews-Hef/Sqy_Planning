@@ -1,6 +1,7 @@
-import { ArrowLeft, BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Music, Pencil, Trash2, Users } from 'lucide-react'
+import { BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Music, Pencil, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
@@ -64,9 +65,7 @@ export function PlanPage() {
 
   return (
     <>
-      <Link to="/services" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Célébrations
-      </Link>
+      <BackLink to="/services">Célébrations</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -109,7 +108,7 @@ export function PlanPage() {
         </div>
       </Card>
 
-      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist">
+      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist" aria-label="Plan">
         {(
           [
             ['order', 'Déroulé', ListOrdered],

@@ -2,9 +2,9 @@ import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Textarea } from '../../components/ui/Field'
-import { cn } from '../../lib/format'
+import { cn, localToday } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
-import { CHANNELS, LIMITS, localToday } from './announcementUtils'
+import { CHANNELS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
   title: '',

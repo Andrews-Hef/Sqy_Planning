@@ -10,22 +10,26 @@ import type {
   PaymentMethod,
   Group,
   GroupJoinRequest,
+  GroupLink,
   GroupMessage,
   Headcount,
   Household,
   MeetingAnswer,
   OpenPosition,
   Person as SharedPerson,
+  PersonList,
   Plan,
   PlanItem,
   Registration,
   Resource,
+  ServicePreference,
   ServiceType,
   Song,
+  Task,
   Team,
   Unavailability,
 } from '@rassemble/shared'
-import { initialStatus } from '../src/calendar/rules'
+import { initialStatus, today } from '../src/calendar/rules'
 import { zonedInstant } from '../src/groups/rules'
 import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
 
@@ -287,10 +291,12 @@ export interface DemoData {
   openPositions: OpenPosition[]
   songs: Song[]
   unavailabilities: Unavailability[]
+  servicePreferences: ServicePreference[]
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
   groupMeetings: DemoMeeting[]
+  groupLinks: GroupLink[]
   groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
@@ -300,6 +306,25 @@ export interface DemoData {
   eventRequests: EventRequest[]
   households: Household[]
   headcounts: Headcount[]
+  personLists: PersonList[]
+  tasks: DemoTask[]
+}
+
+/** Account ids only exist once the seed has created them: `mine` stands for the demo admin. */
+export type DemoTask = Omit<Task, 'assigneeId'> & { mine?: boolean }
+
+/** One late, one for today, one later, one without a date and one done. */
+function createTasks(byName: (first: string) => string): DemoTask[] {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000)
+  const day = (days: number) => today(at(days))
+  const createdAt = at(-14).toISOString()
+  return [
+    { id: 'tache-1', title: 'Rappeler Thomas au sujet du planning', details: 'Il préfère être appelé en fin de journée.', dueDate: day(-3), personId: byName('Thomas'), createdAt, mine: true },
+    { id: 'tache-2', title: 'Commander le café pour l’accueil', details: '', dueDate: day(0), createdAt, mine: true },
+    { id: 'tache-3', title: 'Relire le contrat de location de la salle', details: 'Vérifier la date de renouvellement.', dueDate: day(12), createdAt },
+    { id: 'tache-4', title: 'Trier l’armoire de la régie', details: '', createdAt, mine: true },
+    { id: 'tache-5', title: 'Envoyer le mot de bienvenue', details: '', dueDate: day(-6), personId: byName('Léa'), createdAt, doneAt: at(-7).toISOString() },
+  ]
 }
 
 export const RESOURCES: Resource[] = [
@@ -339,6 +364,13 @@ function createRegistrations(events: CalendarEvent[], people: Person[], byName: 
   signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
   return out
 }
+
+const GROUP_LINKS: GroupLink[] = [
+  { id: 'lien-maison-repas', groupId: 'g-maison-croix-rousse', title: 'Tableau des repas', url: 'https://exemple.fr/repas', note: 'Inscrivez le plat que vous apportez.' },
+  { id: 'lien-maison-photos', groupId: 'g-maison-croix-rousse', title: 'Photos de la sortie de printemps', url: 'https://exemple.fr/photos', note: '' },
+  { id: 'lien-louange-planning', groupId: 'g-louange', title: 'Consignes pour les répétitions', url: 'https://exemple.fr/repetitions', note: 'À relire avant samedi.' },
+  { id: 'lien-ecoute', groupId: 'g-ecoute', title: 'Numéros utiles', url: 'https://exemple.fr/ecoute', note: '' },
+]
 
 export interface DemoMeeting {
   id: string
@@ -616,6 +648,11 @@ export function createDemoData(): DemoData {
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
     ],
     headcounts: createHeadcounts(plans, events, now, rand),
+    personLists: [
+      { id: 'liste-18-30', name: 'De 18 à 30 ans', criteria: { age: { min: 18, max: 30 } } },
+      { id: 'liste-louange-sans-foyer', name: 'Louange sans foyer', criteria: { tags: { values: ['Louange'], match: 'all' }, household: false } },
+    ],
+    tasks: createTasks(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -623,9 +660,15 @@ export function createDemoData(): DemoData {
     openPositions: OPEN_POSITIONS,
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
+    servicePreferences: [
+      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'] },
+      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [] },
+      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'] },
+    ],
     checkIns,
     ...createGroups(people),
     groupMeetings: createGroupMeetings(byName),
+    groupLinks: GROUP_LINKS,
   }
 }
 

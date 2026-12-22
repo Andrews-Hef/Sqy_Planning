@@ -1,0 +1,80 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { followChanges } from './realtime'
+
+function setup(outcome = 'refreshed') {
+  const handlers: Record<string, () => void> = {}
+  const socket = { id: 's1', active: false, connect: vi.fn(), disconnect: vi.fn(), on: vi.fn((event: string, handler: () => void) => void (handlers[event] = handler)) }
+  const reload = vi.fn()
+  const refresh = vi.fn(async () => outcome)
+  const stop = followChanges(socket as unknown as Parameters<typeof followChanges>[0], { reload, refresh })
+  return { socket, reload, refresh, stop, emit: (event: string) => handlers[event]() }
+}
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.spyOn(Math, 'random').mockReturnValue(0.5)
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe('followChanges', () => {
+  it('recharge une fois pour plusieurs changements, et pas à la première connexion', async () => {
+    const t = setup()
+    t.emit('connect')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reload).not.toHaveBeenCalled()
+    t.emit('invalidate')
+    t.emit('invalidate')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('recharge à la reprise, pour ce qui a été manqué', async () => {
+    const t = setup()
+    t.emit('connect')
+    t.emit('disconnect')
+    t.emit('connect')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('renouvelle un jeton refusé, puis se reconnecte et recharge', async () => {
+    const t = setup()
+    t.emit('connect_error')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(t.refresh).toHaveBeenCalledTimes(1)
+    expect(t.socket.connect).toHaveBeenCalledTimes(1)
+    t.emit('connect')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('espace les essais si le refus persiste', async () => {
+    const t = setup()
+    t.socket.connect.mockImplementation(() => t.emit('connect_error'))
+    t.emit('connect_error')
+    await vi.advanceTimersByTimeAsync(60_000)
+    // At 0, 2, 6, 14 and 30 s; the next one would be at 62 s.
+    expect(t.refresh).toHaveBeenCalledTimes(5)
+    t.stop()
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect(t.refresh).toHaveBeenCalledTimes(5)
+  })
+
+  it('laisse socket.io gérer une coupure du réseau', async () => {
+    const t = setup()
+    t.socket.active = true
+    t.emit('connect_error')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.refresh).not.toHaveBeenCalled()
+  })
+
+  it.each(['ended', 'interrupted'])('ne se reconnecte pas si le renouvellement donne « %s »', async (outcome) => {
+    const t = setup(outcome)
+    t.emit('connect_error')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.socket.connect).not.toHaveBeenCalled()
+  })
+})
