@@ -1,6 +1,5 @@
-import { ArrowLeft } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { BackLink } from '../../components/ui/BackLink'
 import { Card } from '../../components/ui/Card'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { JournalFiltersForm } from './JournalFiltersForm'
@@ -14,9 +13,7 @@ export function JournalPage() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <Link to="/settings" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Réglages
-      </Link>
+      <BackLink to="/settings">Réglages</BackLink>
       <PageHeader title="Journal des modifications" subtitle="Qui a fait quoi, et quand. Le contenu modifié n’est jamais enregistré ici." />
       <Card>
         <JournalFiltersForm value={form} onChange={setForm} />

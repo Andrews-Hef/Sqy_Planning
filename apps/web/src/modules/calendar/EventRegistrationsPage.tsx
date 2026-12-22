@@ -1,10 +1,11 @@
 import type { Registration } from '@rassemble/shared'
-import { ArrowLeft, CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
+import { CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
-import { Button, IconButton } from '../../components/ui/Button'
+import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
@@ -50,9 +51,7 @@ export function EventRegistrationsPage() {
 
   return (
     <>
-      <Link to="/calendar" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Agenda
-      </Link>
+      <BackLink to="/calendar">Agenda</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start gap-4">
@@ -80,11 +79,9 @@ export function EventRegistrationsPage() {
               <Pencil className="size-4" /> Modifier
             </Button>
             {event.checkInEnabled && (
-              <Link to={`/calendar/check-in?event=${event.id}`}>
-                <Button>
-                  <UserCheck className="size-4" /> Pointage
-                </Button>
-              </Link>
+              <ButtonLink to={`/calendar/check-in?event=${event.id}`}>
+                <UserCheck className="size-4" /> Pointage
+              </ButtonLink>
             )}
           </div>
         </div>
@@ -114,7 +111,7 @@ export function EventRegistrationsPage() {
         </Card>
       ) : (
         <div className="grid gap-6 xl:grid-cols-3">
-          <div className="space-y-6 xl:col-span-2">
+          <div className="min-w-0 space-y-6 xl:col-span-2">
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (
               <RegistrationTable

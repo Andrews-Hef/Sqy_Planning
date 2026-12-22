@@ -105,7 +105,10 @@ apps/api/
 - Classes conditionnelles : `cn()` (fusionne les classes Tailwind en conflit).
 - Textes visibles en français (y compris les messages d'erreur de l'API), dates via les helpers de `lib/format.ts` (`fr-FR`).
 - Accessibilité : `aria-label` sur les boutons icône, rôles `tab` / `tablist` pour les onglets, fermeture des modales avec Échap.
-- Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `App.tsx` (sous `RequireAdmin` pour le back-office), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
+- Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `app/AdminRoutes.tsx` (administration : fichier jamais envoyé aux membres) ou dans `App.tsx` (portail), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
+- Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, jour de l'appareil par `localToday` / `localDay`, pluriels par `plural`.
+- Un nouveau `JournalType` s'ajoute aussi à `TYPE_LABEL` dans `apps/api/src/journal/routes.ts` et dans `journalUtils.ts`.
+- Un membre ne reçoit dans `/bootstrap` que les chants des plans où il est affecté, sans `sections` (`songsWhere`, `toSongFor`).
 
 ## Déploiement
 

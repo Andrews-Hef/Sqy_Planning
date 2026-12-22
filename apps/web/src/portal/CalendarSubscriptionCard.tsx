@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { CopyField } from '../components/ui/CopyField'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { api } from '../lib/api'
 import { formatDateYear } from '../lib/format'
 
@@ -103,11 +104,7 @@ export function CalendarSubscriptionCard() {
         </>
       )}
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
     </Card>
   )
 }

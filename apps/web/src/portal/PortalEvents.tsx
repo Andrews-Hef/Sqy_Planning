@@ -3,7 +3,7 @@ import { Ticket } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { Field, Input, Select } from '../components/ui/Field'
 import { formatShortDate, formatTime } from '../lib/format'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
@@ -52,7 +52,7 @@ export function PortalEvents() {
               <SignUpForm event={e} />
             </EventCard>
           ))}
-          {open.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun événement ne prend d’inscriptions pour l’instant.</Card>}
+          {open.length === 0 && <EmptyCard>Aucun événement ne prend d’inscriptions pour l’instant.</EmptyCard>}
         </div>
       </section>
 

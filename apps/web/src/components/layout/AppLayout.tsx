@@ -7,6 +7,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { AccentZone } from '../ui/AccentZone'
 import { Avatar } from '../ui/Avatar'
 import { IconButton } from '../ui/Button'
+import { NavDrawer } from './NavDrawer'
 import { Logo, Sidebar } from './Sidebar'
 
 /** Admin shell: sidebar + top bar. Sets --accent from the active module. */
@@ -26,14 +27,7 @@ export function AppLayout() {
       </div>
 
       {/* Mobile drawer */}
-      {mobileNav && (
-        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMobileNav(false)}>
-          <div className="absolute inset-0 bg-ink/30" />
-          <div className="relative h-full w-64 bg-white" onClick={(e) => e.stopPropagation()}>
-            <Sidebar onNavigate={() => setMobileNav(false)} />
-          </div>
-        </div>
-      )}
+      {mobileNav && <NavDrawer onClose={() => setMobileNav(false)} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white/80 px-4 backdrop-blur sm:px-6">

@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { formatDateYear } from '../../lib/format'
-import { dayIso } from '../announcements/announcementUtils'
+import { dayIso, formatDateYear } from '../../lib/format'
 import type { ReportRow } from './songReport'
 
 /** One part of the report: its songs, how many times each was sung, and when. Nothing when it is empty. */

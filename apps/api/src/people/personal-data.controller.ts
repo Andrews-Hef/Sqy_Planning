@@ -2,7 +2,7 @@ import { Controller, Get, Header, Injectable, NotFoundException, Param } from '@
 import type { AuthUser } from '@rassemble/shared'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { PrismaService } from '../prisma/prisma.service'
-import { PERSONAL_DATA_SELECT, personalData } from './personal-data'
+import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData } from './personal-data'
 
 @Injectable()
 export class PersonalDataService {
@@ -11,7 +11,8 @@ export class PersonalDataService {
   async load(personId: string, audience: 'admin' | 'self') {
     const person = await this.prisma.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT })
     if (!person) throw new NotFoundException('Personne introuvable')
-    return personalData(person, audience)
+    const journal = person.user ? await this.prisma.journalEntry.findMany({ where: { authorId: person.user.id }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
+    return personalData(person, journal, audience)
   }
 }
 

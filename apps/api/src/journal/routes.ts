@@ -88,6 +88,39 @@ export const NOT_JOURNALED: Record<string, string> = {
   'people/import/preview': 'lecture seule : aperçu avant import',
 }
 
+/** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */
+export const TYPE_LABEL: Record<JournalType, string> = {
+  account: 'Compte',
+  announcement: 'Annonce',
+  assignment: 'Affectation d’un bénévole',
+  calendarSubscription: 'Abonnement à l’agenda',
+  checkIn: 'Présence',
+  donation: 'Don',
+  event: 'Événement',
+  eventRequest: 'Événement proposé',
+  group: 'Groupe',
+  groupLink: 'Lien de groupe',
+  headcount: 'Comptage des présents',
+  household: 'Foyer',
+  meeting: 'Rencontre de groupe',
+  message: 'Message de groupe',
+  openPosition: 'Poste ouvert aux inscriptions',
+  organization: 'Informations de l’église',
+  person: 'Fiche personne',
+  personList: 'Liste de fiches',
+  plan: 'Célébration',
+  planItem: 'Élément de déroulé',
+  publicPage: 'Page publique',
+  registration: 'Inscription',
+  resource: 'Salle ou matériel',
+  servicePreference: 'Préférences d’un bénévole',
+  serviceType: 'Type de célébration',
+  song: 'Chant',
+  task: 'Tâche',
+  team: 'Équipe',
+  unavailability: 'Indisponibilité',
+}
+
 /** The only reads that leave a line: an admin taking personal data out of the app. */
 export const EXPORTS: Record<string, JournalType> = {
   'people/data': 'person',

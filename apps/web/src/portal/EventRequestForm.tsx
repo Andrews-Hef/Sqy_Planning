@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../components/ui/Field'
 import { draftInput, draftProblems, EMPTY_DRAFT, REQUEST_LIMITS, type EventRequestDraft } from '../modules/calendar/eventRequestUtils'
 import { useAppStore } from '../store/useAppStore'
@@ -66,11 +67,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
       <Field label="Description">
         <Textarea rows={4} value={draft.description} onChange={(e) => set('description', e.target.value)} maxLength={REQUEST_LIMITS.description} />
       </Field>
-      {error && (
-        <p className="text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onCancel}>
           Annuler

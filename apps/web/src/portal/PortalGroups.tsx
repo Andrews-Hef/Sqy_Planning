@@ -1,8 +1,9 @@
-import { ArrowLeft, ChevronRight, Clock, LogOut, MapPin } from 'lucide-react'
+import { ChevronRight, Clock, LogOut, MapPin } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/ui/Avatar'
+import { BackLink } from '../components/ui/BackLink'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { cn, formatRelative } from '../lib/format'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
@@ -48,7 +49,7 @@ export function PortalGroups() {
             </Link>
           )
         })}
-        {mine.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Vous ne faites partie d’aucun groupe.</Card>}
+        {mine.length === 0 && <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>}
       </div>
 
       {others.length > 0 && (
@@ -100,9 +101,7 @@ export function PortalGroup() {
 
   return (
     <div className="space-y-4">
-      <Link to="/portal/groups" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Mes groupes
-      </Link>
+      <BackLink to="/portal/groups">Mes groupes</BackLink>
       <Card className="p-4">
         <h1 className="text-xl font-bold">{group.name}</h1>
         <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-soft">
@@ -131,10 +130,13 @@ export function PortalGroup() {
       <GroupRequests group={group} />
       {isMember && <GroupMeetings group={group} />}
       {isMember && <GroupLinks group={group} />}
-      <Card className="flex h-[60vh] min-h-96 flex-col">
-        <GroupChat groupId={group.id} canPost={isMember} className="flex-1" />
-        {!isMember && <p className="border-t border-line p-3 text-center text-sm text-ink-soft">Rejoignez le groupe pour participer à la discussion.</p>}
-      </Card>
+      {isMember ? (
+        <Card className="flex h-[60vh] min-h-96 flex-col">
+          <GroupChat groupId={group.id} className="flex-1" />
+        </Card>
+      ) : (
+        <EmptyCard>La discussion est réservée aux membres du groupe.</EmptyCard>
+      )}
     </div>
   )
 }

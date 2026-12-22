@@ -1,6 +1,7 @@
 import type { GroupLink } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useAppStore } from '../../store/useAppStore'
@@ -58,11 +59,7 @@ function GroupLinkForm({ onClose, groupId, link }: Omit<Props, 'open'>) {
       <Field label="Note">
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} />
       </Field>
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler

@@ -123,26 +123,28 @@ export function MonthlyChart({ donations }: { donations: Donation[] }) {
         ))}
       </div>
 
-      {/* Table view for screen readers */}
-      <table className="sr-only">
-        <caption>Total des dons par mois, sur les 12 derniers mois</caption>
-        <thead>
-          <tr>
-            <th>Mois</th>
-            <th>Total</th>
-            <th>Nombre de dons</th>
-          </tr>
-        </thead>
-        <tbody>
-          {months.map((m) => (
-            <tr key={m.key}>
-              <td>{monthLong.format(m.date)}</td>
-              <td>{formatEuro(m.total)}</td>
-              <td>{m.count}</td>
+      {/* Table view for screen readers. In a div: a table ignores the 1px width of sr-only. */}
+      <div className="sr-only">
+        <table>
+          <caption>Total des dons par mois, sur les 12 derniers mois</caption>
+          <thead>
+            <tr>
+              <th>Mois</th>
+              <th>Total</th>
+              <th>Nombre de dons</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {months.map((m) => (
+              <tr key={m.key}>
+                <td>{monthLong.format(m.date)}</td>
+                <td>{formatEuro(m.total)}</td>
+                <td>{m.count}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   )
 }

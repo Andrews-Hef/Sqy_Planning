@@ -11,8 +11,6 @@ const MAX_TITLE = 200
 const MAX_SECTIONS = 60
 const MAX_SECTION_TEXT = 20_000
 
-export const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`
-
 /**
  * Title from a file name: "03 - Grâce infinie.txt" → "Grâce infinie", "grâce-infinie.txt" → "Grâce infinie".
  * A leading number is removed only when a separator follows it ("10 000 étoiles" is kept).

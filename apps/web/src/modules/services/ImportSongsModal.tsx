@@ -1,10 +1,12 @@
 import { CheckCircle2, FileUp, Info } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportSongRow } from './ImportSongRow'
-import { checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, MAX_FILES, plural, readSongFile, toFileDraft, type FileDraft } from './songImport'
+import { checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, MAX_FILES, readSongFile, toFileDraft, type FileDraft } from './songImport'
 
 /** Import of songs from text files: everything is read in the browser, checked here, then sent once. */
 export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -127,11 +129,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
             <FileUp className="size-4" /> {drafts.length || unreadable.length ? 'Ajouter des fichiers' : 'Choisir les fichiers'}
           </Button>
 
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
 
           {(drafts.length > 0 || unreadable.length > 0) && (
             <p role="status" className="text-sm font-medium">

@@ -1,5 +1,5 @@
 import type { Plan, Song } from '@rassemble/shared'
-import { localDay } from './planUtils'
+import { localDay } from '../../lib/format'
 import { hasLyrics, lyricsFileName, songToText } from './songText'
 
 const MAX_NAME = 80

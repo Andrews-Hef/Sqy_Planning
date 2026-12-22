@@ -1,3 +1,4 @@
+import { localDay } from '../../lib/format'
 import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
 
 /**
@@ -76,12 +77,6 @@ export function itemOffsets(plan: Plan) {
     t += it.durationMin
     return start
   })
-}
-
-/** Local calendar day of an ISO date-time, YYYY-MM-DD. */
-export function localDay(iso: string) {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
 export interface Conflict {

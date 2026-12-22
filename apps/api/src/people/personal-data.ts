@@ -2,7 +2,9 @@
  * Tout ce que l'application conserve sur une personne, en JSON lisible (clés en français).
  * Règles pures : la lecture en base est dans personal-data.controller.ts.
  */
+import type { JournalType } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
+import { TYPE_LABEL } from '../journal/routes'
 
 const day = (d: Date | null) => d && d.toISOString().slice(0, 10)
 const instant = (d: Date | null) => d && d.toISOString()
@@ -30,7 +32,8 @@ export const PERSONAL_DATA_SELECT = {
   tags: true,
   joinedAt: true,
   notes: true,
-  user: { select: { email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, _count: { select: { tasks: true } } } },
+  // The id only serves to find the lines of the journal; the address of the subscription is a secret.
+  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -91,11 +94,17 @@ export const PERSONAL_DATA_SELECT = {
 
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
 
+/** Lines of the journal written by the person. `objectId` is never read: it may point to someone else. */
+export const JOURNAL_SELECT = { createdAt: true, action: true, type: true } as const satisfies Prisma.JournalEntrySelect
+
+export type JournalRow = Prisma.JournalEntryGetPayload<{ select: typeof JOURNAL_SELECT }>
+
 const JOIN_REQUEST = { pending: 'en attente', rejected: 'refusée' } as const
 const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'refusé' } as const
 const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
 const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const ACTION = { create: 'création', update: 'modification', delete: 'suppression', export: 'export' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
 
 export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
@@ -105,7 +114,7 @@ export const TASKS_HIDDEN = 'Les responsables ont noté des tâches à votre suj
 export const TASKS_NONE = 'Aucune tâche n’est enregistrée à votre sujet.'
 
 /** `admin`: includes the follow-up notes and the tasks about the person. `self`: only says whether there are any. */
-export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now = new Date()) {
+export function personalData(p: PersonalDataRow, journal: JournalRow[], audience: 'admin' | 'self', now = new Date()) {
   const memberOf = new Set(p.memberships.map((m) => m.groupId))
   /** Someone who left a confidential group keeps their messages and answers, but the file no longer names it. */
   const groupName = (g: { id: string; name: string; access: string }) => (audience === 'self' && g.access === 'confidential' && !memberOf.has(g.id) ? GROUP_HIDDEN : g.name)
@@ -141,6 +150,7 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
       // A number only: these tasks may be about someone else.
       nombreDeTachesConfiees: p.user._count.tasks,
     },
+    abonnementAgenda: p.user?.calendarSubscription ? { actif: true, creeLe: instant(p.user.calendarSubscription.createdAt) } : { actif: false },
     foyer: p.household && { nom: p.household.household.name, role: p.household.role, ajouteLe: instant(p.household.createdAt) },
     affectations: p.assignments.map((a) => ({
       celebration: a.plan.title,
@@ -198,5 +208,7 @@ export function personalData(p: PersonalDataRow, audience: 'admin' | 'self', now
       demandeLe: instant(r.createdAt),
       traiteLe: instant(r.reviewedAt),
     })),
+    // An old line may have a type that no longer exists: written as stored.
+    journalDeSesActions: journal.map((j) => ({ date: instant(j.createdAt), action: ACTION[j.action], objet: TYPE_LABEL[j.type as JournalType] ?? j.type })),
   }
 }

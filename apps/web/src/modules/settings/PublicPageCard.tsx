@@ -5,11 +5,12 @@ import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { localToday } from '../../lib/format'
 import { PublicPageView } from '../../public/PublicPageView'
 import { useAppStore } from '../../store/useAppStore'
-import { localToday } from '../announcements/announcementUtils'
 import { changedSettings, cleanSettings, LIMITS, linkError, newLink, previewPage, type LinkDraft } from './publicPageForm'
 import { PublicLinksEditor } from './PublicLinksEditor'
 
@@ -94,11 +95,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
           quels : vérifiez qu’ils ne contiennent ni nom ni numéro.
         </Option>
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="flex flex-wrap items-center justify-end gap-3">
           {saved && !dirty && (
             <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">

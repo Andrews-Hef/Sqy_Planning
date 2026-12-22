@@ -1,6 +1,7 @@
 import type { PlanProposal, ProposedAssignment } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { historyLabel } from './proposalUtils'
@@ -58,11 +59,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
         </>
       )}
       {proposal && proposal.empty.length > 0 && <EmptySeats empty={proposal.empty} />}
-      {problem && (
-        <p role="alert" className="text-red-600">
-          {problem}
-        </p>
-      )}
+      {problem && <ErrorMessage>{problem}</ErrorMessage>}
       <div className="flex flex-wrap justify-end gap-2">
         {problem && (
           <Button variant="secondary" onClick={restart} disabled={saving}>

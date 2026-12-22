@@ -548,7 +548,11 @@ export const useAppStore = create<AppState>()((set, get) => {
         ...p,
         assignments: [...p.assignments.filter((a) => a.id !== id), { id, personId, teamId, position, status: 'confirmed' }],
       }))
-      sync(api.openPositions.signUp(openPositionId, id), replacePlan)
+      sync(api.openPositions.signUp(openPositionId, id), (plan) => {
+        replacePlan(plan)
+        // A member only holds the songs of the plans they serve on: get those of this one.
+        void get().load()
+      })
     },
 
     // ── Services setup ──

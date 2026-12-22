@@ -1,6 +1,7 @@
 import type { Arrangement } from '@rassemble/shared'
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 
 type ArrangementInput = Omit<Arrangement, 'id'>
@@ -44,11 +45,7 @@ export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arran
           Écrivez-la dans la tonalité indiquée plus haut : les accords seuls sur leur ligne, au-dessus des paroles, ou entre crochets dans le texte ([Sol]). Le reste n’est jamais transposé.
         </p>
       </div>
-      {error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2">
         <Button variant="secondary" onClick={onCancel}>
           Annuler

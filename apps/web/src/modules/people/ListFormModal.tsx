@@ -1,6 +1,7 @@
 import type { ListCriteria, PersonList } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useAppStore } from '../../store/useAppStore'
@@ -51,11 +52,7 @@ function ListForm({ draft, onClose, onSaved }: Props & { draft: ListDraft }) {
       </Field>
       <p className="text-sm text-ink-soft">Une fiche doit remplir tous les critères choisis. La liste se met à jour toute seule : seuls les critères sont enregistrés.</p>
       <ListCriteriaFields value={form} onChange={setForm} />
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler

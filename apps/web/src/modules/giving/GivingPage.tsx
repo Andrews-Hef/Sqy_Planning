@@ -80,7 +80,7 @@ export function GivingPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Card className="xl:col-span-2">
+        <Card className="min-w-0 xl:col-span-2">
           <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
             <h2 className="mr-auto font-semibold">Historique des transactions</h2>
             <div className="relative w-full sm:w-52">

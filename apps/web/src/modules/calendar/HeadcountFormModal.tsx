@@ -1,6 +1,7 @@
 import type { Headcount } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { formatDateYear, formatTime } from '../../lib/format'
@@ -75,11 +76,7 @@ function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
         <Field label="Adultes (facultatif)">{numberInput('adults')}</Field>
         <Field label="Enfants (facultatif)">{numberInput('children')}</Field>
       </div>
-      {error && (
-        <p role="alert" className="text-sm text-red-600">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler

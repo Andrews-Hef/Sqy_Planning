@@ -161,6 +161,9 @@ export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song =>
   arrangements: s.arrangements.map(toArrangement),
 })
 
+/** Members play from the chart and never see the separate lyrics: these stay with the admins. */
+export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song => (user.role === 'admin' ? toSong(s) : { ...toSong(s), sections: [] })
+
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
   personId: u.personId,

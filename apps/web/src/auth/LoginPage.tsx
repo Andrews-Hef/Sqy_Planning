@@ -3,6 +3,7 @@ import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input } from '../components/ui/Field'
 import { api } from '../lib/api'
 import { churchLabel } from '../lib/format'
@@ -58,11 +59,7 @@ export function LoginPage() {
           <Field label="Mot de passe">
             <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
           <Button type="submit" className="w-full" disabled={busy}>
             <LogIn className="size-4" /> {busy ? 'Connexion…' : 'Se connecter'}
           </Button>

@@ -2,9 +2,9 @@ import type { Announcement } from '@rassemble/shared'
 import type { ReactNode } from 'react'
 import { RejectionReason, RequestStatusBadge } from '../../components/requests/RequestStatus'
 import { Card } from '../../components/ui/Card'
-import { formatShortDate } from '../../lib/format'
+import { dayIso, formatShortDate } from '../../lib/format'
 import { AnnouncementContent } from './AnnouncementContent'
-import { CHANNEL_LABEL, dayIso } from './announcementUtils'
+import { CHANNEL_LABEL } from './announcementUtils'
 
 /** One announcement, with its review status and actions when asked for. */
 export function AnnouncementCard({

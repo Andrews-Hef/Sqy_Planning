@@ -1,5 +1,5 @@
 import type { Account, Task } from '@rassemble/shared'
-import { dayFormatter } from '../../lib/format'
+import { dayFormatter, plural } from '../../lib/format'
 
 /** Same limits as the API (CreateTaskDto). */
 export const TASK_LIMITS = { title: 150, details: 2000 }
@@ -48,8 +48,6 @@ export function withoutTaskPerson(tasks: Task[], personId: string, accounts: Acc
   const unlinked = tasks.map((t) => (t.personId === personId ? { ...t, personId: undefined } : t))
   return account ? withoutAssignee(unlinked, account.id) : unlinked
 }
-
-const plural = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` : `${n} ${one}`)
 
 /** End of the question asked before an admin loses their role or access; empty when nothing is assigned to them. */
 export function assigneeLossNotice(tasks: Task[], accountId: string) {
