@@ -1,12 +1,20 @@
-import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import { IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import type { AuthUser } from '@rassemble/shared'
+import { Type } from 'class-transformer'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
+import { keepAnAdmin } from '../accounts/accounts.controller'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
+import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
+import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
-import { HouseholdsController, HouseholdsService, lockHousehold, removeIfEmpty } from './households.controller'
+import { FIELDS_MAX } from './custom-fields'
+import { CustomFieldsController, CustomFieldsService, CustomValueDto } from './custom-fields.controller'
+import { writeCustomValues } from './custom-values'
+import { HouseholdsController, HouseholdsService, removeIfEmpty } from './households.controller'
 import { PeopleImportController, PeopleImportService } from './import.controller'
 import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
@@ -30,16 +38,21 @@ class CreatePersonDto {
   @IsArray() @IsString({ each: true }) tags: string[]
   @IsDateString() joinedAt: string
   @Clearable() @IsString() @MaxLength(NOTES_MAX) notes?: string | null
+  /** Only the custom fields to change; the answer does not repeat them. */
+  @IsOptional() @IsArray() @ArrayMaxSize(FIELDS_MAX) @ArrayUnique((v?: CustomValueDto) => v?.fieldId) @ValidateNested({ each: true }) @Type(() => CustomValueDto) customValues?: CustomValueDto[]
 }
 
 class UpdatePersonDto extends PartialType(CreatePersonDto) {}
 
 @Injectable()
 export class PeopleService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registrations: RegistrationsService,
+  ) {}
 
   private data(dto: Partial<CreatePersonDto>) {
-    const { id: _id, birthdate, joinedAt, ...rest } = dto
+    const { id: _id, customValues: _values, birthdate, joinedAt, ...rest } = dto
     return {
       ...rest,
       ...(birthdate !== undefined && { birthdate: birthdate ? new Date(birthdate) : null }),
@@ -48,26 +61,44 @@ export class PeopleService {
   }
 
   async create(dto: CreatePersonDto) {
-    const { id, birthdate, joinedAt, ...rest } = dto
-    const person = await this.prisma.person.create({
-      data: { ...rest, id, birthdate: birthdate ? new Date(birthdate) : null, joinedAt: new Date(joinedAt) },
+    const { id, birthdate, joinedAt, customValues = [], ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      if (customValues.length) await holdFields(tx)
+      const person = await tx.person.create({
+        data: { ...rest, id, birthdate: birthdate ? new Date(birthdate) : null, joinedAt: new Date(joinedAt) },
+      })
+      if (customValues.length) await writeCustomValues(tx, person.id, customValues)
+      return toPerson(person)
     })
-    return toPerson(person)
   }
 
   async update(id: string, dto: UpdatePersonDto) {
     await this.ensure(id)
-    return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
+    const { customValues = [] } = dto
+    if (!customValues.length) return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
+    return this.prisma.$transaction(async (tx) => {
+      await holdFields(tx)
+      // The fiche too: it cannot be deleted or merged before its values are written.
+      await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ${id} FOR UPDATE`
+      const person = await tx.person.update({ where: { id }, data: this.data(dto) })
+      await writeCustomValues(tx, id, customValues)
+      return toPerson(person)
+    })
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too. */
-  async remove(id: string) {
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too, and the seats of the sign-ups go to the waiting lists. */
+  async remove(actor: AuthUser, id: string) {
+    // It would remove their access too: same refusal as in AccountsService.
+    if (id === actor.personId) throw new BadRequestException('Vous ne pouvez pas supprimer votre propre fiche : vous perdriez votre accès. Demandez à un autre administrateur.')
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
-      const membership = await tx.householdMember.findUnique({ where: { personId: id } })
-      if (membership) await lockHousehold(tx, membership.householdId)
+      await keepAnAdmin(tx, id)
+      const { events, households } = await lockPeople(tx, [id])
+      // An event joined just before is not held, and cannot be any more: see the order in common/locks.ts.
+      if (await tx.registration.count({ where: { personId: id, eventId: { notIn: events } } })) throw new ConflictException('Cette personne vient de s’inscrire à un événement. Réessayez.')
       await tx.person.delete({ where: { id } })
-      if (membership) await removeIfEmpty(tx, membership.householdId)
+      for (const eventId of events) await this.registrations.promote(tx, eventId)
+      for (const household of households) await removeIfEmpty(tx, household)
     })
   }
 
@@ -93,14 +124,14 @@ export class PeopleController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id)
+  remove(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.service.remove(actor, id)
   }
 }
 
 @Module({
   imports: [CalendarModule],
-  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, PeopleController],
-  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService, PersonListsService],
+  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, CustomFieldsController, PeopleController],
+  providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService, PersonListsService, CustomFieldsService],
 })
 export class PeopleModule {}

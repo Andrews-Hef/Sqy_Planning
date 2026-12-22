@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
-import { localDay } from '../../lib/format'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import type { CalendarEvent, EventCategory, RegistrationSettings, Resource } from '@rassemble/shared'
+import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource } from '@rassemble/shared'
 
 export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: string; chip: string }> = {
   culte: { label: 'Célébration', dot: 'bg-green-500', chip: 'bg-green-50 text-green-800 border-green-200' },
@@ -19,30 +19,33 @@ export interface CalendarEntry {
   category: EventCategory
   start: string
   durationMin: number
+  /** Empty for a plan: it has no place of its own and books no room. */
   location: string
   description?: string
   checkInEnabled: boolean
 }
 
-/** Events + service plans, sorted by start date. */
+/** Events + service plans, sorted by start date. Every plan is a "Célébration": its type, named by the church, has no category. */
+export function calendarEntries(events: CalendarEvent[], plans: Plan[]): CalendarEntry[] {
+  const fromPlans: CalendarEntry[] = plans.map((p) => ({
+    id: p.id,
+    kind: 'plan',
+    title: p.title,
+    category: 'culte',
+    start: p.date,
+    durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
+    location: '',
+    description: p.series,
+    checkInEnabled: true,
+  }))
+  const fromEvents: CalendarEntry[] = events.map((e) => ({ ...e, kind: 'event' }))
+  return [...fromPlans, ...fromEvents].sort((a, b) => a.start.localeCompare(b.start))
+}
+
 export function useCalendarEntries(): CalendarEntry[] {
   const events = useAppStore((s) => s.events)
   const plans = useAppStore((s) => s.plans)
-  return useMemo(() => {
-    const fromPlans: CalendarEntry[] = plans.map((p) => ({
-      id: p.id,
-      kind: 'plan',
-      title: p.title,
-      category: p.serviceTypeId === 'st-priere' ? 'priere' : 'culte',
-      start: p.date,
-      durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
-      location: 'Auditorium',
-      description: p.series,
-      checkInEnabled: true,
-    }))
-    const fromEvents: CalendarEntry[] = events.map((e) => ({ ...e, kind: 'event' }))
-    return [...fromPlans, ...fromEvents].sort((a, b) => a.start.localeCompare(b.start))
-  }, [events, plans])
+  return useMemo(() => calendarEntries(events, plans), [events, plans])
 }
 
 export const sameDay = (a: Date, b: Date) =>
@@ -87,10 +90,10 @@ export function seatsLabel(r: RegistrationSettings): string {
   return `${left} place${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${r.capacity}`
 }
 
-/** Whether sign-ups are still possible today (before the deadline and the start). */
-export function registrationOpen(event: CalendarEvent, now = new Date()): boolean {
+/** Whether sign-ups are still possible today (before the deadline, a day at the church, and the start). */
+export function registrationOpen(event: CalendarEvent, timeZone: string, now = new Date()): boolean {
   if (!event.registration) return false
   if (new Date(event.start) <= now) return false
   const d = event.registration.deadline
-  return !d || localDay(now) <= d
+  return !d || todayIn(timeZone, now) <= d
 }

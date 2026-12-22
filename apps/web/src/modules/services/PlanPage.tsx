@@ -5,6 +5,7 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { Tabs } from '../../components/ui/Tabs'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { deletionNotice } from '../calendar/headcountUtils'
@@ -14,6 +15,11 @@ import { PlanFormModal } from './PlanFormModal'
 import { PlanLyricsModal } from './PlanLyricsModal'
 import { staffing, totalDuration } from './planUtils'
 import { TeamsPanel } from './TeamsPanel'
+
+const TABS = [
+  { id: 'order', label: 'Déroulé', icon: ListOrdered },
+  { id: 'teams', label: 'Équipes', icon: Users },
+] as const
 
 export function PlanPage() {
   const { planId } = useParams()
@@ -108,29 +114,9 @@ export function PlanPage() {
         </div>
       </Card>
 
-      <div className="mb-4 inline-flex rounded-full border border-line bg-white p-1" role="tablist" aria-label="Plan">
-        {(
-          [
-            ['order', 'Déroulé', ListOrdered],
-            ['teams', 'Équipes', Users],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition',
-              tab === key ? 'bg-(--accent) text-white shadow-sm' : 'text-ink-soft hover:text-ink',
-            )}
-          >
-            <Icon className="size-4" /> {label}
-          </button>
-        ))}
-      </div>
-
-      {tab === 'order' ? <OrderOfService plan={plan} /> : <TeamsPanel plan={plan} />}
+      <Tabs label="Plan" tabs={TABS} value={tab} onChange={setTab} look="segmented">
+        {tab === 'order' ? <OrderOfService plan={plan} /> : <TeamsPanel plan={plan} />}
+      </Tabs>
 
       <PlanFormModal open={editing} onClose={() => setEditing(false)} plan={plan} />
       <PlanLyricsModal open={lyrics} onClose={() => setLyrics(false)} plan={plan} />

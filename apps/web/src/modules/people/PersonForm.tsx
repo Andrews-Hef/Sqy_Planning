@@ -6,7 +6,9 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ALL_STATUSES } from '../../components/ui/Badge'
 import { localToday } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import type { Person } from '@rassemble/shared'
+import type { CustomValueInput, Person } from '@rassemble/shared'
+import { CustomFieldInputs } from './CustomFieldInputs'
+import { changedValues, customErrors, valuesOf } from './customFields'
 import { tagsOf } from './listUtils'
 import { TagToggles } from './TagToggles'
 
@@ -32,7 +34,8 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface Props {
   initial?: Person
-  onSubmit: (draft: PersonDraft) => void
+  /** `customValues`: the custom fields changed in the form. */
+  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[]) => void
   onCancel: () => void
 }
 
@@ -51,6 +54,11 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       notes: rest.notes ?? '',
     }
   })
+  const customFields = useAppStore((s) => s.customFields)
+  /** As they were when the form opened: only what the admin changes is sent. */
+  const [initialCustom] = useState(() => valuesOf(useAppStore.getState().customValues, initial?.id))
+  const [custom, setCustom] = useState(initialCustom)
+  const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({})
   const [newTag, setNewTag] = useState('')
   const [errors, setErrors] = useState<Partial<Record<keyof PersonDraft, string>>>({})
 
@@ -71,16 +79,19 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     if (!draft.firstName.trim()) next.firstName = 'Le prénom est requis.'
     if (!draft.lastName.trim()) next.lastName = 'Le nom est requis.'
     if (draft.email && !EMAIL_RE.test(draft.email)) next.email = 'Adresse e-mail invalide.'
+    const nextCustom = customErrors(customFields, custom)
     setErrors(next)
-    if (Object.keys(next).length) return
-    onSubmit({
+    setCustomFieldErrors(nextCustom)
+    if (Object.keys(next).length || Object.keys(nextCustom).length) return
+    const person = {
       ...draft,
       firstName: draft.firstName.trim(),
       lastName: draft.lastName.trim(),
       email: draft.email.trim(),
       birthdate: draft.birthdate || undefined,
       notes: draft.notes?.trim() || undefined,
-    })
+    }
+    onSubmit(person, changedValues(customFields, initialCustom, custom))
   }
 
   return (
@@ -151,6 +162,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
           </span>
         </div>
       </div>
+
+      {customFields.length > 0 && <CustomFieldInputs fields={customFields} values={custom} errors={customFieldErrors} onChange={(id, value) => setCustom((c) => ({ ...c, [id]: value }))} />}
 
       <Field label="Notes">
         <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations utiles pour l’équipe pastorale…" />

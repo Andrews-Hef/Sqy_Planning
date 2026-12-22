@@ -1,6 +1,7 @@
 import type { Account, Task } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { assigneeLossNotice, groupTasks, isLate, openTasks, personRemovalNotice, todayIn, withoutTaskPerson } from './taskUtils'
+import { todayIn } from '../../lib/format'
+import { assigneeLossNotice, groupTasks, isLate, openTasks, personRemovalNotice, withoutTaskPerson } from './taskUtils'
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({ id, title: id, details: '', createdAt: '2026-12-01T10:00:00.000Z', ...patch })
 const account = (id: string, personId: string): Account => ({ id, personId, email: `${id}@exemple.fr`, role: 'admin', status: 'active' })

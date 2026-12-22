@@ -74,8 +74,8 @@ export function PeoplePage() {
       <Modal open={adding} onClose={() => setAdding(false)} title="Ajouter une personne" size="lg">
         <PersonForm
           onCancel={() => setAdding(false)}
-          onSubmit={(draft) => {
-            const id = addPerson(draft)
+          onSubmit={(draft, customValues) => {
+            const id = addPerson(draft, customValues)
             setAdding(false)
             navigate(`/people/${id}`)
           }}

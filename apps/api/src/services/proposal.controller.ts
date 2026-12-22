@@ -4,10 +4,10 @@ import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString, MaxLength, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
+import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toPlan } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { lockSchedule } from './open-positions.controller'
 import { lineProblems, propose, type Situation } from './proposal'
 
 export class ProposalLineDto {

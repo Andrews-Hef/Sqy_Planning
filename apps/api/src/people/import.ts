@@ -2,8 +2,9 @@
  * Règles de l'import et de l'export des fiches. Fonctions pures : l'aperçu et
  * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
  */
-import type { ImportField, ImportMapping, ImportRow, MembershipStatus, Person } from '@rassemble/shared'
+import type { ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
+import type { ValueColumns } from './custom-fields'
 
 export const MAX_ROWS = 1000
 export const MAX_BYTES = 1024 * 1024
@@ -59,10 +60,30 @@ const SYNONYMS: Record<ImportField, string[]> = {
   notes: ['notes', 'note', 'remarques', 'remarque', 'commentaire', 'commentaires'],
 }
 
-/** Proposed column for each field, from the header names. Each column is used once. */
-export function suggestMapping(headers: string[]): ImportMapping {
+/** A custom field a column can be mapped to. Built by importTargets() in custom-fields.ts, with the rules of the form. */
+export interface CustomTarget {
+  key: `custom:${string}`
+  fieldId: string
+  name: string
+  isNamed: (header: string) => boolean
+  /** What to store for a cell that is not empty, or why it is refused. */
+  read: (cell: string) => { columns: ValueColumns | null } | { error: string }
+}
+
+/**
+ * Proposed column for each field, from the header names. Each column is used once.
+ * The custom fields come first: their exact name says more than a synonym ("Commentaires" for the notes).
+ */
+export function suggestMapping(headers: string[], custom: CustomTarget[] = []): ImportMapping {
   const mapping: ImportMapping = {}
   const used = new Set<number>()
+  for (const { key, isNamed } of custom) {
+    const index = headers.findIndex((h, i) => !used.has(i) && isNamed(h))
+    if (index >= 0) {
+      mapping[key] = index
+      used.add(index)
+    }
+  }
   const folded = headers.map(fold)
   for (const field of FIELDS) {
     const index = folded.findIndex((h, i) => !used.has(i) && SYNONYMS[field].includes(h))
@@ -75,22 +96,24 @@ export function suggestMapping(headers: string[]): ImportMapping {
 }
 
 /** Errors in the mapping itself (unknown field, column used twice, names missing). */
-export function mappingErrors(mapping: ImportMapping, columns: number): string[] {
+export function mappingErrors(mapping: ImportMapping, columns: number, custom: CustomTarget[] = []): string[] {
   const errors: string[] = []
-  const seen = new Map<number, ImportField>()
+  const labels = new Map<string, string>([...FIELDS.map((f) => [f, FIELD_LABEL[f]] as const), ...custom.map((c) => [c.key, c.name] as const)])
+  const seen = new Map<number, string>()
   for (const [key, index] of Object.entries(mapping)) {
-    if (!FIELDS.includes(key as ImportField)) {
+    if (index === null || index === undefined) continue
+    const label = labels.get(key)
+    if (label === undefined) {
       errors.push(`Champ inconnu : ${key}.`)
       continue
     }
-    if (index === null || index === undefined) continue
     if (!Number.isInteger(index) || index < 0 || index >= columns) {
-      errors.push(`Colonne invalide pour « ${FIELD_LABEL[key as ImportField]} ».`)
+      errors.push(`Colonne invalide pour « ${label} ».`)
       continue
     }
     const other = seen.get(index)
-    if (other) errors.push(`La même colonne est associée à « ${FIELD_LABEL[other]} » et à « ${FIELD_LABEL[key as ImportField]} ».`)
-    seen.set(index, key as ImportField)
+    if (other) errors.push(`La même colonne est associée à « ${other} » et à « ${label} ».`)
+    seen.set(index, label)
   }
   if (mapping.firstName == null) errors.push('Associez une colonne au prénom.')
   if (mapping.lastName == null) errors.push('Associez une colonne au nom.')
@@ -165,6 +188,8 @@ export interface ExistingPerson {
 
 export interface AnalyzedRow extends ImportRow {
   data?: PersonData
+  /** Custom fields filled in on this row. */
+  custom?: { fieldId: string; columns: ValueColumns }[]
 }
 
 export interface ReadFile {
@@ -181,12 +206,14 @@ export function readFile(base64: string): ReadFile {
   if (bytes.length === 0) throw new CsvError('Le fichier est vide.')
   if (bytes.length > MAX_BYTES) throw new CsvError('Le fichier dépasse 1 Mo.')
   const { text, encoding } = decodeCsv(bytes)
+  // Not a text file, or a damaged one. The database refuses this character.
+  if (text.includes('\0')) throw new CsvError('Le fichier contient des caractères illisibles. Enregistrez-le de nouveau en CSV (UTF-8).')
   const { delimiter, rows, lines } = parseCsv(text)
   if (rows.length === 0) throw new CsvError('Le fichier est vide.')
   const [headers, ...data] = rows
   if (data.length === 0) throw new CsvError('Le fichier ne contient que la ligne de titres.')
   if (data.length > MAX_ROWS) throw new CsvError(`Le fichier contient ${data.length} lignes : ${MAX_ROWS} au maximum par import.`)
-  return { encoding, delimiter, headers: headers.map((h) => h.trim()), rows: data, lines: lines.slice(1) }
+  return { encoding, delimiter, headers: headers.map((h) => unneutralize(h.trim()).trim()), rows: data, lines: lines.slice(1) }
 }
 
 const nameKey = (p: { firstName: string; lastName: string }) => `${fold(p.firstName)}|${fold(p.lastName)}`
@@ -200,7 +227,7 @@ export function analyzeImport(
   file: Pick<ReadFile, 'rows' | 'lines'>,
   mapping: ImportMapping,
   existing: ExistingPerson[],
-  options: { today: string; defaultGender?: 'F' | 'M' },
+  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[] },
 ): AnalyzedRow[] {
   const byEmail = new Map<string, { name: string; line?: number }>()
   const byName = new Map<string, { name: string; line?: number }>()
@@ -212,8 +239,8 @@ export function analyzeImport(
 
   return file.rows.map((cells, index) => {
     const line = file.lines[index]
-    const cell = (field: ImportField) => {
-      const i = mapping[field]
+    const cell = (target: ImportTarget) => {
+      const i = mapping[target]
       return i == null ? '' : unneutralize((cells[i] ?? '').trim()).trim()
     }
     const errors: string[] = []
@@ -270,6 +297,14 @@ export function analyzeImport(
     if (tags.length > 20) errors.push('Tags : 20 au maximum.')
     if (tags.some((t) => t.length > 50)) errors.push('Tags : 50 caractères au maximum chacun.')
 
+    const custom = (options.custom ?? []).flatMap(({ key, fieldId, read }) => {
+      const raw = cell(key)
+      if (!raw) return []
+      const value = read(raw)
+      if ('error' in value) errors.push(value.error)
+      return 'error' in value || !value.columns ? [] : [{ fieldId, columns: value.columns }]
+    })
+
     const person = { firstName, lastName, email, phone: cell('phone'), city: cell('city'), birthdate }
     if (errors.length) return { line, status: 'error' as const, errors, person }
 
@@ -290,17 +325,23 @@ export function analyzeImport(
     if (email && !sameEmail) byEmail.set(email, { name: `${firstName} ${lastName}`, line })
     if (!sameName) byName.set(key, { name: `${firstName} ${lastName}`, line })
 
-    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, duplicateOf: { ...sameEmail, reason: 'email' as const } }
-    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, duplicateOf: { ...sameName, reason: 'name' as const } }
-    return { line, status: 'ready' as const, errors, person, data }
+    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, custom, duplicateOf: { ...sameEmail, reason: 'email' as const } }
+    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, custom, duplicateOf: { ...sameName, reason: 'name' as const } }
+    return { line, status: 'ready' as const, errors, person, data, custom }
   })
 }
 
 const frDate = (iso?: string) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : '')
 
-/** The fiches as CSV, with the template's columns: re-importing it maps every column. */
-export function peopleCsv(people: Person[]): string {
-  const header = FIELDS.map((f) => FIELD_LABEL[f])
+/** Columns added after those of every fiche, in the export. */
+export interface ExtraColumns {
+  headers: string[]
+  cellsOf: (personId: string) => string[]
+}
+
+/** The fiches as CSV: an import recognises every column. */
+export function peopleCsv(people: Person[], extra: ExtraColumns): string {
+  const header = [...FIELDS.map((f) => FIELD_LABEL[f]), ...extra.headers]
   const rows = people.map((p) => [
     p.firstName,
     p.lastName,
@@ -314,6 +355,7 @@ export function peopleCsv(people: Person[]): string {
     (p.tags ?? []).join(', '),
     frDate(p.joinedAt),
     p.notes ?? '',
+    ...extra.cellsOf(p.id),
   ])
   return toCsv([header, ...rows])
 }

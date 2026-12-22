@@ -1,5 +1,5 @@
 import type { Plan, Song } from '@rassemble/shared'
-import { localDay } from '../../lib/format'
+import { dayFormatter } from '../../lib/format'
 import { hasLyrics, lyricsFileName, songToText } from './songText'
 
 const MAX_NAME = 80
@@ -51,5 +51,6 @@ export function planSongs(plan: Pick<Plan, 'items'>, songs: Song[]): PlanSong[] 
   })
 }
 
-/** "paroles-2026-12-27-culte-de-noël.zip" */
-export const planZipName = (plan: Pick<Plan, 'title' | 'date'>) => `paroles-${localDay(plan.date)}-${lyricsFileName([...plan.title].slice(0, MAX_NAME).join('')).replace(/\.txt$/, '.zip')}`
+/** "paroles-2026-12-27-culte-de-noël.zip", with the day of the service at the church. */
+export const planZipName = (plan: Pick<Plan, 'title' | 'date'>, timeZone: string) =>
+  `paroles-${dayFormatter(timeZone)(plan.date)}-${lyricsFileName([...plan.title].slice(0, MAX_NAME).join('')).replace(/\.txt$/, '.zip')}`

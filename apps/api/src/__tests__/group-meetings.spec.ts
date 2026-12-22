@@ -4,10 +4,11 @@ import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
+import { isRealDay } from '../common/days'
 import { toGroupMeetingFor } from '../common/mappers'
 import { GroupsService } from '../groups/groups.controller'
 import { CreateMeetingDto, GroupMeetingsService, MAX_OCCURRENCES, MeetingResponseDto, UpdateMeetingDto } from '../groups/meetings.controller'
-import { isRealDay, seriesDates, wallClock, zonedInstant } from '../groups/rules'
+import { seriesDates, wallClock, zonedInstant } from '../groups/rules'
 import type { OrganizationService } from '../organization/organization.controller'
 import type { PrismaService } from '../prisma/prisma.service'
 
@@ -126,7 +127,7 @@ describe('heures au fuseau de l’église (Europe/Paris)', () => {
     expect(seriesDates('2027-12-24', 1, 3)).toEqual(['2027-12-24', '2027-12-31', '2028-01-07'])
     expect(seriesDates('2027-03-16', 2, 3)).toEqual(['2027-03-16', '2027-03-30', '2027-04-13'])
     expect(isRealDay('2028-02-29')).toBe(true)
-    expect(isRealDay('2027-02-29')).toBe(false)
+    for (const day of ['2027-02-29', '0050-06-01', '9999-12-31']) expect(isRealDay(day), day).toBe(false)
   })
 })
 

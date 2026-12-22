@@ -79,13 +79,17 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Importer des fiches** : Personnes → « Importer » (admin). Fichier CSV séparé par des virgules ou des points-virgules, en UTF-8 ou Windows-1252, 1 000 lignes et 1 Mo au maximum ; un modèle est proposé. Les colonnes sont associées automatiquement (modifiable), puis un aperçu montre les lignes prêtes, les erreurs et les doublons probables (même e-mail, ou même nom et prénom sans tenir compte des accents), ignorés par défaut. Rien n'est créé tant qu'une ligne est en erreur, et l'import ne crée aucun accès ni invitation. « Exporter » télécharge toutes les fiches au même format.
 
-**Listes de fiches** : Personnes → « Nouvelle liste » (admin). Une liste garde des critères (statut, étiquettes, ville, groupe, équipe, âge, date d’arrivée, coordonnées manquantes, foyer), pas des noms : elle se met à jour à chaque ouverture et s'exporte en CSV. Si le groupe ou l'équipe choisis sont supprimés, la liste l'indique et n'affiche personne.
+**Listes de fiches** : Personnes → « Nouvelle liste » (admin). Une liste garde des critères (statut, étiquettes, ville, groupe, équipe, âge, date d’arrivée, coordonnées manquantes, foyer, champs personnalisés), pas des noms : elle se met à jour à chaque ouverture et s'exporte en CSV. Si le groupe ou l'équipe choisis sont supprimés, la liste l'indique et n'affiche personne. Même chose si un champ personnalisé ou un choix demandé est supprimé.
 
 **Tâches** : les administrateurs notent ce qu'il y a à faire, avec une date limite, un responsable et une personne concernée si besoin. Les membres ne les voient pas. L'application n'envoie aucun rappel.
 
-**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé.
+**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir et les célébrations qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé. Quand un admin affecte quelqu'un à la main, l'application signale ses préférences non respectées, sans l'empêcher.
+
+**Liens des chants** : une adresse http:// ou https:// est demandée pour un chant ou un arrangement. Un ancien lien écrit autrement est gardé tant qu'on ne le change pas.
 
 **Statistiques** : Personnes → « Statistiques » (admin). Évolution des fiches par date d'arrivée, statuts, âges, participation aux groupes, équipes et foyers, présences comptées par mois, avec export CSV. Des totaux seulement, sans aucun nom.
+
+**Champs personnalisés** : dans les Réglages, les admins ajoutent leurs propres champs aux fiches (texte, date, oui/non, choix dans une liste). Seuls les admins les voient, et ils sont dans l'export CSV et reconnus à l'import par le nom de la colonne ; ils servent aussi de critères dans les listes ; chacun retrouve ses propres valeurs en téléchargeant ses données.
 
 **Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 

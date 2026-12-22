@@ -30,9 +30,10 @@ function OfferCard({ offer: { open, plan, team, left } }: { offer: Offer }) {
   const me = useAppStore((s) => s.currentUserId)
   const plans = useAppStore((s) => s.plans)
   const unavailabilities = useAppStore((s) => s.unavailabilities)
+  const timeZone = useAppStore((s) => s.timeZone)
   const signUp = useAppStore((s) => s.signUp)
   // Another service the same day is only a warning: the API refuses it when the times overlap.
-  const conflict = conflictFor(me, plan, plans, unavailabilities)
+  const conflict = conflictFor(me, plan, plans, unavailabilities, timeZone)
   const warning = conflictLabel(conflict)
 
   return (

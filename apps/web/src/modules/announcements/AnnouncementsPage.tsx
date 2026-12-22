@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, localToday } from '../../lib/format'
+import { Tabs, type TabItem } from '../../components/ui/Tabs'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
@@ -19,11 +20,12 @@ type Tab = 'pending' | 'current' | 'past' | 'rejected'
 export function AnnouncementsPage() {
   const announcements = useAppStore((s) => s.announcements)
   const addAnnouncement = useAppStore((s) => s.addAnnouncement)
+  const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
   const [creating, setCreating] = useState(false)
 
   const lists = useMemo(() => {
-    const today = localToday()
+    const today = todayIn(timeZone)
     const byStart = (a: Announcement, b: Announcement) => a.startDate.localeCompare(b.startDate)
     const accepted = announcements.filter((a) => a.status === 'accepted')
     return {
@@ -32,13 +34,13 @@ export function AnnouncementsPage() {
       past: accepted.filter((a) => a.endDate < today).sort((a, b) => b.endDate.localeCompare(a.endDate)),
       rejected: announcements.filter((a) => a.status === 'rejected').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')),
     }
-  }, [announcements])
+  }, [announcements, timeZone])
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'pending', label: 'À traiter' },
-    { id: 'current', label: 'En cours et à venir' },
-    { id: 'past', label: 'Passées' },
-    { id: 'rejected', label: 'Refusées' },
+  const tabs: TabItem<Tab>[] = [
+    { id: 'pending', label: 'À traiter', count: lists.pending.length, urgent: lists.pending.length > 0 },
+    { id: 'current', label: 'En cours et à venir', count: lists.current.length },
+    { id: 'past', label: 'Passées', count: lists.past.length },
+    { id: 'rejected', label: 'Refusées', count: lists.rejected.length },
   ]
   const list = lists[tab]
 
@@ -58,47 +60,28 @@ export function AnnouncementsPage() {
         }
       />
 
-      <div role="tablist" aria-label="Annonces" className="mb-4 flex gap-1 overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition',
-              tab === t.id ? 'bg-(--accent) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
-            )}
-          >
-            {t.label}
-            <span className={cn('rounded-full px-1.5 text-xs tabular-nums', tab === t.id ? 'bg-white/25' : t.id === 'pending' && lists.pending.length ? 'bg-(--accent) text-white' : 'bg-slate-100')}>
-              {lists[t.id].length}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {list.length === 0 ? (
-        <Card>
-          <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
-            {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {list.map((a) => (
-            <AdminAnnouncement key={a.id} announcement={a} />
-          ))}
-        </div>
-      )}
+      <Tabs label="Annonces" tabs={tabs} value={tab} onChange={setTab}>
+        {list.length === 0 ? (
+          <Card>
+            <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
+              {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
+            </EmptyState>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {list.map((a) => (
+              <AdminAnnouncement key={a.id} announcement={a} />
+            ))}
+          </div>
+        )}
+      </Tabs>
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle annonce (acceptée)" size="lg">
         <AnnouncementForm
           submitLabel="Publier l’annonce"
           onCancel={() => setCreating(false)}
-          onSubmit={(input) => {
-            addAnnouncement(input)
+          onSubmit={async (input) => {
+            await addAnnouncement(input)
             setCreating(false)
             setTab('current')
           }}
@@ -152,8 +135,8 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
           announcement={a}
           submitLabel="Enregistrer"
           onCancel={() => setEditing(false)}
-          onSubmit={(input) => {
-            updateAnnouncement(a.id, input)
+          onSubmit={async (input) => {
+            await updateAnnouncement(a.id, input)
             setEditing(false)
           }}
         />

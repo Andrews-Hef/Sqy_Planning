@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
-import { formatDateYear, localToday } from '../../lib/format'
+import { formatDateYear, todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 
 const label = (start: string, end: string) => (start === end ? `Le ${formatDateYear(start)}` : `Du ${formatDateYear(start)} au ${formatDateYear(end)}`)
@@ -16,7 +16,8 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
   const all = useAppStore((s) => s.unavailabilities)
   const addUnavailability = useAppStore((s) => s.addUnavailability)
   const removeUnavailability = useAppStore((s) => s.removeUnavailability)
-  const [today] = useState(localToday)
+  const timeZone = useAppStore((s) => s.timeZone)
+  const [today] = useState(() => todayIn(timeZone))
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
   const [reason, setReason] = useState('')

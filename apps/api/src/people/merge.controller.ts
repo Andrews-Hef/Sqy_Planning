@@ -1,13 +1,14 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode, Injectable, InternalServerErrorException, NotFoundException, Param, Post } from '@nestjs/common'
 import type { AuthUser, MergeChoices, MergePreview, MergeRequest, MergeSource, Person } from '@rassemble/shared'
 import { Type } from 'class-transformer'
-import { IsIn, IsNotEmpty, IsObject, IsString, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
-import { lockEvent, RegistrationsService } from '../calendar/registrations.controller'
+import { RegistrationsService } from '../calendar/registrations.controller'
+import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { lockHousehold } from './households.controller'
+import { FIELDS_MAX } from './custom-fields'
 import { mergedFields, NOTES_MAX, pairRows, type MergeIds } from './merge'
 import { planRelations, type MergeContext } from './merge-relations'
 
@@ -30,9 +31,15 @@ export class MergeChoicesDto implements MergeChoices {
   @IsIn(ONE_OR_BOTH) notes: MergeSource | 'both'
 }
 
+export class CustomChoiceDto {
+  @IsString() @IsNotEmpty() fieldId: string
+  @IsIn(ONE) source: MergeSource
+}
+
 export class MergeDto implements MergeRequest {
   @IsString() @IsNotEmpty() absorbedId: string
   @IsObject() @ValidateNested() @Type(() => MergeChoicesDto) choices: MergeChoicesDto
+  @IsOptional() @IsArray() @ArrayMaxSize(FIELDS_MAX) @ArrayUnique((c?: CustomChoiceDto) => c?.fieldId) @ValidateNested({ each: true }) @Type(() => CustomChoiceDto) customChoices?: CustomChoiceDto[]
 }
 
 type Tx = Prisma.TransactionClient
@@ -44,8 +51,8 @@ export class MergeService {
     private readonly registrations: RegistrationsService,
   ) {}
 
-  private context(tx: Tx, actor: AuthUser, ids: MergeIds): MergeContext {
-    return { ...ids, tx, actorId: actor.id, promote: (t, eventId) => this.registrations.promote(t, eventId) }
+  private context(tx: Tx, actor: AuthUser, ids: MergeIds, customChoices: MergeRequest['customChoices'] = []): MergeContext {
+    return { ...ids, tx, actorId: actor.id, promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
   }
 
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {
@@ -70,7 +77,7 @@ export class MergeService {
     }
   }
 
-  /** Events both are signed up for, and their households: other writes lock these before touching a fiche. */
+  /** Events both are signed up for, and their households: what lockPeople must have seen before it holds the fiches. */
   private async shared(tx: Tx, ids: MergeIds) {
     const where = { personId: { in: [ids.kept, ids.absorbed] } }
     const registrations = await tx.registration.findMany({ where, select: { personId: true, eventId: true } })
@@ -81,18 +88,11 @@ export class MergeService {
     }
   }
 
-  /**
-   * Holds everything the merge relies on until the end of the transaction. Events and households
-   * first, in the same order as sign-ups and household changes, to avoid deadlocks. Once the two
-   * fiches are held, no other request can attach anything to them (foreign keys wait for the lock).
-   */
+  /** Holds everything the merge relies on until the end of the transaction: see the order in common/locks.ts. */
   private async lock(tx: Tx, ids: MergeIds) {
+    await holdFields(tx)
     const held = await this.shared(tx, ids)
-    for (const id of held.events) await lockEvent(tx, id)
-    for (const id of held.households) await lockHousehold(tx, id)
-    await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" IN (${ids.kept}, ${ids.absorbed}) ORDER BY "id" FOR UPDATE`
-    // A volunteer may be answering right now.
-    await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" IN (${ids.kept}, ${ids.absorbed}) ORDER BY "id" FOR UPDATE`
+    await lockPeople(tx, [ids.kept, ids.absorbed])
     const now = await this.shared(tx, ids)
     if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException('Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.')
   }
@@ -104,7 +104,7 @@ export class MergeService {
   }
 
   /** All or nothing: everything is checked again, attached to the kept fiche, then the absorbed one is deleted. */
-  async merge(actor: AuthUser, keptId: string, { absorbedId, choices }: MergeRequest): Promise<Person> {
+  async merge(actor: AuthUser, keptId: string, { absorbedId, choices, customChoices }: MergeRequest): Promise<Person> {
     const ids = { kept: keptId, absorbed: absorbedId }
     return this.prisma.$transaction(
       async (tx) => {
@@ -114,7 +114,7 @@ export class MergeService {
         if ((data.notes?.length ?? 0) > NOTES_MAX) {
           throw new BadRequestException(`Les notes réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
         }
-        const plans = await planRelations(this.context(tx, actor, ids))
+        const plans = await planRelations(this.context(tx, actor, ids, customChoices))
         const blockers = plans.flatMap((p) => p.blockers ?? [])
         if (blockers.length) throw new ConflictException(blockers.join(' '))
         for (const plan of plans) await plan.apply()

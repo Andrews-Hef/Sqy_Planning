@@ -16,6 +16,7 @@ import { Unavailabilities } from '../services/Unavailabilities'
 import { PersonTasksCard } from '../tasks/PersonTasksCard'
 import { personRemovalNotice } from '../tasks/taskUtils'
 import { AccessCard } from './AccessCard'
+import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { MergePeopleModal } from './MergePeopleModal'
 import { PersonalDataCard } from './PersonalDataCard'
@@ -37,6 +38,7 @@ export function PersonDetailPage() {
   const { personId } = useParams()
   const navigate = useNavigate()
   const person = useAppStore((s) => s.people.find((p) => p.id === personId))
+  const isMe = useAppStore((s) => s.currentUserId === personId)
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
@@ -119,9 +121,12 @@ export function PersonDetailPage() {
             <Button variant="secondary" onClick={() => setMerging(true)}>
               <Merge className="size-4" /> Fusionner
             </Button>
-            <Button variant="danger" onClick={remove} aria-label="Supprimer">
-              <Trash2 className="size-4" />
-            </Button>
+            {/* Deleting their own fiche would remove their access: refused by the API. */}
+            {!isMe && (
+              <Button variant="danger" onClick={remove} aria-label="Supprimer">
+                <Trash2 className="size-4" />
+              </Button>
+            )}
           </div>
         </div>
       </Card>
@@ -162,6 +167,8 @@ export function PersonDetailPage() {
               </Info>
             </dl>
           </Card>
+
+          <CustomValuesCard personId={person.id} />
 
           <HouseholdCard key={`foyer-${person.id}`} person={person} />
 
@@ -291,8 +298,8 @@ export function PersonDetailPage() {
         <PersonForm
           initial={person}
           onCancel={() => setEditing(false)}
-          onSubmit={(draft) => {
-            updatePerson(person.id, draft)
+          onSubmit={(draft, customValues) => {
+            updatePerson(person.id, draft, customValues)
             setEditing(false)
           }}
         />

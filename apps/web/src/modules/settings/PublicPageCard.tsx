@@ -8,7 +8,7 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { localToday } from '../../lib/format'
+import { todayIn } from '../../lib/format'
 import { PublicPageView } from '../../public/PublicPageView'
 import { useAppStore } from '../../store/useAppStore'
 import { changedSettings, cleanSettings, LIMITS, linkError, newLink, previewPage, type LinkDraft } from './publicPageForm'
@@ -27,6 +27,7 @@ export function PublicPageCard() {
 function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   const organization = useAppStore((s) => s.organization)
   const announcements = useAppStore((s) => s.announcements)
+  const timeZone = useAppStore((s) => s.timeZone)
   const updatePublicPage = useAppStore((s) => s.updatePublicPage)
   const [draft, setDraft] = useState(() => toDraft(settings))
   const [preview, setPreview] = useState(false)
@@ -112,7 +113,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
       </form>
 
       <Modal open={preview} onClose={closePreview} title="Aperçu de la page publique" size="lg">
-        <PublicPageView page={previewPage(draft, organization, announcements, localToday())} preview />
+        <PublicPageView page={previewPage(draft, organization, announcements, todayIn(timeZone))} preview />
       </Modal>
     </Card>
   )

@@ -1,16 +1,20 @@
 import 'reflect-metadata'
 import { ConflictException, ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
+import type { AuthUser } from '@rassemble/shared'
 import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
 import { Prisma } from '../generated/prisma/client'
+import type { RegistrationsService } from '../calendar/registrations.controller'
 import type { OrganizationService } from '../organization/organization.controller'
 import { CreateHouseholdDto, HouseholdsController, HouseholdsService } from '../people/households.controller'
 import { PeopleService } from '../people/people.controller'
 import type { PrismaService } from '../prisma/prisma.service'
+
+const admin: AuthUser = { id: 'u', email: 'admin@exemple.fr', role: 'admin', personId: 'admin' }
 
 type Member = { personId: string; householdId: string; role: 'adulte' | 'enfant' }
 
@@ -32,6 +36,8 @@ class FakeDb {
     return { id, name: this.households.get(id)!, createdAt: new Date(), members: this.members.filter((m) => m.householdId === id) }
   }
 
+  user = { count: async () => 1 }
+  registration = { count: async () => 0 }
   person = {
     findUnique: async ({ where }: { where: { id: string } }) => (this.people.has(where.id) ? { id: where.id } : null),
     delete: async ({ where }: { where: { id: string } }) => {
@@ -58,7 +64,6 @@ class FakeDb {
     },
   }
   householdMember = {
-    findUnique: async ({ where }: { where: { personId: string } }) => this.members.find((m) => m.personId === where.personId) ?? null,
     createMany: async ({ data }: { data: Member[] }) => this.add(data),
     updateMany: async ({ where, data }: { where: Omit<Member, 'role'>; data: Pick<Member, 'role'> }) => {
       const found = this.members.filter((m) => m.personId === where.personId && m.householdId === where.householdId)
@@ -71,7 +76,14 @@ class FakeDb {
       return { count: before - this.members.length }
     },
   }
-  $queryRaw = async (_sql: TemplateStringsArray, id: string) => {
+  $queryRaw = async (sql: TemplateStringsArray, id: string | string[]) => {
+    if (typeof id !== 'string') {
+      // Before a fiche is deleted: its household is held.
+      const held = sql[0].includes('"households"') ? this.members.filter((m) => id.includes(m.personId)).map((m) => ({ id: m.householdId })) : []
+      this.locks.push(...held.map((h) => h.id))
+      return held
+    }
+    if (!sql[0].includes('"households"')) return []
     this.locks.push(id)
     return this.households.has(id) ? [{ id }] : []
   }
@@ -86,7 +98,7 @@ beforeEach(async () => {
   db = new FakeDb()
   for (const id of ['a', 'b', 'c']) db.people.add(id)
   service = new HouseholdsService(db as unknown as PrismaService)
-  people = new PeopleService(db as unknown as PrismaService)
+  people = new PeopleService(db as unknown as PrismaService, { promote: async () => undefined } as unknown as RegistrationsService)
   await service.create({ id: 'f1', name: 'Foyer Test', members: [{ personId: 'a', role: 'adulte' }, { personId: 'b', role: 'enfant' }] })
 })
 
@@ -127,17 +139,17 @@ describe('foyers', () => {
   })
 
   it('supprimer une fiche la retire du foyer, et le foyer vide disparaît', async () => {
-    await people.remove('a')
+    await people.remove(admin, 'a')
     expect(db.members.map((m) => m.personId)).toEqual(['b'])
     expect(db.households.has('f1')).toBe(true)
-    await people.remove('b')
+    await people.remove(admin, 'b')
     expect(db.households.has('f1')).toBe(false)
   })
 
   it('verrouille le foyer avant chaque changement de membres', async () => {
     await service.addMembers('f1', { members: [{ personId: 'c', role: 'adulte' }] })
     await service.removeMember('f1', 'c')
-    await people.remove('a')
+    await people.remove(admin, 'a')
     expect(db.locks).toEqual(['f1', 'f1', 'f1'])
   })
 

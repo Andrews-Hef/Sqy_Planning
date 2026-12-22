@@ -1,9 +1,10 @@
-import { Body, Controller, ForbiddenException, Get, Post, type INestApplication } from '@nestjs/common'
+import { Body, Controller, ForbiddenException, Get, Param, Post, Query, type INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
 import { getMetadataStorage } from 'class-validator'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../app.module'
+import { CreateEventDto } from '../calendar/calendar.controller'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe, FIELD_LABELS, RULE_MESSAGES } from '../common/validation.pipe'
@@ -21,6 +22,16 @@ class ProbeController {
   /** Every field is optional. */
   @Post('songs/edit')
   editSong(@Body() dto: UpdateSongDto) {
+    return dto
+  }
+
+  @Get('songs/:id')
+  readSong(@Param('id') id: string, @Query('list') list?: string) {
+    return { id, list }
+  }
+
+  @Post('events')
+  event(@Body() dto: CreateEventDto) {
     return dto
   }
 
@@ -42,6 +53,11 @@ class ProbeController {
   @Get('duplicate')
   duplicate() {
     throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' })
+  }
+
+  @Get('postgres/:code')
+  postgres(@Param('code') originalCode: string) {
+    throw new Prisma.PrismaClientKnownRequestError('Database error', { code: 'P2010', clientVersion: 'x', meta: { driverAdapterError: { cause: { originalCode } } } })
   }
 
   @Get('forbidden')
@@ -98,6 +114,29 @@ describe('messages de validation', () => {
     expect(await post('/songs/edit', [])).toEqual({ status: 400, message: ['Requête invalide : données manquantes ou mal formées.'] })
   })
 
+  it('refuse un caractère que la base ne peut pas garder, où qu’il soit', async () => {
+    const refused = { status: 400, message: 'Un texte contient un caractère illisible : effacez-le et retapez-le.' }
+    const song = (text: string) => ({ title: 'Été', sections: [{ type: 'couplet', text }] })
+    for (const text of ['Ô\0 joie', 'Ô joie \ud83d']) expect(await post('/songs', song(text))).toEqual(refused)
+    expect(await call('/songs/a%00b')).toEqual(refused)
+    expect(await call('/songs/a?list=%00')).toEqual(refused)
+    expect((await post('/songs', song('Ô joie 🎵\tà\u0001 tous'))).status).toBe(201)
+  })
+
+  it('refuse une date qui n’existe pas', async () => {
+    const event = { title: 'Été', category: 'culte', durationMin: 60, checkInEnabled: false }
+    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13'])
+      expect(await post('/events', { ...event, start }), start).toEqual({ status: 400, message: ['Début : date invalide.'] })
+    expect((await post('/events', { ...event, start: '2028-02-29T10:00:00+01:00' })).status).toBe(201)
+    const registration = { maxPerSignup: 1, question: '', deadline: '2027-13-45' }
+    expect((await post('/events', { ...event, start: '2028-02-29', registration })).message).toEqual(['Inscriptions : Date limite invalide.'])
+  })
+
+  it('refuse des données imbriquées sans fin', async () => {
+    const message = 'Requête invalide : données manquantes ou mal formées.'
+    expect(await call('/songs', `{"sections":${'['.repeat(20_000)}${']'.repeat(20_000)}}`)).toEqual({ status: 400, message })
+  })
+
   it('résume au-delà de cinq erreurs', async () => {
     const unknown = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`champ${i}`, i]))
     const { message } = await post('/songs', { title: 'Été', sections: [], ...unknown })
@@ -128,6 +167,12 @@ describe('erreurs de Nest, d’Express et de la base', () => {
     const internal = { status: 500, message: 'Erreur interne. Réessayez dans quelques instants.' }
     expect(await call('/crash')).toEqual(internal)
     expect(await call('/database')).toEqual(internal)
+  })
+
+  it('une valeur refusée par PostgreSQL ou un interblocage n’est pas une panne', async () => {
+    for (const code of ['22008', '54000']) expect((await call(`/postgres/${code}`)).status, code).toBe(400)
+    for (const code of ['40P01', '40001']) expect(await call(`/postgres/${code}`), code).toEqual({ status: 409, message: 'Ces données viennent d’être modifiées par quelqu’un d’autre. Réessayez.' })
+    expect((await call('/postgres/42P01')).status).toBe(500)
   })
 
   it('les messages écrits dans l’API ne changent pas', async () => {

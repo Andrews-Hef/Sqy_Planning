@@ -58,6 +58,60 @@ export interface ListCriteria {
   missing?: ContactField[]
   /** In a household, or in none. */
   household?: boolean
+  /** On the custom fields, one each at most. */
+  custom?: CustomCriterion[]
+}
+
+/**
+ * What a custom field must hold. Besides `fieldId`, exactly one kind of condition, among those of its
+ * type. A fiche where the field is not filled in only matches `empty`.
+ */
+export interface CustomCriterion {
+  fieldId: string
+  /** Not filled in. For every type. */
+  empty?: true
+  /** Text, compared without accents or case. */
+  contains?: string
+  /** Date, YYYY-MM-DD, both included. */
+  from?: string
+  to?: string
+  /** Yes / no. */
+  flag?: boolean
+  /** Choice: one of these option ids. */
+  options?: string[]
+}
+
+export type CustomFieldType = 'text' | 'date' | 'boolean' | 'choice'
+
+export interface CustomFieldOption {
+  id: string
+  name: string
+}
+
+/** A field added to the fiches by an admin. Admins only: even its name may be sensitive. */
+export interface CustomField {
+  id: string
+  name: string
+  /** Never changes once the field is created. */
+  type: CustomFieldType
+  /** In display order; empty unless `type` is "choice". */
+  options: CustomFieldOption[]
+}
+
+/** Text, day (YYYY-MM-DD), yes/no, or the id of an option. */
+export type CustomValue = string | boolean
+
+/** A field filled in on a fiche. No entry: not filled in, which is not the same as `false`. */
+export interface PersonCustomValue {
+  personId: string
+  fieldId: string
+  value: CustomValue
+}
+
+/** Sent with a fiche: only these fields change; null empties one. */
+export interface CustomValueInput {
+  fieldId: string
+  value: CustomValue | null
 }
 
 /** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
@@ -632,6 +686,10 @@ export interface BootstrapData {
   personLists?: PersonList[]
   /** Admins only. */
   tasks?: Task[]
+  /** Admins only, in display order. */
+  customFields?: CustomField[]
+  /** Admins only: every fiche's. */
+  customValues?: PersonCustomValue[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -644,8 +702,11 @@ export type RealtimeEvent = 'invalidate'
 /** Person fields a CSV column can be mapped to. */
 export type ImportField = 'firstName' | 'lastName' | 'gender' | 'email' | 'phone' | 'address' | 'city' | 'birthdate' | 'status' | 'tags' | 'joinedAt' | 'notes'
 
-/** Column index (0-based) chosen for each field; absent or null: not imported. */
-export type ImportMapping = Partial<Record<ImportField, number | null>>
+/** What a column can be mapped to: a field of the fiche, or a custom field by its id. */
+export type ImportTarget = ImportField | `custom:${string}`
+
+/** Column index (0-based) chosen for each target; absent or null: not imported. */
+export type ImportMapping = Partial<Record<ImportTarget, number | null>>
 
 /** What the admin sends to preview or import a file. The file travels as base64, unchanged. */
 export interface ImportRequest {
@@ -692,6 +753,7 @@ export type JournalType =
   | 'assignment'
   | 'calendarSubscription'
   | 'checkIn'
+  | 'customField'
   | 'donation'
   | 'event'
   | 'eventRequest'
@@ -756,6 +818,8 @@ export type MergeChoices = Record<Exclude<keyof Person, 'id' | 'tags' | 'notes'>
 export interface MergeRequest {
   absorbedId: string
   choices: MergeChoices
+  /** Which value stays, for each custom field filled in differently on the two fiches. */
+  customChoices?: { fieldId: string; source: MergeSource }[]
 }
 
 /** What the absorbed fiche brings, counted by the server without changing anything. */

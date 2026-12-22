@@ -5,6 +5,7 @@ import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, Max
 import { CurrentUser, Roles } from '../auth/decorators'
 import { CalendarModule, CalendarService, CreateEventDto, MAX_DURATION_MIN } from '../calendar/calendar.controller'
 import { Clearable } from '../common/clearable'
+import { lockBookings } from '../common/locks'
 import { toEventRequest } from '../common/mappers'
 import { RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -55,6 +56,8 @@ export class EventRequestsService {
    */
   accept(id: string, dto: CreateEventDto) {
     return this.prisma.$transaction(async (tx) => {
+      // Before the request's row: deleting a room takes both too (see common/locks.ts).
+      if (dto.bookings?.length) await lockBookings(tx)
       await this.review(tx, id, reviewColumns('accepted'))
       const event = await this.calendar.createEventIn(tx, dto)
       const request = await tx.eventRequest.update({ where: { id }, data: { eventId: event.id } })

@@ -85,6 +85,15 @@ export function combinePreferences(a: Preference, b: Preference): Preference {
   return { maxPerMonth: limits.length ? Math.min(...limits) : null, serviceTypes: [...typeIds].map((id) => ({ id })) }
 }
 
+/**
+ * Custom fields filled in on both fiches. `absorbed`: those where the other fiche's value replaces the kept one.
+ * `undecided`: values that differ, without the admin having said which one stays.
+ */
+export function settleValues<T>(pairs: Pair<T>[], valueOf: (row: T) => unknown, choices: ReadonlyMap<string, MergeSource>) {
+  const differing = pairs.filter((p) => valueOf(p.kept) !== valueOf(p.absorbed)).map((p) => p.key)
+  return { absorbed: differing.filter((key) => choices.get(key) === 'absorbed'), undecided: differing.filter((key) => !choices.has(key)) }
+}
+
 export const earliest = (a: Date, b: Date) => (a <= b ? a : b)
 
 /** When the person arrived: the first time recorded, if any. */

@@ -4,7 +4,8 @@ import type { FieldComparison } from './mergeUtils'
 
 interface Props {
   comparison: FieldComparison
-  value: MergeSource | 'both'
+  /** Absent until the admin has chosen. */
+  value?: MergeSource | 'both'
   onChange: (value: MergeSource | 'both') => void
 }
 

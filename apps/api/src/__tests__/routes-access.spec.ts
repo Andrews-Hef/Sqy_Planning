@@ -1,0 +1,212 @@
+import 'reflect-metadata'
+import type { INestApplication } from '@nestjs/common'
+import { JwtService } from '@nestjs/jwt'
+import { Test } from '@nestjs/testing'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { AppModule } from '../app.module'
+import { IS_PUBLIC, ROLES } from '../auth/decorators'
+import { routeOf } from '../journal/routes'
+import { PrismaService } from '../prisma/prisma.service'
+import { controllersOf } from './controllers'
+
+/**
+ * Who may call each route. A new route must be added here, or the test fails.
+ * - public: without an account.
+ * - member: any account. The service checks that a member only acts for themself, or on what they may see.
+ * - leader: any account passes the guard, then the service refuses everyone but an admin or the group's leader.
+ * - admin: refused to members before anything is read.
+ */
+const ROUTES = {
+  public: [
+    'GET auth/links/:token',
+    'POST auth/links/:token',
+    'POST auth/login',
+    'POST auth/refresh',
+    'GET calendar/feed/:file',
+    'GET health',
+    'GET organization',
+    'GET public-page',
+  ],
+  member: [
+    'POST announcements',
+    'DELETE announcements/:id',
+    'PATCH announcements/:id',
+    'GET auth/me',
+    'POST auth/password',
+    'GET bootstrap',
+    'DELETE calendar/subscription',
+    'GET calendar/subscription',
+    'POST calendar/subscription',
+    'POST event-requests',
+    'DELETE event-requests/:id',
+    'POST events/:eventId/registrations',
+    'PUT groups/:groupId/meetings/:id/response',
+    'POST groups/:id/join',
+    'DELETE groups/:id/members/:personId',
+    'POST groups/:id/messages',
+    'POST groups/:id/requests',
+    'DELETE groups/:id/requests/:requestId',
+    'GET me/data',
+    'POST open-positions/:id/sign-up',
+    'PATCH plans/:id/assignments/:assignmentId',
+    'DELETE registrations/:id',
+    'PUT service-preferences/:personId',
+    'POST unavailabilities',
+    'DELETE unavailabilities/:id',
+  ],
+  leader: [
+    'POST groups/:groupId/links',
+    'DELETE groups/:groupId/links/:id',
+    'PATCH groups/:groupId/links/:id',
+    'POST groups/:groupId/meetings',
+    'DELETE groups/:groupId/meetings/:id',
+    'PATCH groups/:groupId/meetings/:id',
+    'POST groups/:id/members',
+    'POST groups/:id/requests/:requestId/review',
+  ],
+  admin: [
+    'POST accounts',
+    'DELETE accounts/:id',
+    'PATCH accounts/:id',
+    'POST accounts/:id/link',
+    'POST announcements/:id/review',
+    'POST check-ins',
+    'DELETE check-ins/:id',
+    'POST custom-fields',
+    'DELETE custom-fields/:id',
+    'PATCH custom-fields/:id',
+    'POST custom-fields/:id/move',
+    'POST donations',
+    'POST event-requests/:id/accept',
+    'POST event-requests/:id/reject',
+    'POST events',
+    'DELETE events/:id',
+    'PATCH events/:id',
+    'POST groups',
+    'DELETE groups/:id',
+    'PATCH groups/:id',
+    'POST headcounts',
+    'DELETE headcounts/:id',
+    'PUT headcounts/:id',
+    'GET headcounts/export',
+    'POST households',
+    'DELETE households/:id',
+    'PATCH households/:id',
+    'POST households/:id/members',
+    'DELETE households/:id/members/:personId',
+    'PATCH households/:id/members/:personId',
+    'GET journal',
+    'DELETE open-positions/:id',
+    'PATCH open-positions/:id',
+    'PATCH organization',
+    'POST people',
+    'DELETE people/:id',
+    'PATCH people/:id',
+    'GET people/:id/data',
+    'POST people/:id/merge',
+    'GET people/:id/merge/:absorbedId',
+    'GET people/export',
+    'POST people/import',
+    'POST people/import/preview',
+    'GET people/import/template',
+    'POST person-lists',
+    'DELETE person-lists/:id',
+    'PATCH person-lists/:id',
+    'GET person-lists/:id/people',
+    'POST plans',
+    'DELETE plans/:id',
+    'PATCH plans/:id',
+    'POST plans/:id/assignments',
+    'DELETE plans/:id/assignments/:assignmentId',
+    'POST plans/:id/items',
+    'DELETE plans/:id/items/:itemId',
+    'PATCH plans/:id/items/:itemId',
+    'POST plans/:id/items/:itemId/move',
+    'GET plans/:id/proposal',
+    'POST plans/:id/proposal',
+    'POST plans/:planId/open-positions',
+    'PATCH public-page',
+    'POST resources',
+    'DELETE resources/:id',
+    'PATCH resources/:id',
+    'POST service-types',
+    'DELETE service-types/:id',
+    'PATCH service-types/:id',
+    'POST songs',
+    'DELETE songs/:id',
+    'PATCH songs/:id',
+    'POST songs/:songId/arrangements',
+    'DELETE songs/:songId/arrangements/:id',
+    'PATCH songs/:songId/arrangements/:id',
+    'POST songs/import',
+    'GET stats',
+    'POST tasks',
+    'DELETE tasks/:id',
+    'PATCH tasks/:id',
+    'POST teams',
+    'DELETE teams/:id',
+    'PATCH teams/:id',
+  ],
+}
+
+const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined) => (isPublic ? 'public' : roles?.length ? roles.join() : 'member')
+
+/** `METHOD path` → what the decorators of the real controllers say. */
+const declared = new Map(
+  controllersOf(AppModule).flatMap((controller) =>
+    Object.getOwnPropertyNames(controller.prototype).flatMap((name) => {
+      const handler = controller.prototype[name]
+      const route = routeOf(controller, handler)
+      if (!route) return []
+      const read = (key: string) => Reflect.getMetadata(key, handler) ?? Reflect.getMetadata(key, controller)
+      return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC))] as const]
+    }),
+  ),
+)
+
+describe('droits de chaque route', () => {
+  let app: INestApplication
+  let url: string
+  let token: string
+
+  beforeAll(async () => {
+    vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
+    vi.stubEnv('JWT_REFRESH_SECRET', 'rafraichissement-de-test')
+    const member = { id: 'u1', email: 'membre@exemple.fr', role: 'member', personId: 'p1', tokenVersion: 0 }
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue({ user: { findUnique: async () => member } })
+      .compile()
+    app = module.createNestApplication({ logger: false })
+    await app.listen(0, '127.0.0.1')
+    url = await app.getUrl()
+    token = await new JwtService().signAsync({ sub: member.id, ver: 0 }, { secret: 'acces-de-test' })
+  })
+  afterAll(async () => {
+    await app.close()
+    vi.unstubAllEnvs()
+  })
+
+  const call = async (route: string, headers: Record<string, string> = {}) => {
+    const [method, path] = route.split(' ')
+    return (await fetch(`${url}/${path.replaceAll(/:\w+/g, 'x')}`, { method, headers })).status
+  }
+  /** The routes that answer something else than `status`. */
+  const others = async (routes: string[], status: number, headers?: Record<string, string>) => {
+    const answers = await Promise.all(routes.map(async (route) => ({ route, status: await call(route, headers) })))
+    return answers.filter((a) => a.status !== status)
+  }
+
+  it('toute route de l’API est dans la liste, avec le droit de ses décorateurs', () => {
+    const expected = Object.entries(ROUTES).flatMap(([right, routes]) => routes.map((route) => [route, right === 'leader' ? 'member' : right]))
+    expect(Object.fromEntries(declared)).toEqual(Object.fromEntries(expected))
+  })
+
+  it('sans compte, seules les routes publiques répondent', async () => {
+    expect(await others([...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin], 401)).toEqual([])
+  })
+
+  it('un membre est refusé sur toutes les routes admin', async () => {
+    expect(await others(ROUTES.admin, 403, { authorization: `Bearer ${token}` })).toEqual([])
+  })
+})

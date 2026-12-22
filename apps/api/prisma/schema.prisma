@@ -100,6 +100,7 @@ model Person {
   joinRequests     GroupJoinRequest[]
   tasks            Task[]
   servicePreference ServicePreference?
+  customValues     CustomValue[]
 
   @@index([lastName])
   @@map("people")
@@ -142,6 +143,60 @@ model PersonList {
   createdAt DateTime @default(now())
 
   @@map("person_lists")
+}
+
+// ─── Champs personnalisés ─────────────────────────────────────────────────
+
+enum CustomFieldType {
+  text
+  date
+  boolean
+  choice
+}
+
+/// Champ ajouté aux fiches par un admin. Son nom comme ses valeurs peuvent être sensibles : jamais envoyés à un
+/// membre, sauf ses propres valeurs dans ses données (GET /me/data). Le type ne change plus après la création.
+model CustomField {
+  id       String              @id @default(uuid())
+  name     String              @unique
+  type     CustomFieldType
+  position Int
+  options  CustomFieldOption[]
+  values   CustomValue[]
+
+  @@map("custom_fields")
+}
+
+/// Choix possible d'un champ de type « choice ». Les valeurs citent son id : le renommer les garde.
+model CustomFieldOption {
+  id       String        @id @default(uuid())
+  fieldId  String
+  field    CustomField   @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  name     String
+  position Int
+  values   CustomValue[]
+
+  @@index([fieldId])
+  @@map("custom_field_options")
+}
+
+/// Valeur d'un champ sur une fiche : une seule des quatre colonnes est remplie, selon le type. Pas de ligne : pas renseigné.
+model CustomValue {
+  personId String
+  person   Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  fieldId  String
+  field    CustomField        @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  text     String?
+  date     DateTime?          @db.Date
+  flag     Boolean?
+  optionId String?
+  /// Un choix utilisé ne peut pas être supprimé seul, mais part avec son champ.
+  option   CustomFieldOption? @relation(fields: [optionId], references: [id], onDelete: NoAction)
+
+  @@id([personId, fieldId])
+  @@index([fieldId])
+  @@index([optionId])
+  @@map("custom_values")
 }
 
 // ─── Tâches ───────────────────────────────────────────────────────────────

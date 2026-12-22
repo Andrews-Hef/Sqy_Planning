@@ -48,7 +48,9 @@ describe('noms de fichiers', () => {
   })
 
   it('nomme l’archive avec la date et le titre du plan', () => {
-    expect(planZipName({ title: 'Culte de Noël / matin', date: new Date(2026, 11, 27, 10).toISOString() })).toBe('paroles-2026-12-27-culte-de-noël-matin.zip')
+    expect(planZipName({ title: 'Culte de Noël / matin', date: '2026-12-27T09:00:00Z' }, 'Europe/Paris')).toBe('paroles-2026-12-27-culte-de-noël-matin.zip')
+    // Just after midnight at the church, still the day before in UTC.
+    expect(planZipName({ title: 'Veillée', date: '2026-12-31T23:30:00Z' }, 'Europe/Paris')).toBe('paroles-2027-01-01-veillée.zip')
   })
 })
 

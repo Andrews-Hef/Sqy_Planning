@@ -1,11 +1,8 @@
 import type { Account, Task } from '@rassemble/shared'
-import { dayFormatter, plural } from '../../lib/format'
+import { plural } from '../../lib/format'
 
 /** Same limits as the API (CreateTaskDto). */
 export const TASK_LIMITS = { title: 150, details: 2000 }
-
-/** Today (YYYY-MM-DD) on the church's clock, whatever the zone of this device. */
-export const todayIn = (timeZone: string, now = new Date()) => dayFormatter(timeZone)(now.toISOString())
 
 /** Late from the day after its due date, and only while it is to do. */
 export const isLate = (task: Task, today: string) => !task.doneAt && !!task.dueDate && task.dueDate < today

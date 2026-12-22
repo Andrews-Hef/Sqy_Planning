@@ -1,9 +1,11 @@
 import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
-import { cn, localToday } from '../../lib/format'
+import { cn, todayIn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
+import { useAppStore } from '../../store/useAppStore'
 import { CHANNELS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
@@ -34,8 +36,8 @@ const pick = (a: Announcement): AnnouncementInput => ({
   channels: a.channels,
 })
 
-/** What is wrong with the form, field by field (the API checks the same rules). */
-function problems(d: AnnouncementInput, member: boolean) {
+/** What is wrong with the form, field by field (the API checks the same rules, and the link). */
+function problems(d: AnnouncementInput, member: boolean, today: string) {
   const p: Partial<Record<keyof AnnouncementInput, string>> = {}
   if (!d.title.trim()) p.title = 'Le titre est obligatoire.'
   if (!d.body.trim()) p.body = 'Le texte est obligatoire.'
@@ -43,9 +45,8 @@ function problems(d: AnnouncementInput, member: boolean) {
   if (!d.startDate) p.startDate = 'Choisissez le premier jour.'
   if (!d.endDate) p.endDate = 'Choisissez le dernier jour.'
   else if (d.startDate && d.endDate < d.startDate) p.endDate = 'Le dernier jour doit être après le premier.'
-  else if (member && d.endDate < localToday()) p.endDate = 'Ce jour est déjà passé.'
+  else if (member && d.endDate < today) p.endDate = 'Ce jour est déjà passé.'
   if (d.eventTime && !d.eventDate) p.eventDate = 'Indiquez la date avec l’heure.'
-  if (d.link.trim() && !/^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/.test(d.link.trim())) p.link = 'Le lien doit commencer par https://'
   if (d.channels.length === 0) p.channels = 'Choisissez au moins un lieu de diffusion.'
   return p
 }
@@ -55,7 +56,8 @@ interface Props {
   /** Members cannot pick an end date in the past. */
   member?: boolean
   submitLabel: string
-  onSubmit: (input: AnnouncementInput) => void
+  /** Rejects when the API refuses: the form stays open and says why. */
+  onSubmit: (input: AnnouncementInput) => Promise<void>
   onCancel: () => void
 }
 
@@ -63,17 +65,21 @@ interface Props {
 export function AnnouncementForm({ announcement, member = false, submitLabel, onSubmit, onCancel }: Props) {
   const [draft, setDraft] = useState<AnnouncementInput>(announcement ? pick(announcement) : EMPTY)
   const [tried, setTried] = useState(false)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
-  const errors = problems(draft, member)
+  const today = todayIn(useAppStore((s) => s.timeZone))
+  const errors = problems(draft, member, today)
   const show = (k: keyof AnnouncementInput) => (tried ? errors[k] : undefined)
 
   const toggle = (c: AnnouncementChannel) => set('channels', draft.channels.includes(c) ? draft.channels.filter((x) => x !== c) : [...draft.channels, c])
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setTried(true)
+    setError('')
     if (Object.keys(errors).length) return
-    onSubmit({
+    const input = {
       ...draft,
       title: draft.title.trim(),
       body: draft.body.trim(),
@@ -84,7 +90,14 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       eventDate: draft.eventDate || undefined,
       eventTime: draft.eventDate && draft.eventTime ? draft.eventTime : undefined,
       channels: CHANNELS.map((c) => c.id).filter((c) => draft.channels.includes(c)),
-    })
+    }
+    setSaving(true)
+    try {
+      await onSubmit(input)
+    } catch (err) {
+      setError((err as Error).message)
+      setSaving(false)
+    }
   }
 
   return (
@@ -154,18 +167,19 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
           <Field label="Public concerné">
             <Input value={draft.audience} onChange={(e) => set('audience', e.target.value)} maxLength={LIMITS.audience} placeholder="Ex. Jeunes de 15 à 25 ans" />
           </Field>
-          <Field label="Lien (https:// uniquement)" error={show('link')}>
+          <Field label="Lien (https:// uniquement)">
             <Input type="url" value={draft.link} onChange={(e) => set('link', e.target.value)} maxLength={LIMITS.link} placeholder="https://…" />
           </Field>
         </div>
       </details>
 
       {tried && Object.keys(errors).length > 0 && <p className="text-sm text-red-600">Vérifiez les champs signalés.</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onCancel}>
           Annuler
         </Button>
-        <Button type="submit">{submitLabel}</Button>
+        <Button type="submit" disabled={saving}>{submitLabel}</Button>
       </div>
     </form>
   )

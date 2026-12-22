@@ -106,15 +106,16 @@ export function parseCsv(text: string, delimiter: CsvDelimiter = detectDelimiter
 
 /**
  * Spreadsheets run a cell starting with = + - @ (or a tab / carriage return)
- * as a formula. Prefix it with an apostrophe, which Excel and LibreOffice hide.
+ * as a formula. Prefix it with an apostrophe, which Excel and LibreOffice hide. A text that already
+ * looks prefixed gets one more, so that `unneutralize` gives every value back.
  */
 export function neutralize(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return /^'*[=+\-@\t\r]/.test(value) ? `'${value}` : value
 }
 
 /** Reverse of `neutralize`, so "+33 6 …" comes back intact when the export is re-imported. */
 export function unneutralize(value: string): string {
-  return /^'[=+\-@\t\r]/.test(value) ? value.slice(1) : value
+  return /^'+[=+\-@\t\r]/.test(value) ? value.slice(1) : value
 }
 
 /** One CSV document: `;` separated, every cell quoted and neutralised, CRLF, UTF-8 BOM for Excel. */

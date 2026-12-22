@@ -22,6 +22,7 @@ export function EventRegistrationsPage() {
   const event = useAppStore((s) => s.events.find((e) => e.id === eventId))
   const all = useAppStore((s) => s.registrations)
   const checkIns = useAppStore((s) => s.checkIns)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState(false)
 
@@ -94,7 +95,7 @@ export function EventRegistrationsPage() {
             <Stat
               label="Date limite"
               value={settings.deadline ? formatShortDate(settings.deadline + 'T12:00:00') : 'Jusqu’au début'}
-              hint={registrationOpen(event) ? 'Inscriptions ouvertes' : 'Inscriptions closes'}
+              hint={registrationOpen(event, timeZone) ? 'Inscriptions ouvertes' : 'Inscriptions closes'}
             />
           </dl>
         )}

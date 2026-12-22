@@ -3,11 +3,14 @@
  * Each planner reads, says what will happen, and returns the write to run. The preview only
  * reads the plans; the merge runs them. So what is announced is what is done.
  */
+import { ConflictException } from '@nestjs/common'
+import type { MergeSource } from '@rassemble/shared'
 import { APP_TIME_ZONE } from '../calendar/rules'
 import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
+import { toCustomValue } from './custom-fields'
 import { removeIfEmpty } from './households.controller'
-import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, type MergeIds, type Pair } from './merge'
+import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -17,6 +20,8 @@ export interface MergeContext extends MergeIds {
   actorId: string
   /** Confirms people on an event's waiting list when seats are freed. */
   promote: (tx: Tx, eventId: string) => Promise<void>
+  /** Custom field → the fiche whose value stays. Empty for a preview. */
+  customChoices: ReadonlyMap<string, MergeSource>
 }
 
 export interface RelationPlan {
@@ -216,6 +221,25 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     apply: () => tx.task.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
   }),
 
+  /** Filled in on one fiche: kept. On both with different values: the admin chooses, or the merge is refused. */
+  customValues: async (ctx) => {
+    const { tx, kept, absorbed, customChoices } = ctx
+    const rows = await tx.customValue.findMany({ where: both(ctx) })
+    const { pairs, alone } = pairRows(rows, ctx, (r) => r.fieldId)
+    const settled = settleValues(pairs, toCustomValue, customChoices)
+    return {
+      label: 'Champs personnalisés',
+      moved: alone.length,
+      merged: pairs.length,
+      apply: async () => {
+        if (settled.undecided.length) throw new ConflictException('Un champ personnalisé a deux valeurs différentes, et aucune n’est choisie. Rouvrez la fusion pour indiquer laquelle garder.')
+        await tx.customValue.deleteMany({ where: { personId: kept, fieldId: { in: settled.absorbed } } })
+        await tx.customValue.deleteMany({ where: { personId: absorbed, fieldId: { in: keysOf(pairs).filter((key) => !settled.absorbed.includes(key)) } } })
+        await tx.customValue.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
   /** Same meeting: "present" wins, otherwise the latest answer. */
   meetingResponses: async (ctx) => {
     const { tx, kept, absorbed } = ctx
@@ -239,10 +263,8 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
   /** One request per person and group, and none once the merged person is a member of it. */
   joinRequests: async (ctx) => {
     const { tx, kept, absorbed } = ctx
-    const [rows, memberships] = await Promise.all([
-      tx.groupJoinRequest.findMany({ where: both(ctx) }),
-      tx.groupMember.findMany({ where: both(ctx) }),
-    ])
+    const rows = await tx.groupJoinRequest.findMany({ where: both(ctx) })
+    const memberships = await tx.groupMember.findMany({ where: both(ctx) })
     const joined = new Set(memberships.map((m) => m.groupId))
     const settled = rows.filter((r) => joined.has(r.groupId))
     const { pairs, alone } = pairRows(rows.filter((r) => !joined.has(r.groupId)), ctx, (r) => r.groupId)

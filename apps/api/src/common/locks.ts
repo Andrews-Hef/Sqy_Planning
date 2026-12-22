@@ -1,0 +1,109 @@
+/**
+ * Verrous des écritures, et l'ordre dans lequel les prendre. Tout est ici : à lire avant d'en ajouter un.
+ *
+ * Two transactions that need the same two locks must take them in the same order; otherwise each
+ * waits for the other, and the database cancels one of them (answered with a 409). A transaction may
+ * skip steps, never go back up. Several locks of the same step are taken sorted by id.
+ *
+ *  0. who is an admin: lockAdmins
+ *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
+ *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
+ *  2. bookings of rooms and equipment: lockBookings
+ *  3. sign-ups of an event: lockEvent
+ *  4. a plan's volunteers, then each volunteer: lockSchedule
+ *  5. rows, a parent before its children:
+ *     households, groups, accounts, teams, events, plans, meetings, tasks, order-of-service items, assignments
+ *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
+ *
+ * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
+ * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
+ *
+ * Taken alone, hence outside this order: one song (arrangements.controller.ts), the proposals of one
+ * person (event-requests.controller.ts), the import of songs.
+ */
+import type { Prisma } from '../generated/prisma/client'
+
+type Tx = Prisma.TransactionClient
+type Row = { id: string }
+
+/** Named lock, held until the end of the transaction. */
+const hold = (tx: Tx, key: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${key}))) AS l`
+
+/** Before an admin loses their access: two admins removing each other would otherwise leave none. */
+export const lockAdmins = (tx: Tx) => hold(tx, 'admins')
+
+const FIELDS = 'custom-fields'
+
+/** Held to change the fields: one change at a time, and no value being written. */
+export const lockFields = (tx: Tx) => hold(tx, FIELDS)
+
+/** Held to write values: the fields stay as they are. */
+export const holdFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${FIELDS}))) AS l`
+
+/** Two simultaneous requests cannot both take the last room. */
+export const lockBookings = (tx: Tx) => hold(tx, 'resource-bookings')
+
+/** Serializes sign-ups of one event, so two people cannot both take the last seat. */
+export const lockEvent = (tx: Tx, eventId: string) => hold(tx, `registrations:${eventId}`)
+
+/**
+ * Taken by every write of an assignment, before reading what it relies on. The plan's lock keeps two
+ * people from taking the same last seat; a person's keeps them from being scheduled twice at the
+ * same time on two plans, or from being merged meanwhile.
+ */
+export async function lockSchedule(tx: Tx, planId: string, personIds: string[]) {
+  await hold(tx, `plan:${planId}`)
+  await lockVolunteers(tx, personIds)
+}
+
+async function lockVolunteers(tx: Tx, personIds: string[]) {
+  for (const id of [...personIds].sort()) await hold(tx, `service:${id}`)
+}
+
+/**
+ * Every change of members takes it first: otherwise two members removed at the same time would each
+ * see the other one, and leave the household empty. False when it does not exist.
+ */
+export async function lockHousehold(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "households" WHERE "id" = ${id} FOR UPDATE`).length > 0
+}
+
+/** Taken before the order of service is read and renumbered. False when the plan does not exist. */
+export async function lockPlan(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
+}
+
+/** Before attaching something to several fiches, or something a fiche has only once. */
+export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`
+
+/**
+ * Before merging or deleting fiches: holds what points to them, then the fiches. From there, no other
+ * request can attach anything to them (foreign keys wait for the lock). Returns the events and the
+ * households held: something may have been attached to another one just before.
+ */
+export async function lockPeople(tx: Tx, ids: string[]) {
+  const events = await tx.$queryRaw<Row[]>`SELECT DISTINCT "eventId" AS "id" FROM "registrations" WHERE "personId" = ANY(${ids}) ORDER BY 1`
+  for (const { id } of events) await lockEvent(tx, id)
+  await lockVolunteers(tx, ids)
+
+  const households = await tx.$queryRaw<Row[]>`SELECT "id" FROM "households" WHERE "id" IN (SELECT "householdId" FROM "household_members" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`
+    SELECT "id" FROM "groups" WHERE "leaderId" = ANY(${ids}) OR "id" IN (
+      SELECT "groupId" FROM "group_members" WHERE "personId" = ANY(${ids})
+      UNION SELECT "groupId" FROM "group_join_requests" WHERE "personId" = ANY(${ids})
+      UNION SELECT "groupId" FROM "group_messages" WHERE "personId" = ANY(${ids})
+      UNION SELECT "groupId" FROM "group_meetings" m JOIN "group_meeting_responses" r ON r."meetingId" = m."id" WHERE r."personId" = ANY(${ids})
+    ) ORDER BY "id" FOR NO KEY UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "users" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "teams" WHERE "leaderId" = ANY(${ids}) OR "id" IN (SELECT "teamId" FROM "assignments" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
+  await tx.$queryRaw`
+    SELECT "id" FROM "plans" WHERE "id" IN (
+      SELECT "planId" FROM "assignments" WHERE "personId" = ANY(${ids}) UNION SELECT "planId" FROM "plan_items" WHERE "personId" = ANY(${ids})
+    ) ORDER BY "id" FOR NO KEY UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "group_meetings" WHERE "id" IN (SELECT "meetingId" FROM "group_meeting_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "tasks" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
+  return { events: events.map((e) => e.id), households: households.map((h) => h.id) }
+}
