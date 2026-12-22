@@ -54,8 +54,8 @@ export function PortalAnnouncements() {
             member
             submitLabel="Envoyer la demande"
             onCancel={() => setProposing(false)}
-            onSubmit={(input) => {
-              proposeAnnouncement(input)
+            onSubmit={async (input) => {
+              await proposeAnnouncement(input)
               setProposing(false)
               setSent(true)
             }}
@@ -119,8 +119,8 @@ function MyRequest({ announcement: a }: { announcement: Announcement }) {
           member
           submitLabel="Enregistrer"
           onCancel={() => setEditing(false)}
-          onSubmit={(input) => {
-            updateAnnouncement(a.id, input)
+          onSubmit={async (input) => {
+            await updateAnnouncement(a.id, input)
             setEditing(false)
           }}
         />

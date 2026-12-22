@@ -98,8 +98,8 @@ export function AnnouncementsPage() {
         <AnnouncementForm
           submitLabel="Publier l’annonce"
           onCancel={() => setCreating(false)}
-          onSubmit={(input) => {
-            addAnnouncement(input)
+          onSubmit={async (input) => {
+            await addAnnouncement(input)
             setCreating(false)
             setTab('current')
           }}
@@ -153,8 +153,8 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
           announcement={a}
           submitLabel="Enregistrer"
           onCancel={() => setEditing(false)}
-          onSubmit={(input) => {
-            updateAnnouncement(a.id, input)
+          onSubmit={async (input) => {
+            await updateAnnouncement(a.id, input)
             setEditing(false)
           }}
         />

@@ -239,10 +239,11 @@ interface Actions {
 
   // Announcements: members propose and manage their pending requests; admins review
   /** Sends a request (pending), signed by the current user. */
-  proposeAnnouncement: (input: AnnouncementInput) => string
+  /** Not optimistic, like the next two: the form shows why the API refuses. */
+  proposeAnnouncement: (input: AnnouncementInput) => Promise<void>
   /** Admin: creates an announcement already accepted. */
-  addAnnouncement: (input: AnnouncementInput) => string
-  updateAnnouncement: (id: string, patch: Partial<AnnouncementInput>) => void
+  addAnnouncement: (input: AnnouncementInput) => Promise<void>
+  updateAnnouncement: (id: string, patch: Partial<AnnouncementInput>) => Promise<void>
   reviewAnnouncement: (id: string, status: 'accepted' | 'rejected', reason?: string) => void
   removeAnnouncement: (id: string) => void
 
@@ -306,6 +307,8 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceSong = (song: Song) => set((s) => ({ songs: s.songs.map((x) => (x.id === song.id ? song : x)) }))
   /** Added or changed, in the order of titles. */
   const putSong = (song: Song) => set((s) => ({ songs: [...s.songs.filter((x) => x.id !== song.id), song].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+  /** The store may have reloaded it already. */
+  const putAnnouncement = (a: Announcement) => set((s) => ({ announcements: [...s.announcements.filter((x) => x.id !== a.id), a] }))
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
@@ -914,23 +917,14 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── Announcements ──
-    proposeAnnouncement: (input) => {
-      const id = uid()
-      const a: Announcement = { ...input, id, status: 'pending', authorId: get().currentUserId, createdAt: new Date().toISOString() }
-      set((s) => ({ announcements: [...s.announcements, a] }))
-      sync(api.announcements.create({ ...input, id }), replaceAnnouncement)
-      return id
+    proposeAnnouncement: async (input) => {
+      putAnnouncement(await api.announcements.create({ ...input, id: uid() }))
     },
-    addAnnouncement: (input) => {
-      const id = uid()
-      const a: Announcement = { ...input, id, status: 'accepted', authorId: get().currentUserId, createdAt: new Date().toISOString() }
-      set((s) => ({ announcements: [...s.announcements, a] }))
-      sync(api.announcements.create({ ...input, id, accept: true }), replaceAnnouncement)
-      return id
+    addAnnouncement: async (input) => {
+      putAnnouncement(await api.announcements.create({ ...input, id: uid(), accept: true }))
     },
-    updateAnnouncement: (id, patch) => {
-      set((s) => ({ announcements: s.announcements.map((a) => (a.id === id ? { ...a, ...patch } : a)) }))
-      sync(api.announcements.update(id, nullify(patch)), replaceAnnouncement)
+    updateAnnouncement: async (id, patch) => {
+      replaceAnnouncement(await api.announcements.update(id, nullify(patch)))
     },
     reviewAnnouncement: (id, status, reason) => {
       set((s) => ({

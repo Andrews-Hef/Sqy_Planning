@@ -13,7 +13,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common'
-import { PartialType } from '@nestjs/swagger'
+import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import {
@@ -36,13 +36,12 @@ import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { toAnnouncement } from '../common/mappers'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
+import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
-/** https:// followed by a host, no spaces. */
-const HTTPS_URL = /^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/
 const CHANNELS = ['culte', 'portail', 'site'] as const
 
 /** Lengths, shared with the forms. */
@@ -65,7 +64,7 @@ export class CreateAnnouncementDto {
   @IsString()
   @MaxLength(LIMITS.link, { message: tooLong })
   @ValidateIf((_, v) => v !== '')
-  @Matches(HTTPS_URL, { message: 'Le lien doit commencer par https://' })
+  @IsWebLink('https')
   link?: string
   @IsArray()
   @ArrayMinSize(1, { message: 'Choisissez au moins un lieu de diffusion.' })
@@ -77,7 +76,10 @@ export class CreateAnnouncementDto {
   @IsOptional() @IsBoolean() accept?: boolean
 }
 
-export class UpdateAnnouncementDto extends PartialType(CreateAnnouncementDto) {}
+export class UpdateAnnouncementDto extends PartialType(OmitType(CreateAnnouncementDto, ['link'] as const)) {
+  /** Checked in the service: only a changed link has to be valid. */
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(LIMITS.link, { message: tooLong }) link?: string
+}
 
 export class ReviewAnnouncementDto extends RefusalDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected'
@@ -150,6 +152,7 @@ export class AnnouncementsService {
       checkOwnPending(user, current, 'modifiée')
       if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
     }
+    checkNewLink(fields.link, current.link, 'https')
     const data = columns(fields, {
       startDate: day(current.startDate),
       endDate: day(current.endDate),
