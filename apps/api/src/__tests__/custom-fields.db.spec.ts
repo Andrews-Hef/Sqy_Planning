@@ -125,13 +125,15 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
     expect(await prisma.customField.count({ where: { name: { startsWith: RUN } } })).toBe(1)
   })
 
-  it('champ supprimé pendant qu’on remplit des fiches : ni erreur 500, ni valeur orpheline', async () => {
+  it('champ supprimé pendant qu’on remplit ou supprime des fiches : ni erreur 500, ni valeur orpheline', async () => {
     const people = await Promise.all(Array.from({ length: 6 }, () => newPerson()))
     for (let round = 0; round < 5; round++) {
       const field = await createField(`course ${round}`, { type: 'choice', options: [{ name: 'A' }] })
+      const leaving = await newPerson()
+      await fill(leaving, field.id, field.options[0].id)
       const writes = people.map((id) => fill(id, field.id, field.options[0].id))
-      const [removed, ...filled] = await Promise.all([call('admin', 'DELETE', `/custom-fields/${field.id}`), ...writes])
-      expect(removed.status).toBe(204)
+      const [removed, left, ...filled] = await Promise.all([call('admin', 'DELETE', `/custom-fields/${field.id}`), call('admin', 'DELETE', `/people/${leaving}`), ...writes])
+      expect([removed.status, left.status]).toEqual([204, 204])
       for (const { status } of filled) expect([200, 409]).toContain(status)
       expect(await prisma.customValue.count({ where: { fieldId: field.id } })).toBe(0)
       expect(await prisma.customFieldOption.count({ where: { fieldId: field.id } })).toBe(0)
