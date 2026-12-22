@@ -65,6 +65,11 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     const late = await send<{ message: string }>('PATCH', path, { [list]: second, previous })
     expect(late).toMatchObject({ status: 409, data: { message: expect.stringContaining('Quelqu’un d’autre') } })
 
+    // The first answer was lost: the same admin sends the same thing again.
+    const again = await send<Record<string, unknown>>('PATCH', path, { [list]: first, previous })
+    expect(again.status, again.text).toBe(200)
+    saved.data = again.data
+
     // Another field, from the same old screen: both changes are kept.
     const [field] = Object.keys(other)
     const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: { [field]: (opened as Record<string, unknown>)[field] } })

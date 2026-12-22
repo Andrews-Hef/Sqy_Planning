@@ -136,13 +136,13 @@ export class SongsService {
 
   /** The key and the link belong to the default arrangement. */
   async update(id: string, dto: UpdateSongDto) {
-    const { id: _id, previous, sections, key, link, links, ...data } = dto
+    const { id: _id, previous: _previous, sections, key, link, links, ...data } = dto
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'songs', id)
       const current = await tx.song.findUnique({ where: { id }, include: SONG_INCLUDE })
       // A song always has an arrangement: without one, it is being deleted.
       if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
-      checkPrevious(previous, toSong(current))
+      checkPrevious(dto, toSong(current))
       checkNewLink(link, current.arrangements[0].link, 'http', 'https')
       if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
       const song = await tx.song.update({

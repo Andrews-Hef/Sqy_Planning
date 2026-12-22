@@ -108,12 +108,12 @@ export class SetupService {
   }
 
   async updateType(id: string, dto: UpdateServiceTypeDto) {
-    const { id: _id, previous, teamIds, template, ...rest } = dto
+    const { id: _id, previous: _previous, teamIds, template, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'service_types', id)
       const current = await tx.serviceType.findUnique({ where: { id } })
       if (!current) throw new NotFoundException(TYPE_NOT_FOUND)
-      checkPrevious(previous, toServiceType(current))
+      checkPrevious(dto, toServiceType(current))
       const type = await tx.serviceType.update({
         where: { id },
         data: {

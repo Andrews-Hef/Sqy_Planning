@@ -79,10 +79,11 @@ export class CustomFieldsService {
     })
   }
 
-  update(id: string, { name, options, previous }: UpdateCustomFieldDto): Promise<CustomField> {
+  update(id: string, dto: UpdateCustomFieldDto): Promise<CustomField> {
+    const { name, options } = dto
     return this.change(async (tx, fields) => {
       const field = this.find(fields, id)
-      checkPrevious(previous, field)
+      checkPrevious(dto, field)
       if (name !== undefined) this.checkName(name, fields.filter((f) => f.id !== id))
       if (options) await this.replaceOptions(tx, field, options)
       return toCustomField(await tx.customField.update({ where: { id }, data: { name }, include: FIELD_INCLUDE }))

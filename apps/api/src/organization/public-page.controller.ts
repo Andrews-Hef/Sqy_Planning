@@ -108,11 +108,12 @@ export class PublicPageService {
     }
   }
 
-  async update({ links, previous, ...rest }: UpdatePublicPageDto): Promise<PublicPageSettings> {
+  async update(dto: UpdatePublicPageDto): Promise<PublicPageSettings> {
+    const { links, previous: _previous, ...rest } = dto
     const data = { ...rest, ...(links && { links: links.map(({ label, url }) => ({ label, url })) }) }
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'public_page', 1)
-      checkPrevious(previous, toPublicPageSettings(await tx.publicPage.findUnique({ where: { id: 1 } })))
+      checkPrevious(dto, toPublicPageSettings(await tx.publicPage.findUnique({ where: { id: 1 } })))
       return toPublicPageSettings(await tx.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data }))
     })
   }

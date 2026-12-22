@@ -61,10 +61,11 @@ export class ArrangementsService {
     )
   }
 
-  async update(songId: string, id: string, { id: _id, previous, isDefault, ...data }: UpdateArrangementDto) {
+  async update(songId: string, id: string, dto: UpdateArrangementDto) {
+    const { id: _id, previous: _previous, isDefault, ...data } = dto
     return this.write(songId, async (tx, arrangements) => {
       const current = this.find(arrangements, id)
-      checkPrevious(previous, toArrangement(current))
+      checkPrevious(dto, toArrangement(current))
       checkNewLink(data.link, current.link, 'http', 'https')
       // The default is the first one: only this row has to move.
       await tx.arrangement.update({ where: { id }, data: { ...data, ...(isDefault && arrangements[0].id !== id && { position: arrangements[0].position - 1 }) } })
