@@ -51,7 +51,7 @@ export function ServicesPage() {
                   {type.name}
                   <span className="text-sm font-normal text-ink-soft">{typePlans.length} plan{typePlans.length > 1 ? 's' : ''}</span>
                 </h2>
-                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {typePlans.map((plan) => (
                     <PlanCard key={plan.id} plan={plan} />
                   ))}

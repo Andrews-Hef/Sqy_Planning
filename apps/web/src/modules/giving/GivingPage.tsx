@@ -67,7 +67,7 @@ export function GivingPage() {
         <Stat label="Don moyen" value={formatEuro(stats.average)} />
       </div>
 
-      <div className="mb-6 grid gap-6 xl:grid-cols-3">
+      <div className="mb-6 grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="xl:col-span-2">
           <CardHeader title="Dons par mois" subtitle="Total mensuel, 12 derniers mois" />
           <div className="px-5 py-5">
@@ -82,7 +82,7 @@ export function GivingPage() {
         </Card>
       </div>
 
-      <div className="grid gap-6 xl:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
         <Card className="min-w-0 xl:col-span-2">
           <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-4">
             <h2 className="mr-auto font-semibold">Historique des transactions</h2>

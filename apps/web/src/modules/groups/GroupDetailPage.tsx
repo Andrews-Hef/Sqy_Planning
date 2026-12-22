@@ -93,7 +93,7 @@ export function GroupDetailPage() {
       <GroupMeetings group={group} className="mb-6" />
       <GroupLinks group={group} className="mb-6" />
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-semibold">

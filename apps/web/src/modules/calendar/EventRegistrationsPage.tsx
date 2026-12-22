@@ -59,7 +59,7 @@ export function EventRegistrationsPage() {
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start gap-4">
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 basis-60">
             <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
             <h1 className="mt-2 text-2xl font-bold tracking-tight">{event.title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
@@ -114,7 +114,7 @@ export function EventRegistrationsPage() {
           </EmptyState>
         </Card>
       ) : (
-        <div className="grid gap-6 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="min-w-0 space-y-6 xl:col-span-2">
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (

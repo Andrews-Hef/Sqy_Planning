@@ -28,7 +28,7 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
   const teams = teamsForPlan(plan, allTeams)
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {teams.length > 0 && <ProposalButton plan={plan} />}
       {teams.length === 0 && (
         <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">

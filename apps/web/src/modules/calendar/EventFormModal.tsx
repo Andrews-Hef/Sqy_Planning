@@ -7,7 +7,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { editedInstant, todayIn, wallClock } from '../../lib/churchTime'
-import { addMinutes, cn, formatTime } from '../../lib/format'
+import { addMinutes, cn, formatTime, plural } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
@@ -270,7 +270,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
             </Field>
             <p className="text-xs text-ink-soft sm:col-span-3">
               Une fois les places prises, les suivants passent en liste d’attente. Ils sont confirmés dans l’ordre d’arrivée quand une place se libère.
-              {event?.registration && ` ${event.registration.confirmedSeats} place(s) déjà prise(s).`}
+              {event?.registration && ` ${plural(event.registration.confirmedSeats, 'place déjà prise', 'places déjà prises')}.`}
             </p>
           </div>
         )}

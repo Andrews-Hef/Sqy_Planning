@@ -52,7 +52,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           const { arrangement, key } = playedAs(it, song)
           const detail = [key && `Tonalité : ${key}`, song && song.arrangements.length > 1 && arrangement?.name, it.description || song?.author].filter(Boolean).join(' · ')
           const actions = (
-            <div className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
+            <div className="ml-auto flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
               <IconButton aria-label={`Monter « ${it.title} »`} disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
                 <ArrowUp className="size-4" />
               </IconButton>
@@ -78,7 +78,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           }
 
           return (
-            <li key={it.id} className="group flex items-center gap-4 border-b border-line px-5 py-3 last:border-b-0">
+            <li key={it.id} className="group flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 sm:flex-nowrap">
               <div className="w-12 shrink-0 text-right">
                 <div className="text-sm font-semibold tabular-nums">{formatTime(addMinutes(plan.date, offsets[i]))}</div>
                 <div className="text-xs text-ink-soft tabular-nums">{it.durationMin} min</div>
@@ -86,9 +86,10 @@ export function OrderOfService({ plan }: { plan: Plan }) {
               <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', meta.className)} title={meta.label}>
                 <meta.icon className="size-4" />
               </span>
-              <div className="min-w-0 flex-1">
-                <div className="truncate font-medium">{it.title}</div>
-                {detail && <div className="truncate text-sm text-ink-soft">{detail}</div>}
+              {/* On a phone the title keeps this width, and the buttons go under it. */}
+              <div className="min-w-0 flex-1 basis-28 sm:basis-0">
+                <div className="font-medium break-words sm:truncate">{it.title}</div>
+                {detail && <div className="text-sm break-words text-ink-soft sm:truncate">{detail}</div>}
               </div>
               {person && (
                 <div className="hidden items-center gap-2 text-sm text-ink-soft sm:flex">

@@ -174,7 +174,7 @@ function AdminsCard() {
                   <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
                     {label(a.personId)}
                   </Link>
-                  <p className="truncate text-xs text-ink-soft">{a.email}</p>
+                  <p className="text-xs break-all text-ink-soft">{a.email}</p>
                 </div>
                 {a.status === 'invited' && <Badge tone="amber">Invitation en attente</Badge>}
                 {isMe ? (

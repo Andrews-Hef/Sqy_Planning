@@ -122,7 +122,7 @@ export function CheckInPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
           <Card className="p-5">
             <div className="relative">

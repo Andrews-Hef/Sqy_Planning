@@ -8,7 +8,7 @@ import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { addDays, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
-import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday } from '../../lib/format'
+import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
@@ -46,7 +46,7 @@ export function ResourcesPage() {
       ) : (
         <div className="space-y-6">
           <WeekPlanning />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <ResourceList kind="room" onEdit={setEditing} />
             <ResourceList kind="equipment" onEdit={setEditing} />
           </div>
@@ -126,7 +126,7 @@ function WeekPlanning() {
                 <th scope="row" className="px-4 py-2 text-left font-medium">
                   <span className="flex items-center gap-1.5">
                     {r.kind === 'room' ? <DoorOpen className="size-3.5 shrink-0 text-ink-soft" /> : <Package className="size-3.5 shrink-0 text-ink-soft" />}
-                    <span className="truncate">{r.name}</span>
+                    <span className="min-w-0 break-words">{r.name}</span>
                   </span>
                   {r.kind === 'equipment' && <span className="text-xs font-normal text-ink-soft">{r.quantity} en tout</span>}
                 </th>
@@ -172,13 +172,13 @@ function ResourceList({ kind, onEdit }: { kind: ResourceKind; onEdit: (r: Resour
 
   const remove = (r: Resource) => {
     const upcoming = events.filter((e) => new Date(e.start).getTime() > now && e.bookings.some((b) => b.resourceId === r.id)).length
-    const warn = upcoming ? ` Elle est réservée pour ${upcoming} événement(s) à venir : ces réservations seront retirées.` : ''
+    const warn = upcoming ? ` Elle est réservée pour ${plural(upcoming, 'événement')} à venir : ces réservations seront retirées.` : ''
     if (confirm(`Supprimer « ${r.name} » ?${warn}`)) removeResource(r.id)
   }
 
   return (
     <Card>
-      <CardHeader title={kind === 'room' ? 'Salles' : 'Matériel'} subtitle={`${resources.length} ${kind === 'room' ? 'salle(s)' : 'élément(s)'}`} />
+      <CardHeader title={kind === 'room' ? 'Salles' : 'Matériel'} subtitle={plural(resources.length, kind === 'room' ? 'salle' : 'élément')} />
       {resources.length === 0 ? (
         <p className="px-5 py-6 text-center text-sm text-ink-soft">{kind === 'room' ? 'Aucune salle.' : 'Aucun matériel.'}</p>
       ) : (

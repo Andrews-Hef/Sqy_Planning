@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { fileSlug } from '../../lib/download'
+import { plural } from '../../lib/format'
 import { useCsvExport } from '../../lib/useCsvExport'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportPeopleModal } from './ImportPeopleModal'
@@ -36,7 +37,7 @@ export function PeoplePage() {
     <>
       <PageHeader
         title="Personnes"
-        subtitle={`${people.length} personnes dans l’annuaire`}
+        subtitle={`${plural(people.length, 'personne')} dans l’annuaire`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">

@@ -40,7 +40,7 @@ export function PortalLayout() {
   return (
     <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
       <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
           <Logo />
           {isAdmin && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
@@ -50,7 +50,8 @@ export function PortalLayout() {
           {me && (
             <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
               <Avatar person={me} size="sm" />
-              <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
+              <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>
+              <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
           <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">
