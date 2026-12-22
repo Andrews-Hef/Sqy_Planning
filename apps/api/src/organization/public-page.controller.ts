@@ -8,6 +8,7 @@ import { Public, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockRow } from '../common/locks'
 import { checkPrevious } from '../common/previous'
+import { tooLong, trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -17,8 +18,6 @@ export const LIMITS = { intro: 2000, schedule: 1000, links: 8, label: 60, url: 5
 /** The page is public: never send an unbounded list. */
 const MAX_ANNOUNCEMENTS = 50
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
-const tooLong = ({ constraints }: { constraints: unknown[] }) => `Texte trop long (${constraints[0]} caractères au plus).`
 /** Absent is fine in a PATCH; null is not (unlike @IsOptional). */
 const IfPresent = () => ValidateIf((_, v) => v !== undefined)
 
