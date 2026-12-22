@@ -2,15 +2,16 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, HttpC
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
-import { holdFields, lockPeople } from '../common/locks'
+import { holdFields, lockPeople, lockRow } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
@@ -44,7 +45,10 @@ class CreatePersonDto {
   @IsOptional() @IsArray() @ArrayMaxSize(FIELDS_MAX) @ArrayUnique((v?: CustomValueDto) => v?.fieldId) @ValidateNested({ each: true }) @Type(() => CustomValueDto) customValues?: CustomValueDto[]
 }
 
-class UpdatePersonDto extends PartialType(CreatePersonDto) {}
+class UpdatePersonDto extends PartialType(CreatePersonDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 @Injectable()
 export class PeopleService {
@@ -53,8 +57,8 @@ export class PeopleService {
     private readonly registrations: RegistrationsService,
   ) {}
 
-  private data(dto: Partial<CreatePersonDto>) {
-    const { id: _id, customValues: _values, birthdate, joinedAt, ...rest } = dto
+  private data(dto: UpdatePersonDto) {
+    const { id: _id, previous: _previous, customValues: _values, birthdate, joinedAt, ...rest } = dto
     return {
       ...rest,
       ...(birthdate !== undefined && { birthdate: birthdate ? new Date(birthdate) : null }),
@@ -79,15 +83,16 @@ export class PeopleService {
   }
 
   async update(id: string, dto: UpdatePersonDto) {
-    await this.ensure(id)
     const { customValues = [] } = dto
-    if (!customValues.length) return toPerson(await this.prisma.person.update({ where: { id }, data: this.data(dto) }))
     return this.prisma.$transaction(async (tx) => {
-      await holdFields(tx)
-      // The fiche too: it cannot be deleted or merged before its values are written.
-      await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ${id} FOR UPDATE`
+      if (customValues.length) await holdFields(tx)
+      // It cannot be changed, deleted or merged before everything is written.
+      await lockRow(tx, 'people', id)
+      const current = await tx.person.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Personne introuvable')
+      checkPrevious(dto, toPerson(current))
       const person = await tx.person.update({ where: { id }, data: this.data(dto) })
-      await writeCustomValues(tx, id, customValues)
+      if (customValues.length) await writeCustomValues(tx, id, customValues)
       return toPerson(person)
     })
   }

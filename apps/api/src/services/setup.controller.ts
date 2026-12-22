@@ -26,11 +26,11 @@ import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
 import { lockRow } from '../common/locks'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
+import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value)
 
 export class TemplateItemDto {
@@ -73,9 +73,13 @@ export class CreateTeamDto {
   /** null removes the leader. */
   @Clearable() @IsString() leaderId?: string | null
 }
-class UpdateTeamDto extends PartialType(CreateTeamDto) {}
+class UpdateTeamDto extends PartialType(CreateTeamDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 const TYPE_NOT_FOUND = 'Type de célébration introuvable'
+const TEAM_NOT_FOUND = 'Équipe introuvable'
 
 @Injectable()
 export class SetupService {
@@ -161,19 +165,24 @@ export class SetupService {
   }
 
   async updateTeam(id: string, dto: UpdateTeamDto) {
-    await this.ensureTeam(id)
-    const { id: _id, serviceTypeIds, leaderId, tag, ...rest } = dto
-    const team = await this.prisma.team.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(tag !== undefined && { tag: tag || rest.name || undefined }),
-        ...(leaderId !== undefined && { leaderId: leaderId || null }),
-        ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
-      },
-      include: TEAM_INCLUDE,
+    const { id: _id, previous: _previous, serviceTypeIds, leaderId, tag, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'teams', id)
+      const current = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
+      if (!current) throw new NotFoundException(TEAM_NOT_FOUND)
+      checkPrevious(dto, toTeam(current))
+      const team = await tx.team.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(tag !== undefined && { tag: tag || rest.name || undefined }),
+          ...(leaderId !== undefined && { leaderId: leaderId || null }),
+          ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
+        },
+        include: TEAM_INCLUDE,
+      })
+      return toTeam(updated(team))
     })
-    return toTeam(updated(team))
   }
 
   /** Deleting a team also deletes its assignments (cascade): the UI warns first. */
@@ -183,7 +192,7 @@ export class SetupService {
   }
 
   private async ensureTeam(id: string) {
-    if (!(await this.prisma.team.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Équipe introuvable')
+    if (!(await this.prisma.team.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException(TEAM_NOT_FOUND)
   }
 }
 
