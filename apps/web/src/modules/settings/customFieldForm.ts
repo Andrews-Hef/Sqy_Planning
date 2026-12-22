@@ -1,4 +1,4 @@
-import type { CustomFieldType, PersonCustomValue } from '@rassemble/shared'
+import type { CustomFieldType, PersonCustomValue, PersonList } from '@rassemble/shared'
 import type { CustomFieldInput } from '../../lib/api'
 import { plural } from '../../lib/format'
 
@@ -35,9 +35,11 @@ export function formError(name: string, type: CustomFieldType, options: OptionDr
   return options.some((o) => o.name.trim()) ? '' : 'Ajoutez au moins un choix.'
 }
 
-/** Asked before a field is deleted: how many fiches lose a value. */
-export function removalQuestion(field: { id: string; name: string }, values: PersonCustomValue[]): string {
+/** Asked before a field is deleted: how many fiches lose a value, and which lists stop working. */
+export function removalQuestion(field: { id: string; name: string }, values: PersonCustomValue[], lists: PersonList[]): string {
   const uses = values.filter((v) => v.fieldId === field.id).length
   const loss = uses ? `Sa valeur sera effacée sur ${plural(uses, 'fiche')}.` : 'Aucune fiche ne l’utilise.'
-  return `Supprimer le champ « ${field.name} » ? ${loss} Cette action est irréversible.`
+  const broken = lists.filter((l) => l.criteria.custom?.some((c) => c.fieldId === field.id)).map((l) => `« ${l.name} »`)
+  const notice = broken.length ? ` ${broken.length > 1 ? 'Les listes' : 'La liste'} ${broken.join(', ')} ne s’${broken.length > 1 ? 'afficheront' : 'affichera'} plus tant que le critère sur ce champ n’est pas retiré.` : ''
+  return `Supprimer le champ « ${field.name} » ? ${loss}${notice} Cette action est irréversible.`
 }

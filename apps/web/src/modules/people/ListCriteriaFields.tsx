@@ -3,8 +3,10 @@ import { useId, useMemo } from 'react'
 import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { useAppStore } from '../../store/useAppStore'
+import { CustomCriteriaFields } from './CustomCriteriaFields'
 import { CONTACT_FIELDS, CONTACT_LABEL, tagsOf, type ListForm } from './listUtils'
 import { TagToggles } from './TagToggles'
+import { TargetSelect } from './TargetSelect'
 
 /** One field per criterion; a field left empty is not a criterion. */
 export function ListCriteriaFields({ value, onChange }: { value: ListForm; onChange: (value: ListForm) => void }) {
@@ -75,34 +77,8 @@ export function ListCriteriaFields({ value, onChange }: { value: ListForm; onCha
           </Select>
         </Field>
       )}
+      <CustomCriteriaFields value={value.custom} onChange={(custom) => set({ custom })} />
     </>
-  )
-}
-
-interface TargetSelectProps {
-  label: string
-  none: string
-  deleted: string
-  options: { id: string; name: string }[]
-  value: string
-  onChange: (id: string) => void
-}
-
-/** Choice of a group or team. One that was deleted since stays visible, so that the criterion is not dropped unnoticed. */
-function TargetSelect({ label, none, deleted, options, value, onChange }: TargetSelectProps) {
-  const isDeleted = !!value && !options.some((o) => o.id === value)
-  return (
-    <Field label={label} error={isDeleted ? 'Faites un autre choix ou retirez ce critère.' : undefined}>
-      <Select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">{none}</option>
-        {isDeleted && <option value={value}>{deleted}</option>}
-        {options.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.name}
-          </option>
-        ))}
-      </Select>
-    </Field>
   )
 }
 

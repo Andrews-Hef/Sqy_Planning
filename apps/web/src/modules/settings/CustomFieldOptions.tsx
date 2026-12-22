@@ -28,7 +28,7 @@ export function CustomFieldOptions({ options, onChange }: { options: OptionDraft
       <Button size="sm" variant="secondary" className="mt-2" disabled={options.length >= OPTIONS_MAX} onClick={() => onChange([...options, { key: crypto.randomUUID(), name: '' }])}>
         <Plus className="size-4" /> Ajouter un choix
       </Button>
-      <p className="mt-2 text-xs text-ink-soft">Renommer un choix garde les réponses déjà enregistrées. Un choix utilisé sur une fiche ne peut pas être retiré.</p>
+      <p className="mt-2 text-xs text-ink-soft">Renommer un choix garde les réponses déjà enregistrées. Un choix utilisé sur une fiche ne peut pas être retiré. Une liste enregistrée qui cherche un choix retiré ne s’affiche plus tant que son critère n’est pas corrigé.</p>
     </fieldset>
   )
 }
