@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { localDay } from '../../lib/format'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, RegistrationSettings, Resource } from '@rassemble/shared'
 
@@ -87,10 +87,10 @@ export function seatsLabel(r: RegistrationSettings): string {
   return `${left} place${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${r.capacity}`
 }
 
-/** Whether sign-ups are still possible today (before the deadline and the start). */
-export function registrationOpen(event: CalendarEvent, now = new Date()): boolean {
+/** Whether sign-ups are still possible today (before the deadline, a day at the church, and the start). */
+export function registrationOpen(event: CalendarEvent, timeZone: string, now = new Date()): boolean {
   if (!event.registration) return false
   if (new Date(event.start) <= now) return false
   const d = event.registration.deadline
-  return !d || localDay(now) <= d
+  return !d || todayIn(timeZone, now) <= d
 }

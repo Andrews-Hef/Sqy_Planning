@@ -2,8 +2,9 @@ import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Textarea } from '../../components/ui/Field'
-import { cn, localToday } from '../../lib/format'
+import { cn, todayIn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
+import { useAppStore } from '../../store/useAppStore'
 import { CHANNELS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
@@ -35,7 +36,7 @@ const pick = (a: Announcement): AnnouncementInput => ({
 })
 
 /** What is wrong with the form, field by field (the API checks the same rules). */
-function problems(d: AnnouncementInput, member: boolean) {
+function problems(d: AnnouncementInput, member: boolean, today: string) {
   const p: Partial<Record<keyof AnnouncementInput, string>> = {}
   if (!d.title.trim()) p.title = 'Le titre est obligatoire.'
   if (!d.body.trim()) p.body = 'Le texte est obligatoire.'
@@ -43,7 +44,7 @@ function problems(d: AnnouncementInput, member: boolean) {
   if (!d.startDate) p.startDate = 'Choisissez le premier jour.'
   if (!d.endDate) p.endDate = 'Choisissez le dernier jour.'
   else if (d.startDate && d.endDate < d.startDate) p.endDate = 'Le dernier jour doit être après le premier.'
-  else if (member && d.endDate < localToday()) p.endDate = 'Ce jour est déjà passé.'
+  else if (member && d.endDate < today) p.endDate = 'Ce jour est déjà passé.'
   if (d.eventTime && !d.eventDate) p.eventDate = 'Indiquez la date avec l’heure.'
   if (d.link.trim() && !/^https:\/\/[^\s/?#]+\.[^\s/?#]+(?:[/?#]\S*)?$/.test(d.link.trim())) p.link = 'Le lien doit commencer par https://'
   if (d.channels.length === 0) p.channels = 'Choisissez au moins un lieu de diffusion.'
@@ -64,7 +65,8 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
   const [draft, setDraft] = useState<AnnouncementInput>(announcement ? pick(announcement) : EMPTY)
   const [tried, setTried] = useState(false)
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
-  const errors = problems(draft, member)
+  const today = todayIn(useAppStore((s) => s.timeZone))
+  const errors = problems(draft, member, today)
   const show = (k: keyof AnnouncementInput) => (tried ? errors[k] : undefined)
 
   const toggle = (c: AnnouncementChannel) => set('channels', draft.channels.includes(c) ? draft.channels.filter((x) => x !== c) : [...draft.channels, c])

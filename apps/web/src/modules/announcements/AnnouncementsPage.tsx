@@ -7,7 +7,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, localToday } from '../../lib/format'
+import { cn, todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
@@ -19,11 +19,12 @@ type Tab = 'pending' | 'current' | 'past' | 'rejected'
 export function AnnouncementsPage() {
   const announcements = useAppStore((s) => s.announcements)
   const addAnnouncement = useAppStore((s) => s.addAnnouncement)
+  const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
   const [creating, setCreating] = useState(false)
 
   const lists = useMemo(() => {
-    const today = localToday()
+    const today = todayIn(timeZone)
     const byStart = (a: Announcement, b: Announcement) => a.startDate.localeCompare(b.startDate)
     const accepted = announcements.filter((a) => a.status === 'accepted')
     return {
@@ -32,7 +33,7 @@ export function AnnouncementsPage() {
       past: accepted.filter((a) => a.endDate < today).sort((a, b) => b.endDate.localeCompare(a.endDate)),
       rejected: announcements.filter((a) => a.status === 'rejected').sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? '')),
     }
-  }, [announcements])
+  }, [announcements, timeZone])
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'pending', label: 'À traiter' },

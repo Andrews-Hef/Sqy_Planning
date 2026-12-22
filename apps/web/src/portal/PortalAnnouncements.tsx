@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
-import { formatRelative, localToday } from '../lib/format'
+import { formatRelative, todayIn } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { AnnouncementForm } from '../modules/announcements/AnnouncementForm'
 import { isShownOn } from '../modules/announcements/announcementUtils'
@@ -18,7 +18,7 @@ export function PortalAnnouncements() {
   const [proposing, setProposing] = useState(false)
   const [sent, setSent] = useState(false)
 
-  const today = localToday()
+  const today = todayIn(useAppStore((s) => s.timeZone))
   const mine = announcements.filter((a) => a.authorId === me).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
   const current = announcements.filter((a) => isShownOn(a, today))
 

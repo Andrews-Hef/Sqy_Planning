@@ -70,11 +70,18 @@ export const normalize = (s: string) =>
 
 export const isUpcoming = (iso: string) => new Date(iso).getTime() >= Date.now() - 3 * 3_600_000
 
+const dayFormats = new Map<string, Intl.DateTimeFormat>()
+
 /** Day (YYYY-MM-DD) of an ISO datetime in a given time zone, whatever the zone of this device. */
 export function dayFormatter(timeZone: string) {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  // Kept: creating a format is slow, and some lists need one per person.
+  const day = dayFormats.get(timeZone) ?? new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' })
+  dayFormats.set(timeZone, day)
   return (iso: string) => day.format(new Date(iso))
 }
+
+/** Today (YYYY-MM-DD) on the church's clock, whatever the zone of this device. */
+export const todayIn = (timeZone: string, now = new Date()) => dayFormatter(timeZone)(now.toISOString())
 
 /** Day (YYYY-MM-DD) and time (HH:mm) on this device, as date and time inputs expect them. */
 export function localDay(date: Date | string) {

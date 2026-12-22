@@ -3,10 +3,11 @@ import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { TaskFormModal, type TaskDraft } from './TaskFormModal'
 import { TaskList } from './TaskList'
-import { groupTasks, openTasks, todayIn } from './taskUtils'
+import { groupTasks, openTasks } from './taskUtils'
 
 /** Tasks about a person, from their page (admins only): to do first, then done. */
 export function PersonTasksCard({ person }: { person: Person }) {

@@ -3,10 +3,11 @@ import { Link } from 'react-router-dom'
 import { moduleById } from '../../app/modules'
 import { AccentZone } from '../../components/ui/AccentZone'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { TaskList } from './TaskList'
-import { openTasks, todayIn } from './taskUtils'
+import { openTasks } from './taskUtils'
 
 const SHOWN = 5
 

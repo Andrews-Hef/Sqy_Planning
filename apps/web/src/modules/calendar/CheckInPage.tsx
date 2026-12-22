@@ -7,7 +7,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input, Select } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { formatShortDate, formatTime, fullName, localToday, normalize } from '../../lib/format'
+import { formatShortDate, formatTime, fullName, normalize, todayIn } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { useCalendarEntries } from './calendarUtils'
@@ -22,6 +22,7 @@ export function CheckInPage() {
   const checkIn = useAppStore((s) => s.checkIn)
   const undoCheckIn = useAppStore((s) => s.undoCheckIn)
   const addPerson = useAppStore((s) => s.addPerson)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
@@ -85,7 +86,7 @@ export function CheckInPage() {
       city: '',
       status: 'visiteur',
       tags: ['Nouveau'],
-      joinedAt: localToday(),
+      joinedAt: todayIn(timeZone),
     })
     doCheckIn(id)
     setVisitor({ firstName: '', lastName: '' })
