@@ -15,6 +15,12 @@ export const requestOf = (requests: GroupJoinRequest[], groupId: string, personI
 export const groupsToDiscover = (groups: Group[], requests: GroupJoinRequest[], me: string) =>
   groups.filter((g) => !g.memberIds.includes(me) && g.access !== 'confidential' && (g.category !== 'equipe' || !!requestOf(requests, g.id, me)))
 
+/** Most links in a group (same limit as the API). */
+export const MAX_LINKS = 20
+
+/** Site a link really leads to, shown next to its title. */
+export const linkHost = (url: string) => (URL.canParse(url) ? new URL(url).host : url)
+
 /** Question asked before leaving, with what leaving changes. */
 export function leaveWarning(group: Group, me: string): string {
   const lines = [`Quitter le groupe « ${group.name} » ?`]

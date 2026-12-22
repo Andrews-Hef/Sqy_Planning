@@ -11,6 +11,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { AddMembersButton } from './AddMembersButton'
 import { GroupBadges } from './GroupBadges'
 import { GroupChat } from './GroupChat'
+import { GroupLinks } from './GroupLinks'
 import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
 import { GroupRequests } from './GroupRequests'
@@ -44,7 +45,7 @@ export function GroupDetailPage() {
     .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || a.lastName.localeCompare(b.lastName, 'fr'))
 
   const remove = () => {
-    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion et ses rencontres ?`)) {
+    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres et ses liens ?`)) {
       removeGroup(group.id)
       navigate('/groups')
     }
@@ -91,6 +92,7 @@ export function GroupDetailPage() {
 
       <GroupRequests group={group} className="mb-6" />
       <GroupMeetings group={group} className="mb-6" />
+      <GroupLinks group={group} className="mb-6" />
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
