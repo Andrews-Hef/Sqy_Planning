@@ -4,7 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { historyLabel } from './proposalUtils'
+import { historyLabel, PREFERS_OTHERS } from './proposalUtils'
 import { useProposal } from './useProposal'
 
 /** Each suggested person can be left out; nothing is saved before the admin confirms. */
@@ -88,7 +88,7 @@ function ProposalLine({ line, checked, onChange }: { line: ProposedAssignment; c
             {line.position} ({team?.name}) : {person ? fullName(person) : 'personne inconnue'}
           </span>
           <span className="block text-xs text-ink-soft">{historyLabel(line)}</span>
-          {line.prefersOtherTypes && <span className="block text-xs text-amber-700">Préfère servir à d’autres célébrations</span>}
+          {line.prefersOtherTypes && <span className="block text-xs text-amber-700">{PREFERS_OTHERS}</span>}
         </span>
       </label>
     </li>
