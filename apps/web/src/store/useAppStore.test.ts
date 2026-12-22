@@ -1,4 +1,4 @@
-import type { Account, CalendarEvent, Plan, Task } from '@rassemble/shared'
+import type { Account, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -43,5 +43,35 @@ describe('tâches d’un admin rétrogradé', () => {
     useAppStore.setState({ accounts: [account], tasks: [task] })
     await useAppStore.getState().updateAccount('u', { role: 'member' })
     expect(useAppStore.getState().tasks).toEqual([{ ...task, assigneeId: undefined }])
+  })
+})
+
+describe('chants', () => {
+  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
+  const songs = [song('a', 'Aube inventée'), song('b', 'Brise inventée')]
+
+  it('un refus de l’API remonte au formulaire et ne change rien à l’écran', async () => {
+    const refusal = new Error('Le lien doit être une adresse http:// ou https://.')
+    vi.spyOn(api.songs, 'create').mockRejectedValue(refusal)
+    vi.spyOn(api.songs, 'update').mockRejectedValue(refusal)
+    vi.spyOn(api.arrangements, 'create').mockRejectedValue(refusal)
+    vi.spyOn(api.arrangements, 'update').mockRejectedValue(refusal)
+    useAppStore.setState({ songs })
+    const store = useAppStore.getState()
+    const arrangement = { name: 'Doux', key: '', link: 'x', chart: '' }
+    await expect(store.addSong({ ...songs[0], link: 'x' })).rejects.toThrow(refusal)
+    await expect(store.updateSong('a', { link: 'x' })).rejects.toThrow(refusal)
+    await expect(store.addArrangement('a', arrangement)).rejects.toThrow(refusal)
+    await expect(store.updateArrangement('a', 'a-1', arrangement)).rejects.toThrow(refusal)
+    expect(useAppStore.getState().songs).toEqual(songs)
+  })
+
+  it('un titre modifié reprend sa place, un chant déjà reçu n’est pas doublé', async () => {
+    useAppStore.setState({ songs })
+    vi.spyOn(api.songs, 'update').mockResolvedValue(song('a', 'Cascade inventée'))
+    await useAppStore.getState().updateSong('a', { title: 'Cascade inventée' })
+    vi.spyOn(api.songs, 'create').mockResolvedValue(song('b', 'Brise inventée'))
+    await useAppStore.getState().addSong({ ...songs[1] })
+    expect(useAppStore.getState().songs.map((s) => s.id)).toEqual(['b', 'a'])
   })
 })

@@ -1,6 +1,6 @@
 import type { Arrangement, Song } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { arrangementLabel, dayKeys, isWebLink, patchSong, playedAs, withArrangements } from './songArrangements'
+import { arrangementLabel, dayKeys, isWebLink, playedAs, withArrangements } from './songArrangements'
 
 const arrangement = (id: string, key: string): Arrangement => ({ id, name: id, key, link: `https://exemple.fr/${id}`, chart: '' })
 const song: Song = { id: 's', title: 'Chant inventé', author: '', ccli: '', sections: [], key: 'Sol', link: 'https://exemple.fr/a', arrangements: [arrangement('a', 'Sol'), arrangement('b', 'Mi')] }
@@ -20,10 +20,8 @@ describe('playedAs', () => {
 })
 
 describe('modification d’un chant', () => {
-  it('range la tonalité et le lien dans l’arrangement par défaut', () => {
-    const next = patchSong(song, { key: 'La', title: 'Autre' })
-    expect(next).toMatchObject({ title: 'Autre', key: 'La', arrangements: [{ id: 'a', key: 'La', link: 'https://exemple.fr/a' }, { id: 'b', key: 'Mi' }] })
-    expect(withArrangements(next, [song.arrangements[1]])).toMatchObject({ key: 'Mi', link: 'https://exemple.fr/b' })
+  it('prend la tonalité et le lien de l’arrangement par défaut', () => {
+    expect(withArrangements(song, [song.arrangements[1]])).toMatchObject({ key: 'Mi', link: 'https://exemple.fr/b' })
   })
 })
 

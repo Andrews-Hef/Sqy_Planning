@@ -6,19 +6,27 @@ import { Field, Input, Textarea } from '../../components/ui/Field'
 
 type ArrangementInput = Omit<Arrangement, 'id'>
 
-/** `initial` is the arrangement to edit, or nothing for a new one. */
-export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arrangement; onSave: (input: ArrangementInput) => void; onCancel: () => void }) {
+/** `initial` is the arrangement to edit, or nothing for a new one. The link is checked by the API only, whose message is shown here. */
+export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arrangement; onSave: (input: ArrangementInput) => Promise<void>; onCancel: () => void }) {
   const [draft, setDraft] = useState({ name: '', key: '', link: '', chart: '', ...initial, tempo: String(initial?.tempo ?? '') })
   const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
   const hintId = useId()
   const set = (patch: Partial<typeof draft>) => setDraft((d) => ({ ...d, ...patch }))
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!draft.name.trim()) return setError('Le nom de l’arrangement est obligatoire.')
     const tempo = draft.tempo.trim() ? Number(draft.tempo) : undefined
     if (tempo !== undefined && !(Number.isInteger(tempo) && tempo >= 20 && tempo <= 400)) return setError('Le tempo est un nombre entier entre 20 et 400.')
-    onSave({ name: draft.name.trim(), key: draft.key.trim(), tempo, link: draft.link.trim(), chart: draft.chart })
+    setError('')
+    setSaving(true)
+    try {
+      await onSave({ name: draft.name.trim(), key: draft.key.trim(), tempo, link: draft.link.trim(), chart: draft.chart })
+    } catch (err) {
+      setError((err as Error).message)
+      setSaving(false)
+    }
   }
 
   return (
@@ -50,7 +58,7 @@ export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arran
         <Button variant="secondary" onClick={onCancel}>
           Annuler
         </Button>
-        <Button type="submit">{initial ? 'Enregistrer' : 'Ajouter'}</Button>
+        <Button type="submit" disabled={saving}>{initial ? 'Enregistrer' : 'Ajouter'}</Button>
       </div>
     </form>
   )
