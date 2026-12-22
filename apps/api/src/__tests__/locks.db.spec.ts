@@ -71,7 +71,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       const { id: planId, items } = await plan([{ personId: absorbed }, { personId: absorbed }, { personId: kept }, { personId: absorbed }])
       const group = await prisma.group.create({ data: { name: RUN, category: 'maison', leaderId: absorbed, members: { create: [{ personId: absorbed }] } } })
       await together(
-        i % 2 ? people.remove(absorbed) : merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }),
+        i % 2 ? people.remove(admin, absorbed) : merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }),
         ...items.map((it) => plans.updateItem(planId, it.id, { personId: kept })),
         groups.addMembers(admin, group.id, [kept, absorbed]),
         groups.update(admin, group.id, { leaderId: kept }),
@@ -107,7 +107,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     for (const id of [a, b, c]) await signUp(first.id, id)
     await signUp(second.id, c, 2)
     expect(await statuses(first.id)).toEqual([[leaving, 'confirmed'], [a, 'waitlist'], [b, 'waitlist'], [c, 'waitlist']])
-    await people.remove(leaving)
+    await people.remove(admin, leaving)
     expect(await statuses(first.id)).toEqual([[a, 'confirmed'], [b, 'confirmed'], [c, 'waitlist']])
     expect(await statuses(second.id)).toEqual([[c, 'confirmed']])
   })
@@ -119,13 +119,13 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       for (const e of [e1, e2]) for (const id of [x, y, waiting]) await signUp(e, id)
       const [late1, late2] = [await person(), await person()]
       await together(
-        people.remove(x),
-        i % 2 ? people.remove(y) : merge.merge(admin, kept, { absorbedId: y, choices: KEEP }),
+        people.remove(admin, x),
+        i % 2 ? people.remove(admin, y) : merge.merge(admin, kept, { absorbedId: y, choices: KEEP }),
         signUp(e1, late1),
         signUp(e2, late1),
         signUp(e2, late2),
         signUp(e1, kept),
-        people.remove(late2),
+        people.remove(admin, late2),
       )
       for (const e of [e1, e2]) {
         const rows = await prisma.registration.findMany({ where: { eventId: e } })

@@ -1,9 +1,10 @@
-import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
@@ -86,7 +87,9 @@ export class PeopleService {
   }
 
   /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too, and the seats of the sign-ups go to the waiting lists. */
-  async remove(id: string) {
+  async remove(actor: AuthUser, id: string) {
+    // It would remove their access too: same refusal as in AccountsService.
+    if (id === actor.personId) throw new BadRequestException('Vous ne pouvez pas supprimer votre propre fiche : vous perdriez votre accès. Demandez à un autre administrateur.')
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
       await keepAnAdmin(tx, id)
@@ -121,8 +124,8 @@ export class PeopleController {
 
   @Delete(':id')
   @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id)
+  remove(@CurrentUser() actor: AuthUser, @Param('id') id: string) {
+    return this.service.remove(actor, id)
   }
 }
 

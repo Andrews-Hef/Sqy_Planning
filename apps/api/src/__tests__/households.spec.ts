@@ -1,6 +1,7 @@
 import 'reflect-metadata'
 import { ConflictException, ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
+import type { AuthUser } from '@rassemble/shared'
 import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -12,6 +13,8 @@ import type { OrganizationService } from '../organization/organization.controlle
 import { CreateHouseholdDto, HouseholdsController, HouseholdsService } from '../people/households.controller'
 import { PeopleService } from '../people/people.controller'
 import type { PrismaService } from '../prisma/prisma.service'
+
+const admin: AuthUser = { id: 'u', email: 'admin@exemple.fr', role: 'admin', personId: 'admin' }
 
 type Member = { personId: string; householdId: string; role: 'adulte' | 'enfant' }
 
@@ -136,17 +139,17 @@ describe('foyers', () => {
   })
 
   it('supprimer une fiche la retire du foyer, et le foyer vide disparaît', async () => {
-    await people.remove('a')
+    await people.remove(admin, 'a')
     expect(db.members.map((m) => m.personId)).toEqual(['b'])
     expect(db.households.has('f1')).toBe(true)
-    await people.remove('b')
+    await people.remove(admin, 'b')
     expect(db.households.has('f1')).toBe(false)
   })
 
   it('verrouille le foyer avant chaque changement de membres', async () => {
     await service.addMembers('f1', { members: [{ personId: 'c', role: 'adulte' }] })
     await service.removeMember('f1', 'c')
-    await people.remove('a')
+    await people.remove(admin, 'a')
     expect(db.locks).toEqual(['f1', 'f1', 'f1'])
   })
 

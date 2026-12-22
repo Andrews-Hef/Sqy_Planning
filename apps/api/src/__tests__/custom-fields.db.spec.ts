@@ -107,6 +107,12 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
     expect((await call<{ champsPersonnalises: unknown }>('admin', 'GET', `/people/${ids.member}/data`)).data.champsPersonnalises).toEqual([{ champ: secret.name, valeur: 'VALEUR-MEMBRE' }])
   })
 
+  it('un admin ne supprime pas sa propre fiche, donc son accès', async () => {
+    const refused = await call('admin', 'DELETE', `/people/${ids.admin}`)
+    expect(refused).toMatchObject({ status: 400, text: expect.stringContaining('votre propre fiche') })
+    expect(await prisma.user.count({ where: { personId: ids.admin } })).toBe(1)
+  })
+
   it('la réponse d’une fiche ne répète pas les valeurs, et le journal n’en garde aucune', async () => {
     const field = await createField('Journal')
     const answer = await fill(ids.member, field.id, 'VALEUR-MEMBRE')
