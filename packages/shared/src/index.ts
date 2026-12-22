@@ -813,7 +813,7 @@ export interface BootstrapData {
   groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
   resources: Resource[]
-  /** Admins: every sign-up. Members: their own only (events carry the counts). */
+  /** The user's own only (events carry the counts). */
   registrations: Registration[]
   /** The user's own. */
   donations: Donation[]
@@ -852,9 +852,9 @@ export interface BootstrapData {
  * What grows year after year. /bootstrap gives everyone their own part only; an admin's page reads the
  * part it shows when it opens, with GET /history/<HistoryScope>.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations'>
 
-/** Every donation, every plan, the check-ins of an event (or a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
+/** Every donation, every plan, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
 export type HistoryScope = 'donations' | 'plans' | `events/${string}` | `people/${string}` | `groups/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */

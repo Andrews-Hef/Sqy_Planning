@@ -72,7 +72,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         }
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, ...withHistory(data, parts.map(([, part]) => part)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, ...withHistory(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         const message = (err as Error).message
@@ -102,7 +102,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       set((s) => ({ history: { ...s.history, [scope]: undefined } }))
       try {
         const part = await api.history(scope)
-        if (!outdated()) set((s) => ({ ...withHistory(s, [part]), history: { ...s.history, [scope]: 'ready' } }))
+        if (!outdated()) set((s) => ({ ...withHistory(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
       } catch (err) {
         if (!outdated()) set((s) => ({ history: { ...s.history, [scope]: { error: (err as Error).message } } }))
       }

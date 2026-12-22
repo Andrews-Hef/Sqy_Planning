@@ -62,7 +62,7 @@ export class BootstrapService {
   /**
    * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
    * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
-   * Of the history, both get their own part: their check-ins, gifts and services, the messages and meetings of their groups.
+   * Of the history, both get their own part: their check-ins, registrations, gifts and services, the messages and meetings of their groups.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
@@ -85,7 +85,7 @@ export class BootstrapService {
       this.prisma.calendarEvent.findMany({ include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
       this.prisma.registration.groupBy({ by: ['eventId', 'status'], _sum: { seats: true } }),
       this.prisma.resource.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),
-      this.prisma.registration.findMany({ where: mine, orderBy: { createdAt: 'asc' } }),
+      this.prisma.registration.findMany({ where: own, orderBy: { createdAt: 'asc' } }),
       this.prisma.checkIn.findMany({ where: own }),
       this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany() : Promise.resolve(null),

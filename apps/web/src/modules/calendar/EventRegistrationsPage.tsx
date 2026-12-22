@@ -77,7 +77,7 @@ export function EventRegistrationsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {registrations.length > 0 && (
+            {history.ready && registrations.length > 0 && (
               <Button variant="secondary" onClick={exportCsv}>
                 <Download className="size-4" /> Exporter (CSV)
               </Button>
@@ -96,8 +96,8 @@ export function EventRegistrationsPage() {
         {settings && (
           <dl className="mt-5 grid gap-3 sm:grid-cols-4">
             <Stat label="Places prises" value={settings.capacity != null ? `${settings.confirmedSeats} / ${settings.capacity}` : String(settings.confirmedSeats)} />
-            <Stat label="En liste d’attente" value={`${waiting.length}`} tone={waiting.length ? 'amber' : undefined} />
-            <Stat label="Inscriptions" value={`${registrations.length}`} />
+            <Stat label="En liste d’attente" value={history.ready ? `${waiting.length}` : '…'} tone={history.ready && waiting.length ? 'amber' : undefined} />
+            <Stat label="Inscriptions" value={history.ready ? `${registrations.length}` : '…'} />
             <Stat
               label="Date limite"
               value={settings.deadline ? formatShortDate(settings.deadline) : 'Jusqu’au début'}
@@ -116,14 +116,13 @@ export function EventRegistrationsPage() {
             </Button>
           </EmptyState>
         </Card>
+      ) : !history.ready ? (
+        <Card>
+          <HistoryPending error={history.error} retry={history.retry} />
+        </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="min-w-0 space-y-6 xl:col-span-2">
-            {!history.ready && (
-              <p className="text-sm text-ink-soft">
-                <HistoryPending inline error={history.error} retry={history.retry} />
-              </p>
-            )}
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (
               <RegistrationTable

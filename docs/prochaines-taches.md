@@ -14,6 +14,8 @@ Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compress
 - **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. Avant de les charger à part, vérifier les avertissements de suppression et de changement de responsable.
 - **Messages des groupes (46,4 Ko).** L’administration lit déjà la discussion à l’ouverture du groupe. Pour limiter aussi les messages des groupes dont on fait partie, prévoir une lecture des anciens messages dans le portail, qui n’a pas accès à la route admin.
 
+**Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. Le gain de poids reste à mesurer sur le même jeu de cinq ans.
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)

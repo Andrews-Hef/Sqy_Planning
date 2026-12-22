@@ -8,7 +8,7 @@ import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { AuthUser, BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan } from '../common/mappers'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan, toRegistration } from '../common/mappers'
 import { zonedInstant } from '../groups/rules'
 import { startApi, type Who } from './live-api'
 
@@ -22,6 +22,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
   let gifts: string[] = []
   const groups = { ours: randomUUID(), theirs: randomUUID() }
   const event = randomUUID()
+  const otherEvent = randomUUID()
   const read = async (scope: HistoryScope) => (await api.call<Partial<HistoryData>>('admin', 'GET', `/history/${scope}`)).data
   const load = async (who: Who) => (await api.call<BootstrapData>(who, 'GET', '/bootstrap')).data
   const byId = <T extends { id: string }>(rows: T[] = []) => [...rows].sort((a, b) => a.id.localeCompare(b.id))
@@ -40,7 +41,15 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
         await api.prisma.groupMeeting.create({ data: { groupId: id, start: ago(d), end: new Date(ago(d).getTime() + 3_600_000), responses: { create: people.map((personId) => ({ personId, answer: 'yes' as const })) } } })
       }
     }
-    const events = [event, randomUUID()]
+    const events = [event, otherEvent]
+    await api.prisma.calendarEvent.createMany({ data: events.map((id) => ({ id, title: RUN, category: 'communaute' as const, start: ago(700), durationMin: 60, registrationEnabled: true, capacity: 5, maxPerSignup: 5 })) })
+    await api.prisma.registration.createMany({ data: [
+      { eventId: event, personId: member, seats: 3, answer: 'Liste d’attente', status: 'waitlist', createdAt: ago(720) },
+      { eventId: event, personId: admin, seats: 2, answer: 'Réponse de l’admin', status: 'confirmed', createdAt: ago(750) },
+      { eventId: event, personId: other, seats: 3, answer: 'Réponse de l’autre', status: 'confirmed', createdAt: ago(730) },
+      { eventId: otherEvent, personId: admin, seats: 4, answer: 'Autre événement', status: 'confirmed', createdAt: ago(740) },
+      { eventId: otherEvent, personId: member, seats: 1, answer: '', status: 'confirmed', createdAt: ago(735) },
+    ] })
     await api.prisma.checkIn.createMany({ data: events.flatMap((eventId, i) => [admin, member, other].map((personId) => ({ personId, eventId, eventName: RUN, date: ago(1500 - i) }))) })
     const given = await api.prisma.donation.createManyAndReturn({
       select: { id: true },
@@ -59,6 +68,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
   afterAll(async () => {
     await api.prisma.donation.deleteMany({ where: { id: { in: gifts } } })
     await api.prisma.group.deleteMany({ where: { name: RUN } })
+    await api.prisma.calendarEvent.deleteMany({ where: { id: { in: [event, otherEvent] } } })
     await api.prisma.plan.deleteMany({ where: { title: RUN } })
     await api.prisma.team.deleteMany({ where: { name: RUN } })
     await api.prisma.serviceType.deleteMany({ where: { name: RUN } })
@@ -79,6 +89,20 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     expect((await read(`events/${event}`)).checkIns).toHaveLength(3)
     expect(byId((await read(`people/${other}`)).checkIns)).toEqual(byId(sent(all.filter((c) => c.personId === other))))
     expect((await read(`people/${other}`)).checkIns).toHaveLength(2)
+  })
+
+  it('inscriptions : toutes celles de l’événement demandé, dans l’ordre d’inscription', async () => {
+    const all = (await api.prisma.registration.findMany({ orderBy: { createdAt: 'asc' } })).map(toRegistration)
+    const { registrations } = await read(`events/${event}`)
+    expect(registrations).toEqual(sent(all.filter((r) => r.eventId === event)))
+    expect(registrations).toMatchObject([
+      { personId: api.ids.admin, seats: 2, answer: 'Réponse de l’admin', status: 'confirmed' },
+      { personId: other, seats: 3, answer: 'Réponse de l’autre', status: 'confirmed' },
+      { personId: api.ids.member, seats: 3, answer: 'Liste d’attente', status: 'waitlist' },
+    ])
+    const next = await read(`events/${otherEvent}`)
+    expect(next.registrations).toEqual(sent(all.filter((r) => r.eventId === otherEvent)))
+    expect(next.registrations).toHaveLength(2)
   })
 
   it('groupe : toute la discussion et toutes les rencontres, avec les noms', async () => {
@@ -104,7 +128,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
 
   it('un identifiant inconnu rend une liste vide', async () => {
     expect(await read(`groups/${randomUUID()}`)).toEqual({ groupMessages: [], groupMeetings: [] })
-    expect(await read(`events/${randomUUID()}`)).toEqual({ checkIns: [] })
+    expect(await read(`events/${randomUUID()}`)).toEqual({ checkIns: [], registrations: [] })
     expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [] })
   })
 
@@ -117,9 +141,20 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
       const data = await load(who)
       const me = api.ids[who]
       expect(data.checkIns.map((c) => c.personId)).toEqual([me, me])
+      const mine = (await api.prisma.registration.findMany({ where: { personId: me }, orderBy: { createdAt: 'asc' } })).map(toRegistration)
+      expect(data.registrations).toEqual(sent(mine))
+      expect(data.registrations.map((r) => r.personId)).toEqual([me, me])
       expect(data.donations.map((d) => d.personId)).toEqual([me, me, me])
       expect(data.groupMessages.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
       expect(data.groupMeetings.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+    }
+  })
+
+  it('/bootstrap : le total des places confirmées et en attente reste global pour chacun', async () => {
+    for (const who of ['admin', 'member'] as const) {
+      const { events } = await load(who)
+      expect(events.find((e) => e.id === event)?.registration).toMatchObject({ confirmedSeats: 5, waitlistSeats: 3 })
+      expect(events.find((e) => e.id === otherEvent)?.registration).toMatchObject({ confirmedSeats: 5, waitlistSeats: 0 })
     }
   })
 

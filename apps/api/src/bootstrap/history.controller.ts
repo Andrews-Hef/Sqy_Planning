@@ -1,7 +1,7 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { CurrentUser, Roles } from '../auth/decorators'
-import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan } from '../common/mappers'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan, toRegistration } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { PLANS_ORDER } from '../services/rules'
 
@@ -27,7 +27,11 @@ export class HistoryController {
 
   @Get('events/:id')
   async event(@Param('id') eventId: string): Promise<Partial<HistoryData>> {
-    return { checkIns: (await this.prisma.checkIn.findMany({ where: { eventId } })).map(toCheckIn) }
+    const [checkIns, registrations] = await Promise.all([
+      this.prisma.checkIn.findMany({ where: { eventId } }),
+      this.prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } }),
+    ])
+    return { checkIns: checkIns.map(toCheckIn), registrations: registrations.map(toRegistration) }
   }
 
   @Get('people/:id')
