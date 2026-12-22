@@ -6,7 +6,7 @@ import { Field, Input } from '../components/ui/Field'
 import { Modal } from '../components/ui/Modal'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/useAuthStore'
-import { MIN_PASSWORD_LENGTH } from './InvitationPage'
+import { MIN_PASSWORD_LENGTH } from './password'
 
 /** Change one's own password. Other devices are signed out; this one stays signed in. */
 export function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => void }) {

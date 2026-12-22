@@ -8,8 +8,7 @@ import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input } from '../components/ui/Field'
 import { api } from '../lib/api'
 import { useAuthStore } from '../store/useAuthStore'
-
-export const MIN_PASSWORD_LENGTH = 8
+import { MIN_PASSWORD_LENGTH } from './password'
 
 /** Page opened from an invitation or reset link: choose a password, then you're signed in. */
 export function InvitationPage() {
