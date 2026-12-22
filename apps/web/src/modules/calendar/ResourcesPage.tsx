@@ -6,13 +6,12 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Input, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { addMinutes, cn, formatTime } from '../../lib/format'
+import { addMinutes, cn, formatDayMonth, formatTime } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { EVENT_CATEGORIES, overlaps, sameDay } from './calendarUtils'
 
 const dayLabel = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric' })
-const rangeLabel = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
 
 /** Monday 00:00 of the week containing `d`. */
 function mondayOf(d: Date) {
@@ -101,7 +100,7 @@ function WeekPlanning() {
     <Card>
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3">
         <h2 className="flex-1 text-lg font-semibold">
-          Semaine du {rangeLabel.format(days[0])} au {rangeLabel.format(days[6])}
+          Semaine du {formatDayMonth(days[0].toISOString())} au {formatDayMonth(days[6].toISOString())}
         </h2>
         <Button variant="secondary" size="sm" onClick={() => setMonday(mondayOf(new Date()))}>
           Cette semaine

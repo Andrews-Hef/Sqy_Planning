@@ -8,9 +8,12 @@ export function today(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 }
 
-/** "sam. 21 déc., 19:30–22:00" in the church's time zone. */
+/** "sam. 21 déc., 19:30–22:00" in the church's time zone; the first of the month is "1er", which Intl does not write. */
 export function formatSlot(start: Date, durationMin: number): string {
-  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' }).format(start)
+  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' })
+    .formatToParts(start)
+    .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
+    .join('')
   const time = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(d)
   return `${day}, ${time(start)}–${time(new Date(start.getTime() + durationMin * 60_000))}`
 }

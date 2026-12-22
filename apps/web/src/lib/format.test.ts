@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { dayIso, localDay, localTime, localToday } from './format'
+import { dayIso, formatDateYear, formatDayMonth, formatLongDate, formatRelative, formatShortDate, localDay, localTime, localToday } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -37,5 +37,20 @@ describe('dates en toutes lettres', () => {
     expect(formatLongDate('2026-12-23')).toBe('Mercredi 23 décembre')
     expect(formatDateYear('2026-12-23')).toBe('23 décembre 2026')
     expect(formatShortDate('2026-12-23')).toBe('23 déc.')
+  })
+
+  it('écrit « 1er » le premier jour du mois seulement', () => {
+    expect(formatLongDate('2027-01-01')).toBe('Vendredi 1er janvier')
+    expect(formatDateYear('2027-01-01')).toBe('1er janvier 2027')
+    expect(formatDayMonth('2027-01-01')).toBe('1er janvier')
+    expect(formatShortDate('2027-01-01')).toBe('1er janv.')
+    expect(['2027-01-02', '2027-01-11', '2027-01-21', '2027-01-31'].map(formatDayMonth)).toEqual(['2 janvier', '11 janvier', '21 janvier', '31 janvier'])
+  })
+
+  it('l’écrit aussi pour une date ancienne', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(2027, 0, 20, 12))
+    expect(formatRelative(new Date(2027, 0, 1, 12).toISOString())).toBe('1er janv.')
+    expect(formatRelative(new Date(2027, 0, 19, 12).toISOString())).toBe('hier')
   })
 })

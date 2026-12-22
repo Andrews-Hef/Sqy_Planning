@@ -2,6 +2,7 @@ import { twMerge } from 'tailwind-merge'
 
 const longDate = new Intl.DateTimeFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
 const longDateYear = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+const dayMonth = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'long' })
 const shortDate = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
 const time = new Intl.DateTimeFormat('fr-FR', { hour: '2-digit', minute: '2-digit' })
 
@@ -12,12 +13,21 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 /** The instant to show. A day without a time is read at noon: at midnight UTC, it would be the day before west of Greenwich. */
 const toDate = (iso: string) => new Date(iso.length === 10 ? dayIso(iso) : iso)
 
+/** French writes the first of the month "1er", which Intl does not do. */
+const inWords = (format: Intl.DateTimeFormat, iso: string) =>
+  format
+    .formatToParts(toDate(iso))
+    .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
+    .join('')
+
 /** "Dimanche 21 décembre" */
-export const formatLongDate = (iso: string) => capitalize(longDate.format(toDate(iso)))
+export const formatLongDate = (iso: string) => capitalize(inWords(longDate, iso))
 /** "21 décembre 2026" */
-export const formatDateYear = (iso: string) => longDateYear.format(toDate(iso))
+export const formatDateYear = (iso: string) => inWords(longDateYear, iso)
+/** "21 décembre" */
+export const formatDayMonth = (iso: string) => inWords(dayMonth, iso)
 /** "21 déc." */
-export const formatShortDate = (iso: string) => shortDate.format(toDate(iso))
+export const formatShortDate = (iso: string) => inWords(shortDate, iso)
 /** "10:00" */
 export const formatTime = (iso: string) => time.format(new Date(iso))
 
@@ -31,7 +41,7 @@ export function formatRelative(iso: string) {
   if (abs < 60) return relative.format(diffMin, 'minute')
   if (abs < 24 * 60) return relative.format(Math.round(diffMin / 60), 'hour')
   if (abs < 7 * 24 * 60) return relative.format(Math.round(diffMin / (24 * 60)), 'day')
-  return shortDate.format(new Date(iso))
+  return formatShortDate(iso)
 }
 
 const euro = new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 })
