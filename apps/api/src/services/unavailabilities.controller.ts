@@ -3,7 +3,10 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
 import { CurrentUser, isAdmin } from '../auth/decorators'
+import { isRealDay } from '../common/days'
 import { toUnavailability } from '../common/mappers'
+import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -14,7 +17,7 @@ export class CreateUnavailabilityDto {
   @IsOptional() @IsString() personId?: string
   @Matches(DAY, { message: 'Date de début invalide.' }) startDate: string
   @Matches(DAY, { message: 'Date de fin invalide.' }) endDate: string
-  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MaxLength(200) reason?: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(200) reason?: string
 }
 
 @Injectable()
@@ -22,13 +25,19 @@ export class UnavailabilitiesService {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(user: AuthUser, dto: CreateUnavailabilityDto) {
-    if (Number.isNaN(Date.parse(dto.startDate)) || Number.isNaN(Date.parse(dto.endDate))) throw new BadRequestException('Date invalide.')
+    if (!isRealDay(dto.startDate) || !isRealDay(dto.endDate)) throw new BadRequestException('Date invalide.')
     if (dto.endDate < dto.startDate) throw new BadRequestException('La date de fin doit être après la date de début.')
     const personId = isAdmin(user) && dto.personId ? dto.personId : user.personId
-    const row = await this.prisma.unavailability.create({
-      data: { id: dto.id, personId, startDate: new Date(dto.startDate), endDate: new Date(dto.endDate), reason: dto.reason ?? '' },
-    })
-    return toUnavailability(row)
+    const data = { id: dto.id, personId, startDate: new Date(dto.startDate), endDate: new Date(dto.endDate), reason: dto.reason ?? '' }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'unavailability', request: dto },
+      async (tx) => toUnavailability(await tx.unavailability.create({ data })),
+      async (tx, id) => {
+        const row = await tx.unavailability.findUnique({ where: { id } })
+        return row && toUnavailability(row)
+      },
+    )
   }
 
   /** Admins remove anyone's; members only their own. */

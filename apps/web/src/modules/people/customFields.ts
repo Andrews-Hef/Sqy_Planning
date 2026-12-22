@@ -25,9 +25,16 @@ export function customText(field: Pick<CustomField, 'type' | 'options'>, value: 
 /** A blank text is a field left empty. */
 const clean = (value: CustomValue | undefined) => (typeof value === 'string' ? value.trim() || undefined : value)
 
-/** What to send after an edit: the fields changed, null for those emptied. A field deleted meanwhile is left out. */
+/** What to send after an edit: the fields changed, with what they held when the form opened; null for an empty one. A field deleted meanwhile is left out. */
 export const changedValues = (fields: CustomField[], before: CustomValues, after: CustomValues): CustomValueInput[] =>
-  fields.filter((f) => clean(after[f.id]) !== clean(before[f.id])).map((f) => ({ fieldId: f.id, value: clean(after[f.id]) ?? null }))
+  fields.filter((f) => clean(after[f.id]) !== clean(before[f.id])).map((f) => ({ fieldId: f.id, value: clean(after[f.id]) ?? null, previous: before[f.id] ?? null }))
+
+/** What was typed in fields deleted since: it can no longer be saved. `edited`: the fields changed in the form, as they were then. */
+export const lostValues = (edited: CustomField[], fields: CustomField[], before: CustomValues, after: CustomValues): string[] =>
+  edited.flatMap((f) => {
+    const typed = clean(after[f.id])
+    return typed === undefined || typed === clean(before[f.id]) || fields.some((x) => x.id === f.id) ? [] : [`« ${f.name} » (${customText(f, typed)})`]
+  })
 
 /** Messages by field id; empty when everything can be sent. */
 export function customErrors(fields: { id: string; type: string }[], values: Record<string, unknown>): Record<string, string> {

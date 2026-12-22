@@ -231,7 +231,7 @@ function ResourceForm({ resource, kind, onDone }: { resource?: Resource; kind: R
       capacity: kind === 'room' && capacity ? Math.max(1, Number(capacity)) : undefined,
       quantity: kind === 'room' ? 1 : Math.max(1, quantity),
     }
-    if (await save(() => (resource ? updateResource(resource.id, input) : addResource(input)))) onDone()
+    if (await save((id) => (resource ? updateResource(resource.id, input) : addResource(input, id)))) onDone()
   }
 
   return (

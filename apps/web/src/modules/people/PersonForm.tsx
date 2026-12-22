@@ -7,9 +7,9 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { todayIn } from '../../lib/churchTime'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import type { CustomValueInput, Person } from '@rassemble/shared'
+import type { CustomField, CustomValue, CustomValueInput, Person } from '@rassemble/shared'
 import { CustomFieldInputs } from './CustomFieldInputs'
-import { changedValues, customErrors, valuesOf } from './customFields'
+import { changedValues, customErrors, lostValues, valuesOf } from './customFields'
 import { tagsOf } from './listUtils'
 import { TagToggles } from './TagToggles'
 
@@ -36,7 +36,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 interface Props {
   initial?: Person
   /** `customValues`: the custom fields changed in the form. If it rejects, the form stays open and says why. */
-  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[]) => Promise<void>
+  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[], id: string) => Promise<void>
   onCancel: () => void
 }
 
@@ -60,6 +60,9 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   /** As they were when the form opened: only what the admin changes is sent. */
   const [initialCustom] = useState(() => valuesOf(useAppStore.getState().customValues, initial?.id))
   const [custom, setCustom] = useState(initialCustom)
+  /** The custom fields touched, by id: their name is still needed if they are deleted meanwhile. */
+  const [edited, setEdited] = useState<Record<string, CustomField>>({})
+  const lost = lostValues(Object.values(edited), customFields, initialCustom, custom).join(', ')
   const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({})
   const [newTag, setNewTag] = useState('')
   const { error, saving, save } = useSave()
@@ -86,6 +89,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     setErrors(next)
     setCustomFieldErrors(nextCustom)
     if (Object.keys(next).length || Object.keys(nextCustom).length) return
+    // Enter in a field saves without going past the notice above the buttons.
+    if (lost && !confirm(`Cette saisie ne sera pas enregistrée, son champ vient d’être supprimé : ${lost}. Enregistrer le reste ?`)) return
     const person = {
       ...draft,
       firstName: draft.firstName.trim(),
@@ -94,7 +99,12 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       birthdate: draft.birthdate || undefined,
       notes: draft.notes?.trim() || undefined,
     }
-    void save(() => onSubmit(person, changedValues(customFields, initialCustom, custom)))
+    void save((id) => onSubmit(person, changedValues(customFields, initialCustom, custom), id))
+  }
+
+  const setCustomValue = (field: CustomField, value: CustomValue | undefined) => {
+    setCustom((c) => ({ ...c, [field.id]: value }))
+    setEdited((e) => ({ ...e, [field.id]: field }))
   }
 
   return (
@@ -159,19 +169,20 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
               placeholder="Nouveau tag"
               className="h-7 w-32 rounded-full py-0 text-xs"
             />
-            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
+            <Button size="sm" variant="ghost" className="min-h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
               <Plus className="size-3.5" />
             </Button>
           </span>
         </div>
       </div>
 
-      {customFields.length > 0 && <CustomFieldInputs fields={customFields} values={custom} errors={customFieldErrors} onChange={(id, value) => setCustom((c) => ({ ...c, [id]: value }))} />}
+      {customFields.length > 0 && <CustomFieldInputs fields={customFields} values={custom} errors={customFieldErrors} onChange={setCustomValue} />}
 
       <Field label="Notes">
         <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations utiles pour l’équipe pastorale…" />
       </Field>
 
+      {lost && <ErrorMessage className="break-words">Champ supprimé pendant votre saisie, qui ne sera pas enregistrée : {lost}. Copiez-la ailleurs si vous en avez besoin.</ErrorMessage>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
 
       <div className="flex justify-end gap-2 border-t border-line pt-4">

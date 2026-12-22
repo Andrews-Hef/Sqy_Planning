@@ -26,7 +26,7 @@ export function JoinHouseholdForm({ person, onDone }: { person: Person; onDone: 
     e.preventDefault()
     const members = [{ personId: person.id, role }]
     if (householdId) addHouseholdMembers(householdId, members)
-    else if (!(await save(() => addHousehold({ name: name.trim(), members })))) return
+    else if (!(await save((id) => addHousehold({ name: name.trim(), members }, id)))) return
     onDone()
   }
 

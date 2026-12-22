@@ -123,7 +123,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    void save(() => register(event.id, { seats, answer: answer.trim() }))
+    void save((id) => register(event.id, { seats, answer: answer.trim() }, id))
   }
 
   return (

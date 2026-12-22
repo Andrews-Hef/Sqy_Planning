@@ -25,6 +25,9 @@ export function staffing(plan: Plan, teams: Team[]) {
   return { needed, confirmed, pending, declined }
 }
 
+/** Whether this start is from before the day from which the store holds every plan: other plans of its month may be missing. */
+export const isBeforePlans = (date: string, plansSince: string | undefined, timeZone: string) => plansSince !== undefined && dayFormatter(timeZone)(date) < plansSince
+
 /** Its volunteers can no longer be asked for. */
 export const hasStarted = (plan: Plan, now = new Date()) => new Date(plan.date) <= now
 

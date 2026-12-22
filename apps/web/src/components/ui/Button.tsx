@@ -14,13 +14,14 @@ const variants: Record<Variant, string> = {
   danger: 'bg-white text-red-600 border border-red-200 hover:bg-red-50',
 }
 
+/** A minimum height: a label that wraps on a narrow screen makes the button taller. `h-fit` keeps a taller neighbour from stretching it. */
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
+  sm: 'h-fit min-h-8 px-3 py-1 text-sm gap-1.5',
+  md: 'h-fit min-h-10 px-4 py-2 text-sm gap-2',
 }
 
 const base =
-  'inline-flex items-center justify-center rounded-full font-semibold transition disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'inline-flex items-center justify-center rounded-full text-center font-semibold transition disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -50,7 +51,7 @@ export function ButtonLink({
   children,
   ...target
 }: { variant?: Variant; className?: string; children: ReactNode } & ({ to: string } | { href: string })) {
-  const classes = cn(base, variants[variant], sizes.md, 'h-auto min-h-11 py-2.5 text-center', className)
+  const classes = cn(base, variants[variant], sizes.md, 'h-auto min-h-11 py-2.5', className)
   if ('to' in target)
     return (
       <Link to={target.to} className={classes}>

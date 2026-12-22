@@ -26,6 +26,7 @@ import type {
   PathwayFollowUp,
   Person,
   PersonList,
+  PublicPerson,
   Plan,
   PlanItem,
   Registration,
@@ -69,14 +70,10 @@ export const toPerson = (p: db.Person): Person => ({
  * details, gender, tags or arrival date. Fields are listed one by one so a new
  * column of Person is never shown to members by accident.
  */
-export const toPublicPerson = (p: db.Person): Person => ({
+export const toPublicPerson = (p: db.Person): PublicPerson => ({
   id: p.id,
   firstName: p.firstName,
   lastName: p.lastName,
-  email: '',
-  phone: '',
-  address: '',
-  city: '',
   status: p.status,
 })
 

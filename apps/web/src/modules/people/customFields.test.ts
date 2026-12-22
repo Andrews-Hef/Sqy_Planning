@@ -1,6 +1,6 @@
 import type { CustomField, PersonCustomValue } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { changedValues, customDifferences, customErrors, customText, valuesOf, withValues } from './customFields'
+import { changedValues, customDifferences, customErrors, customText, lostValues, valuesOf, withValues } from './customFields'
 
 const TEXT: CustomField = { id: 't', name: 'Métier', type: 'text', options: [] }
 const DATE: CustomField = { id: 'd', name: 'Charte', type: 'date', options: [] }
@@ -27,19 +27,34 @@ describe('customText', () => {
 })
 
 describe('changedValues', () => {
-  it('n’envoie que ce qui change, et null pour vider', () => {
+  it('n’envoie que ce qui change, avec la valeur à l’ouverture, et null pour vider', () => {
     const before = valuesOf(ALL, 'p1')
     expect(changedValues(FIELDS, before, before)).toEqual([])
     expect(changedValues(FIELDS, before, { ...before, t: '  ', b: undefined, c: 's' })).toEqual([
-      { fieldId: 't', value: null },
-      { fieldId: 'b', value: null },
-      { fieldId: 'c', value: 's' },
+      { fieldId: 't', value: null, previous: 'Graphiste' },
+      { fieldId: 'b', value: null, previous: false },
+      { fieldId: 'c', value: 's', previous: null },
     ])
-    expect(changedValues(FIELDS, {}, { b: false, t: '', d: '' })).toEqual([{ fieldId: 'b', value: false }])
+    expect(changedValues(FIELDS, {}, { b: false, t: '', d: '' })).toEqual([{ fieldId: 'b', value: false, previous: null }])
   })
 
   it('laisse de côté un champ supprimé pendant la saisie', () => {
-    expect(changedValues([FLAG], {}, { t: 'x', b: true })).toEqual([{ fieldId: 'b', value: true }])
+    expect(changedValues([FLAG], {}, { t: 'x', b: true })).toEqual([{ fieldId: 'b', value: true, previous: null }])
+  })
+})
+
+describe('lostValues', () => {
+  const lost = (after: Record<string, string | boolean | undefined>, left = [FLAG]) => lostValues(FIELDS, left, { t: 'Graphiste', d: '2026-09-06' }, after)
+
+  it('nomme chaque saisie dont le champ a été supprimé, en clair', () => {
+    expect(lost({ t: ' Boulangère ', c: 'm', b: true })).toEqual(['« Métier » (Boulangère)', '« Taille » (M)'])
+    expect(lost({ b: false }, [])).toEqual(['« Permis » (Non)'])
+  })
+
+  it('ne dit rien d’un champ inchangé, vidé, ou toujours là', () => {
+    expect(lost({ t: 'Graphiste ', d: '2026-09-06' })).toEqual([])
+    expect(lost({ t: ' ', d: undefined })).toEqual([])
+    expect(lost({ t: 'Boulangère' }, FIELDS)).toEqual([])
   })
 })
 

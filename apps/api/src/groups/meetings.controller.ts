@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto'
 import {
   BadRequestException,
   Body,
@@ -16,12 +17,15 @@ import {
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
+import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { checkGroupManager, findVisibleGroup } from './access'
+import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { seriesDates, wallClock, zonedInstant } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -29,9 +33,10 @@ const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 const ANSWERS = ['yes', 'no', 'maybe'] as const
 /** Half a year of weekly meetings, a year of fortnightly ones. */
 export const MAX_OCCURRENCES = 26
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateMeetingDto {
+  /** Id of the first meeting of the series. */
+  @IsOptional() @IsUUID() id?: string
   /** Date and times as read on the church's clock (APP_TIME_ZONE). */
   @Matches(DAY, { message: 'Date invalide.' }) date: string
   @Matches(TIME, { message: 'Heure de début invalide.' }) startTime: string
@@ -47,7 +52,7 @@ export class CreateMeetingDto {
   occurrences?: number
 }
 
-export class UpdateMeetingDto extends PartialType(OmitType(CreateMeetingDto, ['everyWeeks', 'occurrences'] as const)) {
+export class UpdateMeetingDto extends PartialType(OmitType(CreateMeetingDto, ['id', 'everyWeeks', 'occurrences'] as const)) {
   @IsOptional() @IsBoolean() cancelled?: boolean
 }
 
@@ -64,6 +69,12 @@ function slot(date: string, startTime: string, endTime: string) {
   return { start, end }
 }
 
+/** Ids of a series, always the same for the same first one: sent twice, its meetings are found again. */
+export function seriesIds(first: string, count: number): string[] {
+  const next = (i: number) => createHash('sha256').update(`${first}:${i}`).digest('hex').replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-8$3-8$4-$5')
+  return Array.from({ length: count }, (_, i) => (i ? next(i) : first))
+}
+
 @Injectable()
 export class GroupMeetingsService {
   constructor(private readonly prisma: PrismaService) {}
@@ -74,8 +85,8 @@ export class GroupMeetingsService {
     return { leaderId: group.leaderId ?? null }
   }
 
-  private async get(groupId: string, id: string) {
-    const meeting = await this.prisma.groupMeeting.findFirst({ where: { id, groupId }, include: MEETING_INCLUDE })
+  private async get(db: Pick<Prisma.TransactionClient, 'groupMeeting'>, groupId: string, id: string) {
+    const meeting = await db.groupMeeting.findFirst({ where: { id, groupId }, include: MEETING_INCLUDE })
     if (!meeting) throw new NotFoundException('Rencontre introuvable')
     return meeting
   }
@@ -88,17 +99,24 @@ export class GroupMeetingsService {
     if (!isRealDay(dto.date)) throw new BadRequestException('Date invalide.')
     // Each date is converted on its own: 19:00 stays 19:00 across a clock change.
     const slots = seriesDates(dto.date, dto.everyWeeks ?? 1, occurrences).map((date) => slot(date, dto.startTime, dto.endTime))
-    if (slots[0].start <= new Date()) throw new BadRequestException('La rencontre doit être dans le futur.')
-    const rows = await this.prisma.groupMeeting.createManyAndReturn({
-      data: slots.map((s) => ({ ...s, groupId, location: dto.location ?? '', note: dto.note ?? '' })),
+    const ids = seriesIds(dto.id ?? randomUUID(), occurrences)
+    const create = async (tx: Prisma.TransactionClient) => {
+      if (slots[0].start <= new Date()) throw new BadRequestException('La rencontre doit être dans le futur.')
+      const rows = await tx.groupMeeting.createManyAndReturn({
+        data: slots.map((s, i) => ({ ...s, id: ids[i], groupId, location: dto.location ?? '', note: dto.note ?? '' })),
+      })
+      return rows.map((r) => toGroupMeetingFor(user)({ ...r, responses: [], group }))
+    }
+    return createOnce(this.prisma, { user, kind: 'meeting', request: { ...dto, groupId } }, create, async (tx) => {
+      const rows = await tx.groupMeeting.findMany({ where: { id: { in: ids } }, include: MEETING_INCLUDE, orderBy: { start: 'asc' } })
+      return rows.length ? rows.map(toGroupMeetingFor(user)) : null
     })
-    return rows.map((r) => toGroupMeetingFor(user)({ ...r, responses: [], group }))
   }
 
   /** Changes this meeting only. A new day clears the answers: they were given for another date. */
   async update(user: AuthUser, groupId: string, id: string, dto: UpdateMeetingDto) {
     await this.checkManager(user, groupId)
-    const current = await this.get(groupId, id)
+    const current = await this.get(this.prisma, groupId, id)
     const now = new Date()
     const from = wallClock(current.start)
     const date = dto.date ?? from.date
@@ -118,7 +136,7 @@ export class GroupMeetingsService {
       }),
       ...(date !== from.date ? [this.prisma.groupMeetingResponse.deleteMany({ where: { meetingId: id } })] : []),
     ])
-    return toGroupMeetingFor(user)(await this.get(groupId, id))
+    return toGroupMeetingFor(user)(await this.get(this.prisma, groupId, id))
   }
 
   async remove(user: AuthUser, groupId: string, id: string) {
@@ -127,19 +145,21 @@ export class GroupMeetingsService {
     if (!count) throw new NotFoundException('Rencontre introuvable')
   }
 
-  /** A member of the group answers for themself, admins included. */
-  async respond(user: AuthUser, groupId: string, id: string, answer: MeetingResponseDto['answer']) {
-    const group = await findVisibleGroup(this.prisma, user, groupId)
-    if (!group.memberIds.includes(user.personId)) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
-    const meeting = await this.get(groupId, id)
-    if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
-    if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')
-    await this.prisma.groupMeetingResponse.upsert({
-      where: { meetingId_personId: { meetingId: id, personId: user.personId } },
-      create: { meetingId: id, personId: user.personId, answer },
-      update: { answer },
+  /** A member of the group answers for themself, admins included. The group is held: leaving it at the same moment would keep the answer. */
+  respond(user: AuthUser, groupId: string, id: string, answer: MeetingResponseDto['answer']) {
+    return this.prisma.$transaction(async (tx) => {
+      const group = await lockVisibleGroup(tx, user, groupId)
+      if (!group.memberIds.includes(user.personId)) throw new ForbiddenException('Seuls les membres du groupe peuvent répondre')
+      const meeting = await this.get(tx, groupId, id)
+      if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
+      if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')
+      await tx.groupMeetingResponse.upsert({
+        where: { meetingId_personId: { meetingId: id, personId: user.personId } },
+        create: { meetingId: id, personId: user.personId, answer },
+        update: { answer },
+      })
+      return toGroupMeetingFor(user)(await this.get(tx, groupId, id))
     })
-    return toGroupMeetingFor(user)(await this.get(groupId, id))
   }
 }
 

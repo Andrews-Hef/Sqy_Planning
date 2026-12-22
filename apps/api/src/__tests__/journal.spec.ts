@@ -13,9 +13,11 @@ import { JournalInterceptor } from '../journal/journal.interceptor'
 import { EXPORTS, JOURNALED, journalLine, NOT_JOURNALED, routeKey, routeOf, type Route } from '../journal/routes'
 import { PeopleController } from '../people/people.controller'
 import { PersonalDataController } from '../people/personal-data.controller'
+import { createOnce } from '../common/once'
 import type { PrismaService } from '../prisma/prisma.service'
 import { PlansController } from '../services/plans.controller'
 import { controllersOf } from './controllers'
+import { creationTable } from './creations'
 
 const admin: AuthUser = { id: 'u-admin', email: 'admin@exemple.fr', role: 'admin', personId: 'p-admin' }
 
@@ -153,6 +155,14 @@ describe('JournalInterceptor', () => {
     const { answer, create } = await run(PeopleController, 'update', { params: { id: 'p-1' } }, { handle: () => throwError(() => new Error('refus')) })
     expect(answer).toEqual(new Error('refus'))
     expect(create).not.toHaveBeenCalled()
+  })
+
+  it('n’écrit rien quand un envoi répété rend ce qui existe déjà', async () => {
+    const creation = creationTable()
+    const prisma = { creation, $transaction: (fn: (tx: unknown) => unknown) => fn({ creation }) } as unknown as PrismaService
+    const send = () => createOnce(prisma, { user: admin, kind: 'person', request: { id: 'p-1' } }, async () => ({ id: 'p-1' }), async () => ({ id: 'p-1' }))
+    expect((await run(PeopleController, 'create', {}, succeeds(await send()))).create).toHaveBeenCalledOnce()
+    expect((await run(PeopleController, 'create', {}, succeeds(await send()))).create).not.toHaveBeenCalled()
   })
 
   it('n’écrit rien pour une connexion', async () => {

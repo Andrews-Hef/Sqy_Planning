@@ -7,23 +7,32 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { CheckboxChips } from '../../components/ui/CheckboxChips'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, fullName, plural } from '../../lib/format'
+import { changesSince } from '../../lib/changes'
+import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
+  // How many plans a type has, and what deleting a team takes away, count the past ones.
+  const { ready, error, retry } = usePastPlans()
   return (
     <>
       <ServicesNav />
       <PageHeader title="Équipes et types" subtitle="Les sortes de célébrations de l’église, leurs modèles de déroulé et les équipes qui y servent" />
-      <div className="space-y-6">
-        <TypesCard />
-        <TeamsCard />
-      </div>
+      {ready ? (
+        <div className="space-y-6">
+          <TypesCard />
+          <TeamsCard />
+        </div>
+      ) : (
+        <HistoryPending error={error} retry={retry} />
+      )}
     </>
   )
 }
@@ -111,6 +120,7 @@ function TypesCard() {
   )
 }
 
+/** `type`: as it was when the form opened. */
 function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
   const addServiceType = useAppStore((s) => s.addServiceType)
@@ -119,14 +129,15 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
   const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
-  const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
+  const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id))
+  const [teamIds, setTeamIds] = useState(openedTeamIds)
   const { error, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, category, template }
-    if (await save(() => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds)))) onDone()
+    if (await save((id) => (type ? updateServiceType(type.id, changesSince(type, input), teamIds === openedTeamIds ? undefined : teamIds) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
@@ -275,6 +286,7 @@ function TeamsCard() {
   )
 }
 
+/** `team`: as it was when the form opened. */
 function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const people = useAppStore((s) => s.people)
@@ -284,18 +296,19 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [tag, setTag] = useState(team?.tag ?? '')
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
-  const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [openedTypeIds] = useState(() => team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [serviceTypeIds, setServiceTypeIds] = useState(openedTypeIds)
   const { error, setError, saving, save } = useSave()
 
-  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const clean = positions.map((p) => p.trim()).filter(Boolean)
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
-    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (await save(() => (team ? updateTeam(team.id, input) : addTeam(input)))) onDone()
+    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, leaderId: leaderId || undefined }
+    if (await save((id) => (team ? updateTeam(team.id, { ...changesSince<Partial<Team>>(team, input), ...(serviceTypeIds !== openedTypeIds && { serviceTypeIds }) }) : addTeam({ ...input, serviceTypeIds }, id)))) onDone()
   }
 
   return (

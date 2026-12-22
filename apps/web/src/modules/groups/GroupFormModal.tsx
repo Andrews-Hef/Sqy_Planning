@@ -3,7 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { fullName } from '../../lib/format'
+import { byLastName, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { Group, GroupAccess, GroupCategory } from '@rassemble/shared'
@@ -40,7 +40,7 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
   const [nameError, setNameError] = useState('')
   const { error, saving, save } = useSave()
 
-  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -55,9 +55,9 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       location: location.trim(),
       access,
     }
-    const saved = await save(async () => {
+    const saved = await save(async (newId) => {
       if (group) await updateGroup(group.id, input)
-      const id = group?.id ?? (await addGroup(input))
+      const id = group?.id ?? (await addGroup(input, newId))
       onSaved?.(id)
     })
     if (saved) onClose()

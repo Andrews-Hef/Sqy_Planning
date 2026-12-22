@@ -1,0 +1,131 @@
+/**
+ * L'historique lu page par page par un admin (GET /history/…), contre une vraie base : exactement les lignes que
+ * /bootstrap envoyait en entier, donc les mêmes totaux. Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base).
+ *
+ *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run history.db
+ */
+import 'reflect-metadata'
+import { randomUUID } from 'node:crypto'
+import type { AuthUser, BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan } from '../common/mappers'
+import { zonedInstant } from '../groups/rules'
+import { startApi, type Who } from './live-api'
+
+const url = process.env.TEST_DATABASE_URL
+const RUN = `essai-${randomUUID().slice(0, 8)}`
+const DAY = 86_400_000
+
+describe.skipIf(!url)('GET /history, vraie base', () => {
+  let api: Awaited<ReturnType<typeof startApi>>
+  let other: string
+  let gifts: string[] = []
+  const groups = { ours: randomUUID(), theirs: randomUUID() }
+  const event = randomUUID()
+  const read = async (scope: HistoryScope) => (await api.call<Partial<HistoryData>>('admin', 'GET', `/history/${scope}`)).data
+  const load = async (who: Who) => (await api.call<BootstrapData>(who, 'GET', '/bootstrap')).data
+  const byId = <T extends { id: string }>(rows: T[] = []) => [...rows].sort((a, b) => a.id.localeCompare(b.id))
+  /** As JSON carries it: without the undefined fields. */
+  const sent = <T>(value: T) => JSON.parse(JSON.stringify(value)) as T
+
+  beforeAll(async () => {
+    api = await startApi(url!, RUN)
+    other = await api.newPerson('autre')
+    const { admin, member } = api.ids
+    const ago = (days: number) => new Date(Date.now() - days * DAY)
+    for (const [id, people] of [[groups.ours, [admin, member]], [groups.theirs, [other]]] as const) {
+      await api.prisma.group.create({ data: { id, name: RUN, category: 'maison', members: { create: people.map((personId) => ({ personId })) } } })
+      await api.prisma.groupMessage.createMany({ data: [1500, 700, 1].map((d) => ({ groupId: id, personId: people[0], text: `il y a ${d} jours`, sentAt: ago(d) })) })
+      for (const d of [1500, 700, -7]) {
+        await api.prisma.groupMeeting.create({ data: { groupId: id, start: ago(d), end: new Date(ago(d).getTime() + 3_600_000), responses: { create: people.map((personId) => ({ personId, answer: 'yes' as const })) } } })
+      }
+    }
+    const events = [event, randomUUID()]
+    await api.prisma.checkIn.createMany({ data: events.flatMap((eventId, i) => [admin, member, other].map((personId) => ({ personId, eventId, eventName: RUN, date: ago(1500 - i) }))) })
+    const given = await api.prisma.donation.createManyAndReturn({
+      select: { id: true },
+      data: [admin, member, other, null].flatMap((personId) => [1500, 400, 2].map((d) => ({ personId, amount: 10.25 + d, fund: 'missions' as const, method: 'cheque' as const, date: ago(d) }))),
+    })
+    gifts = given.map((d) => d.id)
+    const { id: serviceTypeId } = await api.prisma.serviceType.create({ data: { name: RUN, defaultTime: '10:00', sortOrder: 999, template: [] } })
+    const { id: teamId } = await api.prisma.team.create({ data: { name: RUN, tag: RUN, positions: ['a'], sortOrder: 999 } })
+    // Two at the same time, as every year at Christmas.
+    for (const [i, d] of [1500, 1500, 700, 100, 1, -7].entries()) {
+      const items = { create: [1, 0].map((position) => ({ position, kind: 'item' as const, title: `moment ${position}`, durationMin: 5 })) }
+      const assignments = { create: (i % 2 ? [member, other] : [other]).map((personId) => ({ personId, teamId, position: 'a', status: i === 2 ? ('declined' as const) : ('confirmed' as const) })) }
+      await api.prisma.plan.create({ data: { serviceTypeId, title: RUN, date: new Date(ago(d).setMilliseconds(0)), items, assignments } })
+    }
+  })
+  afterAll(async () => {
+    await api.prisma.donation.deleteMany({ where: { id: { in: gifts } } })
+    await api.prisma.group.deleteMany({ where: { name: RUN } })
+    await api.prisma.plan.deleteMany({ where: { title: RUN } })
+    await api.prisma.team.deleteMany({ where: { name: RUN } })
+    await api.prisma.serviceType.deleteMany({ where: { name: RUN } })
+    await api.stop()
+  })
+
+  it('dons : tous, du plus récent au plus ancien, au centime près', async () => {
+    const { donations = [] } = await read('donations')
+    const all = (await api.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation)
+    expect(byId(donations)).toEqual(byId(sent(all)))
+    expect(donations.map((d) => d.date)).toEqual(all.map((d) => d.date))
+    expect(donations.filter((d) => d.personId === other).map((d) => d.amount)).toEqual([12.25, 410.25, 1510.25])
+  })
+
+  it('présences : toutes celles d’un événement, toutes celles d’une personne', async () => {
+    const all = (await api.prisma.checkIn.findMany()).map(toCheckIn)
+    expect(byId((await read(`events/${event}`)).checkIns)).toEqual(byId(sent(all.filter((c) => c.eventId === event))))
+    expect((await read(`events/${event}`)).checkIns).toHaveLength(3)
+    expect(byId((await read(`people/${other}`)).checkIns)).toEqual(byId(sent(all.filter((c) => c.personId === other))))
+    expect((await read(`people/${other}`)).checkIns).toHaveLength(2)
+  })
+
+  it('groupe : toute la discussion et toutes les rencontres, avec les noms', async () => {
+    const user = { role: 'admin', personId: api.ids.admin } as AuthUser
+    const messages = (await api.prisma.groupMessage.findMany({ orderBy: { sentAt: 'asc' } })).filter((m) => m.groupId === groups.theirs)
+    const meetings = (await api.prisma.groupMeeting.findMany({ include: MEETING_INCLUDE, orderBy: { start: 'asc' } })).filter((m) => m.groupId === groups.theirs)
+    expect(messages).toHaveLength(3)
+    expect(await read(`groups/${groups.theirs}`)).toEqual(sent({ groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }))
+    expect(meetings.map(toGroupMeetingFor(user))[0].responses).toEqual([{ personId: other, answer: 'yes' }])
+  })
+
+  it('célébrations : toutes, dans l’ordre, avec déroulé et affectations ; celles de /bootstrap en sont, sans trou depuis plansSince', async () => {
+    const all = sent((await api.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: [{ date: 'asc' }, { id: 'asc' }] })).map(toPlan))
+    expect((await read('plans')).plans).toEqual(all)
+    expect(all.filter((p) => p.title === RUN).map((p) => [p.items.length, p.assignments.length])).toEqual(expect.arrayContaining([[2, 1], [2, 2]]))
+    const { plans, plansSince } = await load('admin')
+    const since = zonedInstant(plansSince!, '00:00').toISOString()
+    expect(plans).toEqual(all.filter((p) => p.date >= since || p.assignments.some((a) => a.personId === api.ids.admin)))
+    expect(plans.length).toBeLessThan(all.length)
+    expect((await read(`people/${other}`)).plans).toEqual(all.filter((p) => p.title === RUN))
+    expect((await read(`people/${api.ids.member}`)).plans).toHaveLength(3)
+  })
+
+  it('un identifiant inconnu rend une liste vide', async () => {
+    expect(await read(`groups/${randomUUID()}`)).toEqual({ groupMessages: [], groupMeetings: [] })
+    expect(await read(`events/${randomUUID()}`)).toEqual({ checkIns: [] })
+    expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [] })
+  })
+
+  it('un membre n’y a pas accès, même pour lui-même', async () => {
+    for (const scope of ['donations', 'plans', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
+  })
+
+  it('/bootstrap : chacun, admin compris, y reçoit sa part seulement, en entier', async () => {
+    for (const who of ['admin', 'member'] as const) {
+      const data = await load(who)
+      const me = api.ids[who]
+      expect(data.checkIns.map((c) => c.personId)).toEqual([me, me])
+      expect(data.donations.map((d) => d.personId)).toEqual([me, me, me])
+      expect(data.groupMessages.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+      expect(data.groupMeetings.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+    }
+  })
+
+  it('/bootstrap : le nombre de messages de chaque groupe, pour un admin seulement', async () => {
+    const counts = (await load('admin')).messageCounts
+    expect(counts?.find((c) => c.groupId === groups.theirs)).toEqual({ groupId: groups.theirs, messages: 3 })
+    expect(await load('member')).not.toHaveProperty('messageCounts')
+  })
+})

@@ -1,5 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -18,10 +19,12 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockBookings, lockEvent } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
+import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -31,7 +34,6 @@ import { bookingConflicts, EVENT_CATEGORIES } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 /** Longest event allowed; also how far back we look for overlapping bookings. */
 export const MAX_DURATION_MIN = 24 * 60
 
@@ -98,7 +100,7 @@ export class CalendarService {
   ) {}
 
   /** One event as the client sees it, with its seat counts. */
-  private async load(tx: Tx, id: string) {
+  async load(tx: Tx, id: string) {
     const event = await tx.calendarEvent.findUniqueOrThrow({ where: { id }, include: EVENT_INCLUDE })
     const rows = await tx.registration.groupBy({ by: ['eventId', 'status'], where: { eventId: id }, _sum: { seats: true } })
     return toEvent(event, seatCounts(rows))
@@ -136,8 +138,13 @@ export class CalendarService {
     return normalized
   }
 
-  createEvent(dto: CreateEventDto) {
-    return this.prisma.$transaction((tx) => this.createEventIn(tx, dto))
+  createEvent(user: AuthUser, dto: CreateEventDto) {
+    return createOnce(
+      this.prisma,
+      { user, kind: 'event', request: dto },
+      (tx) => this.createEventIn(tx, dto),
+      async (tx, id) => ((await tx.calendarEvent.count({ where: { id } })) ? this.load(tx, id) : null),
+    )
   }
 
   /** Creates the event inside the caller's transaction, after checking its bookings. */
@@ -189,12 +196,16 @@ export class CalendarService {
   }
 
   /** Idempotent: checking someone in twice returns the existing check-in. */
-  async checkIn(dto: CheckInDto) {
-    return this.prisma.$transaction(async (tx) => {
+  checkIn(user: AuthUser, dto: CheckInDto) {
+    const find = (tx: Tx) => tx.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
+    const create = async (tx: Tx) => {
       // Two tablets may send the same person at the same time.
       await holdPeople(tx, [dto.personId])
-      const existing = await tx.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
-      return toCheckIn(existing ?? (await tx.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })))
+      return toCheckIn((await find(tx)) ?? (await tx.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })))
+    }
+    return createOnce(this.prisma, { user, kind: 'checkIn', request: dto }, create, async (tx) => {
+      const row = await find(tx)
+      return row && toCheckIn(row)
     })
   }
 
@@ -210,8 +221,8 @@ export class CalendarController {
   constructor(private readonly service: CalendarService) {}
 
   @Post('events')
-  createEvent(@Body() dto: CreateEventDto) {
-    return this.service.createEvent(dto)
+  createEvent(@CurrentUser() user: AuthUser, @Body() dto: CreateEventDto) {
+    return this.service.createEvent(user, dto)
   }
 
   @Patch('events/:id')
@@ -225,8 +236,8 @@ export class CalendarController {
   }
 
   @Post('check-ins')
-  checkIn(@Body() dto: CheckInDto) {
-    return this.service.checkIn(dto)
+  checkIn(@CurrentUser() user: AuthUser, @Body() dto: CheckInDto) {
+    return this.service.checkIn(user, dto)
   }
 
   @Delete('check-ins/:id') @HttpCode(204)

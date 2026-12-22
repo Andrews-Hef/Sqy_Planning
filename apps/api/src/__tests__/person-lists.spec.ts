@@ -11,6 +11,8 @@ import type { OrganizationService } from '../organization/organization.controlle
 import { ageOn, cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListContext } from '../people/lists'
 import { CreatePersonListDto, PersonListsController, PersonListsService } from '../people/lists.controller'
 import type { PrismaService } from '../prisma/prisma.service'
+import { creationTable } from './creations'
+import { ADMIN } from './users'
 
 const person = (id: string, patch: Partial<Person> = {}): Person => ({
   id,
@@ -188,6 +190,7 @@ class FakeDb {
   people: db.Person[] = []
   groups = new Map<string, string[]>()
 
+  creation = creationTable()
   $transaction = <T>(read: (tx: this) => Promise<T>) => read(this)
   personList = {
     create: async ({ data }: { data: { id: string; name: string; criteria: object } }) => {
@@ -246,7 +249,7 @@ describe('PersonListsService', () => {
   })
 
   it('n’enregistre que le nom et les critères, et recalcule à chaque ouverture', async () => {
-    expect(await service.create({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })).toEqual({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
+    expect(await service.create(ADMIN, { id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })).toEqual({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
     expect(Object.keys(fake.lists.get('l')!).sort()).toEqual(['createdAt', 'criteria', 'id', 'name'])
     expect(await service.people('l')).toEqual({ personIds: ['b'], problems: [] })
     fake.people.push(row('c', { status: 'visiteur' }))
@@ -254,7 +257,7 @@ describe('PersonListsService', () => {
   })
 
   it('groupe supprimé : un message, aucune fiche, et pas d’export', async () => {
-    await service.create({ id: 'l', name: 'Groupe', criteria: { groupId: 'g', status: 'visiteur' } })
+    await service.create(ADMIN, { id: 'l', name: 'Groupe', criteria: { groupId: 'g', status: 'visiteur' } })
     expect((await service.people('l')).personIds).toEqual(['b'])
     fake.groups.delete('g')
     expect(await service.people('l')).toEqual({ personIds: [], problems: [expect.stringContaining('Le groupe choisi n’existe plus')] })
@@ -263,7 +266,7 @@ describe('PersonListsService', () => {
 
   it('champ personnalisé : la liste suit les fiches ; champ supprimé, un message et aucune fiche', async () => {
     fake.people.push(row('c'))
-    await service.create({ id: 'l', name: 'Métier vide', criteria: { custom: [{ fieldId: 'c1', empty: true }] } })
+    await service.create(ADMIN, { id: 'l', name: 'Métier vide', criteria: { custom: [{ fieldId: 'c1', empty: true }] } })
     expect(await service.people('l')).toEqual({ personIds: ['c'], problems: [] })
     await service.update('l', { name: 'Métier', criteria: { custom: [{ fieldId: 'c1', contains: 'METIER de b' }] } })
     expect((await service.people('l')).personIds).toEqual(['b'])
@@ -274,7 +277,7 @@ describe('PersonListsService', () => {
   })
 
   it('exporte les seules fiches de la liste, au format de l’export existant', async () => {
-    await service.create({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
+    await service.create(ADMIN, { id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
     const lines = (await service.exportCsv('l')).trim().split('\r\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('"Prénom";"Nom"')
@@ -284,13 +287,13 @@ describe('PersonListsService', () => {
   })
 
   it('modifier remplace tous les critères', async () => {
-    await service.create({ id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
+    await service.create(ADMIN, { id: 'l', name: 'Visiteurs', criteria: { status: 'visiteur' } })
     expect(await service.update('l', { name: 'Lyon', criteria: { city: 'Lyon' } })).toEqual({ id: 'l', name: 'Lyon', criteria: { city: 'Lyon' } })
   })
 
   it('refuse une liste sans critère ou qui vise un groupe inconnu, et répond 404 pour une liste inconnue', async () => {
-    await expect(service.create({ name: 'Vide', criteria: {} })).rejects.toThrow('Choisissez au moins un critère.')
-    await expect(service.create({ name: 'X', criteria: { groupId: 'inconnu' } })).rejects.toThrow(BadRequestException)
+    await expect(service.create(ADMIN, { name: 'Vide', criteria: {} })).rejects.toThrow('Choisissez au moins un critère.')
+    await expect(service.create(ADMIN, { name: 'X', criteria: { groupId: 'inconnu' } })).rejects.toThrow(BadRequestException)
     expect(fake.lists.size).toBe(0)
     for (const call of [service.people('x'), service.exportCsv('x'), service.remove('x'), service.update('x', { name: 'X', criteria: { status: 'membre' } })])
       await expect(call).rejects.toThrow(NotFoundException)

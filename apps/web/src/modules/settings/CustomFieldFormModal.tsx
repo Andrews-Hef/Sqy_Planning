@@ -1,3 +1,5 @@
+import type { CustomFieldInput } from '../../lib/api'
+import { changesSince } from '../../lib/changes'
 import { useSave } from '../../lib/useSave'
 import type { CustomField, CustomFieldType } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
@@ -12,7 +14,7 @@ import { CUSTOM_TYPE_LABEL, formError, NAME_MAX, toInput, type OptionDraft } fro
 interface Props {
   open: boolean
   onClose: () => void
-  /** Field to edit; omitted to add one. */
+  /** Field to edit, as it was when the form opened; omitted to add one. */
   field?: CustomField
 }
 
@@ -38,7 +40,7 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
     setError(problem)
     if (problem) return
     const input = toInput(name, type, options)
-    if (await save(() => (field ? updateCustomField(field.id, input) : addCustomField({ ...input, type })))) onClose()
+    if (await save((id) => (field ? updateCustomField(field.id, changesSince<CustomFieldInput>(field, input)) : addCustomField({ ...input, type }, id)))) onClose()
   }
 
   return (

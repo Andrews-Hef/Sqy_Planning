@@ -29,6 +29,8 @@ import type {
   GroupMeeting,
   GroupMessage,
   Headcount,
+  HistoryData,
+  HistoryScope,
   Household,
   HouseholdMember,
   HouseholdRole,
@@ -70,6 +72,7 @@ import type {
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
+import type { Changes } from './changes'
 import type { Period } from './period'
 import { ConnectionError, readBody, send, toApiError } from './http'
 
@@ -172,6 +175,8 @@ export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'perso
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
+  /** Admins only: a part of what /bootstrap leaves out. */
+  history: (scope: HistoryScope) => get<Partial<HistoryData>>(`/history/${scope}`),
 
   auth: {
     changePassword: (currentPassword: string, password: string) => post<AuthResponse>('/auth/password', { currentPassword, password }),
@@ -188,7 +193,7 @@ export const api = {
   publicPage: {
     /** Public: only `{ enabled: false }` while the page is off. */
     get: () => get<PublicPage>('/public-page'),
-    update: (p: Partial<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
+    update: (p: Changes<PublicPageSettings>) => patch<PublicPageSettings>('/public-page', p),
   },
 
   /** Admins only: totals, without any name. */
@@ -207,19 +212,19 @@ export const api = {
 
   serviceTypes: {
     create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
-    update: (id: string, t: Partial<Omit<ServiceType, 'id'>> & { teamIds?: string[] }) => patch<ServiceType>(`/service-types/${id}`, t),
+    update: (id: string, t: Changes<Omit<ServiceType, 'id'>> & { teamIds?: string[] }) => patch<ServiceType>(`/service-types/${id}`, t),
     remove: (id: string) => del(`/service-types/${id}`),
   },
 
   teams: {
     create: (t: New<Team>) => post<Team>('/teams', t),
-    update: (id: string, t: Partial<Omit<Team, 'id' | 'leaderId'>> & { leaderId?: string | null }) => patch<Team>(`/teams/${id}`, t),
+    update: (id: string, t: Changes<Omit<Team, 'id'>>) => patch<Team>(`/teams/${id}`, t),
     remove: (id: string) => del(`/teams/${id}`),
   },
 
   songs: {
     create: (s: SongInput & { id?: string }) => post<Song>('/songs', s),
-    update: (id: string, s: Partial<SongInput>) => patch<Song>(`/songs/${id}`, s),
+    update: (id: string, s: Changes<SongInput>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
     /** All or nothing. */
     import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
@@ -229,7 +234,7 @@ export const api = {
   arrangements: {
     create: (songId: string, a: New<Arrangement>) => post<Song>(`/songs/${songId}/arrangements`, a),
     /** `isDefault` makes it the song's default one. */
-    update: (songId: string, id: string, a: Partial<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<Song>(`/songs/${songId}/arrangements/${id}`, a),
+    update: (songId: string, id: string, a: Changes<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<Song>(`/songs/${songId}/arrangements/${id}`, a),
     remove: (songId: string, id: string) => del<Song>(`/songs/${songId}/arrangements/${id}`),
   },
 
@@ -246,7 +251,7 @@ export const api = {
   people: {
     /** The answer does not repeat the custom values. */
     create: (p: New<Person> & { customValues?: CustomValueInput[] }) => post<Person>('/people', p),
-    update: (id: string, p: Partial<Omit<Person, 'id'>> & { customValues?: CustomValueInput[] }) => patch<Person>(`/people/${id}`, p),
+    update: (id: string, p: Changes<Omit<Person, 'id'>> & { customValues?: CustomValueInput[] }) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
     /** The whole directory, or the fiches of a saved list. */
     exportCsv: (listId?: string) => get<string>(`/people/export${listId ? `?list=${encodeURIComponent(listId)}` : ''}`),
@@ -266,9 +271,9 @@ export const api = {
 
   /** Admins only. */
   customFields: {
-    create: (f: CustomFieldInput & { type: CustomFieldType }) => post<CustomField>('/custom-fields', f),
+    create: (f: CustomFieldInput & { id: string; type: CustomFieldType }) => post<CustomField>('/custom-fields', f),
     /** `options`: the whole list; refused if a choice left out is still used. */
-    update: (id: string, f: Partial<CustomFieldInput>) => patch<CustomField>(`/custom-fields/${id}`, f),
+    update: (id: string, f: Changes<CustomFieldInput>) => patch<CustomField>(`/custom-fields/${id}`, f),
     /** Returns every field, in the new order. */
     move: (id: string, direction: -1 | 1) => post<CustomField[]>(`/custom-fields/${id}/move`, { direction }),
     /** Its values go with it. */
@@ -371,11 +376,12 @@ export const api = {
     reviewRequest: (id: string, requestId: string, status: 'accepted' | 'rejected') => post<Group>(`/groups/${id}/requests/${requestId}/review`, { status }),
     removeMember: (id: string, personId: string) => del(`/groups/${id}/members/${personId}`),
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
-    addMeetings: (id: string, m: NewMeetingInput) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
+    /** `m.id`: of the first meeting. */
+    addMeetings: (id: string, m: NewMeetingInput & { id: string }) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
     updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
-    addLink: (id: string, l: GroupLinkInput) => post<GroupLink>(`/groups/${id}/links`, l),
+    addLink: (id: string, l: GroupLinkInput & { id: string }) => post<GroupLink>(`/groups/${id}/links`, l),
     updateLink: (id: string, linkId: string, l: GroupLinkInput) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
     removeLink: (id: string, linkId: string) => del(`/groups/${id}/links/${linkId}`),
   },

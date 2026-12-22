@@ -1,14 +1,16 @@
 import { Body, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockBookings } from '../common/locks'
 import { toResource } from '../common/mappers'
+import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateResourceDto {
   @IsOptional() @IsUUID() id?: string
@@ -27,18 +29,24 @@ class UpdateResourceDto extends PartialType(CreateResourceDto) {}
 export class ResourcesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateResourceDto) {
-    const row = await this.prisma.resource.create({
-      data: {
-        id: dto.id,
-        name: dto.name,
-        kind: dto.kind,
-        description: dto.description ?? '',
-        capacity: dto.kind === 'room' ? (dto.capacity ?? null) : null,
-        quantity: dto.kind === 'room' ? 1 : (dto.quantity ?? 1),
+  create(user: AuthUser, dto: CreateResourceDto) {
+    const data = {
+      id: dto.id,
+      name: dto.name,
+      kind: dto.kind,
+      description: dto.description ?? '',
+      capacity: dto.kind === 'room' ? (dto.capacity ?? null) : null,
+      quantity: dto.kind === 'room' ? 1 : (dto.quantity ?? 1),
+    }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'resource', request: dto },
+      async (tx) => toResource(await tx.resource.create({ data })),
+      async (tx, id) => {
+        const row = await tx.resource.findUnique({ where: { id } })
+        return row && toResource(row)
       },
-    })
-    return toResource(row)
+    )
   }
 
   async update(id: string, dto: UpdateResourceDto) {
@@ -73,8 +81,8 @@ export class ResourcesController {
   constructor(private readonly service: ResourcesService) {}
 
   @Post()
-  create(@Body() dto: CreateResourceDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateResourceDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

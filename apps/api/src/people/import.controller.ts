@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
 import type { ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
-import { IsArray, IsBase64, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { holdFields } from '../common/locks'
@@ -20,6 +20,7 @@ export class ImportDto {
   @IsOptional() @IsObject() mapping?: ImportMapping
   @IsOptional() @IsIn(['F', 'M']) defaultGender?: 'F' | 'M'
   @IsOptional() @IsArray() @IsInt({ each: true }) includeDuplicates?: number[]
+  @IsOptional() @IsBoolean() keepDoubtful?: boolean
 }
 
 export class ExportQueryDto {
@@ -68,17 +69,18 @@ export class PeopleImportService {
     const problems = this.mappingErrors(file, mapping, custom).filter((e) => !e.startsWith('Associez'))
     if (problems.length) throw new BadRequestException(problems.join(' '))
     const ready = mapping.firstName != null && mapping.lastName != null
-    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom }) : []
+    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful }) : []
     return {
       encoding: file.encoding,
       delimiter: file.delimiter,
       headers: file.headers,
       mapping,
-      rows: rows.map(({ data: _data, custom: _custom, ...row }) => row),
+      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, ...row }) => row),
       counts: {
         ready: rows.filter((r) => r.status === 'ready').length,
         error: rows.filter((r) => r.status === 'error').length,
         duplicate: rows.filter((r) => r.status === 'duplicate').length,
+        doubtful: rows.filter((r) => r.doubtful).length,
       },
     }
   }
@@ -101,7 +103,7 @@ export class PeopleImportService {
         const problems = this.mappingErrors(file, mapping, custom)
         if (problems.length) throw new BadRequestException(problems.join(' '))
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
-        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom })
+        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful })
         const errors = rows.filter((r) => r.status === 'error')
         if (errors.length) {
           const lines = errors.slice(0, 10).map((r) => r.line).join(', ')

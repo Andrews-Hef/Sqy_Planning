@@ -5,6 +5,7 @@
  * waits for the other, and the database cancels one of them (answered with a 409). A transaction may
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
+ *  Before all of them, the id of what is being created: createOnce (once.ts).
  *  0. who is an admin: lockAdmins
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
@@ -19,10 +20,11 @@
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
  *
- * Taken alone, hence outside this order: one song (arrangements.controller.ts), the proposals of one
+ * Taken alone, hence outside this order: one song (arrangements.controller.ts, songs.controller.ts), one type of
+ * service (setup.controller.ts), the public page, the proposals of one
  * person (event-requests.controller.ts), the import of songs.
  */
-import type { Prisma } from '../generated/prisma/client'
+import { Prisma } from '../generated/prisma/client'
 
 type Tx = Prisma.TransactionClient
 type Row = { id: string }
@@ -106,6 +108,10 @@ export async function holdForm(tx: Tx, id: string) {
 export async function lockForm(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "forms" WHERE "id" = ${id} FOR UPDATE`).length > 0
 }
+
+/** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'public_page', id: string | number) =>
+  tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */
 export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw<Row[]>`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR NO KEY UPDATE`

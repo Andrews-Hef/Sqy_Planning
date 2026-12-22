@@ -1,8 +1,10 @@
 import { Body, Controller, Injectable, Module, Post } from '@nestjs/common'
+import type { AuthUser } from '@rassemble/shared'
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { toDonation } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { PrismaService } from '../prisma/prisma.service'
 
 const FUNDS = ['offrandes', 'missions', 'batiment', 'solidarite', 'cotisation'] as const
@@ -26,10 +28,17 @@ export class GivingService {
    * Gift recorded by an admin (cash, cheque, transfer…): nothing is charged,
    * the date is set by the server. Members give through the SumUp link.
    */
-  async create(dto: CreateDonationDto) {
+  create(user: AuthUser, dto: CreateDonationDto) {
     const personId = dto.personId || null
-    const donation = await this.prisma.donation.create({ data: { ...dto, personId, date: new Date() } })
-    return toDonation(donation)
+    return createOnce(
+      this.prisma,
+      { user, kind: 'donation', request: dto },
+      async (tx) => toDonation(await tx.donation.create({ data: { ...dto, personId, date: new Date() } })),
+      async (tx, id) => {
+        const row = await tx.donation.findUnique({ where: { id } })
+        return row && toDonation(row)
+      },
+    )
   }
 }
 
@@ -40,8 +49,8 @@ export class GivingController {
   /** Admins only: members cannot record a gift without paying. */
   @Roles('admin')
   @Post()
-  create(@Body() dto: CreateDonationDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateDonationDto) {
+    return this.service.create(user, dto)
   }
 }
 

@@ -1,11 +1,13 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
-import type { CustomField, CustomFieldType, CustomValue, CustomValueInput } from '@rassemble/shared'
+import type { AuthUser, CustomField, CustomFieldType, CustomValue, CustomValueInput } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockFields } from '../common/locks'
+import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -28,7 +30,10 @@ export class CreateCustomFieldDto {
 }
 
 /** Without the type: it never changes. */
-export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomFieldDto, ['id', 'type'])) {}
+export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomFieldDto, ['id', 'type'])) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 export class MoveCustomFieldDto {
   @IsIn([-1, 1]) direction: -1 | 1
@@ -38,6 +43,8 @@ export class MoveCustomFieldDto {
 export class CustomValueDto implements CustomValueInput {
   @IsString() @Matches(/^[\w-]{1,64}$/) fieldId: string
   @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) value: CustomValue | null
+  /** What the field held when the form opened: see checkPrevious. */
+  @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) previous?: CustomValue | null
 }
 
 const NOT_FOUND = 'Champ introuvable'
@@ -55,21 +62,30 @@ export class CustomFieldsService {
     })
   }
 
-  create({ id, name, type, options = [] }: CreateCustomFieldDto): Promise<CustomField> {
+  async create(user: AuthUser, dto: CreateCustomFieldDto): Promise<CustomField> {
+    const { id, name, type, options = [] } = dto
     const refusal = optionsRefusal(type, options)
     if (refusal) throw new BadRequestException(refusal)
-    return this.change(async (tx, fields) => {
+    const create = async (tx: Prisma.TransactionClient) => {
+      await lockFields(tx)
+      const fields = await listFields(tx)
       if (fields.length >= FIELDS_MAX) throw new ConflictException(`${FIELDS_MAX} champs personnalisés au plus.`)
       this.checkName(name, fields)
       const last = await tx.customField.aggregate({ _max: { position: true } })
       const data = { id, name, type, position: (last._max.position ?? -1) + 1, options: { create: options.map((o, position) => ({ id: o.id, name: o.name, position })) } }
       return toCustomField(await tx.customField.create({ data, include: FIELD_INCLUDE }))
+    }
+    return createOnce(this.prisma, { user, kind: 'customField', request: dto }, create, async (tx, id) => {
+      const field = await tx.customField.findUnique({ where: { id }, include: FIELD_INCLUDE })
+      return field && toCustomField(field)
     })
   }
 
-  update(id: string, { name, options }: UpdateCustomFieldDto): Promise<CustomField> {
+  update(id: string, dto: UpdateCustomFieldDto): Promise<CustomField> {
+    const { name, options } = dto
     return this.change(async (tx, fields) => {
       const field = this.find(fields, id)
+      checkPrevious(dto, field)
       if (name !== undefined) this.checkName(name, fields.filter((f) => f.id !== id))
       if (options) await this.replaceOptions(tx, field, options)
       return toCustomField(await tx.customField.update({ where: { id }, data: { name }, include: FIELD_INCLUDE }))
@@ -126,8 +142,8 @@ export class CustomFieldsController {
   constructor(private readonly service: CustomFieldsService) {}
 
   @Post()
-  create(@Body() dto: CreateCustomFieldDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateCustomFieldDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

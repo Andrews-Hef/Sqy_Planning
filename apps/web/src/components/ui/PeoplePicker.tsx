@@ -1,10 +1,10 @@
-import { Check, Search } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { cn, fullName, normalize, plural } from '../../lib/format'
+import { byLastName, cn, fullName, normalize, plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
-import { Input } from './Field'
+import { SearchInput } from './SearchInput'
 
 interface Props {
   /** People who can't be picked (already members…). */
@@ -30,17 +30,14 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
     return people
       .filter((p) => !excluded.has(p.id) && (includeInactive || p.status !== 'inactif'))
       .filter((p) => !q || normalize(fullName(p)).includes(q))
-      .sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+      .sort(byLastName)
   }, [people, excludeIds, includeInactive, query])
 
   const toggle = (id: string) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : single ? [id] : [...s, id]))
 
   return (
     <div>
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-        <Input autoFocus type="search" aria-label="Rechercher" placeholder="Rechercher une personne…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
-      </div>
+      <SearchInput className="mb-3" autoFocus aria-label="Rechercher" placeholder="Rechercher une personne…" value={query} onChange={(e) => setQuery(e.target.value)} />
       <ul className="-mx-2 max-h-80 overflow-y-auto">
         {candidates.map((p) => {
           const on = selected.includes(p.id)

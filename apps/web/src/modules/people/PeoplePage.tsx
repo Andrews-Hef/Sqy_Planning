@@ -78,8 +78,8 @@ export function PeoplePage() {
       <Modal open={adding} onClose={() => setAdding(false)} title="Ajouter une personne" size="lg">
         <PersonForm
           onCancel={() => setAdding(false)}
-          onSubmit={async (draft, customValues) => {
-            const id = await addPerson(draft, customValues)
+          onSubmit={async (draft, customValues, id) => {
+            await addPerson(draft, id, customValues)
             setAdding(false)
             navigate(`/people/${id}`)
           }}

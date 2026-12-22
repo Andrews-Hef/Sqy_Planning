@@ -88,7 +88,8 @@ function database(page: Partial<typeof PAGE> = {}, organization: Partial<typeof 
       findUnique: async ({ where }: { where: { id: string } }) => ({ id: where.id, email: 'x@exemple.fr', role: where.id, personId: 'p1', tokenVersion: 0 }),
     },
   }
-  return { db, prisma: prisma as unknown as PrismaService }
+  const tx = { ...prisma, $queryRaw: async () => [] }
+  return { db, prisma: { ...prisma, $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService }
 }
 const read = async (page: Partial<typeof PAGE>, organization?: Partial<typeof ORGANIZATION>) => {
   const { db, prisma } = database(page, organization)

@@ -6,12 +6,15 @@ import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
+import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
-import type { AssignmentStatus } from '@rassemble/shared'
+import type { Person } from '@rassemble/shared'
 import { ServicePreferences } from '../services/ServicePreferences'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { PersonTasksCard } from '../tasks/PersonTasksCard'
@@ -21,13 +24,10 @@ import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
+import { participation } from './participation'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
-
-type HistoryEntry =
-  | { kind: 'serve'; date: string; planId: string; planTitle: string; label: string; status: AssignmentStatus }
-  | { kind: 'checkin'; date: string; eventName: string }
 
 export function PersonDetailPage() {
   const { personId } = useParams()
@@ -41,29 +41,12 @@ export function PersonDetailPage() {
   const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
-  const [editing, setEditing] = useState(false)
+  const { ready, error, retry } = useHistory(person && `people/${person.id}`)
+  /** The fiche as it was when the form opened. */
+  const [editing, setEditing] = useState<Person | null>(null)
   const [merging, setMerging] = useState(false)
 
-  const history = useMemo<HistoryEntry[]>(() => {
-    if (!personId) return []
-    const teamName = new Map(teams.map((t) => [t.id, t.name]))
-    const serve: HistoryEntry[] = plans.flatMap((plan) =>
-      plan.assignments
-        .filter((a) => a.personId === personId)
-        .map((a) => ({
-          kind: 'serve' as const,
-          date: plan.date,
-          planId: plan.id,
-          planTitle: plan.title,
-          label: `${a.position} · ${teamName.get(a.teamId) ?? ''}`,
-          status: a.status,
-        })),
-    )
-    const attended: HistoryEntry[] = checkIns
-      .filter((c) => c.personId === personId)
-      .map((c) => ({ kind: 'checkin' as const, date: c.date, eventName: c.eventName }))
-    return [...serve, ...attended].sort((a, b) => b.date.localeCompare(a.date))
-  }, [plans, teams, checkIns, personId])
+  const history = useMemo(() => (personId ? participation(personId, plans, teams, checkIns) : []), [plans, teams, checkIns, personId])
 
   if (!person) {
     return (
@@ -109,7 +92,7 @@ export function PersonDetailPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            <Button variant="secondary" onClick={() => setEditing(person)}>
               <Pencil className="size-4" /> Modifier
             </Button>
             <Button variant="secondary" onClick={() => setMerging(true)}>
@@ -213,8 +196,8 @@ export function PersonDetailPage() {
 
         <div className="space-y-6 lg:col-span-2">
           <div className="grid grid-cols-2 gap-4">
-            <Stat label="Présences enregistrées" value={attendedCount} />
-            <Stat label="Fois au service" value={servedCount} />
+            <Stat label="Présences enregistrées" value={ready ? attendedCount : '…'} />
+            <Stat label="Fois au service" value={ready ? servedCount : '…'} />
           </div>
 
           <PersonTasksCard key={`taches-${person.id}`} person={person} />
@@ -246,7 +229,9 @@ export function PersonDetailPage() {
 
           <Card>
             <CardHeader title="Historique de participation" />
-            {past.length === 0 ? (
+            {!ready ? (
+              <HistoryPending error={error} retry={retry} />
+            ) : past.length === 0 ? (
               <p className="px-5 py-8 text-center text-sm text-ink-soft">Aucune participation enregistrée pour le moment.</p>
             ) : (
               <ol className="relative px-5 py-4">
@@ -290,15 +275,17 @@ export function PersonDetailPage() {
 
       <MergePeopleModal key={`fusion-${person.id}`} person={person} open={merging} onClose={() => setMerging(false)} />
 
-      <Modal open={editing} onClose={() => setEditing(false)} title={`Modifier ${fullName(person)}`} size="lg">
-        <PersonForm
-          initial={person}
-          onCancel={() => setEditing(false)}
-          onSubmit={async (draft, customValues) => {
-            await updatePerson(person.id, draft, customValues)
-            setEditing(false)
-          }}
-        />
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={`Modifier ${fullName(person)}`} size="lg">
+        {editing && (
+          <PersonForm
+            initial={editing}
+            onCancel={() => setEditing(null)}
+            onSubmit={async (draft, customValues) => {
+              await updatePerson(editing.id, changesSince<Omit<Person, 'id'>>(editing, draft), customValues)
+              setEditing(null)
+            }}
+          />
+        )}
       </Modal>
     </>
   )
@@ -316,7 +303,7 @@ function Info({ icon, label, children }: { icon: ReactNode; label: string; child
   )
 }
 
-function Stat({ label, value }: { label: string; value: number }) {
+function Stat({ label, value }: { label: string; value: number | string }) {
   return (
     <Card className="px-5 py-4">
       <div className="text-2xl font-bold">{value}</div>

@@ -1,0 +1,143 @@
+import type { Group, GroupJoinRequest, GroupLink, GroupMeeting, MeetingAnswer } from '@rassemble/shared'
+import { api, type GroupLinkInput, type MeetingInput, type NewMeetingInput } from '../lib/api'
+import { withOneMore, withoutSettledRequests } from '../modules/groups/groupUtils'
+import { withAnswer } from '../modules/groups/meetingUtils'
+import { nullify, put, type Slice } from './slice'
+
+/** Groups, their meetings and their links. */
+export interface GroupsActions {
+  // Groups
+  /** Returns its id. */
+  addGroup: (input: Omit<Group, 'id' | 'memberIds'>, id: string) => Promise<string>
+  updateGroup: (id: string, patch: Partial<Omit<Group, 'id' | 'memberIds'>>) => Promise<void>
+  removeGroup: (id: string) => void
+  addGroupMembers: (groupId: string, personIds: string[]) => void
+  /** The current user joins an open group. */
+  joinGroup: (groupId: string) => void
+  removeGroupMember: (groupId: string, personId: string) => void
+  sendGroupMessage: (groupId: string, text: string, id: string) => Promise<void>
+  /** The current user asks to join; replaces an earlier refusal. */
+  requestToJoin: (groupId: string, message: string, id: string) => Promise<void>
+  /** The author takes back their request. */
+  withdrawJoinRequest: (request: GroupJoinRequest) => void
+  /** The group's leader or an admin answers; accepting adds the person. */
+  reviewJoinRequest: (request: GroupJoinRequest, status: 'accepted' | 'rejected') => void
+
+  // Group meetings: the group's leader and admins manage them, each member answers for themself
+  /** Not optimistic: the server computes the dates of the series. */
+  addGroupMeetings: (groupId: string, input: NewMeetingInput, id: string) => Promise<void>
+  /** Not optimistic: the server checks the new time. */
+  updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
+  cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
+  removeGroupMeeting: (meeting: GroupMeeting) => void
+  answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
+
+  // Links of a group, managed by its leader and admins
+  /** Not optimistic: the server checks the address and the number of links. */
+  addGroupLink: (groupId: string, input: GroupLinkInput, id: string) => Promise<void>
+  updateGroupLink: (link: GroupLink, input: GroupLinkInput) => Promise<void>
+  removeGroupLink: (link: GroupLink) => void
+}
+
+export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
+  const replaceGroup = (group: Group) =>
+    set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
+  const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
+  const replaceMeeting = (m: GroupMeeting) => set((s) => ({ groupMeetings: s.groupMeetings.map((x) => (x.id === m.id ? m : x)) }))
+
+  return {
+    // ── Groups ──
+    addGroup: async (input, id) => {
+      const group = await api.groups.create({ ...input, id })
+      set((s) => ({ groups: put(s.groups, group) }))
+      return group.id
+    },
+    updateGroup: async (id, patch) => {
+      replaceGroup(await api.groups.update(id, nullify(patch)))
+    },
+    removeGroup: (id) => {
+      set((s) => ({
+        groups: s.groups.filter((g) => g.id !== id),
+        groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
+        groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
+        groupLinks: s.groupLinks.filter((l) => l.groupId !== id),
+        groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
+      }))
+      sync(api.groups.remove(id))
+    },
+    addGroupMembers: (groupId, personIds) => {
+      set((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, ...personIds])] } : g)) }))
+      sync(api.groups.addMembers(groupId, personIds), replaceGroup)
+    },
+    joinGroup: (groupId) => {
+      const me = get().currentUserId
+      set((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, me])] } : g)) }))
+      // Joining reveals the group's chat: reload to get its messages.
+      sync(api.groups.join(groupId), () => void get().load())
+    },
+    removeGroupMember: (groupId, personId) => {
+      set((s) => ({
+        groups: s.groups.map((g) =>
+          g.id === groupId ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId } : g,
+        ),
+      }))
+      // Their answers to upcoming meetings are removed too: reload to get the new totals.
+      sync(api.groups.removeMember(groupId, personId), () => void get().load())
+    },
+    sendGroupMessage: async (groupId, text, id) => {
+      const message = await api.groups.send(groupId, { id, text })
+      set((s) => ({
+        // Already there: a realtime reload has counted it too.
+        messageCounts: s.groupMessages.some((m) => m.id === message.id) ? s.messageCounts : withOneMore(s.messageCounts, groupId),
+        groupMessages: put(s.groupMessages, message),
+      }))
+    },
+    requestToJoin: async (groupId, message, id) => {
+      const request = await api.groups.requestJoin(groupId, { id, message })
+      set((s) => ({ groupRequests: [...s.groupRequests.filter((r) => !(r.groupId === groupId && r.personId === request.personId)), request] }))
+    },
+    withdrawJoinRequest: (request) => {
+      dropRequest(request.id)
+      sync(api.groups.withdrawRequest(request.groupId, request.id))
+    },
+    reviewJoinRequest: (request, status) => {
+      dropRequest(request.id)
+      sync(api.groups.reviewRequest(request.groupId, request.id, status), replaceGroup)
+    },
+
+    // ── Group meetings ──
+    addGroupMeetings: async (groupId, input, id) => {
+      const created = await api.groups.addMeetings(groupId, { ...input, id })
+      set((s) => ({ groupMeetings: [...s.groupMeetings.filter((m) => !created.some((c) => c.id === m.id)), ...created] }))
+    },
+    updateGroupMeeting: async (meeting, patch) => {
+      replaceMeeting(await api.groups.updateMeeting(meeting.groupId, meeting.id, patch))
+    },
+    cancelGroupMeeting: (meeting, cancelled) => {
+      replaceMeeting({ ...meeting, cancelled })
+      sync(api.groups.updateMeeting(meeting.groupId, meeting.id, { cancelled }), replaceMeeting)
+    },
+    removeGroupMeeting: (meeting) => {
+      set((s) => ({ groupMeetings: s.groupMeetings.filter((m) => m.id !== meeting.id) }))
+      sync(api.groups.removeMeeting(meeting.groupId, meeting.id))
+    },
+    answerGroupMeeting: (meeting, answer) => {
+      replaceMeeting(withAnswer(meeting, get().currentUserId, answer))
+      sync(api.groups.answerMeeting(meeting.groupId, meeting.id, answer), replaceMeeting)
+    },
+
+    // ── Group links ──
+    addGroupLink: async (groupId, input, id) => {
+      const created = await api.groups.addLink(groupId, { ...input, id })
+      set((s) => ({ groupLinks: [...s.groupLinks.filter((l) => l.id !== created.id), created] }))
+    },
+    updateGroupLink: async (link, input) => {
+      const saved = await api.groups.updateLink(link.groupId, link.id, input)
+      set((s) => ({ groupLinks: s.groupLinks.map((l) => (l.id === saved.id ? saved : l)) }))
+    },
+    removeGroupLink: (link) => {
+      set((s) => ({ groupLinks: s.groupLinks.filter((l) => l.id !== link.id) }))
+      sync(api.groups.removeLink(link.groupId, link.id))
+    },
+  }
+}

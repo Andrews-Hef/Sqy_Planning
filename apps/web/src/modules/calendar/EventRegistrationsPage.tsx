@@ -9,10 +9,12 @@ import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
-import { addMinutes, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { addMinutes, byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
@@ -27,6 +29,7 @@ export function EventRegistrationsPage() {
   const checkIns = useAppStore((s) => s.checkIns)
   const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
+  const history = useHistory(event && `events/${event.id}`)
   const [editing, setEditing] = useState(false)
 
   if (!event) {
@@ -116,6 +119,11 @@ export function EventRegistrationsPage() {
       ) : (
         <div className="grid grid-cols-1 gap-6 xl:grid-cols-3">
           <div className="min-w-0 space-y-6 xl:col-span-2">
+            {!history.ready && (
+              <p className="text-sm text-ink-soft">
+                <HistoryPending inline error={history.error} retry={history.retry} />
+              </p>
+            )}
             <RegistrationTable title="Confirmés" subtitle={seatsLabel(settings)} rows={confirmed} question={settings.question} present={present} empty="Personne n’est encore inscrit." />
             {waiting.length > 0 && (
               <RegistrationTable
@@ -217,12 +225,12 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
   const { error, saving, save } = useSave()
-  const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    if (!(await save(() => register(eventId, { personId, seats, answer: answer.trim() })))) return
+    if (!(await save((id) => register(eventId, { personId, seats, answer: answer.trim() }, id)))) return
     setPersonId('')
     setSeats(1)
     setAnswer('')

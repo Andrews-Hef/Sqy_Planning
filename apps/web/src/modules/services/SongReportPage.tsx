@@ -4,10 +4,12 @@ import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { PeriodFields } from '../../components/ui/PeriodFields'
 import { downloadCsv } from '../../lib/download'
 import { periodError } from '../../lib/period'
+import { usePastPlans } from '../../lib/useHistory'
 import { usePeriod } from '../../lib/usePeriod'
 import { useAppStore } from '../../store/useAppStore'
 import { ServicesNav } from './ServicesNav'
@@ -23,6 +25,7 @@ export function SongReportPage() {
   const { from, to } = period
   const error = periodError({ from, to })
 
+  const history = usePastPlans()
   const report = useMemo(() => buildSongReport(plans, songs, { from, to }, timeZone), [plans, songs, from, to, timeZone])
   const empty = Object.values(report).every((rows) => rows.length === 0)
 
@@ -34,7 +37,7 @@ export function SongReportPage() {
         title="Rapport des chants"
         subtitle="Les chants chantés sur une période, avec leur auteur et leur numéro CCLI"
         actions={
-          <Button variant="secondary" disabled={error !== undefined || empty} onClick={() => downloadCsv(songReportCsv(report), `rapport-chants-${from}-${to}.csv`)}>
+          <Button variant="secondary" disabled={error !== undefined || !history.ready || empty} onClick={() => downloadCsv(songReportCsv(report), `rapport-chants-${from}-${to}.csv`)}>
             <Download className="size-4" /> Exporter (CSV)
           </Button>
         }
@@ -47,6 +50,8 @@ export function SongReportPage() {
 
       {error ? (
         <ErrorMessage>{error}</ErrorMessage>
+      ) : !history.ready ? (
+        <HistoryPending error={history.error} retry={history.retry} />
       ) : empty ? (
         <Card>
           <EmptyState icon={<Music className="size-6" />} title="Aucun chant sur cette période">

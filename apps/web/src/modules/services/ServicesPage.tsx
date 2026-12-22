@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
 import { formatDuration, formatLongDate, formatTime, isUpcoming, plural } from '../../lib/format'
+import { usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 import { PlanFormModal } from './PlanFormModal'
@@ -24,6 +26,7 @@ export function ServicesPage() {
   const [tab, setTab] = useState<'upcoming' | 'past'>('upcoming')
   const [creating, setCreating] = useState(false)
 
+  const { ready, error, retry } = usePastPlans(tab === 'past')
   const visible = plans.filter((p) => (tab === 'upcoming' ? isUpcoming(p.date) : !isUpcoming(p.date)))
   if (tab === 'past') visible.reverse()
 
@@ -41,7 +44,8 @@ export function ServicesPage() {
       />
 
       <Tabs label="Période" tabs={TABS} value={tab} onChange={setTab} look="segmented">
-        <div className="space-y-8">
+        {!ready && <HistoryPending error={error} retry={retry} />}
+        <div className="space-y-8" hidden={!ready}>
           {serviceTypes.map((type) => {
             const typePlans = visible.filter((p) => p.serviceTypeId === type.id)
             if (typePlans.length === 0) return null

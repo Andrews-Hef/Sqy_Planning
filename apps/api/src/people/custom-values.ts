@@ -1,6 +1,7 @@
 /** Champs personnalisés : lecture et enregistrement des valeurs. Les règles sont dans custom-fields.ts. */
 import { BadRequestException, ConflictException } from '@nestjs/common'
 import type { CustomField, CustomValueInput, PersonCustomValue } from '@rassemble/shared'
+import { checkPrevious } from '../common/previous'
 import type * as db from '../generated/prisma/client'
 import type { Prisma } from '../generated/prisma/client'
 import { readInput, toCustomValue } from './custom-fields'
@@ -24,18 +25,25 @@ export async function loadCustomData(tx: Tx): Promise<{ fields: CustomField[]; v
   return { fields: await listFields(tx), values: values.map((v) => ({ personId: v.personId, fieldId: v.fieldId, value: toCustomValue(v) })) }
 }
 
-/** Writes the values sent with a fiche; the other fields are left alone. Call holdFields() first. */
+/**
+ * Writes the values sent with a fiche; the other fields are left alone. Refused when one of them holds
+ * something else than its `previous`. Call holdFields() first, and hold the fiche.
+ */
 export async function writeCustomValues(tx: Tx, personId: string, inputs: CustomValueInput[]) {
   const fields = new Map((await listFields(tx)).map((f) => [f.id, f]))
   const errors: string[] = []
-  const writes = inputs.map(({ fieldId, value }) => {
+  const writes = inputs.map(({ fieldId, value, previous }) => {
     const field = fields.get(fieldId)
     if (!field) throw new ConflictException('Un champ personnalisé de cette fiche vient d’être supprimé. Rien n’a été enregistré : rouvrez la fiche.')
     const read = readInput(field, value)
     if ('error' in read) errors.push(read.error)
-    return { fieldId, columns: 'error' in read ? null : read.columns }
+    return { fieldId, previous, columns: 'error' in read ? null : read.columns }
   })
   if (errors.length) throw new BadRequestException(errors)
+  const current = await tx.customValue.findMany({ where: { personId, fieldId: { in: writes.map((w) => w.fieldId) } } })
+  const sent = Object.fromEntries(writes.map((w) => [w.fieldId, w.columns && toCustomValue(w.columns)]))
+  const opened = Object.fromEntries(writes.flatMap((w) => (w.previous === undefined ? [] : [[w.fieldId, w.previous]])))
+  checkPrevious({ ...sent, previous: opened }, Object.fromEntries(current.map((v) => [v.fieldId, toCustomValue(v)])))
   for (const { fieldId, columns } of writes) {
     if (columns) await tx.customValue.upsert({ where: { personId_fieldId: { personId, fieldId } }, create: { personId, fieldId, ...columns }, update: columns })
     else await tx.customValue.deleteMany({ where: { personId, fieldId } })

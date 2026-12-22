@@ -1,0 +1,22 @@
+import type { HistoryScope } from '@rassemble/shared'
+import { useEffect } from 'react'
+import { useAppStore } from '../store/useAppStore'
+
+/**
+ * For an admin's page that shows old data (see HistoryData): reads it when the page opens, then with every
+ * realtime reload until it closes. Until `ready`, the lists of the store only hold a part of it: show
+ * `HistoryPending` in place of what is worked out from them. Without a scope, nothing is read.
+ */
+export function useHistory(scope: HistoryScope | undefined) {
+  const openHistory = useAppStore((s) => s.openHistory)
+  const readHistory = useAppStore((s) => s.readHistory)
+  const state = useAppStore((s) => (scope ? s.history[scope] : undefined))
+  useEffect(() => (scope ? openHistory(scope) : undefined), [openHistory, scope])
+  return { ready: state === 'ready', error: state === 'ready' ? undefined : state?.error, retry: () => void (scope && readHistory(scope)) }
+}
+
+/** `useHistory` for a page that shows plans from before `plansSince`. `needed`: whether it shows any right now. */
+export function usePastPlans(needed = true) {
+  const history = useHistory(needed ? 'plans' : undefined)
+  return { ...history, ready: !needed || history.ready }
+}

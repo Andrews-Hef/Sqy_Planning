@@ -3,9 +3,7 @@
 export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
 
 /**
- * A directory entry. Admins and the person themself get every field; a member
- * looking at someone else gets no contact details and no gender, tags or
- * arrival date (those three are then absent).
+ * A directory entry, for the admins and the person themself. Of the others, a member gets PublicPerson.
  */
 export interface Person {
   id: string
@@ -22,6 +20,9 @@ export interface Person {
   joinedAt?: string // YYYY-MM-DD
   notes?: string
 }
+
+/** What a member receives of someone else's fiche: to name them, and to leave inactive people out of a choice. */
+export type PublicPerson = Pick<Person, 'id' | 'firstName' | 'lastName' | 'status'>
 
 export type HouseholdRole = 'adulte' | 'enfant'
 
@@ -112,6 +113,8 @@ export interface PersonCustomValue {
 export interface CustomValueInput {
   fieldId: string
   value: CustomValue | null
+  /** What the field held when the form opened (null: not filled in). If it holds something else by now, the whole fiche is refused. */
+  previous?: CustomValue | null
 }
 
 /** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
@@ -467,6 +470,12 @@ export interface GroupMessage {
   sentAt: string // ISO datetime
 }
 
+/** Admins only. */
+export interface MessageCount {
+  groupId: string
+  messages: number
+}
+
 export type MeetingAnswer = 'yes' | 'no' | 'maybe'
 
 /** A dated meeting of a group. */
@@ -771,11 +780,17 @@ export interface BootstrapData {
   /** The church's time zone (IANA name), e.g. "Europe/Paris". */
   timeZone: string
   organization: Organization
-  people: Person[]
+  /** Members: their own fiche, and a PublicPerson for everyone else. */
+  people: (Person | PublicPerson)[]
   teams: Team[]
   serviceTypes: ServiceType[]
-  /** Members: other people's refusals are left out of the assignments. */
+  /**
+   * By date. Admins: those from `plansSince` on and those where they are scheduled. Members: those to come, those of the
+   * last day and those where they are scheduled; other people's refusals are left out of the assignments.
+   */
   plans: Plan[]
+  /** Admins only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
+  plansSince?: string
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
   songs: Song[]
@@ -783,10 +798,14 @@ export interface BootstrapData {
   unavailabilities: Unavailability[]
   /** Admins: everyone's. Members: their own only. */
   servicePreferences: ServicePreference[]
+  /** The user's own. */
   checkIns: CheckIn[]
   groups: Group[]
+  /** Of the groups the user belongs to. */
   groupMessages: GroupMessage[]
-  /** Admins: every group's. Members: only those of the groups they belong to. */
+  /** Admins only: every group's. */
+  messageCounts?: MessageCount[]
+  /** Of the groups the user belongs to. */
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
   groupLinks: GroupLink[]
@@ -796,6 +815,7 @@ export interface BootstrapData {
   resources: Resource[]
   /** Admins: every sign-up. Members: their own only (events carry the counts). */
   registrations: Registration[]
+  /** The user's own. */
   donations: Donation[]
   /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
   announcements: Announcement[]
@@ -828,6 +848,15 @@ export interface BootstrapData {
   publicPage?: PublicPageSettings
 }
 
+/**
+ * What grows year after year. /bootstrap gives everyone their own part only; an admin's page reads the
+ * part it shows when it opens, with GET /history/<HistoryScope>.
+ */
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans'>
+
+/** Every donation, every plan, the check-ins of an event (or a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
+export type HistoryScope = 'donations' | 'plans' | `events/${string}` | `people/${string}` | `groups/${string}`
+
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
 
@@ -850,6 +879,8 @@ export interface ImportRequest {
   defaultGender?: 'F' | 'M'
   /** Line numbers of probable duplicates to create anyway (never overwrites a fiche). */
   includeDuplicates?: number[]
+  /** The file is an export of the app: keep its dates in the future, badly written e-mails, long lists of tags… */
+  keepDoubtful?: boolean
 }
 
 export interface ImportRow {
@@ -868,7 +899,8 @@ export interface ImportPreview {
   headers: string[]
   mapping: ImportMapping
   rows: ImportRow[]
-  counts: { ready: number; error: number; duplicate: number }
+  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. */
+  counts: { ready: number; error: number; duplicate: number; doubtful: number }
 }
 
 export interface ImportResult {

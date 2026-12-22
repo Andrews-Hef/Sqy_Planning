@@ -10,6 +10,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { GroupsService } from '../groups/groups.controller'
+import { GroupMeetingsService } from '../groups/meetings.controller'
 import { HouseholdsService } from '../people/households.controller'
 import { MergeService } from '../people/merge.controller'
 import { PeopleService } from '../people/people.controller'
@@ -89,7 +90,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         const { id: planId } = await plan()
         const post = { teamId: team.id, position: 'a' }
         await prisma.assignment.create({ data: { ...post, planId, personId: absorbed, status: 'pending' } })
-        await together(merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }), plans.assign(planId, { ...post, personId: kept }))
+        await together(merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }), plans.assign(admin, planId, { ...post, personId: kept }))
         expect(await prisma.assignment.findMany({ where: { planId }, select: { personId: true } })).toEqual([{ personId: kept }])
       }
     } finally {
@@ -143,10 +144,10 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       for (let i = 0; i < ROUNDS * 3; i++) {
         const [leaving, other] = [await person(), await person()]
         const member = (personId: string) => ({ personId, role: 'adulte' as const })
-        const { id } = await households.create({ name: RUN, members: [member(other)] })
+        const { id } = await households.create(admin, { name: RUN, members: [member(other)] })
         await together(
           people.remove(admin, leaving),
-          i % 2 ? households.create({ name: RUN, members: [member(leaving)] }) : households.addMembers(id, { members: [member(leaving)] }),
+          i % 2 ? households.create(admin, { name: RUN, members: [member(leaving)] }) : households.addMembers(id, { members: [member(leaving)] }),
           households.removeMember(id, other),
         )
         expect(await prisma.household.count({ where: { name: RUN, members: { none: {} } } })).toBe(0)
@@ -156,9 +157,23 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
+  it('quitter un groupe pendant qu’on répond à ses rencontres : aucune réponse ne reste', async () => {
+    const meetings = new GroupMeetingsService(prisma)
+    for (let i = 0; i < ROUNDS; i++) {
+      const member: AuthUser = { ...admin, role: 'member', personId: await person() }
+      const start = new Date('2030-01-06T09:00:00Z')
+      const { id, meetings: rows } = await prisma.group.create({
+        data: { name: RUN, category: 'maison', members: { create: { personId: member.personId } }, meetings: { create: Array.from({ length: 4 }, () => ({ start, end: new Date('2030-01-06T10:00:00Z') })) } },
+        include: { meetings: true },
+      })
+      await together(...rows.map((m) => meetings.respond(member, id, m.id, 'yes')), groups.removeMember(member, id, member.personId))
+      expect(await prisma.groupMeetingResponse.count({ where: { personId: member.personId } })).toBe(0)
+    }
+  })
+
   it('déroulé changé par plusieurs personnes : aucune place en double', async () => {
     const { id: planId, items } = await plan(Array.from({ length: 10 }, () => ({})))
-    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, i % 2 ? 1 : -1)), plans.removeItem(planId, items[8].id), plans.addItem(planId, { kind: 'item', title: RUN, durationMin: 1 }))
+    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, i % 2 ? 1 : -1)), plans.removeItem(planId, items[8].id), plans.addItem(admin, planId, { kind: 'item', title: RUN, durationMin: 1 }))
     const places = await prisma.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { position: true } })
     expect(places.map((p) => p.position)).toEqual([...Array(10).keys()])
   })

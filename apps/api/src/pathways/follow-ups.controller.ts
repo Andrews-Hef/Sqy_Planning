@@ -1,11 +1,12 @@
 import { BadRequestException, Body, ConflictException, Controller, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import type { PathwayFollowUp, PathwayOutcome } from '@rassemble/shared'
+import type { AuthUser, PathwayFollowUp, PathwayOutcome } from '@rassemble/shared'
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockFollowUp, lockPathway } from '../common/locks'
 import { FOLLOW_UP_INCLUDE, toFollowUp } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -46,18 +47,27 @@ const NO_STEP = 'Cette étape ne fait pas partie du parcours, ou vient d’être
 export class FollowUpsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  place(pathwayId: string, { id, personId, stepId, assigneeId }: CreateFollowUpDto): Promise<PathwayFollowUp> {
-    return this.prisma.$transaction(async (tx) => {
-      await checkAssignee(tx, assigneeId, NOT_ADMIN)
-      if (!(await lockPathway(tx, pathwayId))) throw new NotFoundException('Parcours introuvable')
-      const step = await this.step(tx, pathwayId, stepId)
-      await holdPeople(tx, [personId])
-      if (!(await tx.person.count({ where: { id: personId } }))) throw new NotFoundException('Personne introuvable')
-      await this.checkFree(tx, pathwayId, personId)
-      const at = new Date()
-      const data = { id, pathwayId, personId, stepId: step.id, assigneeId, enteredAt: at, events: { create: { kind: 'entered' as const, stepId: step.id, at } } }
-      return toFollowUp(await tx.pathwayFollowUp.create({ data, include: FOLLOW_UP_INCLUDE }))
-    })
+  place(user: AuthUser, pathwayId: string, dto: CreateFollowUpDto): Promise<PathwayFollowUp> {
+    const { id, personId, stepId, assigneeId } = dto
+    return createOnce(
+      this.prisma,
+      { user, kind: 'pathwayEntry', request: { ...dto, pathwayId } },
+      async (tx) => {
+        await checkAssignee(tx, assigneeId, NOT_ADMIN)
+        if (!(await lockPathway(tx, pathwayId))) throw new NotFoundException('Parcours introuvable')
+        const step = await this.step(tx, pathwayId, stepId)
+        await holdPeople(tx, [personId])
+        if (!(await tx.person.count({ where: { id: personId } }))) throw new NotFoundException('Personne introuvable')
+        await this.checkFree(tx, pathwayId, personId)
+        const at = new Date()
+        const data = { id, pathwayId, personId, stepId: step.id, assigneeId, enteredAt: at, events: { create: { kind: 'entered' as const, stepId: step.id, at } } }
+        return toFollowUp(await tx.pathwayFollowUp.create({ data, include: FOLLOW_UP_INCLUDE }))
+      },
+      async (tx, id) => {
+        const row = await tx.pathwayFollowUp.findUnique({ where: { id }, include: FOLLOW_UP_INCLUDE })
+        return row && toFollowUp(row)
+      },
+    )
   }
 
   assign(id: string, { assigneeId }: UpdateFollowUpDto): Promise<PathwayFollowUp> {
@@ -137,8 +147,8 @@ export class PlacementsController {
   constructor(private readonly service: FollowUpsService) {}
 
   @Post(':id/follow-ups')
-  place(@Param('id') id: string, @Body() dto: CreateFollowUpDto) {
-    return this.service.place(id, dto)
+  place(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateFollowUpDto) {
+    return this.service.place(user, id, dto)
   }
 }
 
