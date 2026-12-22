@@ -3,14 +3,14 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
-import type { AuthUser, MergeChoices } from '@rassemble/shared'
+import type { AuthUser, MergeChoices, MergeRequest } from '@rassemble/shared'
 import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Prisma } from '../generated/prisma/client'
-import { combineAnswers, combinePreferences, combineSignUps, NOTES_MAX } from '../people/merge'
+import { combineAnswers, combinePreferences, combineSignUps, NOTES_MAX, settleValues } from '../people/merge'
 import { MergeController, MergeDto, MergeService } from '../people/merge.controller'
 import { RELATIONS } from '../people/merge-relations'
 import type { PrismaService } from '../prisma/prisma.service'
@@ -77,6 +77,7 @@ const LINKS = {
   announcements: ['announcement', 'authorId'],
   eventRequests: ['eventRequest', 'authorId'],
   tasks: ['task', 'personId'],
+  customValues: ['customValue', 'personId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
   joinRequests: ['groupJoinRequest', 'personId'],
   household: ['householdMember', 'personId'],
@@ -102,6 +103,7 @@ class FakeDb {
     announcement: new Table(),
     eventRequest: new Table(),
     task: new Table(),
+    customValue: new Table(['personId', 'fieldId']),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
     groupJoinRequest: new Table(['groupId', 'personId']),
     householdMember: new Table(['personId']),
@@ -193,7 +195,7 @@ let db: FakeDb
 let service: MergeService
 const put = (table: TableName, ...rows: Row[]) => db.tables[table].rows.push(...rows)
 const rows = (table: TableName) => db.tables[table].rows
-const merge = (choices: Partial<MergeChoices> = {}) => service.merge(ME, 'k', { absorbedId: 'a', choices: { ...KEEP, ...choices } })
+const merge = (choices: Partial<MergeChoices> = {}, customChoices?: MergeRequest['customChoices']) => service.merge(ME, 'k', { absorbedId: 'a', choices: { ...KEEP, ...choices }, customChoices })
 const preview = () => service.preview(ME, { kept: 'k', absorbed: 'a' })
 
 beforeEach(() => {
@@ -229,6 +231,7 @@ describe('fusion : aucune relation oubliée', () => {
     announcements: {},
     eventRequests: {},
     tasks: {},
+    customValues: { fieldId: 'c1', text: 'Oui' },
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
     joinRequests: { groupId: 'g1', message: '', status: 'pending', createdAt: d(2), reviewedAt: null },
     household: { householdId: 'f1', role: 'enfant' },
@@ -320,7 +323,8 @@ describe('fusion : conflits d’unicité', () => {
       { id: '1', seats: 2, status: 'confirmed' },
       { id: '3', personId: 'autre', status: 'confirmed' },
     ])
-    expect(db.sql[0]).toContain('registrations:e1')
+    expect(db.sql[0]).toContain('custom-fields')
+    expect(db.sql[1]).toContain('registrations:e1')
   })
 
   it('deux inscriptions de même état : le plus grand nombre de places, jamais la somme', () => {
@@ -411,6 +415,61 @@ describe('fusion : conflits d’unicité', () => {
   })
 })
 
+describe('fusion : champs personnalisés', () => {
+  const value = (personId: string, fieldId: string, patch: Row) => ({ personId, fieldId, text: null, date: null, flag: null, optionId: null, ...patch })
+  const kept = () => rows('customValue').filter((r) => r.personId === 'k')
+
+  it('une valeur présente d’un seul côté est gardée, sans rien demander ; « non » en est une', async () => {
+    put('customValue', value('k', 'c1', { text: 'Ici' }), value('a', 'c2', { flag: false }), value('autre', 'c1', { text: 'Ailleurs' }))
+    expect((await preview()).relations).toEqual([{ key: 'customValues', label: 'Champs personnalisés', moved: 1, merged: 0 }])
+    await merge()
+    expect(rows('customValue')).toMatchObject([
+      { personId: 'k', fieldId: 'c1', text: 'Ici' },
+      { personId: 'k', fieldId: 'c2', flag: false },
+      { personId: 'autre', fieldId: 'c1', text: 'Ailleurs' },
+    ])
+  })
+
+  it('la même valeur des deux côtés n’en fait qu’une, sans rien demander', async () => {
+    put('customValue', value('k', 'c1', { date: d(3) }), value('a', 'c1', { date: d(3) }))
+    await merge()
+    expect(rows('customValue')).toMatchObject([{ personId: 'k', date: d(3) }])
+  })
+
+  it.each([
+    ['kept', true],
+    ['absorbed', false],
+  ] as const)('deux valeurs différentes : l’admin choisit (%s)', async (source, flag) => {
+    put('customValue', value('k', 'c1', { flag: true }), value('a', 'c1', { flag: false }))
+    await merge({}, [{ fieldId: 'c1', source }])
+    expect(rows('customValue')).toMatchObject([{ personId: 'k', fieldId: 'c1', flag }])
+  })
+
+  it('deux valeurs différentes sans choix : refus, rien n’est modifié ni perdu', async () => {
+    put('customValue', value('k', 'c1', { text: 'A' }), value('a', 'c1', { text: 'B' }))
+    put('donation', { id: 'd', personId: 'a', amount: 10 })
+    await expect(merge({}, [{ fieldId: 'c2', source: 'kept' }])).rejects.toMatchObject({ status: 409 })
+    expect(rows('customValue').map((r) => r.text)).toEqual(['A', 'B'])
+    expect(rows('donation')[0].personId).toBe('a')
+    expect(db.people.rows).toHaveLength(3)
+  })
+
+  it('un choix sur une valeur d’un seul côté ne l’efface pas', async () => {
+    put('customValue', value('k', 'c1', { text: 'A' }), value('a', 'c2', { text: 'B' }))
+    await merge({}, [
+      { fieldId: 'c1', source: 'absorbed' },
+      { fieldId: 'c2', source: 'kept' },
+    ])
+    expect(kept().map((r) => r.text)).toEqual(['A', 'B'])
+  })
+
+  it('règle pure', () => {
+    const pair = (key: string, k: string, a: string) => ({ key, kept: k, absorbed: a })
+    const pairs = [pair('1', 'x', 'x'), pair('2', 'x', 'y'), pair('3', 'x', 'y'), pair('4', 'x', 'y')]
+    expect(settleValues(pairs, (v) => v, new Map([['2', 'absorbed'], ['3', 'kept']]))).toEqual({ absorbed: ['2'], undecided: ['4'] })
+  })
+})
+
 describe('fusion : comptes', () => {
   it('refuse quand les deux fiches ont un compte', async () => {
     put('user', { id: 'u1', personId: 'k', tokenVersion: 0 }, { id: 'u2', personId: 'a', tokenVersion: 0 })
@@ -481,7 +540,7 @@ describe('fusion : demande et droits', () => {
 
   it('verrouille les deux fiches avant de lire ce qui sera écrit', async () => {
     await merge()
-    expect(db.sql[0]).toMatch(/"people".*FOR UPDATE k,a/)
+    expect(db.sql[1]).toMatch(/"people".*FOR UPDATE k,a/)
   })
 
   it('exige un choix valable pour chaque champ', async () => {

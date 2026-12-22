@@ -142,7 +142,8 @@ describe('export', () => {
       },
       { id: 'p2', firstName: '=Bob', lastName: '@Malin', gender: 'M', email: '', phone: '-12', address: '', city: '', status: 'visiteur', tags: [], joinedAt: '2020-01-02' },
     ]
-    const csv = peopleCsv(people)
+    const csv = peopleCsv(people, { headers: ['Portable', 'Métier'], cellsOf: (id) => (id === 'p1' ? ['06 99 99 99 99', '=1+1'] : ['', '']) })
+    expect(csv).toContain('"\'=1+1"')
     expect(csv).toContain('"\'+33 6 12 34 56 78"')
     const rows = analyze(csv)
     expect(rows.map((r) => r.status)).toEqual(['ready', 'ready'])

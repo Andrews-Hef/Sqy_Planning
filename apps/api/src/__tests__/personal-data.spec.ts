@@ -49,6 +49,12 @@ const row = {
     { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
   ],
   tasks: [{ title: 'M-tasks', details: 'DETAIL-PRIVE', dueDate: d, createdAt: d, doneAt: null }],
+  customValues: [
+    { text: 'M-customValues', date: null, flag: null, option: null, field: { name: 'Métier' } },
+    { text: null, date: d, flag: null, option: null, field: { name: 'Charte' } },
+    { text: null, date: null, flag: false, option: null, field: { name: 'Permis' } },
+    { text: null, date: null, flag: null, option: { name: 'M' }, field: { name: 'Taille' } },
+  ],
 } as unknown as PersonalDataRow
 
 /** What proves that each relation reaches the file. */
@@ -203,6 +209,15 @@ describe('données d’une personne : droits', () => {
     expect(mine.taches).toBe(TASKS_HIDDEN)
     expect(JSON.stringify(mine)).not.toMatch(/M-tasks|DETAIL-PRIVE/)
     expect(personalData({ ...row, tasks: [] }, [], 'self').taches).toBe(TASKS_NONE)
+  })
+
+  it.each(['admin', 'self'] as const)('les champs personnalisés remplis figurent en clair (%s)', (audience) => {
+    expect(personalData(row, [], audience).champsPersonnalises).toEqual([
+      { champ: 'Métier', valeur: 'M-customValues' },
+      { champ: 'Charte', valeur: '2026-01-02' },
+      { champ: 'Permis', valeur: 'non' },
+      { champ: 'Taille', valeur: 'M' },
+    ])
   })
 
   it('compte les tâches confiées au compte, sans dire lesquelles', () => {

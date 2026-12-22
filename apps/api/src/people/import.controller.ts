@@ -6,6 +6,8 @@ import { today } from '../calendar/rules'
 import { toPerson } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
+import { customColumns } from './custom-fields'
+import { loadCustomData } from './custom-values'
 import { FIELDS, FIELD_LABEL, MAX_BYTES, analyzeImport, mappingErrors, peopleCsv, readFile, suggestMapping, type ExistingPerson, type ReadFile } from './import'
 import { PersonListsService } from './lists.controller'
 
@@ -111,7 +113,7 @@ export class PeopleImportService {
 
   async exportCsv(): Promise<string> {
     const people = await this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
-    return peopleCsv(people.map(toPerson))
+    return peopleCsv(people.map(toPerson), customColumns(await loadCustomData(this.prisma)))
   }
 }
 
