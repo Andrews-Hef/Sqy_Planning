@@ -1,12 +1,13 @@
 import { Body, ConflictException, Controller, Delete, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
 import { Transform } from 'class-transformer'
-import { Equals, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
+import { Equals, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
 import { Roles } from '../auth/decorators'
-import { SONG_INCLUDE, toSong } from '../common/mappers'
+import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
 import { Clearable } from '../common/clearable'
+import { checkPrevious } from '../common/previous'
 import { checkNewLink, IsWebLink } from '../common/web-link'
-import type { Prisma } from '../generated/prisma/client'
+import type { Arrangement, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
@@ -29,6 +30,8 @@ export class CreateArrangementDto {
 export class UpdateArrangementDto extends PartialType(OmitType(CreateArrangementDto, ['link'] as const)) {
   /** Checked in the service: only a changed link has to be valid. */
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) link?: string
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
   /** Makes this arrangement the song's default. */
   @IsOptional() @Equals(true) isDefault?: true
 }
@@ -45,9 +48,11 @@ export class ArrangementsService {
     })
   }
 
-  async update(songId: string, id: string, { id: _id, isDefault, ...data }: UpdateArrangementDto) {
+  async update(songId: string, id: string, { id: _id, previous, isDefault, ...data }: UpdateArrangementDto) {
     return this.write(songId, async (tx, arrangements) => {
-      checkNewLink(data.link, this.find(arrangements, id).link, 'http', 'https')
+      const current = this.find(arrangements, id)
+      checkPrevious(previous, toArrangement(current))
+      checkNewLink(data.link, current.link, 'http', 'https')
       // The default is the first one: only this row has to move.
       await tx.arrangement.update({ where: { id }, data: { ...data, ...(isDefault && arrangements[0].id !== id && { position: arrangements[0].position - 1 }) } })
     })
@@ -76,7 +81,7 @@ export class ArrangementsService {
   }
 
   /** One write at a time per song (row lock), so it never loses its last arrangement. */
-  private write(songId: string, change: (tx: Prisma.TransactionClient, arrangements: { id: string; key: string; link: string; position: number }[]) => Promise<void>) {
+  private write(songId: string, change: (tx: Prisma.TransactionClient, arrangements: Arrangement[]) => Promise<void>) {
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT "id" FROM "songs" WHERE "id" = ${songId} FOR UPDATE`
       const song = await tx.song.findUnique({ where: { id: songId }, include: SONG_INCLUDE })

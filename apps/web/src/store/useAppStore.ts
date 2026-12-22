@@ -56,6 +56,7 @@ import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutFollowed, withoutTaskPerson } from '../modules/tasks/taskUtils'
+import type { Changes } from '../lib/changes'
 import { setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
@@ -99,7 +100,7 @@ interface Actions {
   // Church information (admin)
   updateOrganization: (patch: Partial<Organization>) => Promise<void>
   /** What is public must match what the screen says. */
-  updatePublicPage: (patch: Partial<PublicPageSettings>) => Promise<void>
+  updatePublicPage: (patch: Changes<PublicPageSettings>) => Promise<void>
 
   // People
   /** Returns its id. `customValues`: only the custom fields that change, saved with the fiche. */
@@ -113,7 +114,7 @@ interface Actions {
 
   // Custom fields (admin). Not optimistic: refused when the name is taken or a removed choice is still used.
   addCustomField: (input: CustomFieldInput & { type: CustomFieldType }) => Promise<void>
-  updateCustomField: (id: string, input: Partial<CustomFieldInput>) => Promise<void>
+  updateCustomField: (id: string, input: Changes<CustomFieldInput>) => Promise<void>
   moveCustomField: (id: string, direction: -1 | 1) => Promise<void>
   /** Its values on every fiche are erased. */
   removeCustomField: (id: string) => Promise<void>
@@ -184,7 +185,7 @@ interface Actions {
 
   // Services: setup (admin)
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[]) => Promise<void>
-  updateServiceType: (id: string, patch: Partial<Omit<ServiceType, 'id'>>, teamIds?: string[]) => Promise<void>
+  updateServiceType: (id: string, patch: Changes<Omit<ServiceType, 'id'>>, teamIds?: string[]) => Promise<void>
   /** Not optimistic: refused while the type still has plans. */
   removeServiceType: (id: string) => Promise<void>
   /** Save a plan's order of service as its type's template. */
@@ -196,13 +197,13 @@ interface Actions {
   // Services: songs (admin)
   /** Songs and arrangements are saved before the form closes: it shows the server's refusal and keeps the text. */
   addSong: (input: SongInput) => Promise<void>
-  updateSong: (id: string, patch: Partial<SongInput>) => Promise<void>
+  updateSong: (id: string, patch: Changes<SongInput>) => Promise<void>
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
   /** Returns its id. */
   addArrangement: (songId: string, input: Omit<Arrangement, 'id'>) => Promise<string>
-  updateArrangement: (songId: string, id: string, patch: Partial<Omit<Arrangement, 'id'>>) => Promise<void>
+  updateArrangement: (songId: string, id: string, patch: Changes<Omit<Arrangement, 'id'>>) => Promise<void>
   setDefaultArrangement: (songId: string, id: string) => void
   removeArrangement: (songId: string, id: string) => void
 

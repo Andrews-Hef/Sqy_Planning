@@ -1,6 +1,6 @@
 import type { Announcement, Organization, PublicPageSettings } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { changedSettings, cleanSettings, previewPage } from './publicPageForm'
+import { cleanSettings, previewPage } from './publicPageForm'
 
 const settings: PublicPageSettings = { enabled: false, intro: '', schedule: '', showDonation: false, showAnnouncements: false, links: [] }
 const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE' }
@@ -23,13 +23,6 @@ describe('cleanSettings', () => {
   it('retire les espaces et les lignes de lien vides', () => {
     const links = [{ label: ' Site ', url: ' https://exemple.fr ' }, { label: ' ', url: '' }]
     expect(cleanSettings({ ...settings, intro: ' Bonjour\n', links })).toEqual({ ...settings, intro: 'Bonjour', links: [{ label: 'Site', url: 'https://exemple.fr' }] })
-  })
-})
-
-describe('changedSettings', () => {
-  it('ne garde que ce qui a changé', () => {
-    expect(changedSettings(settings, { ...settings })).toEqual({})
-    expect(changedSettings({ ...settings, enabled: true, links: [{ label: 'a', url: 'b' }] }, settings)).toEqual({ enabled: true, links: [{ label: 'a', url: 'b' }] })
   })
 })
 

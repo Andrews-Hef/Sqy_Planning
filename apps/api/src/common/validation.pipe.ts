@@ -124,6 +124,7 @@ export const FIELD_LABELS: Record<string, string> = {
   removedSteps: 'Étape à retirer',
   required: 'Réponse obligatoire',
   resourceId: 'Salle ou matériel',
+  previous: 'Valeurs à l’ouverture',
   revision: 'Version des questions',
   role: 'Rôle',
   roomId: 'Salle',

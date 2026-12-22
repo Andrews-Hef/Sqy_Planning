@@ -9,6 +9,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { changesSince } from '../../lib/changes'
 import { cn, fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -111,6 +112,7 @@ function TypesCard() {
   )
 }
 
+/** `type`: as it was when the form opened. */
 function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
   const addServiceType = useAppStore((s) => s.addServiceType)
@@ -119,14 +121,15 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
   const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
-  const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
+  const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id))
+  const [teamIds, setTeamIds] = useState(openedTeamIds)
   const { error, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, category, template }
-    if (await save(() => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds)))) onDone()
+    if (await save(() => (type ? updateServiceType(type.id, changesSince(type, input), teamIds === openedTeamIds ? undefined : teamIds) : addServiceType(input, teamIds)))) onDone()
   }
 
   return (

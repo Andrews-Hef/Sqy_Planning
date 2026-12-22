@@ -5,6 +5,8 @@ import type { SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { lockRow } from '../common/locks'
+import { checkPrevious } from '../common/previous'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
@@ -74,6 +76,8 @@ export class UpdateSongDto extends PartialType(OmitType(CreateSongDto, ['link', 
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) link?: string
   /** Replaces the whole list. */
   @IsOptional() @IsArray() @ArrayMaxSize(MAX_SONG_LINKS, TOO_MANY_LINKS) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => UpdateSongLinkDto) links?: UpdateSongLinkDto[]
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 const MAX_IMPORT = 100
@@ -127,23 +131,27 @@ export class SongsService {
 
   /** The key and the link belong to the default arrangement. */
   async update(id: string, dto: UpdateSongDto) {
-    const current = await this.prisma.song.findUnique({ where: { id }, include: SONG_INCLUDE })
-    // A song always has an arrangement: without one, it is being deleted.
-    if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
-    const { id: _id, sections, key, link, links, ...data } = dto
-    checkNewLink(link, current.arrangements[0].link, 'http', 'https')
-    if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
-    const song = await this.prisma.song.update({
-      where: { id },
-      data: {
-        ...data,
-        ...(links && { links: asJson(links) }),
-        ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
-        ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
-      },
-      include: SONG_INCLUDE,
+    const { id: _id, previous, sections, key, link, links, ...data } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'songs', id)
+      const current = await tx.song.findUnique({ where: { id }, include: SONG_INCLUDE })
+      // A song always has an arrangement: without one, it is being deleted.
+      if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
+      checkPrevious(previous, toSong(current))
+      checkNewLink(link, current.arrangements[0].link, 'http', 'https')
+      if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
+      const song = await tx.song.update({
+        where: { id },
+        data: {
+          ...data,
+          ...(links && { links: asJson(links) }),
+          ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
+          ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
+        },
+        include: SONG_INCLUDE,
+      })
+      return toSong(updated(song))
     })
-    return toSong(updated(song))
   }
 
   /** Creates every song in one transaction, or none. Existing songs are never modified. */

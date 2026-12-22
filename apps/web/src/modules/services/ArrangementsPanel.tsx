@@ -1,8 +1,9 @@
-import type { Song } from '@rassemble/shared'
+import type { Arrangement, Song } from '@rassemble/shared'
 import { Pencil, Plus, Star, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Select } from '../../components/ui/Field'
+import { changesSince } from '../../lib/changes'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementForm } from './ArrangementForm'
 import { ArrangementView } from './ArrangementView'
@@ -15,7 +16,8 @@ export function ArrangementsPanel({ song }: { song: Song }) {
   const setDefaultArrangement = useAppStore((s) => s.setDefaultArrangement)
   const removeArrangement = useAppStore((s) => s.removeArrangement)
   const [selectedId, setSelectedId] = useState('')
-  const [form, setForm] = useState<'new' | 'edit' | null>(null)
+  /** For an edit, the arrangement as it was when the form opened: `song` follows what others save meanwhile. */
+  const [form, setForm] = useState<'new' | Arrangement | null>(null)
   const { arrangements } = song
   const current = arrangements.find((a) => a.id === selectedId) ?? arrangements[0]
   const isDefault = current?.id === arrangements[0]?.id
@@ -42,13 +44,13 @@ export function ArrangementsPanel({ song }: { song: Song }) {
           }}
         />
       )}
-      {form === 'edit' && current && (
+      {form !== null && form !== 'new' && (
         <ArrangementForm
-          key={current.id}
-          initial={current}
+          key={form.id}
+          initial={form}
           onCancel={() => setForm(null)}
           onSave={async (input) => {
-            await updateArrangement(song.id, current.id, input)
+            await updateArrangement(song.id, form.id, changesSince(form, input))
             setForm(null)
           }}
         />
@@ -66,7 +68,7 @@ export function ArrangementsPanel({ song }: { song: Song }) {
           </Select>
           <ArrangementView arrangement={current} />
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" size="sm" onClick={() => setForm('edit')}>
+            <Button variant="secondary" size="sm" onClick={() => setForm(current)}>
               <Pencil className="size-4" /> Modifier l’arrangement
             </Button>
             {!isDefault && (
