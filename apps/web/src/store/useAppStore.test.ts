@@ -57,7 +57,7 @@ describe('écritures d’un formulaire', () => {
     ['updatePlan', () => vi.spyOn(api.plans, 'update'), () => store.updatePlan('p', { title: 'P' })],
     ['addPlanItem', () => vi.spyOn(api.plans, 'addItem'), () => store.addPlanItem('p', { kind: 'item', title: 'I', durationMin: 5 })],
     ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
-    ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', template: [] }, [])],
+    ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', category: 'culte', template: [] }, [])],
     ['saveTemplate', () => vi.spyOn(api.serviceTypes, 'update'), () => store.saveTemplate('t', [])],
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team)],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],

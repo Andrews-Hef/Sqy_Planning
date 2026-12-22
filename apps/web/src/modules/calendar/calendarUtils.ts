@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { addDays, addMonths, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
 import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource } from '@rassemble/shared'
+import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
 export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: string; chip: string }> = {
   culte: { label: 'Célébration', dot: 'bg-green-500', chip: 'bg-green-50 text-green-800 border-green-200' },
@@ -26,13 +26,14 @@ export interface CalendarEntry {
   checkInEnabled: boolean
 }
 
-/** Events + service plans, sorted by start date. Every plan is a "Célébration": its type, named by the church, has no category. */
-export function calendarEntries(events: CalendarEvent[], plans: Plan[]): CalendarEntry[] {
+/** Events + service plans, sorted by start date. A plan has the category of its type. */
+export function calendarEntries(events: CalendarEvent[], plans: Plan[], serviceTypes: ServiceType[]): CalendarEntry[] {
+  const categories = new Map(serviceTypes.map((t) => [t.id, t.category]))
   const fromPlans: CalendarEntry[] = plans.map((p) => ({
     id: p.id,
     kind: 'plan',
     title: p.title,
-    category: 'culte',
+    category: categories.get(p.serviceTypeId) ?? 'culte',
     start: p.date,
     durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
     location: '',
@@ -46,7 +47,8 @@ export function calendarEntries(events: CalendarEvent[], plans: Plan[]): Calenda
 export function useCalendarEntries(): CalendarEntry[] {
   const events = useAppStore((s) => s.events)
   const plans = useAppStore((s) => s.plans)
-  return useMemo(() => calendarEntries(events, plans), [events, plans])
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  return useMemo(() => calendarEntries(events, plans, serviceTypes), [events, plans, serviceTypes])
 }
 
 /** 6×7 grid of days (YYYY-MM-DD) covering the month of `day`, weeks starting on Monday. */
