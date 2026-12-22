@@ -3,25 +3,25 @@ import { authorLabel, NO_FILTER, objectPath, toFilters } from './journalUtils'
 
 describe('toFilters', () => {
   it('n’envoie rien sans filtre', () => {
-    expect(toFilters(NO_FILTER)).toEqual({})
+    expect(toFilters(NO_FILTER, 'Europe/Paris')).toEqual({})
   })
 
   it('comprend le premier et le dernier jour en entier', () => {
-    const { from, to } = toFilters({ ...NO_FILTER, firstDay: '2026-12-20', lastDay: '2026-12-31' })
-    expect(new Date(from!)).toEqual(new Date(2026, 11, 20))
-    expect(new Date(to!)).toEqual(new Date(2027, 0, 1))
+    const { from, to } = toFilters({ ...NO_FILTER, firstDay: '2026-12-20', lastDay: '2026-12-31' }, 'Europe/Paris')
+    expect(from).toBe('2026-12-19T23:00:00.000Z')
+    expect(to).toBe('2026-12-31T23:00:00.000Z')
   })
 
   it('suit le jour, pas 24 heures, au changement d’heure', () => {
-    expect(new Date(toFilters({ ...NO_FILTER, lastDay: '2026-10-25' }).to!)).toEqual(new Date(2026, 9, 26))
+    expect(toFilters({ ...NO_FILTER, lastDay: '2026-10-25' }, 'Europe/Paris').to).toBe('2026-10-25T23:00:00.000Z')
   })
 
   it('ignore une date incomplète ou impossible', () => {
-    expect(toFilters({ ...NO_FILTER, firstDay: '2026-1', lastDay: '12026-01-01' })).toEqual({})
+    expect(toFilters({ ...NO_FILTER, firstDay: '2026-1', lastDay: '12026-01-01' }, 'Europe/Paris')).toEqual({})
   })
 
   it('garde le type et l’auteur', () => {
-    expect(toFilters({ ...NO_FILTER, type: 'song', author: 'u-1' })).toEqual({ type: 'song', author: 'u-1' })
+    expect(toFilters({ ...NO_FILTER, type: 'song', author: 'u-1' }, 'Europe/Paris')).toEqual({ type: 'song', author: 'u-1' })
   })
 })
 

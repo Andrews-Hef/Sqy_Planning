@@ -7,6 +7,8 @@ import type {
   CustomField,
   Donation,
   EventRequest,
+  Form,
+  FormQuestion,
   FundId,
   PaymentMethod,
   Group,
@@ -17,6 +19,9 @@ import type {
   Household,
   MeetingAnswer,
   OpenPosition,
+  Pathway,
+  PathwayEvent,
+  PathwayFollowUp,
   Person as SharedPerson,
   PersonList,
   Plan,
@@ -26,6 +31,7 @@ import type {
   ServicePreference,
   ServiceType,
   Song,
+  SongLink,
   Task,
   Team,
   Unavailability,
@@ -160,6 +166,13 @@ const DEMO_EXTRA_ARRANGEMENTS: Record<string, Omit<Arrangement, 'id'>[]> = {
   'Grâce infinie': [{ name: 'Acoustique', key: 'Mi', tempo: 68, link: '', chart: 'Couplet 1\nMi           La\nTa grâce est là chaque matin\nDo#m7           Si\nElle me tient par la main' }],
 }
 
+const DEMO_LINKS: Record<string, SongLink[]> = {
+  'Grâce infinie': [
+    { label: 'Enregistrement', url: 'https://exemple.fr/grace-infinie/audio' },
+    { label: 'Partition', url: 'https://exemple.fr/grace-infinie/partition' },
+  ],
+}
+
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
 export const SONGS: Song[] = (
   [
@@ -175,7 +188,7 @@ export const SONGS: Song[] = (
 ).map(([title, author, key], i) => {
   const id = `song-${i + 1}`
   const arrangements = [{ name: 'Principal', key, link: '', chart: DEMO_CHARTS[title] ?? '' }, ...(DEMO_EXTRA_ARRANGEMENTS[title] ?? [])]
-  return { id, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
+  return { id, title, author, key, ccli: '', link: '', links: DEMO_LINKS[title] ?? [], sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
 })
 
 const SERMONS = [
@@ -311,6 +324,10 @@ export interface DemoData {
   tasks: DemoTask[]
   customFields: CustomField[]
   customValues: DemoCustomValue[]
+  pathways: Pathway[]
+  pathwayFollowUps: DemoFollowUp[]
+  forms: Form[]
+  formResponses: DemoFormResponse[]
 }
 
 /** As stored: one column by type of field. */
@@ -335,6 +352,87 @@ const createCustomValues = (byName: (first: string) => string): DemoCustomValue[
   { personId: byName('Antoine'), fieldId: 'champ-charte', date: new Date('2026-09-06') },
 ]
 
+/** The API only accepts UUIDs for questions and choices. */
+const formId = (n: number) => `f0000000-0000-4000-8000-${String(n).padStart(12, '0')}`
+const question = (n: number, title: string, type: FormQuestion['type'], more: Partial<FormQuestion> = {}): FormQuestion => ({ id: formId(n), title, help: '', type, required: false, options: [], ...more })
+const formChoices = (n: number, ...names: string[]) => names.map((name, i) => ({ id: formId(n + i), name }))
+
+export interface DemoFormAnswer {
+  questionId: string
+  text?: string
+  date?: Date
+  flag?: boolean
+  optionId?: string
+}
+
+export interface DemoFormResponse {
+  formId: string
+  personId: string
+  createdAt: Date
+  answers: DemoFormAnswer[]
+}
+
+/** One open, one closed and one draft. Sophie has not answered the open one: she can try from the portal. */
+function createForms(byName: (first: string) => string): { forms: Form[]; formResponses: DemoFormResponse[] } {
+  const at = (days: number) => new Date(Date.now() + days * 86_400_000)
+  const [breakfast, setup, tidy] = formChoices(11, 'Petit déjeuner', 'Installation', 'Rangement')
+  const [morning, afternoon] = formChoices(21, 'Matin', 'Après-midi')
+  const [soup, pie] = formChoices(31, 'Soupe', 'Quiche')
+  const forms: Form[] = [
+    {
+      id: 'form-journee',
+      title: 'Coup de main pour la journée portes ouvertes',
+      intro: 'Dites-nous comment vous aimeriez aider.\nVous pouvez modifier votre réponse jusqu’à la date limite.',
+      deadline: today(at(21)),
+      status: 'open',
+      revision: 1,
+      createdAt: at(-5).toISOString(),
+      questions: [
+        question(1, 'Qu’aimeriez-vous faire ?', 'choices', { required: true, options: [breakfast, setup, tidy] }),
+        question(2, 'Quel moment préférez-vous ?', 'choice', { required: true, options: [morning, afternoon] }),
+        question(3, 'Pouvez-vous apporter une table pliante ?', 'boolean'),
+        question(4, 'Une idée à partager ?', 'long', { help: 'Quelques lignes suffisent.' }),
+      ],
+    },
+    {
+      id: 'form-soupe',
+      title: 'Votre avis sur la soirée soupe',
+      intro: '',
+      status: 'closed',
+      revision: 1,
+      createdAt: at(-40).toISOString(),
+      questions: [question(5, 'Votre plat préféré', 'choice', { required: true, options: [soup, pie] }), question(6, 'Un mot pour l’équipe', 'text')],
+    },
+    {
+      id: 'form-sortie',
+      title: 'Sortie de printemps',
+      intro: '',
+      status: 'draft',
+      revision: 1,
+      createdAt: at(-1).toISOString(),
+      questions: [question(7, 'Quelle date vous convient le mieux ?', 'date', { required: true })],
+    },
+  ]
+  const formResponses: DemoFormResponse[] = [
+    {
+      formId: 'form-journee',
+      personId: byName('Kevin'),
+      createdAt: at(-4),
+      answers: [{ questionId: formId(1), optionId: setup.id }, { questionId: formId(1), optionId: tidy.id }, { questionId: formId(2), optionId: morning.id }, { questionId: formId(3), flag: true }],
+    },
+    {
+      formId: 'form-journee',
+      personId: byName('Chloé'),
+      createdAt: at(-3),
+      answers: [{ questionId: formId(1), optionId: breakfast.id }, { questionId: formId(2), optionId: morning.id }, { questionId: formId(3), flag: false }, { questionId: formId(4), text: 'Un coin lecture pour les enfants.\nJe peux prêter des coussins.' }],
+    },
+    { formId: 'form-journee', personId: byName('Hugo'), createdAt: at(-1), answers: [{ questionId: formId(1), optionId: tidy.id }, { questionId: formId(2), optionId: afternoon.id }] },
+    { formId: 'form-soupe', personId: byName('Sophie'), createdAt: at(-38), answers: [{ questionId: formId(5), optionId: soup.id }, { questionId: formId(6), text: 'Merci pour l’accueil !' }] },
+    { formId: 'form-soupe', personId: byName('Emma'), createdAt: at(-37), answers: [{ questionId: formId(5), optionId: pie.id }] },
+  ]
+  return { forms, formResponses }
+}
+
 /** Account ids only exist once the seed has created them: `mine` stands for the demo admin. */
 export type DemoTask = Omit<Task, 'assigneeId'> & { mine?: boolean }
 
@@ -349,6 +447,62 @@ function createTasks(byName: (first: string) => string): DemoTask[] {
     { id: 'tache-3', title: 'Relire le contrat de location de la salle', details: 'Vérifier la date de renouvellement.', dueDate: day(12), createdAt },
     { id: 'tache-4', title: 'Trier l’armoire de la régie', details: '', createdAt, mine: true },
     { id: 'tache-5', title: 'Envoyer le mot de bienvenue', details: '', dueDate: day(-6), personId: byName('Léa'), createdAt, doneAt: at(-7).toISOString() },
+  ]
+}
+
+const PATHWAYS: Pathway[] = [
+  {
+    id: 'parcours-visiteur',
+    name: 'Nouveau visiteur',
+    steps: [
+      { id: '00000000-0000-4000-8000-000000000101', name: 'Premier contact', days: 7 },
+      { id: '00000000-0000-4000-8000-000000000102', name: 'Café de bienvenue', days: 21 },
+      { id: '00000000-0000-4000-8000-000000000103', name: 'Découverte d’un groupe', days: 45 },
+      { id: '00000000-0000-4000-8000-000000000104', name: 'Bilan des premiers mois' },
+    ],
+  },
+  {
+    id: 'parcours-adhesion',
+    name: 'Adhésion',
+    steps: [
+      { id: '00000000-0000-4000-8000-000000000201', name: 'Demande reçue', days: 14 },
+      { id: '00000000-0000-4000-8000-000000000202', name: 'Rencontre avec un responsable', days: 30 },
+      { id: '00000000-0000-4000-8000-000000000203', name: 'Présentation à la communauté' },
+    ],
+  },
+]
+
+/** `mine`: given to the demo admin, as for the tasks. */
+export type DemoFollowUp = Omit<PathwayFollowUp, 'assigneeId'> & { mine?: boolean }
+
+/** Some on time, two late, one completed and one stopped. `days`: how long ago each step was entered, then the end. */
+function createFollowUps(byName: (first: string) => string): DemoFollowUp[] {
+  const at = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+  const follow = (pathway: Pathway, first: string, days: number[], { end, mine }: { end?: PathwayFollowUp['outcome']; mine?: boolean } = {}): DemoFollowUp => {
+    const entered = end ? days.slice(0, -1) : days
+    const events: PathwayEvent[] = entered.map((d, i) => ({ kind: 'entered', stepId: pathway.steps[i].id, at: at(d) }))
+    const last = events[events.length - 1]
+    const ended = end && { outcome: end, endedAt: at(days[days.length - 1]) }
+    return {
+      id: `suivi-${pathway.id}-${byName(first)}`,
+      pathwayId: pathway.id,
+      personId: byName(first),
+      stepId: last.stepId,
+      enteredAt: last.at,
+      ...ended,
+      events: ended ? [...events, { kind: ended.outcome, at: ended.endedAt }] : events,
+      mine,
+    }
+  }
+  const [visitor, membership] = PATHWAYS
+  return [
+    follow(visitor, 'Jonathan', [3], { mine: true }),
+    follow(visitor, 'Marie', [12]),
+    follow(visitor, 'Manon', [22, 15], { mine: true }),
+    follow(visitor, 'Élodie', [200, 190, 160, 120, 60], { end: 'completed' }),
+    follow(membership, 'Nathan', [70, 40], { mine: true }),
+    follow(membership, 'Léa', [5]),
+    follow(membership, 'Maxime', [90, 60], { end: 'stopped' }),
   ]
 }
 
@@ -680,6 +834,9 @@ export function createDemoData(): DemoData {
     tasks: createTasks(byName),
     customFields: CUSTOM_FIELDS,
     customValues: createCustomValues(byName),
+    pathways: PATHWAYS,
+    pathwayFollowUps: createFollowUps(byName),
+    ...createForms(byName),
     people,
     teams: TEAMS,
     serviceTypes: SERVICE_TYPES,
@@ -688,9 +845,9 @@ export function createDemoData(): DemoData {
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
     servicePreferences: [
-      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'] },
-      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [] },
-      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'] },
+      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'], withHousehold: true },
+      { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [], withHousehold: false },
+      { personId: byName('Antoine'), serviceTypeIds: ['st-priere'], withHousehold: false },
     ],
     checkIns,
     ...createGroups(people),

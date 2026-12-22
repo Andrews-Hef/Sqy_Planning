@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Input } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, fullName, normalize } from '../../lib/format'
+import { cn, fullName, normalize, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Group, GroupCategory } from '@rassemble/shared'
 import { GroupBadges } from './GroupBadges'
@@ -31,7 +31,7 @@ export function GroupsPage() {
     <>
       <PageHeader
         title="Groupes"
-        subtitle={`${groups.length} groupes et équipes`}
+        subtitle={plural(groups.length, 'groupe ou équipe', 'groupes et équipes')}
         actions={
           <Button onClick={() => setCreating(true)}>
             <Plus className="size-4" /> Nouveau groupe
@@ -67,7 +67,7 @@ export function GroupsPage() {
           <EmptyState icon={<SearchX className="size-6" />} title="Aucun groupe trouvé" />
         </Card>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
           {filtered.map((g) => (
             <GroupCard key={g.id} group={g} />
           ))}
@@ -93,7 +93,7 @@ function GroupCard({ group }: { group: Group }) {
           <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
           <GroupBadges group={group} />
         </div>
-        <h3 className="mt-3 font-semibold">{group.name}</h3>
+        <h2 className="mt-3 font-semibold">{group.name}</h2>
         <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{group.description}</p>
         <div className="mt-3 space-y-1 text-sm text-ink-soft">
           {group.schedule && (
@@ -115,7 +115,7 @@ function GroupCard({ group }: { group: Group }) {
               ))}
             </div>
             <span className="ml-2 text-xs text-ink-soft">
-              {members.length} membre{members.length > 1 ? 's' : ''}
+              {plural(members.length, 'membre')}
               {leader && ` · resp. ${fullName(leader)}`}
             </span>
           </div>

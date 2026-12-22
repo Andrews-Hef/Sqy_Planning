@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
-import { todayIn } from '../../lib/format'
+import { addDays, addMonths, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource } from '@rassemble/shared'
+import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
 export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: string; chip: string }> = {
   culte: { label: 'Célébration', dot: 'bg-green-500', chip: 'bg-green-50 text-green-800 border-green-200' },
@@ -25,13 +26,14 @@ export interface CalendarEntry {
   checkInEnabled: boolean
 }
 
-/** Events + service plans, sorted by start date. Every plan is a "Célébration": its type, named by the church, has no category. */
-export function calendarEntries(events: CalendarEvent[], plans: Plan[]): CalendarEntry[] {
+/** Events + service plans, sorted by start date. A plan has the category of its type. */
+export function calendarEntries(events: CalendarEvent[], plans: Plan[], serviceTypes: ServiceType[]): CalendarEntry[] {
+  const categories = new Map(serviceTypes.map((t) => [t.id, t.category]))
   const fromPlans: CalendarEntry[] = plans.map((p) => ({
     id: p.id,
     kind: 'plan',
     title: p.title,
-    category: 'culte',
+    category: categories.get(p.serviceTypeId) ?? 'culte',
     start: p.date,
     durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
     location: '',
@@ -45,19 +47,25 @@ export function calendarEntries(events: CalendarEvent[], plans: Plan[]): Calenda
 export function useCalendarEntries(): CalendarEntry[] {
   const events = useAppStore((s) => s.events)
   const plans = useAppStore((s) => s.plans)
-  return useMemo(() => calendarEntries(events, plans), [events, plans])
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  return useMemo(() => calendarEntries(events, plans, serviceTypes), [events, plans, serviceTypes])
 }
 
-export const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+/** 6×7 grid of days (YYYY-MM-DD) covering the month of `day`, weeks starting on Monday. */
+export function monthGrid(day: string): string[] {
+  const start = mondayOf(addMonths(day, 0))
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i))
+}
 
-/** 6×7 grid of dates covering `month`, weeks starting on Monday. */
-export function monthGrid(month: Date): Date[] {
-  const first = new Date(month.getFullYear(), month.getMonth(), 1)
-  const offset = (first.getDay() + 6) % 7 // Monday = 0
-  const start = new Date(first)
-  start.setDate(first.getDate() - offset)
-  return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+/** Entries by day (YYYY-MM-DD) at the church. */
+export function entriesByDay(entries: CalendarEntry[], timeZone: string): Map<string, CalendarEntry[]> {
+  const dayOf = dayFormatter(timeZone)
+  const map = new Map<string, CalendarEntry[]>()
+  for (const e of entries) {
+    const day = dayOf(e.start)
+    map.set(day, [...(map.get(day) ?? []), e])
+  }
+  return map
 }
 
 /** End of an event; a zero-length event still occupies its first minute. */
@@ -84,10 +92,10 @@ export function availability(resource: Resource, slot: { start: string; duration
 
 /** "12 places restantes", "Complet", "Illimité"… for an event's sign-ups. */
 export function seatsLabel(r: RegistrationSettings): string {
-  if (r.capacity == null) return `${r.confirmedSeats} inscrit${r.confirmedSeats > 1 ? 's' : ''}`
+  if (r.capacity == null) return plural(r.confirmedSeats, 'inscrit')
   const left = r.capacity - r.confirmedSeats
   if (left <= 0) return r.waitlistSeats > 0 ? `Complet · ${r.waitlistSeats} en attente` : 'Complet'
-  return `${left} place${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${r.capacity}`
+  return `${plural(left, 'place restante', 'places restantes')} sur ${r.capacity}`
 }
 
 /** Whether sign-ups are still possible today (before the deadline, a day at the church, and the start). */

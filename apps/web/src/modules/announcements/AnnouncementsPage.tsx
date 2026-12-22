@@ -8,7 +8,8 @@ import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
-import { todayIn } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
@@ -50,7 +51,7 @@ export function AnnouncementsPage() {
         title="Annonces"
         subtitle={
           lists.pending.length > 0
-            ? `${lists.pending.length} demande${lists.pending.length > 1 ? 's' : ''} à traiter`
+            ? `${plural(lists.pending.length, 'demande')} à traiter`
             : 'Aucune demande en attente'
         }
         actions={
@@ -69,6 +70,7 @@ export function AnnouncementsPage() {
           </Card>
         ) : (
           <div className="space-y-3">
+            <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
               <AdminAnnouncement key={a.id} announcement={a} />
             ))}
@@ -93,7 +95,8 @@ export function AnnouncementsPage() {
 
 function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) {
   const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
-  const reviewAnnouncement = useAppStore((s) => s.reviewAnnouncement)
+  const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
+  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
   const [editing, setEditing] = useState(false)
   const [refusing, setRefusing] = useState(false)
@@ -106,7 +109,7 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
-        <Button size="sm" onClick={() => reviewAnnouncement(a.id, 'accepted')}>
+        <Button size="sm" onClick={() => acceptAnnouncement(a.id)}>
           <Check className="size-4" /> Accepter
         </Button>
       )}
@@ -141,7 +144,7 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
           }}
         />
       </Modal>
-      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => reviewAnnouncement(a.id, 'rejected', reason)} />
+      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
   )
 }

@@ -3,6 +3,9 @@ import type { RegistrationStatus } from '@rassemble/shared'
 /** Time zone used for "today" and for times shown in error messages. */
 export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
 
+/** What an event or a type of plan can be, for its color and name in the calendar. */
+export const EVENT_CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
+
 /** Today as YYYY-MM-DD in the church's time zone. */
 export function today(now = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)

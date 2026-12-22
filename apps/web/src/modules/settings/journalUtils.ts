@@ -1,4 +1,5 @@
 import type { JournalAction, JournalEntry, JournalFilters, JournalType } from '@rassemble/shared'
+import { addDays, zonedInstant } from '../../lib/churchTime'
 
 export const ACTION_LABEL: Record<JournalAction, string> = {
   create: 'Création',
@@ -17,6 +18,9 @@ const TYPE_LABEL: Record<JournalType, string> = {
   donation: 'Don',
   event: 'Événement',
   eventRequest: 'Événement proposé',
+  form: 'Formulaire',
+  formClosing: 'Fermeture d’un formulaire',
+  formOpening: 'Ouverture d’un formulaire',
   group: 'Groupe',
   groupLink: 'Lien de groupe',
   headcount: 'Comptage des présents',
@@ -25,6 +29,10 @@ const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pathway: 'Parcours',
+  pathwayEntry: 'Entrée dans un parcours',
+  pathwayExit: 'Sortie d’un parcours',
+  pathwayFollowUp: 'Suivi dans un parcours',
   person: 'Fiche personne',
   personList: 'Liste de fiches',
   plan: 'Célébration',
@@ -54,9 +62,13 @@ export const authorLabel = ({ author }: Pick<JournalEntry, 'author'>) => (author
 const PAGES: Partial<Record<JournalType, string>> = {
   person: '/people/',
   personList: '/people?list=',
+  pathway: '/people/pathways?parcours=',
   plan: '/services/plans/',
   group: '/groups/',
   event: '/calendar/events/',
+  form: '/forms/',
+  formClosing: '/forms/',
+  formOpening: '/forms/',
 }
 
 /** Page of the object, for the types that have one; none once it is deleted. */
@@ -75,17 +87,10 @@ export interface FilterForm {
 
 export const NO_FILTER: FilterForm = { type: '', author: '', firstDay: '', lastDay: '' }
 
-/** Midnight on this device, `offset` days after `day`; undefined while the day is empty or half typed. */
-function midnight(day: string, offset = 0): string | undefined {
-  const date = new Date(`${day}T00:00`)
-  if (Number.isNaN(date.getTime())) return undefined
-  date.setDate(date.getDate() + offset)
-  return date.toISOString()
-}
-
-/** Days are those of this device, like the times shown in the list. */
-export function toFilters({ type, author, firstDay, lastDay }: FilterForm): JournalFilters {
-  const from = midnight(firstDay)
-  const to = midnight(lastDay, 1)
+/** Days are those of the church, like the times shown in the list. */
+export function toFilters({ type, author, firstDay, lastDay }: FilterForm, timeZone: string): JournalFilters {
+  const from = zonedInstant(firstDay, '00:00', timeZone)
+  // Checked first: the field may be empty or half typed.
+  const to = zonedInstant(lastDay, '00:00', timeZone) && zonedInstant(addDays(lastDay, 1), '00:00', timeZone)
   return { ...(type && { type }), ...(author && { author }), ...(from && { from }), ...(to && { to }) }
 }

@@ -91,5 +91,4 @@ export const useAuthStore = create<AuthState>()(
 /** Takes the session as the last tab to change it left it. Reads only, so tabs never answer each other. */
 export const adoptStoredSession = () => void useAuthStore.persist.rehydrate()
 
-export const useCurrentUser = () => useAuthStore((s) => s.session?.user ?? null)
 export const useIsAdmin = () => useAuthStore((s) => s.session?.user.role === 'admin')

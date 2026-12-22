@@ -1,3 +1,4 @@
+import { useSave } from '../../lib/useSave'
 import type { Group, GroupMeeting } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -34,8 +35,7 @@ function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
   const [note, setNote] = useState(meeting?.note ?? '')
   const [everyWeeks, setEveryWeeks] = useState<0 | 1 | 2>(0)
   const [occurrences, setOccurrences] = useState(6)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const validCount = Number.isInteger(occurrences) && occurrences >= 2 && occurrences <= MAX_OCCURRENCES
   const answered = meeting ? meeting.counts.yes + meeting.counts.no + meeting.counts.maybe : 0
@@ -46,16 +46,7 @@ function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
     if (endTime <= startTime) return setError('L’heure de fin doit être après l’heure de début.')
     if (everyWeeks && !validCount) return setError(`Choisissez entre 2 et ${MAX_OCCURRENCES} rencontres.`)
     const input = { date, startTime, endTime, location: location.trim(), note: note.trim() }
-    setError('')
-    setSaving(true)
-    try {
-      if (meeting) await updateGroupMeeting(meeting, input)
-      else await addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) })
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => (meeting ? updateGroupMeeting(meeting, input) : addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) })))) onClose()
   }
 
   return (

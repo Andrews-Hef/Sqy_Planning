@@ -5,7 +5,7 @@ import { planSongs, planZipName, safeFileTitle } from './planLyrics'
 
 // All lyrics below are invented for the tests.
 
-const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections, arrangements: [] })
+const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections, arrangements: [] })
 const item = (kind: PlanItem['kind'], title: string, songId?: string): PlanItem => ({ id: crypto.randomUUID(), kind, title, durationMin: 4, ...(songId && { songId }) })
 
 const matin = song('a', 'Où va l’été ?', [

@@ -77,7 +77,9 @@ const LINKS = {
   announcements: ['announcement', 'authorId'],
   eventRequests: ['eventRequest', 'authorId'],
   tasks: ['task', 'personId'],
+  pathwayFollowUps: ['pathwayFollowUp', 'personId'],
   customValues: ['customValue', 'personId'],
+  formResponses: ['formResponse', 'personId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
   joinRequests: ['groupJoinRequest', 'personId'],
   household: ['householdMember', 'personId'],
@@ -103,7 +105,9 @@ class FakeDb {
     announcement: new Table(),
     eventRequest: new Table(),
     task: new Table(),
+    pathwayFollowUp: new Table(['pathwayId', 'personId', 'active']),
     customValue: new Table(['personId', 'fieldId']),
+    formResponse: new Table(['formId', 'personId']),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
     groupJoinRequest: new Table(['groupId', 'personId']),
     householdMember: new Table(['personId']),
@@ -227,11 +231,13 @@ describe('fusion : aucune relation oubliée', () => {
     registrations: { eventId: 'e1', seats: 1, answer: '', status: 'confirmed', createdAt: d(2) },
     checkIns: { eventId: 'e1', checkedInAt: d(2) },
     unavailabilities: {},
-    servicePreference: { maxPerMonth: 2, serviceTypes: [] },
+    servicePreference: { maxPerMonth: 2, serviceTypes: [], withHousehold: false },
     announcements: {},
     eventRequests: {},
     tasks: {},
+    pathwayFollowUps: { pathwayId: 'v1', active: true, step: { position: 0 } },
     customValues: { fieldId: 'c1', text: 'Oui' },
+    formResponses: { formId: 'f1', updatedAt: d(2), form: { title: 'Repas' } },
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
     joinRequests: { groupId: 'g1', message: '', status: 'pending', createdAt: d(2), reviewedAt: null },
     household: { householdId: 'f1', role: 'enfant' },
@@ -269,6 +275,20 @@ describe('fusion : conflits d’unicité', () => {
       { groupId: 'g1', personId: 'k', joinedAt: d(3) },
       { groupId: 'g2', personId: 'k', joinedAt: d(4) },
     ])
+  })
+
+  it.each([
+    [d(5), d(3), 'k1'],
+    [d(3), d(5), 'a1'],
+    [d(4), d(4), 'k1'],
+  ])('même formulaire : la réponse la plus récente est gardée, entière (%o, %o → %s)', async (kept, absorbed, stays) => {
+    const form = { title: 'Repas' }
+    put('formResponse', { id: 'k1', formId: 'f1', personId: 'k', updatedAt: kept, form }, { id: 'a1', formId: 'f1', personId: 'a', updatedAt: absorbed, form }, { id: 'a2', formId: 'f2', personId: 'a', updatedAt: d(1), form })
+    const { relations, warnings } = await preview()
+    expect(relations).toEqual([{ key: 'formResponses', label: 'Réponses aux formulaires', moved: 1, merged: 1 }])
+    expect(warnings).toEqual([expect.stringContaining(`« Repas » : les deux fiches ont répondu. Seule la réponse la plus récente, du ${kept < absorbed ? 5 : kept.getUTCDate()} janvier 2026`)])
+    await merge()
+    expect(rows('formResponse').map((r) => [r.id, r.personId])).toEqual([[stays, 'k'], ['a2', 'k']])
   })
 
   const post = (id: string, personId: string, patch: Row = {}) => ({
@@ -398,11 +418,11 @@ describe('fusion : conflits d’unicité', () => {
 
   it('deux préférences de service : la limite la plus basse et tous les types, avec un avertissement', async () => {
     const types = (...ids: string[]) => ids.map((id) => ({ id }))
-    put('servicePreference', { personId: 'k', maxPerMonth: null, serviceTypes: types('t1') }, { personId: 'a', maxPerMonth: 2, serviceTypes: types('t1', 't2') })
+    put('servicePreference', { personId: 'k', maxPerMonth: null, serviceTypes: types('t1'), withHousehold: false }, { personId: 'a', maxPerMonth: 2, serviceTypes: types('t1', 't2'), withHousehold: true })
     expect(await preview()).toMatchObject({ relations: [{ key: 'servicePreference', moved: 0, merged: 1 }], warnings: [expect.stringContaining('la plus basse')] })
     await merge()
-    expect(rows('servicePreference')).toEqual([{ personId: 'k', maxPerMonth: 2, serviceTypes: { set: types('t1', 't2') } }])
-    expect(combinePreferences({ maxPerMonth: 3, serviceTypes: [] }, { maxPerMonth: 1, serviceTypes: [] }).maxPerMonth).toBe(1)
+    expect(rows('servicePreference')).toEqual([{ personId: 'k', maxPerMonth: 2, serviceTypes: { set: types('t1', 't2') }, withHousehold: true }])
+    expect(combinePreferences({ maxPerMonth: 3, serviceTypes: [], withHousehold: false }, { maxPerMonth: 1, serviceTypes: [], withHousehold: false })).toEqual({ maxPerMonth: 1, serviceTypes: [], withHousehold: false })
   })
 
   it('même foyer : une seule place, sans avertissement', async () => {
@@ -498,6 +518,34 @@ describe('fusion : comptes', () => {
   })
 })
 
+describe('fusion : les deux fiches suivent le même parcours', () => {
+  const followUp = (id: string, personId: string, position: number, more: Row = {}) => put('pathwayFollowUp', { id, personId, pathwayId: 'v1', active: true, outcome: null, pathway: { name: 'Accueil' }, step: { position }, ...more })
+
+  it.each([
+    ['celui de la fiche gardée, plus avancé', 2, 1, 'x'],
+    ['celui de la fiche absorbée, plus avancé', 1, 2, 'y'],
+    ['celui de la fiche gardée, à étape égale', 1, 1, 'x'],
+  ])('continue %s ; l’autre est arrêté et gardé', async (_, kept, absorbed, goesOn) => {
+    followUp('x', 'k', kept)
+    followUp('y', 'a', absorbed)
+    const { relations, warnings } = await preview()
+    expect(relations).toMatchObject([{ key: 'pathwayFollowUps', moved: 1, merged: 0 }])
+    expect(warnings).toEqual([expect.stringContaining('« Accueil »')])
+    await merge()
+    expect(rows('pathwayFollowUp').map((r) => r.personId)).toEqual(['k', 'k'])
+    expect(rows('pathwayFollowUp').filter((r) => r.active).map((r) => r.id)).toEqual([goesOn])
+    expect(rows('pathwayFollowUp').find((r) => r.id !== goesOn)).toMatchObject({ active: null, outcome: 'stopped', endedAt: expect.any(Date), events: { create: { kind: 'stopped' } } })
+  })
+
+  it('un suivi fini ne gêne pas celui en cours : les deux restent tels quels', async () => {
+    followUp('x', 'k', 3, { active: null, outcome: 'completed' })
+    followUp('y', 'a', 0)
+    expect((await preview()).warnings).toEqual([])
+    await merge()
+    expect(rows('pathwayFollowUp')).toMatchObject([{ id: 'x', personId: 'k', outcome: 'completed' }, { id: 'y', personId: 'k', active: true, outcome: null }])
+  })
+})
+
 describe('fusion : champs de la fiche', () => {
   beforeEach(() => {
     db.people.rows = [fiche('k', { tags: ['Accueil', 'Chant'], notes: 'Note A' }), fiche('a', { phone: '06 00 00 00 00', tags: ['Chant', 'Son'], notes: 'Note B', joinedAt: d(9) })]
@@ -541,7 +589,7 @@ describe('fusion : demande et droits', () => {
   it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
-    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'plan_items', 'assignments', 'people'])
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
     expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
   })
 

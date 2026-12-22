@@ -1,6 +1,6 @@
 import { Check, Search } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { cn, fullName, normalize } from '../../lib/format'
+import { cn, fullName, normalize, plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { Avatar } from './Avatar'
 import { Button } from './Button'
@@ -69,7 +69,7 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
         {candidates.length === 0 && <li className="px-2 py-6 text-center text-sm text-ink-soft">Aucune personne disponible</li>}
       </ul>
       <div className="mt-4 flex items-center justify-between gap-2 border-t border-line pt-4">
-        <span className="text-sm text-ink-soft">{selected.length} sélectionné(s)</span>
+        <span className="text-sm text-ink-soft">{plural(selected.length, 'sélectionné')}</span>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={onCancel}>
             Annuler

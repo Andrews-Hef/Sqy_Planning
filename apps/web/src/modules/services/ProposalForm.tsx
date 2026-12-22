@@ -3,8 +3,9 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { historyLabel, PREFERS_OTHERS } from './proposalUtils'
+import { historyLabel, PREFERS_OTHERS, WITH_HOUSEHOLD } from './proposalUtils'
 import { useProposal } from './useProposal'
 
 /** Each suggested person can be left out; nothing is saved before the admin confirms. */
@@ -12,8 +13,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
   const acceptProposal = useAppStore((s) => s.acceptProposal)
   const { proposal, error: loadError, reload } = useProposal(planId)
   const [removed, setRemoved] = useState<string[]>([])
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
 
   const kept = proposal?.lines.filter((l) => !removed.includes(l.personId)) ?? []
 
@@ -25,15 +25,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    setSaving(true)
-    setError('')
-    try {
-      await acceptProposal(planId, kept)
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => acceptProposal(planId, kept))) onDone()
   }
 
   const problem = loadError || error
@@ -88,6 +80,7 @@ function ProposalLine({ line, checked, onChange }: { line: ProposedAssignment; c
             {line.position} ({team?.name}) : {person ? fullName(person) : 'personne inconnue'}
           </span>
           <span className="block text-xs text-ink-soft">{historyLabel(line)}</span>
+          {line.withHousehold && <span className="block text-xs text-ink-soft">{WITH_HOUSEHOLD[line.withHousehold]}</span>}
           {line.prefersOtherTypes && <span className="block text-xs text-amber-700">{PREFERS_OTHERS}</span>}
         </span>
       </label>

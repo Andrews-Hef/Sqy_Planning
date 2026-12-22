@@ -1,4 +1,5 @@
 import { Card, EmptyCard } from '../components/ui/Card'
+import { plural } from '../lib/format'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
@@ -17,7 +18,7 @@ export function PortalSchedule() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Mon planning</h1>
         <p className="mt-1 text-ink-soft">
-          {pending > 0 ? `${pending} demande${pending > 1 ? 's' : ''} en attente de votre réponse.` : 'Vous avez répondu à toutes les demandes.'}
+          {pending > 0 ? `${plural(pending, 'demande')} en attente de votre réponse.` : 'Vous avez répondu à toutes les demandes.'}
         </p>
       </div>
 

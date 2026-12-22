@@ -1,5 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button } from '../ui/Button'
+import { useSave } from '../../lib/useSave'
+import { ErrorMessage } from '../ui/ErrorMessage'
 import { Field, Textarea } from '../ui/Field'
 import { Modal } from '../ui/Modal'
 
@@ -7,12 +9,13 @@ import { Modal } from '../ui/Modal'
 const REASON_MAX = 500
 
 /** Admin: refuses a request, with the reason its author will read. */
-export function RefuseModal({ open, title, onClose, onRefuse }: { open: boolean; title: string; onClose: () => void; onRefuse: (reason: string) => void }) {
+export function RefuseModal({ open, title, onClose, onRefuse }: { open: boolean; title: string; onClose: () => void; onRefuse: (reason: string) => Promise<void> }) {
   const [reason, setReason] = useState('')
-  const submit = (e: FormEvent) => {
+  const { error, saving, save } = useSave()
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!reason.trim()) return
-    onRefuse(reason.trim())
+    if (!(await save(() => onRefuse(reason.trim())))) return
     setReason('')
     onClose()
   }
@@ -22,11 +25,12 @@ export function RefuseModal({ open, title, onClose, onRefuse }: { open: boolean;
         <Field label="Motif (visible par la personne qui a fait la demande)">
           <Textarea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} maxLength={REASON_MAX} />
         </Field>
+        {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Annuler
           </Button>
-          <Button type="submit" disabled={!reason.trim()}>
+          <Button type="submit" disabled={!reason.trim() || saving}>
             Refuser la demande
           </Button>
         </div>

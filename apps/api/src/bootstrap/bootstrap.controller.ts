@@ -3,9 +3,11 @@ import type { AuthUser, BootstrapData } from '@rassemble/shared'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
+  FOLLOW_UP_INCLUDE,
   GROUP_INCLUDE,
   HOUSEHOLD_INCLUDE,
   MEETING_INCLUDE,
+  PATHWAY_INCLUDE,
   PLAN_INCLUDE,
   PREFERENCE_INCLUDE,
   SONG_INCLUDE,
@@ -13,6 +15,7 @@ import {
   toCheckIn,
   toDonation,
   toEvent,
+  toFollowUp,
   toGroup,
   toGroupLink,
   toGroupMeetingFor,
@@ -21,6 +24,7 @@ import {
   toHousehold,
   toJoinRequest,
   toOpenPosition,
+  toPathway,
   toPerson,
   toPersonList,
   toPlanFor,
@@ -37,7 +41,8 @@ import {
 } from '../common/mappers'
 import { announcementsWhere } from '../announcements/rules'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
-import { toAnnouncementFor, toEventRequest } from '../common/mappers'
+import { FORM_INCLUDE, RESPONSE_INCLUDE, toAnnouncementFor, toEventRequest, toForm, toFormResponse } from '../common/mappers'
+import { formsWhere } from '../forms/rules'
 import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
@@ -111,8 +116,15 @@ export class BootstrapService {
     })
     // Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } }) : null
+    // Same for the pathways: a member finds their own in GET /me/data only.
+    const pathways = admin ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
+    const followUps = admin ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null
     // Members receive neither the custom fields, not even their names, nor any value: only GET /me/data gives them their own.
     const custom = admin ? await loadCustomData(this.prisma) : null
+    // Members: the forms open today, never a draft nor a closed one; their own responses to those. How many people answered is for the admins.
+    const forms = await this.prisma.form.findMany({ where: formsWhere(user, today()), include: FORM_INCLUDE, orderBy: { createdAt: 'desc' } })
+    const formResponses = await this.prisma.formResponse.findMany({ where: { personId: user.personId, formId: { in: forms.map((f) => f.id) } }, include: RESPONSE_INCLUDE })
+    const formCounts = admin ? await this.prisma.formResponse.groupBy({ by: ['formId'], _count: true }) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -144,11 +156,16 @@ export class BootstrapService {
       donations: donations.map(toDonation),
       announcements: announcements.map(toAnnouncementFor(user)),
       eventRequests: eventRequests.map(toEventRequest),
+      forms: forms.map(toForm),
+      formResponses: formResponses.map(toFormResponse),
+      ...(formCounts && { formCounts: formCounts.map((c) => ({ formId: c.formId, responses: c._count })) }),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
       ...(tasks && { tasks: tasks.map(toTask) }),
+      ...(pathways && { pathways: pathways.map(toPathway) }),
+      ...(followUps && { pathwayFollowUps: followUps.map(toFollowUp) }),
       ...(custom && { customFields: custom.fields, customValues: custom.values }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }

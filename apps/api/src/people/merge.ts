@@ -65,8 +65,10 @@ export function combineAnswers(a: AssignmentStatus, b: AssignmentStatus): Assign
 
 /** Two answers to the same group meeting: being present wins, otherwise the latest one. */
 export function latestOrPresent<T extends { answer: MeetingAnswer; updatedAt: Date }>(kept: T, absorbed: T): T {
-  return [kept, absorbed].find((r) => r.answer === 'yes') ?? (kept.updatedAt >= absorbed.updatedAt ? kept : absorbed)
+  return [kept, absorbed].find((r) => r.answer === 'yes') ?? latest(kept, absorbed)
 }
+
+export const latest = <T extends { updatedAt: Date }>(kept: T, absorbed: T): T => (kept.updatedAt >= absorbed.updatedAt ? kept : absorbed)
 
 /** Two requests to join the same group: the one still waiting wins, otherwise the latest one. */
 export function pendingOrLatest<T extends { status: GroupJoinRequest['status']; createdAt: Date }>(kept: T, absorbed: T): T {
@@ -76,13 +78,14 @@ export function pendingOrLatest<T extends { status: GroupJoinRequest['status']; 
 interface Preference {
   maxPerMonth: number | null
   serviceTypes: { id: string }[]
+  withHousehold: boolean
 }
 
-/** Preferences of both fiches: the lower limit, so neither wish is exceeded, and every preferred type. */
+/** Preferences of both fiches: the lower limit, so neither wish is exceeded, every preferred type, and serving with the household if either wished it. */
 export function combinePreferences(a: Preference, b: Preference): Preference {
   const limits = [a.maxPerMonth, b.maxPerMonth].filter((n) => n !== null)
   const typeIds = new Set([...a.serviceTypes, ...b.serviceTypes].map((t) => t.id))
-  return { maxPerMonth: limits.length ? Math.min(...limits) : null, serviceTypes: [...typeIds].map((id) => ({ id })) }
+  return { maxPerMonth: limits.length ? Math.min(...limits) : null, serviceTypes: [...typeIds].map((id) => ({ id })), withHousehold: a.withHousehold || b.withHousehold }
 }
 
 /**

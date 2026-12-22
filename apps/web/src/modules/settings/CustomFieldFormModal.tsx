@@ -1,3 +1,4 @@
+import { useSave } from '../../lib/useSave'
 import type { CustomField, CustomFieldType } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -29,24 +30,15 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
   const [name, setName] = useState(field?.name ?? '')
   const [type, setType] = useState<CustomFieldType>(field?.type ?? 'text')
   const [options, setOptions] = useState<OptionDraft[]>(() => field?.options.map((o) => ({ ...o, key: o.id })) ?? [])
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const problem = formError(name, type, options)
     setError(problem)
     if (problem) return
-    setSaving(true)
-    try {
-      const input = toInput(name, type, options)
-      if (field) await updateCustomField(field.id, input)
-      else await addCustomField({ ...input, type })
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    const input = toInput(name, type, options)
+    if (await save(() => (field ? updateCustomField(field.id, input) : addCustomField({ ...input, type })))) onClose()
   }
 
   return (
@@ -64,7 +56,13 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
         </Select>
         <span className="mt-1 block text-xs text-ink-soft">Le type ne change plus une fois le champ créé.</span>
       </Field>
-      {type === 'choice' && <CustomFieldOptions options={options} onChange={setOptions} />}
+      {type === 'choice' && (
+        <CustomFieldOptions
+          options={options}
+          onChange={setOptions}
+          help="Renommer un choix garde les réponses déjà enregistrées. Un choix utilisé sur une fiche ne peut pas être retiré. Une liste enregistrée qui cherche un choix retiré ne s’affiche plus tant que son critère n’est pas corrigé."
+        />
+      )}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>

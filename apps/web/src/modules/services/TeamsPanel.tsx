@@ -28,7 +28,7 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
   const teams = teamsForPlan(plan, allTeams)
 
   return (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {teams.length > 0 && <ProposalButton plan={plan} />}
       {teams.length === 0 && (
         <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">
@@ -65,7 +65,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
     <Card>
       <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
         <div className="min-w-0">
-          <h3 className="font-semibold">{team.name}</h3>
+          <h2 className="font-semibold">{team.name}</h2>
           {leader && <p className="truncate text-xs text-ink-soft">Responsable : {fullName(leader)}</p>}
         </div>
         <span className="shrink-0 text-sm text-ink-soft">
@@ -116,7 +116,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                           aria-label={`Statut de ${fullName(person)}`}
                           value={a.status}
                           onChange={(e) => setAssignmentStatus(plan.id, a.id, e.target.value as AssignmentStatus)}
-                          className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-xs font-semibold focus:outline-none', STATUS_STYLE[a.status])}
+                          className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)', STATUS_STYLE[a.status])}
                         >
                           {(Object.keys(ASSIGNMENT_LABEL) as AssignmentStatus[]).map((s) => (
                             <option key={s} value={s}>
@@ -194,10 +194,10 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                   assign(plan.id, { personId: p.id, teamId: team.id, position })
                   onDone()
                 }}
-                className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6 disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <Avatar person={p} size="sm" />
-                <span className="min-w-0 flex-1">
+                <span className="min-w-0 flex-1 basis-32">
                   <span className="block text-sm font-medium">{fullName(p)}</span>
                   {!already &&
                     warnings.map((warning) => (
@@ -207,7 +207,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                     ))}
                 </span>
                 {already ? (
-                  <span className="text-xs text-ink-soft">Déjà sur ce plan ({already})</span>
+                  <span className="ml-11 text-xs text-ink-soft sm:ml-0">Déjà sur ce plan ({already})</span>
                 ) : (
                   p.tags?.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
                 )}

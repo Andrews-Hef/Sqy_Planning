@@ -10,7 +10,7 @@ import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { toCustomValue } from './custom-fields'
 import { removeIfEmpty } from './households.controller'
-import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
+import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latest, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
 
@@ -194,10 +194,10 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
       label,
       moved: 0,
       merged: 1,
-      warnings: ['Les deux fiches ont des préférences de service : la limite par mois la plus basse et tous les types préférés sont gardés.'],
+      warnings: ['Les deux fiches ont des préférences de service : la limite par mois la plus basse, tous les types préférés et le souhait de servir en famille sont gardés.'],
       apply: async () => {
-        const { maxPerMonth, serviceTypes } = combinePreferences(mine, theirs)
-        await tx.servicePreference.update({ where: { personId: kept }, data: { maxPerMonth, serviceTypes: { set: serviceTypes } } })
+        const { serviceTypes, ...rest } = combinePreferences(mine, theirs)
+        await tx.servicePreference.update({ where: { personId: kept }, data: { ...rest, serviceTypes: { set: serviceTypes } } })
         await tx.servicePreference.delete({ where: { personId: absorbed } })
       },
     }
@@ -221,6 +221,28 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     apply: () => tx.task.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
   }),
 
+  /**
+   * Every follow-up is kept. Both fiches in the same pathway: a person follows it once at a time, so the one
+   * at the furthest step goes on (same step: the kept fiche's) and the other one is stopped, with its dates.
+   */
+  pathwayFollowUps: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const rows = await tx.pathwayFollowUp.findMany({ where: both(ctx), include: { pathway: { select: { name: true } }, step: { select: { position: true } } } })
+    const { pairs } = pairRows(rows.filter((r) => r.active), ctx, (r) => r.pathwayId)
+    const place = (r: (typeof rows)[number]) => r.step?.position ?? -1
+    const stopped = pairs.map((p) => (place(p.absorbed) > place(p.kept) ? p.kept : p.absorbed))
+    return {
+      label: 'Parcours suivis',
+      moved: rows.filter((r) => r.personId === absorbed).length,
+      warnings: stopped.map((r) => `« ${r.pathway.name} » : les deux fiches suivent ce parcours. Le suivi le plus avancé continue, avec son responsable ; l’autre est arrêté et reste dans l’historique.`),
+      apply: async () => {
+        const endedAt = new Date()
+        for (const { id } of stopped) await tx.pathwayFollowUp.update({ where: { id }, data: { active: null, outcome: 'stopped', endedAt, events: { create: { kind: 'stopped', at: endedAt } } } })
+        await tx.pathwayFollowUp.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
   /** Filled in on one fiche: kept. On both with different values: the admin chooses, or the merge is refused. */
   customValues: async (ctx) => {
     const { tx, kept, absorbed, customChoices } = ctx
@@ -236,6 +258,24 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
         await tx.customValue.deleteMany({ where: { personId: kept, fieldId: { in: settled.absorbed } } })
         await tx.customValue.deleteMany({ where: { personId: absorbed, fieldId: { in: keysOf(pairs).filter((key) => !settled.absorbed.includes(key)) } } })
         await tx.customValue.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
+      },
+    }
+  },
+
+  /** Same form: the latest response stays, whole. Two responses are never mixed. */
+  formResponses: async (ctx) => {
+    const { tx, kept, absorbed } = ctx
+    const rows = await tx.formResponse.findMany({ where: both(ctx), include: { form: { select: { title: true } } } })
+    const { pairs, alone } = pairRows(rows, ctx, (r) => r.formId)
+    return {
+      label: 'Réponses aux formulaires',
+      moved: alone.length,
+      merged: pairs.length,
+      warnings: pairs.map((p) => `« ${p.kept.form.title} » : les deux fiches ont répondu. Seule la réponse la plus récente, du ${formatDay(latest(p.kept, p.absorbed).updatedAt)}, est gardée.`),
+      apply: async () => {
+        const dropped = pairs.map((p) => (latest(p.kept, p.absorbed) === p.kept ? p.absorbed.id : p.kept.id))
+        await tx.formResponse.deleteMany({ where: { id: { in: dropped } } })
+        await tx.formResponse.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
       },
     }
   },

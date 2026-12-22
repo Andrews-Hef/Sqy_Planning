@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { api } from '../../lib/api'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { customDifferences } from './customFields'
 import { MergeFieldChoice } from './MergeFieldChoice'
@@ -25,8 +26,7 @@ export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
   const customValues = useAppStore((s) => s.customValues)
   const [customChoices, setCustomChoices] = useState<Record<string, MergeSource>>({})
   const [preview, setPreview] = useState<MergePreview | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const { error, setError, saving: busy, save } = useSave()
 
   useEffect(() => {
     let current = true
@@ -37,7 +37,7 @@ export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
     return () => {
       current = false
     }
-  }, [kept.id, absorbed.id])
+  }, [kept.id, absorbed.id, setError])
 
   const fields = differences(kept, absorbed)
   const custom = customDifferences(customFields, customValues, kept.id, absorbed.id)
@@ -47,15 +47,7 @@ export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
     e.preventDefault()
     if (undecided.length) return setError(`Choisissez la valeur à garder : ${undecided.map((c) => c.label).join(', ')}.`)
     if (!confirm(`Fusionner les deux fiches ? Celle de ${fullName(absorbed)} (l’autre fiche) sera supprimée. Cette action est irréversible.`)) return
-    setBusy(true)
-    setError('')
-    try {
-      await mergePeople(kept.id, { absorbedId: absorbed.id, choices, customChoices: custom.map((c) => ({ fieldId: c.field, source: customChoices[c.field] })) })
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setBusy(false)
-    }
+    if (await save(() => mergePeople(kept.id, { absorbedId: absorbed.id, choices, customChoices: custom.map((c) => ({ fieldId: c.field, source: customChoices[c.field] })) }))) onDone()
   }
 
   return (

@@ -41,6 +41,9 @@ export const JOURNALED: Record<string, RouteRule> = {
   // Also creates the event: found from the request.
   'event-requests/accept': { type: 'eventRequest', action: 'update' },
   'event-requests/reject': { type: 'eventRequest', action: 'update' },
+  forms: { type: 'form' },
+  'forms/close': { type: 'formClosing', action: 'update' },
+  'forms/open': { type: 'formOpening', action: 'update' },
   'events/registrations': { type: 'registration' },
   registrations: { type: 'registration' },
   groups: { type: 'group' },
@@ -59,6 +62,13 @@ export const JOURNALED: Record<string, RouteRule> = {
   // Answers the plan, not the new assignment: the line keeps the position taken.
   'open-positions/sign-up': { type: 'openPosition', action: 'update' },
   organization: { type: 'organization' },
+  pathways: { type: 'pathway' },
+  // Entering and leaving have their own types; the lines keep the id of the follow-up.
+  'pathways/follow-ups': { type: 'pathwayEntry' },
+  'pathway-follow-ups': { type: 'pathwayFollowUp' },
+  'pathway-follow-ups/move': { type: 'pathwayFollowUp', action: 'update' },
+  'pathway-follow-ups/end': { type: 'pathwayExit', action: 'update' },
+  'pathway-follow-ups/resume': { type: 'pathwayEntry', action: 'update' },
   people: { type: 'person' },
   'people/import': { type: 'person' },
   // The kept fiche; the absorbed one leaves no line of its own.
@@ -87,6 +97,7 @@ export const JOURNALED: Record<string, RouteRule> = {
 export const NOT_JOURNALED: Record<string, string> = {
   'auth/login': 'connexion',
   'auth/refresh': 'connexion',
+  'forms/response': 'réponse d’une personne pour elle-même : le journal ne garde pas qui a répondu, ni qui a retiré sa réponse',
   'people/import/preview': 'lecture seule : aperçu avant import',
 }
 
@@ -101,6 +112,9 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   donation: 'Don',
   event: 'Événement',
   eventRequest: 'Événement proposé',
+  form: 'Formulaire',
+  formClosing: 'Fermeture d’un formulaire',
+  formOpening: 'Ouverture d’un formulaire',
   group: 'Groupe',
   groupLink: 'Lien de groupe',
   headcount: 'Comptage des présents',
@@ -109,6 +123,10 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pathway: 'Parcours',
+  pathwayEntry: 'Entrée dans un parcours',
+  pathwayExit: 'Sortie d’un parcours',
+  pathwayFollowUp: 'Suivi dans un parcours',
   person: 'Fiche personne',
   personList: 'Liste de fiches',
   plan: 'Célébration',
@@ -126,6 +144,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
 
 /** The only reads that leave a line: an admin taking personal data out of the app. */
 export const EXPORTS: Record<string, JournalType> = {
+  'forms/export': 'form',
   'people/data': 'person',
   'people/export': 'person',
 }

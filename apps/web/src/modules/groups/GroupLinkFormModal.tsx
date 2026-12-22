@@ -1,3 +1,4 @@
+import { useSave } from '../../lib/useSave'
 import type { GroupLink } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -29,23 +30,13 @@ function GroupLinkForm({ onClose, groupId, link }: Omit<Props, 'open'>) {
   const [title, setTitle] = useState(link?.title ?? '')
   const [url, setUrl] = useState(link?.url ?? '')
   const [note, setNote] = useState(link?.note ?? '')
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
+  const { error, setError, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const input = { title: title.trim(), url: url.trim(), note: note.trim() }
     if (!input.title || !input.url) return setError('Le titre et l’adresse sont requis.')
-    setError('')
-    setSaving(true)
-    try {
-      if (link) await updateGroupLink(link, input)
-      else await addGroupLink(groupId, input)
-      onClose()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    if (await save(() => (link ? updateGroupLink(link, input) : addGroupLink(groupId, input)))) onClose()
   }
 
   return (

@@ -7,7 +7,8 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { PeoplePicker } from '../../components/ui/PeoplePicker'
-import { fullName, localToday } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { HouseholdRoleSelect } from './HouseholdFields'
 import { householdMembers, suggestedRole } from './householdUtils'
@@ -122,6 +123,7 @@ function MemberList({ household, currentId }: { household: Household; currentId:
 function AddMembers({ household, onDone }: { household: Household; onDone: () => void }) {
   const households = useAppStore((s) => s.households)
   const addHouseholdMembers = useAppStore((s) => s.addHouseholdMembers)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
 
   return (
@@ -131,7 +133,7 @@ function AddMembers({ household, onDone }: { household: Household; onDone: () =>
         excludeIds={households.flatMap((h) => h.members.map((m) => m.personId))}
         onCancel={onDone}
         onConfirm={(ids) => {
-          const today = localToday()
+          const today = todayIn(timeZone)
           addHouseholdMembers(
             household.id,
             ids.map((personId) => ({ personId, role: suggestedRole(peopleById.get(personId)?.birthdate, today) })),

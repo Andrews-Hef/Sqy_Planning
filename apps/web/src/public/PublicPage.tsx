@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/ui/Button'
 import { api } from '../lib/api'
+import { usePageTitle } from '../lib/pageTitle'
 import { useAuthStore } from '../store/useAuthStore'
 import { PublicPageView } from './PublicPageView'
 
@@ -18,15 +19,7 @@ export function PublicPage() {
     api.publicPage.get().then(setPage, (err: Error) => setError(err.message))
   }, [attempt])
 
-  const name = page?.enabled ? page.name : ''
-  useEffect(() => {
-    if (!name) return
-    const previous = document.title
-    document.title = name
-    return () => {
-      document.title = previous
-    }
-  }, [name])
+  usePageTitle(page?.enabled ? page.name : '', true)
 
   const retry = () => {
     setError('')

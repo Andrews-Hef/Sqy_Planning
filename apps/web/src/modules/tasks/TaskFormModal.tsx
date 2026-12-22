@@ -1,12 +1,14 @@
 import type { Task } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { AssigneeSelect } from './AssigneeSelect'
 import { TASK_LIMITS } from './taskUtils'
-import { useAdmins } from './useAdmins'
 
 /** A task to edit, or what a new one starts with. */
 export type TaskDraft = Task | { id?: undefined; personId?: string }
@@ -29,15 +31,15 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
   const people = useAppStore((s) => s.people)
   const addTask = useAppStore((s) => s.addTask)
   const updateTask = useAppStore((s) => s.updateTask)
-  const admins = useAdmins()
   const initial = draft.id ? draft : undefined
   const [title, setTitle] = useState(initial?.title ?? '')
   const [details, setDetails] = useState(initial?.details ?? '')
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '')
   const [assigneeId, setAssigneeId] = useState(initial?.assigneeId ?? '')
   const [personId, setPersonId] = useState(draft.personId ?? '')
+  const { error, saving, save } = useSave()
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const input = {
       title: title.trim(),
@@ -46,9 +48,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
       assigneeId: assigneeId || undefined,
       personId: personId || undefined,
     }
-    if (draft.id) updateTask(draft.id, input)
-    else addTask(input)
-    onClose()
+    if (await save(() => (draft.id ? updateTask(draft.id, input) : addTask(input)))) onClose()
   }
 
   return (
@@ -65,14 +65,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
           <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </Field>
         <Field label="Confiée à">
-          <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-            <option value="">Personne pour l’instant</option>
-            {admins.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+          <AssigneeSelect value={assigneeId} onChange={setAssigneeId} />
         </Field>
       </div>
       <Field label="Personne concernée">
@@ -85,11 +78,14 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
           ))}
         </Select>
       </Field>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">{draft.id ? 'Enregistrer' : 'Créer la tâche'}</Button>
+        <Button type="submit" disabled={saving}>
+          {draft.id ? 'Enregistrer' : 'Créer la tâche'}
+        </Button>
       </div>
     </form>
   )

@@ -145,6 +145,113 @@ export interface Task {
   doneAt?: string // ISO
 }
 
+/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Admins only, like the tasks. */
+export interface Pathway {
+  id: string
+  name: string
+  /** In order, 20 at most. */
+  steps: PathwayStep[]
+}
+
+export interface PathwayStep {
+  id: string
+  name: string
+  /** Suggested number of days before moving on. Absent: no limit. */
+  days?: number
+}
+
+/** `completed`: went to the end. `stopped`: left before. */
+export type PathwayOutcome = 'completed' | 'stopped'
+
+/** Someone in a pathway: once at a time in each. Once over, it stays with its dates. */
+export interface PathwayFollowUp {
+  id: string
+  pathwayId: string
+  personId: string
+  /** Current step, or the last one once over. Absent only when over and the step was removed since. */
+  stepId?: string
+  /** When the person entered that step. */
+  enteredAt: string // ISO
+  /** Account of the admin in charge, same rules as for a task. */
+  assigneeId?: string
+  /** Absent while it goes on. */
+  outcome?: PathwayOutcome
+  endedAt?: string // ISO
+  /** Every step entered and every end, oldest first. */
+  events: PathwayEvent[]
+}
+
+export interface PathwayEvent {
+  kind: 'entered' | PathwayOutcome
+  /** Step entered; absent for an end, or when the step was removed. */
+  stepId?: string
+  at: string // ISO
+}
+
+/** A draft is never sent to a member; it is opened once ready, then closed and reopened at will. */
+export type FormStatus = 'draft' | 'open' | 'closed'
+
+/** Those of the custom fields, plus a text on several lines and several choices. */
+export type FormQuestionType = CustomFieldType | 'long' | 'choices'
+
+export interface FormQuestion {
+  id: string
+  title: string
+  /** May be empty. */
+  help: string
+  /** Never changes once the form has a response. */
+  type: FormQuestionType
+  required: boolean
+  /** In display order; empty unless `type` is "choice" or "choices". */
+  options: CustomFieldOption[]
+}
+
+/** Questions written by an admin, answered by the members in the portal. */
+export interface Form {
+  id: string
+  title: string
+  /** May be empty. */
+  intro: string
+  /** Last day to answer, YYYY-MM-DD in the church's time zone. */
+  deadline?: string
+  status: FormStatus
+  /** Grows each time the questions change. Sent back with an answer or an edit, which are refused if it is no longer the current one. */
+  revision: number
+  /** In display order. */
+  questions: FormQuestion[]
+  createdAt: string // ISO
+}
+
+/** Text, day (YYYY-MM-DD), yes/no, the id of an option, or the ids of several. */
+export type FormValue = CustomValue | string[]
+
+/** A question left without an answer has no entry. */
+export interface FormAnswer {
+  questionId: string
+  value: FormValue
+}
+
+/** What one person answered: one per person and form. Seen by them and the admins only. */
+export interface FormResponse {
+  formId: string
+  personId: string
+  createdAt: string // ISO
+  updatedAt: string // ISO
+  answers: FormAnswer[]
+}
+
+/** Admins only. */
+export interface FormCount {
+  formId: string
+  responses: number
+}
+
+/** Body of the 409 sent when a change would erase answers nobody agreed to lose. Send `loss` back to accept. */
+export interface FormLossRefusal {
+  message: string
+  loss: number
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -163,6 +270,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Color and name of its plans in the calendar, as for an event. */
+  category: EventCategory
   /** Order of service copied into every new plan of this type. */
   template: TemplateItem[]
 }
@@ -197,10 +306,18 @@ export interface Song {
   ccli: string
   /** Link of the default arrangement. */
   link: string
+  /** Other links (recording, sheet music, video), in order: 10 at most, beside those of the arrangements. */
+  links: SongLink[]
   /** Lyrics, in order. Songs created before sections existed may have none. */
   sections: SongSection[]
   /** Never empty. The first one is the default. */
   arrangements: Arrangement[]
+}
+
+/** An address only, never a file. */
+export interface SongLink {
+  label: string
+  url: string // http:// or https://
 }
 
 /** What the song form edits: the key and link go to the default arrangement. */
@@ -258,6 +375,8 @@ export interface ServicePreference {
   maxPerMonth?: number
   /** Types of plan they prefer. Empty: all of them. */
   serviceTypeIds: string[]
+  /** They prefer to serve on the same day as their household. Members are never told who it is. */
+  withHousehold: boolean
 }
 
 export interface Assignment {
@@ -302,6 +421,11 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   servedCount: number
   /** They prefer other types of plan: only suggested when nobody else can. */
   prefersOtherTypes: boolean
+  /**
+   * They prefer to serve on the same day as their household, and someone from it already serves that
+   * day, or is suggested on this plan too. Absent: no such wish, or nobody from it.
+   */
+  withHousehold?: 'serving' | 'suggested'
 }
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
@@ -677,6 +801,12 @@ export interface BootstrapData {
   announcements: Announcement[]
   /** Admins: all. Members: their own only. */
   eventRequests: EventRequest[]
+  /** Admins: all, the latest first. Members: those open today only. */
+  forms: Form[]
+  /** The user's own only, for the forms above. Admins read the others' with GET /forms/:id/responses. */
+  formResponses: FormResponse[]
+  /** Admins only. */
+  formCounts?: FormCount[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */
@@ -686,6 +816,10 @@ export interface BootstrapData {
   personLists?: PersonList[]
   /** Admins only. */
   tasks?: Task[]
+  /** Admins only, by name. */
+  pathways?: Pathway[]
+  /** Admins only: those over included. */
+  pathwayFollowUps?: PathwayFollowUp[]
   /** Admins only, in display order. */
   customFields?: CustomField[]
   /** Admins only: every fiche's. */
@@ -757,6 +891,9 @@ export type JournalType =
   | 'donation'
   | 'event'
   | 'eventRequest'
+  | 'form'
+  | 'formClosing'
+  | 'formOpening'
   | 'group'
   | 'groupLink'
   | 'headcount'
@@ -765,6 +902,10 @@ export type JournalType =
   | 'message'
   | 'openPosition'
   | 'organization'
+  | 'pathway'
+  | 'pathwayEntry'
+  | 'pathwayExit'
+  | 'pathwayFollowUp'
   | 'person'
   | 'personList'
   | 'plan'

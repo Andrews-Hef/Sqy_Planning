@@ -1,4 +1,5 @@
-import { dayFormatter } from '../../lib/format'
+import { dayFormatter } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
 import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
 
 /**
@@ -42,7 +43,7 @@ export function seatsLeft(open: OpenPosition, plan: Plan) {
   return Math.max(0, open.seats - taken)
 }
 
-export const seatsLeftLabel = (left: number) => (left === 0 ? 'complet' : `${left} place${left > 1 ? 's' : ''} libre${left > 1 ? 's' : ''}`)
+export const seatsLeftLabel = (left: number) => (left === 0 ? 'complet' : plural(left, 'place libre', 'places libres'))
 
 /** Same rule as the API: whoever carries the team's tag, plus its leader. */
 export const isInTeam = (person: Person, team: Team) => person.status !== 'inactif' && (!!person.tags?.includes(team.tag) || team.leaderId === person.id)

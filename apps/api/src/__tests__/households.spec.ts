@@ -64,6 +64,7 @@ class FakeDb {
     },
   }
   householdMember = {
+    count: async ({ where }: { where: { personId: string; householdId: { notIn: string[] } } }) => this.members.filter((m) => m.personId === where.personId && !where.householdId.notIn.includes(m.householdId)).length,
     createMany: async ({ data }: { data: Member[] }) => this.add(data),
     updateMany: async ({ where, data }: { where: Omit<Member, 'role'>; data: Pick<Member, 'role'> }) => {
       const found = this.members.filter((m) => m.personId === where.personId && m.householdId === where.householdId)
@@ -144,6 +145,19 @@ describe('foyers', () => {
     expect(db.households.has('f1')).toBe(true)
     await people.remove(admin, 'b')
     expect(db.households.has('f1')).toBe(false)
+  })
+
+  it('un foyer rejoint juste avant la suppression de la fiche : refus, au lieu d’un foyer vide', async () => {
+    const lock = db.$queryRaw
+    // The fiche had no household yet when those to hold were read.
+    db.$queryRaw = async (sql, id) => {
+      const held = await lock(sql, id)
+      if (sql[0].includes('"households"') && typeof id !== 'string') await service.create({ id: 'f2', name: 'Nouveau', members: [{ personId: 'c', role: 'adulte' }] })
+      return held
+    }
+    await expect(people.remove(admin, 'c')).rejects.toThrow('vient de rejoindre un foyer')
+    expect(db.people.has('c')).toBe(true)
+    expect(db.members.at(-1)).toEqual({ personId: 'c', householdId: 'f2', role: 'adulte' })
   })
 
   it('verrouille le foyer avant chaque changement de membres', async () => {

@@ -7,12 +7,14 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Textarea } from '../../components/ui/Field'
+import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
-import { todayIn } from '../../lib/format'
+import { todayIn } from '../../lib/churchTime'
+import { linkError, newLink, type LinkDraft } from '../../lib/links'
+import { useSave } from '../../lib/useSave'
 import { PublicPageView } from '../../public/PublicPageView'
 import { useAppStore } from '../../store/useAppStore'
-import { changedSettings, cleanSettings, LIMITS, linkError, newLink, previewPage, type LinkDraft } from './publicPageForm'
-import { PublicLinksEditor } from './PublicLinksEditor'
+import { changedSettings, cleanSettings, LIMITS, previewPage } from './publicPageForm'
 
 type Draft = Omit<PublicPageSettings, 'links'> & { links: LinkDraft[] }
 
@@ -32,8 +34,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   const [draft, setDraft] = useState(() => toDraft(settings))
   const [preview, setPreview] = useState(false)
   const [saved, setSaved] = useState(false)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, setError, saving: busy, save } = useSave()
   const closePreview = useCallback(() => setPreview(false), [])
 
   const set = (patch: Partial<Draft>) => {
@@ -43,21 +44,12 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
   }
   const changes = changedSettings(cleanSettings(draft), settings)
   const dirty = Object.keys(changes).length > 0
-  const invalid = draft.links.some(linkError)
+  const invalid = draft.links.some((l) => linkError(l, true))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!dirty || invalid || busy) return
-    setBusy(true)
-    setError('')
-    try {
-      await updatePublicPage(changes)
-      setSaved(true)
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    if (await save(() => updatePublicPage(changes))) setSaved(true)
   }
 
   return (
@@ -85,7 +77,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
           <Textarea rows={3} value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })} maxLength={LIMITS.schedule} placeholder="Dimanche à 10 h : culte" />
         </Field>
 
-        <PublicLinksEditor links={draft.links} onChange={(links) => set({ links })} />
+        <LinksEditor legend="Liens vers d’autres sites" links={draft.links} onChange={(links) => set({ links })} max={LIMITS.links} placeholder="Nom du bouton" httpsOnly />
 
         <Option checked={draft.showDonation} onChange={(showDonation) => set({ showDonation })} label="Publier le lien de don">
           Un bouton « Faire un don » ouvre le lien SumUp réglé plus haut. Sans cette case, seules les personnes connectées le voient.

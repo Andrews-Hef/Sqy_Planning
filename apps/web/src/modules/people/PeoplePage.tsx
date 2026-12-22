@@ -1,4 +1,4 @@
-import { ChartColumn, Download, FileUp, SearchX, UserPlus } from 'lucide-react'
+import { ChartColumn, Download, FileUp, Route, SearchX, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -7,6 +7,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { fileSlug } from '../../lib/download'
+import { plural } from '../../lib/format'
 import { useCsvExport } from '../../lib/useCsvExport'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportPeopleModal } from './ImportPeopleModal'
@@ -36,11 +37,14 @@ export function PeoplePage() {
     <>
       <PageHeader
         title="Personnes"
-        subtitle={`${people.length} personnes dans l’annuaire`}
+        subtitle={`${plural(people.length, 'personne')} dans l’annuaire`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
               <ChartColumn className="size-4" aria-hidden /> Statistiques
+            </ButtonLink>
+            <ButtonLink to="/people/pathways" variant="secondary" className="min-h-10 py-2">
+              <Route className="size-4" aria-hidden /> Parcours
             </ButtonLink>
             <Button variant="secondary" onClick={exportCsv} disabled={exporting || (!!listId && !list)}>
               <Download className="size-4" /> {list ? 'Exporter la liste' : 'Exporter'}
@@ -74,8 +78,8 @@ export function PeoplePage() {
       <Modal open={adding} onClose={() => setAdding(false)} title="Ajouter une personne" size="lg">
         <PersonForm
           onCancel={() => setAdding(false)}
-          onSubmit={(draft, customValues) => {
-            const id = addPerson(draft, customValues)
+          onSubmit={async (draft, customValues) => {
+            const id = await addPerson(draft, customValues)
             setAdding(false)
             navigate(`/people/${id}`)
           }}

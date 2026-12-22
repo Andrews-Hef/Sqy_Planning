@@ -11,6 +11,8 @@ import type {
   CheckIn,
   Donation,
   EventRequest,
+  Form,
+  FormResponse,
   Group,
   GroupJoinRequest,
   GroupLink,
@@ -20,6 +22,8 @@ import type {
   Household,
   ListCriteria,
   OpenPosition,
+  Pathway,
+  PathwayFollowUp,
   Person,
   PersonList,
   Plan,
@@ -30,12 +34,14 @@ import type {
   ServicePreference,
   ServiceType,
   Song,
+  SongLink,
   SongSection,
   Task,
   Team,
   TemplateItem,
   Unavailability,
 } from '@rassemble/shared'
+import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
 import { wallClock } from '../groups/rules'
 
@@ -95,6 +101,52 @@ export const toTask = (t: db.Task): Task => ({
   doneAt: t.doneAt?.toISOString(),
 })
 
+export const PATHWAY_INCLUDE = { steps: { orderBy: { position: 'asc' } } } as const
+
+export const toPathway = (p: db.Pathway & { steps: db.PathwayStep[] }): Pathway => ({
+  id: p.id,
+  name: p.name,
+  steps: p.steps.map((s) => ({ id: s.id, name: s.name, days: opt(s.days) })),
+})
+
+export const FOLLOW_UP_INCLUDE = { events: { orderBy: { id: 'asc' } } } as const
+
+export const toFollowUp = (f: db.PathwayFollowUp & { events: db.PathwayEvent[] }): PathwayFollowUp => ({
+  id: f.id,
+  pathwayId: f.pathwayId,
+  personId: f.personId,
+  stepId: opt(f.stepId),
+  enteredAt: f.enteredAt.toISOString(),
+  assigneeId: opt(f.assigneeId),
+  outcome: opt(f.outcome),
+  endedAt: f.endedAt?.toISOString(),
+  events: f.events.map((e) => ({ kind: e.kind, stepId: opt(e.stepId), at: e.at.toISOString() })),
+})
+
+export const FORM_INCLUDE = { questions: { include: { options: { orderBy: { position: 'asc' } } }, orderBy: { position: 'asc' } } } as const satisfies db.Prisma.FormInclude
+
+/** Without any count: who answered, or how many, is for the admins only. */
+export const toForm = (f: db.Prisma.FormGetPayload<{ include: typeof FORM_INCLUDE }>): Form => ({
+  id: f.id,
+  title: f.title,
+  intro: f.intro,
+  deadline: f.deadline ? day(f.deadline) : undefined,
+  status: f.status,
+  revision: f.revision,
+  questions: f.questions.map((q) => ({ id: q.id, title: q.title, help: q.help, type: q.type, required: q.required, options: q.options.map(({ id, name }) => ({ id, name })) })),
+  createdAt: f.createdAt.toISOString(),
+})
+
+export const RESPONSE_INCLUDE = { answers: { include: { question: { select: { type: true } } }, orderBy: { id: 'asc' } } } as const satisfies db.Prisma.FormResponseInclude
+
+export const toFormResponse = (r: db.Prisma.FormResponseGetPayload<{ include: typeof RESPONSE_INCLUDE }>): FormResponse => ({
+  formId: r.formId,
+  personId: r.personId,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+  answers: toFormAnswers(r.answers),
+})
+
 /** Teams are always loaded with the ids of their service types. */
 export const TEAM_INCLUDE = { serviceTypes: { select: { id: true } } } as const
 
@@ -127,6 +179,7 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   id: t.id,
   name: t.name,
   defaultTime: t.defaultTime,
+  category: t.category,
   template: toTemplate(t.template),
 })
 
@@ -145,6 +198,14 @@ export function toSections(json: unknown): SongSection[] {
     }))
 }
 
+/** Links are JSON in the database: keep only well-formed ones, in order. */
+export function toSongLinks(json: unknown): SongLink[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is SongLink => typeof it === 'object' && it !== null && typeof it.label === 'string' && typeof it.url === 'string')
+    .map(({ label, url }) => ({ label, url }))
+}
+
 export const toArrangement = (a: db.Arrangement): Arrangement => ({ id: a.id, name: a.name, key: a.key, tempo: opt(a.tempo), link: a.link, chart: a.chart })
 
 /** Loads a song in the shape toSong expects: the default arrangement comes first. */
@@ -157,6 +218,7 @@ export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song =>
   key: s.arrangements[0]?.key ?? '',
   ccli: s.ccli,
   link: s.arrangements[0]?.link ?? '',
+  links: toSongLinks(s.links),
   sections: toSections(s.sections),
   arrangements: s.arrangements.map(toArrangement),
 })
@@ -178,6 +240,7 @@ export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { 
   personId: p.personId,
   maxPerMonth: opt(p.maxPerMonth),
   serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  withHousehold: p.withHousehold,
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({

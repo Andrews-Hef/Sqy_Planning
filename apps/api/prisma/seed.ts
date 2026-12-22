@@ -49,6 +49,8 @@ async function main() {
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.task.deleteMany(),
+    prisma.pathway.deleteMany(),
+    prisma.form.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
     prisma.personList.deleteMany(),
@@ -95,6 +97,11 @@ async function main() {
   for (const [position, { options, ...f }] of data.customFields.entries())
     await prisma.customField.create({ data: { ...f, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } } })
   await prisma.customValue.createMany({ data: data.customValues })
+  for (const { questions, deadline, ...f } of data.forms)
+    await prisma.form.create({
+      data: { ...f, deadline: deadline && new Date(deadline), questions: { create: questions.map(({ options, ...q }, position) => ({ ...q, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } })) } },
+    })
+  for (const { answers, ...r } of data.formResponses) await prisma.formResponse.create({ data: { ...r, updatedAt: r.createdAt, answers: { create: answers } } })
 
   console.log('Comptes…')
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')
@@ -115,10 +122,24 @@ async function main() {
     })),
   })
 
+  for (const { steps, ...p } of data.pathways)
+    await prisma.pathway.create({ data: { ...p, steps: { create: steps.map((s, position) => ({ ...s, position })) } } })
+  for (const { mine, events, enteredAt, endedAt, ...f } of data.pathwayFollowUps)
+    await prisma.pathwayFollowUp.create({
+      data: {
+        ...f,
+        active: f.outcome ? null : true,
+        assigneeId: mine ? adminId : null,
+        enteredAt: date(enteredAt),
+        endedAt: endedAt ? date(endedAt) : null,
+        events: { create: events.map((e) => ({ ...e, at: date(e.at) })) },
+      },
+    })
+
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
-  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, sections }) => ({ id, title, author, ccli, sections: sections as unknown as Prisma.InputJsonValue })) })
+  await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, links, sections }) => ({ id, title, author, ccli, links: links as unknown as Prisma.InputJsonValue, sections: sections as unknown as Prisma.InputJsonValue })) })
   await prisma.arrangement.createMany({ data: data.songs.flatMap((x) => x.arrangements.map((a, position) => ({ ...a, songId: x.id, position }))) })
   await prisma.plan.createMany({
     data: data.plans.map((p) => ({ id: p.id, serviceTypeId: p.serviceTypeId, title: p.title, series: p.series ?? null, date: date(p.date) })),
@@ -145,8 +166,8 @@ async function main() {
   await prisma.unavailability.createMany({
     data: data.unavailabilities.map((u) => ({ ...u, startDate: date(u.startDate), endDate: date(u.endDate) })),
   })
-  for (const { personId, maxPerMonth, serviceTypeIds } of data.servicePreferences)
-    await prisma.servicePreference.create({ data: { personId, maxPerMonth, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
+  for (const { serviceTypeIds, ...preference } of data.servicePreferences)
+    await prisma.servicePreference.create({ data: { ...preference, serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) } } })
 
   console.log('Groupes et messages…')
   await prisma.group.createMany({

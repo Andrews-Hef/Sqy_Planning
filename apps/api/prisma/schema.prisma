@@ -37,6 +37,7 @@ model User {
 
   calendarSubscription CalendarSubscription?
   tasks                Task[]
+  pathwayFollowUps     PathwayFollowUp[]
 
   @@map("users")
 }
@@ -101,6 +102,8 @@ model Person {
   tasks            Task[]
   servicePreference ServicePreference?
   customValues     CustomValue[]
+  pathwayFollowUps PathwayFollowUp[]
+  formResponses    FormResponse[]
 
   @@index([lastName])
   @@map("people")
@@ -224,6 +227,189 @@ model Task {
   @@map("tasks")
 }
 
+// ─── Parcours de suivi ────────────────────────────────────────────────────
+
+/// Parcours en étapes (accueil d'un visiteur, adhésion…). Comme les tâches : jamais envoyé à un membre dans /bootstrap.
+model Pathway {
+  id        String            @id @default(uuid())
+  name      String            @unique
+  createdAt DateTime          @default(now())
+  steps     PathwayStep[]
+  followUps PathwayFollowUp[]
+
+  @@map("pathways")
+}
+
+model PathwayStep {
+  id        String            @id @default(uuid())
+  pathwayId String
+  pathway   Pathway           @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int
+  /// Délai conseillé pour passer à la suite, en jours. Null : pas de délai.
+  days      Int?
+  followUps PathwayFollowUp[]
+  events    PathwayEvent[]
+
+  @@index([pathwayId])
+  @@map("pathway_steps")
+}
+
+/// Fin d'un suivi : allé au bout, ou arrêté avant.
+enum PathwayOutcome {
+  completed
+  stopped
+}
+
+/// Une personne dans un parcours. Un suivi fini reste, avec ses dates.
+model PathwayFollowUp {
+  id         String          @id @default(uuid())
+  pathwayId  String
+  pathway    Pathway         @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Étape actuelle, ou la dernière si le suivi est fini. Null seulement si elle a été retirée depuis la fin.
+  stepId     String?
+  step       PathwayStep?    @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  enteredAt  DateTime        @default(now())
+  /// Compte admin responsable. Vidé aussi quand le compte n'est plus admin (common/assignee.ts).
+  assigneeId String?
+  assignee   User?           @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// true tant que le suivi est en cours, puis null (jamais false) : l'unicité ci-dessous ne vise que les suivis en cours.
+  active     Boolean?        @default(true)
+  outcome    PathwayOutcome?
+  endedAt    DateTime?
+  events     PathwayEvent[]
+
+  @@unique([pathwayId, personId, active])
+  @@index([personId])
+  @@index([stepId])
+  @@index([assigneeId])
+  @@map("pathway_follow_ups")
+}
+
+enum PathwayEventKind {
+  entered
+  completed
+  stopped
+}
+
+/// Historique d'un suivi : des dates, aucun texte. L'ordre est celui des ids.
+model PathwayEvent {
+  id         Int              @id @default(autoincrement())
+  followUpId String
+  followUp   PathwayFollowUp  @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  kind       PathwayEventKind
+  /// Étape où la personne est entrée ; null pour une fin, ou si l'étape a été retirée.
+  stepId     String?
+  step       PathwayStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  at         DateTime         @default(now())
+
+  @@index([followUpId])
+  @@index([stepId])
+  @@map("pathway_events")
+}
+
+// ─── Formulaires ──────────────────────────────────────────────────────────
+
+enum FormStatus {
+  draft
+  open
+  closed
+}
+
+enum FormQuestionType {
+  text
+  long
+  boolean
+  date
+  choice
+  choices
+}
+
+/// Formulaire créé par un admin. Un membre ne le reçoit qu'ouvert, et sa date limite non passée.
+model Form {
+  id        String         @id @default(uuid())
+  title     String
+  intro     String         @default("")
+  /// Dernier jour pour répondre (inclus, fuseau APP_TIME_ZONE).
+  deadline  DateTime?      @db.Date
+  status    FormStatus     @default(draft)
+  /// Augmente à chaque changement des questions : une réponse écrite sur l'ancienne version est refusée.
+  revision  Int            @default(1)
+  createdAt DateTime       @default(now())
+  questions FormQuestion[]
+  responses FormResponse[]
+
+  @@map("forms")
+}
+
+/// Son type ne change plus dès que le formulaire a une réponse.
+model FormQuestion {
+  id       String           @id @default(uuid())
+  formId   String
+  form     Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  title    String
+  help     String           @default("")
+  type     FormQuestionType
+  required Boolean
+  position Int
+  options  FormOption[]
+  answers  FormAnswer[]
+
+  @@index([formId])
+  @@map("form_questions")
+}
+
+/// Choix possible d'une question de type « choice » ou « choices ». Les réponses citent son id : le renommer les garde.
+model FormOption {
+  id         String       @id @default(uuid())
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  answers    FormAnswer[]
+
+  @@index([questionId])
+  @@map("form_options")
+}
+
+/// Réponse d'une personne, une seule par formulaire. Lue par elle-même et les admins seulement.
+model FormResponse {
+  id        String       @id @default(uuid())
+  formId    String
+  form      Form         @relation(fields: [formId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @default(now())
+  answers   FormAnswer[]
+
+  @@unique([formId, personId])
+  @@index([personId])
+  @@map("form_responses")
+}
+
+/// Une seule colonne de valeur est remplie, selon le type de la question. Pas de ligne : pas de réponse.
+/// Une ligne par choix coché pour le type « choices », une seule pour les autres.
+model FormAnswer {
+  id         Int          @id @default(autoincrement())
+  responseId String
+  response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String?
+  date       DateTime?    @db.Date
+  flag       Boolean?
+  optionId   String?
+  option     FormOption?  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId, optionId])
+  @@index([questionId])
+  @@index([optionId])
+  @@map("form_answers")
+}
+
 // ─── Célébrations ─────────────────────────────────────────────────────────
 
 model Team {
@@ -247,6 +433,8 @@ model ServiceType {
   id          String @id @default(uuid())
   name        String
   defaultTime String
+  /// Couleur et nom dans l'agenda, comme pour un événement.
+  category    EventCategory @default(culte)
   sortOrder   Int    @default(0)
   /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
   template    Json   @default("[]")
@@ -685,6 +873,8 @@ model Song {
   ccli      String     @default("")
   /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
   sections  Json       @default("[]")
+  /// Liens dans l'ordre, en plus de celui de chaque arrangement : [{ label, url }], 10 au plus.
+  links     Json       @default("[]")
   createdAt DateTime   @default(now())
   planItems PlanItem[]
   arrangements Arrangement[]
@@ -736,6 +926,8 @@ model ServicePreference {
   maxPerMonth  Int?
   /// Types de célébration préférés. Vide : tous.
   serviceTypes ServiceType[]
+  /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
+  withHousehold Boolean      @default(false)
 
   @@map("service_preferences")
 }

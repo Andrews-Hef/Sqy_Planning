@@ -27,13 +27,13 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d,
   notes: 'NOTE-PRIVEE',
-  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
-  servicePreference: { maxPerMonth: 2, serviceTypes: [{ name: 'M-servicePreference' }] },
+  servicePreference: { maxPerMonth: 2, withHousehold: true, serviceTypes: [{ name: 'M-servicePreference' }] },
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
   joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],
@@ -49,11 +49,33 @@ const row = {
     { title: 'M-eventRequests', start: d, durationMin: 60, location: '', description: '', room: { name: 'Salle 1' }, status: 'pending', rejectionReason: '', createdAt: d, reviewedAt: null },
   ],
   tasks: [{ title: 'M-tasks', details: 'DETAIL-PRIVE', dueDate: d, createdAt: d, doneAt: null }],
+  pathwayFollowUps: [
+    {
+      outcome: 'stopped',
+      enteredAt: d,
+      endedAt: d,
+      pathway: { name: 'M-pathwayFollowUps' },
+      step: null,
+      events: [{ kind: 'entered', at: d, step: { name: 'Contact' } }, { kind: 'entered', at: d, step: null }, { kind: 'stopped', at: d, step: null }],
+    },
+  ],
   customValues: [
     { text: 'M-customValues', date: null, flag: null, option: null, field: { name: 'Métier' } },
     { text: null, date: d, flag: null, option: null, field: { name: 'Charte' } },
     { text: null, date: null, flag: false, option: null, field: { name: 'Permis' } },
     { text: null, date: null, flag: null, option: { name: 'M' }, field: { name: 'Taille' } },
+  ],
+  formResponses: [
+    {
+      createdAt: d,
+      updatedAt: d,
+      form: { title: 'M-formResponses' },
+      answers: [
+        { questionId: 'q1', text: null, date: null, flag: null, option: { name: 'Samedi' }, question: { title: 'Jours' } },
+        { questionId: 'q1', text: null, date: null, flag: null, option: { name: 'Dimanche' }, question: { title: 'Jours' } },
+        { questionId: 'q2', text: null, date: null, flag: false, option: null, question: { title: 'Jours' } },
+      ],
+    },
   ],
 } as unknown as PersonalDataRow
 
@@ -211,6 +233,12 @@ describe('données d’une personne : droits', () => {
     expect(personalData({ ...row, tasks: [] }, [], 'self').taches).toBe(TASKS_NONE)
   })
 
+  it.each(['admin', 'self'] as const)('les réponses aux formulaires figurent, par question (%s)', (audience) => {
+    expect(personalData(row, [], audience).reponsesAuxFormulaires).toEqual([
+      { formulaire: 'M-formResponses', envoyeeLe: d.toISOString(), modifieeLe: d.toISOString(), reponses: [{ question: 'Jours', reponses: ['Samedi', 'Dimanche'] }, { question: 'Jours', reponses: ['non'] }] },
+    ])
+  })
+
   it.each(['admin', 'self'] as const)('les champs personnalisés remplis figurent en clair (%s)', (audience) => {
     expect(personalData(row, [], audience).champsPersonnalises).toEqual([
       { champ: 'Métier', valeur: 'M-customValues' },
@@ -220,9 +248,17 @@ describe('données d’une personne : droits', () => {
     ])
   })
 
+  it.each(['admin', 'self'] as const)('les parcours figurent avec leurs dates, sans dire qui en est responsable (%s)', (audience) => {
+    const at = d.toISOString()
+    expect(personalData(row, [], audience).parcours).toEqual([
+      { nom: 'M-pathwayFollowUps', etat: 'arrêté', etape: null, dansCetteEtapeDepuis: at, finiLe: at, historique: [{ date: at, etape: 'Contact' }, { date: at, etape: 'étape retirée depuis' }, { date: at, fin: 'arrêté' }] },
+    ])
+    expect(PERSONAL_DATA_SELECT.pathwayFollowUps.select).not.toHaveProperty('assignee')
+  })
+
   it('compte les tâches confiées au compte, sans dire lesquelles', () => {
-    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true } })
-    expect(personalData(row, [], 'admin').compte?.nombreDeTachesConfiees).toBe(3)
+    expect(PERSONAL_DATA_SELECT.user.select._count).toEqual({ select: { tasks: true, pathwayFollowUps: true } })
+    expect(personalData(row, [], 'admin').compte).toMatchObject({ nombreDeTachesConfiees: 3, nombreDeSuivisConfies: 2 })
   })
 
   it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {

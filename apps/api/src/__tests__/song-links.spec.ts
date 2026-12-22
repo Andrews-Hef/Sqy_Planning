@@ -32,16 +32,29 @@ describe('création', () => {
   })
 })
 
+describe('liens d’un chant, à la création', () => {
+  const link = (over = {}) => ({ label: 'Partition', url: 'https://exemple.fr/p', ...over })
+
+  it('facultatifs, 10 au plus, un nom et une adresse http(s) chacun', async () => {
+    for (const links of [[], [link()], Array(10).fill(link({ url: ' http://exemple.fr ' }))]) expect(await messages(CreateSongDto, { ...song, links })).toEqual([])
+    expect(await messages(CreateSongDto, { ...song, links: Array(11).fill(link()) })).toEqual(['10 liens au plus par chant.'])
+    expect(await messages(CreateSongDto, { ...song, links: [link(), link({ label: ' ' })] })).toEqual(['Lien 2 : Donnez un nom à chaque lien.'])
+    for (const url of [...invalid, '']) expect(await messages(CreateSongDto, { ...song, links: [link({ url })] }), url).toHaveLength(1)
+    for (const links of [null, 'https://exemple.fr', [null], [link({ fichier: 'x' })]]) expect(await messages(CreateSongDto, { ...song, links }), JSON.stringify(links)).not.toEqual([])
+  })
+})
+
 describe('import', () => {
   it('ne transporte aucun lien', async () => {
     expect(await messages(ImportSongsDto, { songs: [song] })).toEqual([])
     expect(await messages(ImportSongsDto, { songs: [{ ...song, link: 'https://exemple.fr' }] })).toEqual(['Champ non reconnu : « link ».'])
+    expect(await messages(ImportSongsDto, { songs: [{ ...song, links: [] }] })).toEqual(['Champ non reconnu : « links ».'])
   })
 })
 
 describe('modification', () => {
   const update = vi.fn(async (_: { data: object }) => row)
-  const row = { id: 's1', title: 'Chant inventé', author: '', ccli: '', sections: [], arrangements: [{ id: 'a1', name: 'Principal', key: '', tempo: null, link: OLD, chart: '', position: 0 }] }
+  const row = { id: 's1', title: 'Chant inventé', author: '', ccli: '', sections: [], links: [{ label: 'Ancien', url: OLD }], arrangements: [{ id: 'a1', name: 'Principal', key: '', tempo: null, link: OLD, chart: '', position: 0 }] }
   const tx = { $queryRaw: async () => [], song: { findUnique: async () => row, findUniqueOrThrow: async () => row, update }, arrangement: { update } }
   const prisma = { ...tx, $transaction: (fn: (t: typeof tx) => unknown) => fn(tx) } as unknown as PrismaService
   const saves: [string, (body: object) => Promise<unknown>][] = [
@@ -67,6 +80,26 @@ describe('modification', () => {
     await save({ link: '' })
     expect(JSON.stringify(update.mock.calls[1][0].data)).toContain('"link":""')
     await expect(save({ link: null })).rejects.toThrow()
+  })
+
+  it('liens d’un chant : remplacés ensemble, dans l’ordre reçu ; une adresse déjà enregistrée passe, même renommée', async () => {
+    const [, save] = saves[0]
+    const links = [{ label: 'Vidéo', url: 'https://exemple.fr/v' }, { label: 'Classeur', url: OLD }]
+    await save({ links })
+    expect(update.mock.calls[0][0].data).toEqual({ links })
+    await save({ links: [] })
+    expect(update.mock.calls[1][0].data).toEqual({ links: [] })
+    await save({ title: 'Autre titre' })
+    expect(update.mock.calls[2][0].data).toEqual({ title: 'Autre titre' })
+  })
+
+  it('liens d’un chant : refuse une nouvelle adresse invalide en nommant le lien, sans rien enregistrer', async () => {
+    const [, save] = saves[0]
+    for (const url of [...invalid, `${OLD} bis`]) await expect(save({ links: [{ label: 'Vidéo', url }] }), url).rejects.toThrow(`« Vidéo » : ${REFUSED}`)
+    for (const link of [{ label: 'Vidéo', url: ' ' }, { label: '', url: 'https://exemple.fr' }, { url: 'https://exemple.fr' }, null]) await expect(save({ links: [link] })).rejects.toThrow()
+    await expect(save({ links: null })).rejects.toThrow()
+    await expect(save({ links: Array(11).fill({ label: 'Vidéo', url: 'https://exemple.fr' }) })).rejects.toThrow()
+    expect(update).not.toHaveBeenCalled()
   })
 
   it('un chant supprimé pendant la modification est introuvable, sans erreur interne', async () => {

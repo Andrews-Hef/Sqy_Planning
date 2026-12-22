@@ -27,6 +27,7 @@ export function ServicesGridPage() {
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const openPositions = useAppStore((s) => s.openPositions)
+  const timeZone = useAppStore((s) => s.timeZone)
   // Kept in the address, so that coming back from a plan finds the same view.
   const [params, setParams] = useSearchParams()
   const weeks = GRID_WEEKS.find((w) => String(w) === params.get('semaines')) ?? GRID_WEEKS[0]
@@ -44,7 +45,7 @@ export function ServicesGridPage() {
       { replace: true },
     )
 
-  const columns = useMemo(() => plansWithin(plans, weeks, typeId), [plans, weeks, typeId])
+  const columns = useMemo(() => plansWithin(plans, weeks, timeZone, typeId), [plans, weeks, timeZone, typeId])
   const grid = useMemo(() => buildGrid(columns, teams, openPositions), [columns, teams, openPositions])
   const missing = useMemo(() => vacancies(grid), [grid])
 

@@ -7,22 +7,26 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
+import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { downloadBlob } from '../../lib/download'
-import { formatDateYear, isUpcoming, normalize } from '../../lib/format'
+import { formatDateYear, isUpcoming, normalize, plural } from '../../lib/format'
+import { cleanLinks, linkError, newLink, type LinkDraft } from '../../lib/links'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementsPanel } from './ArrangementsPanel'
 import { ImportSongsModal } from './ImportSongsModal'
 import { ServicesNav } from './ServicesNav'
-import { isWebLink } from './songArrangements'
+import { isWebLink, MAX_SONG_LINKS } from './songArrangements'
+import { SongLinks } from './SongLinks'
 import { SongSectionsEditor } from './SongSectionsEditor'
 import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
 import { songUsage, type Usage } from './songUsage'
 
-type Draft = Omit<SongInput, 'sections'> & { sections: DraftSection[] }
+type Draft = Omit<SongInput, 'sections' | 'links'> & { sections: DraftSection[]; links: LinkDraft[] }
 
-const emptyDraft = (): Draft => ({ title: '', author: '', key: '', ccli: '', link: '', sections: [toDraft({ type: 'couplet', number: 1, text: '' })] })
+const emptyDraft = (): Draft => ({ title: '', author: '', key: '', ccli: '', link: '', links: [], sections: [toDraft({ type: 'couplet', number: 1, text: '' })] })
 
 /** "Paroles manquantes": songs saved before sections existed may have no lyrics. */
 const MissingLyrics = () => (
@@ -149,8 +153,8 @@ function History({ uses }: { uses: Usage[] }) {
       ) : (
         <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
           {uses.map(({ plan, count }) => (
-            <li key={plan.id} className="flex items-center justify-between gap-2 px-3 py-2">
-              <Link to={`/services/plans/${plan.id}`} className="truncate hover:underline">
+            <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
+              <Link to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
                 {plan.title}
               </Link>
               <span className="shrink-0 text-ink-soft">
@@ -177,6 +181,8 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
           <span key={d}>{d}</span>
         ))}
       </div>
+
+      <SongLinks song={song} />
 
       {sections.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-4 text-sm">
@@ -210,15 +216,14 @@ function SongSheet({ song, uses, onEdit }: { song: Song; uses: Usage[]; onEdit: 
   )
 }
 
-/** The link is checked by the API only, whose message is shown here. */
+/** The main link is checked by the API only, whose message is shown here. */
 function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs: Song[]; uses: Usage[]; onDone: () => void; onRemoved?: () => void }) {
   const addSong = useAppStore((s) => s.addSong)
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
-  const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft) } : emptyDraft()))
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const set = (k: keyof Omit<Draft, 'sections'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
+  const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft), links: song.links.map(newLink) } : emptyDraft()))
+  const { error, setError, saving, save } = useSave()
+  const set = (k: keyof Omit<Draft, 'sections' | 'links'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
   const lyricsRequired = !song || hasLyrics(song)
   // The key and the link are those of the default arrangement.
@@ -228,25 +233,17 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!draft.title.trim()) return setError('Le titre est obligatoire.')
+    if (draft.links.some((l) => linkError(l, false))) return setError('Corrigez les liens signalés, ou retirez-les.')
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
-    const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), sections }
-    setError('')
-    setSaving(true)
-    try {
-      if (song) await updateSong(song.id, clean)
-      else await addSong(clean)
-      onDone()
-    } catch (err) {
-      setError((err as Error).message)
-      setSaving(false)
-    }
+    const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), links: cleanLinks(draft.links), sections }
+    if (await save(() => (song ? updateSong(song.id, clean) : addSong(clean)))) onDone()
   }
 
   const remove = () => {
     if (!song) return
     const n = uses.length
-    const warn = n ? ` Il est utilisé dans ${n} plan${n > 1 ? 's' : ''} : ces éléments garderont leur titre.` : ''
+    const warn = n ? ` Il est utilisé dans ${plural(n, 'plan')} : ces éléments garderont leur titre.` : ''
     if (!confirm(`Supprimer « ${song.title} » de la bibliothèque ?${warn}`)) return
     removeSong(song.id)
     onRemoved?.()
@@ -288,6 +285,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
           )}
         </div>
       </Field>
+      <LinksEditor legend="Autres liens" links={draft.links} onChange={(links) => setDraft((d) => ({ ...d, links }))} max={MAX_SONG_LINKS} placeholder="Partition, vidéo…" />
 
       {song && !hasLyrics(song) && (
         <p className="flex items-center gap-2 text-sm text-ink-soft">
