@@ -65,9 +65,12 @@ export const JOURNALED: Record<string, RouteRule> = {
   'plans/items': { type: 'planItem' },
   'plans/items/move': { type: 'planItem', action: 'update' },
   'plans/assignments': { type: 'assignment' },
+  // Several assignments at once: a single line, without an id.
+  'plans/proposal': { type: 'assignment' },
   'plans/open-positions': { type: 'openPosition' },
   'public-page': { type: 'publicPage' },
   resources: { type: 'resource' },
+  'service-preferences': { type: 'servicePreference' },
   'service-types': { type: 'serviceType' },
   songs: { type: 'song' },
   'songs/arrangements': { type: 'song', action: 'update', target: 'parent' },

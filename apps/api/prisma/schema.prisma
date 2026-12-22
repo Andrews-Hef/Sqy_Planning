@@ -97,6 +97,7 @@ model Person {
   household        HouseholdMember?
   meetingResponses GroupMeetingResponse[]
   joinRequests     GroupJoinRequest[]
+  servicePreference ServicePreference?
 
   @@index([lastName])
   @@map("people")
@@ -169,6 +170,8 @@ model ServiceType {
   template    Json   @default("[]")
   plans       Plan[]
   teams       Team[]
+  /// Préférences des bénévoles qui citent ce type.
+  preferences ServicePreference[]
 
   @@map("service_types")
 }
@@ -626,6 +629,18 @@ model Unavailability {
 
   @@index([personId])
   @@map("unavailabilities")
+}
+
+/// Ce qu'un bénévole souhaite, visible de lui et des admins seulement. Pas de ligne : aucune préférence.
+model ServicePreference {
+  personId     String        @id
+  person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Services au plus par mois civil. Absent : pas de limite.
+  maxPerMonth  Int?
+  /// Types de célébration préférés. Vide : tous.
+  serviceTypes ServiceType[]
+
+  @@map("service_preferences")
 }
 
 // ─── Annonces ─────────────────────────────────────────────────────────────

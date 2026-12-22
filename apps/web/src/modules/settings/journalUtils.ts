@@ -30,6 +30,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   publicPage: 'Page publique',
   registration: 'Inscription',
   resource: 'Salle ou matériel',
+  servicePreference: 'Préférences d’un bénévole',
   serviceType: 'Type de célébration',
   song: 'Chant',
   team: 'Équipe',

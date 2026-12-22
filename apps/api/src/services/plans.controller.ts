@@ -9,6 +9,8 @@ import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { ArrangementsController, ArrangementsService } from './arrangements.controller'
 import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
+import { PreferencesController, PreferencesService } from './preferences.controller'
+import { ProposalController, ProposalService } from './proposal.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
 import { SongsController, SongsService } from './songs.controller'
 import { UnavailabilitiesController, UnavailabilitiesService } from './unavailabilities.controller'
@@ -268,7 +270,7 @@ export class PlansController {
 }
 
 @Module({
-  controllers: [PlansController, OpenPositionsController, ServiceTypesController, TeamsController, SongsController, ArrangementsController, UnavailabilitiesController],
-  providers: [PlansService, OpenPositionsService, SetupService, SongsService, ArrangementsService, UnavailabilitiesService],
+  controllers: [PlansController, OpenPositionsController, ServiceTypesController, TeamsController, SongsController, ArrangementsController, UnavailabilitiesController, PreferencesController, ProposalController],
+  providers: [PlansService, OpenPositionsService, SetupService, SongsService, ArrangementsService, UnavailabilitiesService, PreferencesService, ProposalService],
 })
 export class ServicesModule {}

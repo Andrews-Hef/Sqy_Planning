@@ -57,6 +57,7 @@ const CLEARABLE = [
   'HeadcountValuesDto.children',
   'RegistrationSettingsDto.capacity',
   'RegistrationSettingsDto.deadline',
+  'ServicePreferenceDto.maxPerMonth',
   'UpdateAnnouncementDto.eventDate',
   'UpdateAnnouncementDto.eventTime',
   'UpdateArrangementDto.tempo',

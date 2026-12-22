@@ -10,7 +10,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Prisma } from '../generated/prisma/client'
-import { combineAnswers, combineSignUps, NOTES_MAX } from '../people/merge'
+import { combineAnswers, combinePreferences, combineSignUps, NOTES_MAX } from '../people/merge'
 import { MergeController, MergeDto, MergeService } from '../people/merge.controller'
 import { RELATIONS } from '../people/merge-relations'
 import type { PrismaService } from '../prisma/prisma.service'
@@ -73,6 +73,7 @@ const LINKS = {
   registrations: ['registration', 'personId'],
   checkIns: ['checkIn', 'personId'],
   unavailabilities: ['unavailability', 'personId'],
+  servicePreference: ['servicePreference', 'personId'],
   announcements: ['announcement', 'authorId'],
   eventRequests: ['eventRequest', 'authorId'],
   meetingResponses: ['groupMeetingResponse', 'personId'],
@@ -96,6 +97,7 @@ class FakeDb {
     registration: new Table(['eventId', 'personId']),
     checkIn: new Table(['personId', 'eventId']),
     unavailability: new Table(),
+    servicePreference: new Table(['personId']),
     announcement: new Table(),
     eventRequest: new Table(),
     groupMeetingResponse: new Table(['meetingId', 'personId']),
@@ -117,8 +119,8 @@ class FakeDb {
     findMany: this.people.findMany,
     update: this.people.update,
     findUniqueOrThrow: async ({ where }: { where: { id: string } }) => {
-      const { user, household, ...lists } = Object.fromEntries((Object.keys(LINKS) as Relation[]).map((r) => [r, this.linked(r, where.id).length]))
-      return { _count: lists, user: user ? {} : null, household: household ? {} : null }
+      const { user, household, servicePreference, ...lists } = Object.fromEntries((Object.keys(LINKS) as Relation[]).map((r) => [r, this.linked(r, where.id).length]))
+      return { _count: lists, user: user ? {} : null, household: household ? {} : null, servicePreference: servicePreference ? {} : null }
     },
     /** Like the database: whatever is still linked is lost with the fiche. */
     delete: async ({ where }: { where: { id: string } }) => {
@@ -221,6 +223,7 @@ describe('fusion : aucune relation oubliée', () => {
     registrations: { eventId: 'e1', seats: 1, answer: '', status: 'confirmed', createdAt: d(2) },
     checkIns: { eventId: 'e1', checkedInAt: d(2) },
     unavailabilities: {},
+    servicePreference: { maxPerMonth: 2, serviceTypes: [] },
     announcements: {},
     eventRequests: {},
     meetingResponses: { meetingId: 'm1', answer: 'yes', updatedAt: d(2) },
@@ -384,6 +387,15 @@ describe('fusion : conflits d’unicité', () => {
     await merge()
     expect(db.households.rows).toHaveLength(2)
     expect(rows('householdMember').map((r) => r.personId)).toEqual(['k', 'autre'])
+  })
+
+  it('deux préférences de service : la limite la plus basse et tous les types, avec un avertissement', async () => {
+    const types = (...ids: string[]) => ids.map((id) => ({ id }))
+    put('servicePreference', { personId: 'k', maxPerMonth: null, serviceTypes: types('t1') }, { personId: 'a', maxPerMonth: 2, serviceTypes: types('t1', 't2') })
+    expect(await preview()).toMatchObject({ relations: [{ key: 'servicePreference', moved: 0, merged: 1 }], warnings: [expect.stringContaining('la plus basse')] })
+    await merge()
+    expect(rows('servicePreference')).toEqual([{ personId: 'k', maxPerMonth: 2, serviceTypes: { set: types('t1', 't2') } }])
+    expect(combinePreferences({ maxPerMonth: 3, serviceTypes: [] }, { maxPerMonth: 1, serviceTypes: [] }).maxPerMonth).toBe(1)
   })
 
   it('même foyer : une seule place, sans avertissement', async () => {

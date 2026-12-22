@@ -73,6 +73,18 @@ export function pendingOrLatest<T extends { status: GroupJoinRequest['status']; 
   return [kept, absorbed].find((r) => r.status === 'pending') ?? (kept.createdAt >= absorbed.createdAt ? kept : absorbed)
 }
 
+interface Preference {
+  maxPerMonth: number | null
+  serviceTypes: { id: string }[]
+}
+
+/** Preferences of both fiches: the lower limit, so neither wish is exceeded, and every preferred type. */
+export function combinePreferences(a: Preference, b: Preference): Preference {
+  const limits = [a.maxPerMonth, b.maxPerMonth].filter((n) => n !== null)
+  const typeIds = new Set([...a.serviceTypes, ...b.serviceTypes].map((t) => t.id))
+  return { maxPerMonth: limits.length ? Math.min(...limits) : null, serviceTypes: [...typeIds].map((id) => ({ id })) }
+}
+
 export const earliest = (a: Date, b: Date) => (a <= b ? a : b)
 
 /** When the person arrived: the first time recorded, if any. */

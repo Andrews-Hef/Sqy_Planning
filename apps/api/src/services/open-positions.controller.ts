@@ -36,11 +36,11 @@ const CLOSED = 'Ce poste n’est plus ouvert aux inscriptions.'
 
 /**
  * Held until the end of the transaction. The plan's lock keeps two people from taking
- * the same last seat; the person's keeps them from signing up twice at the same time
- * on two plans. Always taken in this order.
+ * the same last seat; a person's keeps them from being scheduled twice at the same time
+ * on two plans. Always taken in this order, people sorted by id.
  */
-async function lock(tx: Tx, planId: string, personId: string) {
-  for (const key of [`plan:${planId}`, `service:${personId}`]) {
+export async function lockSchedule(tx: Tx, planId: string, personIds: string[]) {
+  for (const key of [`plan:${planId}`, ...[...personIds].sort().map((id) => `service:${id}`)]) {
     await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${key}))) AS l`
   }
 }
@@ -77,7 +77,7 @@ export class OpenPositionsService {
     const { planId } = target
     const { personId } = user
     const plan = await this.prisma.$transaction(async (tx) => {
-      await lock(tx, planId, personId)
+      await lockSchedule(tx, planId, [personId])
       // Read again under the lock: it may have just been closed or filled.
       const open = await tx.openPosition.findUnique({ where: { id }, include: OPEN_INCLUDE })
       if (!open || !isOffered(open)) throw new NotFoundException(CLOSED)
@@ -103,7 +103,7 @@ export class OpenPositionsService {
    */
   async checkReturn(tx: Tx, planId: string, assignmentId: string) {
     const { personId } = await tx.assignment.findUniqueOrThrow({ where: { id: assignmentId }, select: { personId: true } })
-    await lock(tx, planId, personId)
+    await lockSchedule(tx, planId, [personId])
     const { status, teamId, position } = await tx.assignment.findUniqueOrThrow({ where: { id: assignmentId } })
     if (status !== 'declined') return
     const open = await tx.openPosition.findUnique({ where: { planId_teamId_position: { planId, teamId, position } }, include: OPEN_INCLUDE })
