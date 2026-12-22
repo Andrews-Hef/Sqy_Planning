@@ -4,6 +4,7 @@ import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsO
 import { Roles } from '../auth/decorators'
 import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
+import { updated } from '../common/updated'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -64,7 +65,7 @@ export class HouseholdsService {
   }
 
   async rename(id: string, { name }: UpdateHouseholdDto) {
-    return toHousehold(await this.prisma.household.update({ where: { id }, data: { name }, include: HOUSEHOLD_INCLUDE }))
+    return toHousehold(updated(await this.prisma.household.update({ where: { id }, data: { name }, include: HOUSEHOLD_INCLUDE })))
   }
 
   /** Deletes the household and its links; the fiches stay. */

@@ -5,6 +5,7 @@ import type { SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { Roles } from '../auth/decorators'
+import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong } from '../common/mappers'
 import { checkNewLink, IsWebLink } from '../common/web-link'
@@ -110,18 +111,17 @@ export class SongsService {
     // A song always has an arrangement: without one, it is being deleted.
     if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
     const { id: _id, sections, key, link, ...data } = dto
-    checkNewLink(link, current.arrangements[0]?.link ?? '', 'http', 'https')
-    return toSong(
-      await this.prisma.song.update({
-        where: { id },
-        data: {
-          ...data,
-          ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
-          ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
-        },
-        include: SONG_INCLUDE,
-      }),
-    )
+    checkNewLink(link, current.arrangements[0].link, 'http', 'https')
+    const song = await this.prisma.song.update({
+      where: { id },
+      data: {
+        ...data,
+        ...(sections && { sections: this.sections(sections, toSections(current.sections)) }),
+        ...((key !== undefined || link !== undefined) && { arrangements: { update: { where: { id: current.arrangements[0].id }, data: { key, link } } } }),
+      },
+      include: SONG_INCLUDE,
+    })
+    return toSong(updated(song))
   }
 
   /** Creates every song in one transaction, or none. Existing songs are never modified. */
