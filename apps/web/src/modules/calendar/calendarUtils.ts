@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { localDay } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, RegistrationSettings, Resource } from '@rassemble/shared'
 
@@ -91,7 +92,5 @@ export function registrationOpen(event: CalendarEvent, now = new Date()): boolea
   if (!event.registration) return false
   if (new Date(event.start) <= now) return false
   const d = event.registration.deadline
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  return !d || today <= d
+  return !d || localDay(now) <= d
 }

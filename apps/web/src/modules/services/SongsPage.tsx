@@ -5,6 +5,7 @@ import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
@@ -286,11 +287,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
       )}
       <SongSectionsEditor sections={draft.sections} onChange={(sections) => setDraft((d) => ({ ...d, sections }))} />
 
-      {error && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
 
       <div className="flex items-center justify-between gap-2 border-t border-line pt-4">
         {song ? (

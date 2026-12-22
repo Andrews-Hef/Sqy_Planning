@@ -1,6 +1,7 @@
-import { ExternalLink, Repeat } from 'lucide-react'
+import { Repeat } from 'lucide-react'
 import { useMemo } from 'react'
 import { Navigate } from 'react-router-dom'
+import { ButtonLink } from '../components/ui/Button'
 import { Card, CardHeader } from '../components/ui/Card'
 import { formatEuro, formatEuroExact, formatShortDate } from '../lib/format'
 import { FUNDS } from '../modules/giving/givingMeta'
@@ -30,15 +31,9 @@ export function PortalGive() {
 
       <Card className="space-y-4 p-5">
         <p className="text-sm text-ink-soft">Le paiement se fait sur la page sécurisée de SumUp, qui s’ouvre dans un nouvel onglet.</p>
-        <a
-          href={donationUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-full bg-(--accent) px-5 text-sm font-semibold text-white shadow-sm transition hover:brightness-110 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
-        >
-          Faire un don <ExternalLink className="size-4" aria-hidden />
-          <span className="sr-only">(nouvel onglet)</span>
-        </a>
+        <ButtonLink href={donationUrl} className="w-full">
+          Faire un don
+        </ButtonLink>
       </Card>
 
       {/* Gifts recorded before (or by an admin): only shown when there are some. */}

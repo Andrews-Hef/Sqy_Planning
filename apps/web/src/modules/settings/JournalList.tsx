@@ -2,6 +2,7 @@ import type { JournalEntry, JournalFilters } from '@rassemble/shared'
 import { History } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatTime } from '../../lib/format'
 import { ACTION_LABEL, authorLabel, objectPath, typeLabel } from './journalUtils'
@@ -20,11 +21,7 @@ export function JournalList({ filters }: { filters: JournalFilters }) {
           ))}
         </ul>
       )}
-      {error && (
-        <p role="alert" className="m-5 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="m-5">{error}</ErrorMessage>}
       {loading && (
         <p role="status" className="p-5 text-center text-sm text-ink-soft">
           Chargement…

@@ -1,8 +1,10 @@
-import { ArrowLeft, Download, Music } from 'lucide-react'
+import { Download, Music } from 'lucide-react'
 import { useMemo } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
+import { BackLink } from '../../components/ui/BackLink'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { downloadCsv } from '../../lib/download'
@@ -30,9 +32,7 @@ export function SongReportPage() {
   return (
     <>
       <ServicesNav />
-      <Link to="/services/songs" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" aria-hidden /> Chants
-      </Link>
+      <BackLink to="/services/songs">Chants</BackLink>
       <PageHeader
         title="Rapport des chants"
         subtitle="Les chants chantés sur une période, avec leur auteur et leur numéro CCLI"
@@ -56,9 +56,7 @@ export function SongReportPage() {
       </p>
 
       {error ? (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
+        <ErrorMessage>{error}</ErrorMessage>
       ) : empty ? (
         <Card>
           <EmptyState icon={<Music className="size-6" />} title="Aucun chant sur cette période">

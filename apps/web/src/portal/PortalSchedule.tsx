@@ -1,4 +1,4 @@
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
@@ -26,7 +26,7 @@ export function PortalSchedule() {
           {upcoming.map((x) => (
             <ScheduleCard key={x.assignment.id} item={x} />
           ))}
-          {upcoming.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun service prévu.</Card>}
+          {upcoming.length === 0 && <EmptyCard>Aucun service prévu.</EmptyCard>}
         </div>
       </section>
 

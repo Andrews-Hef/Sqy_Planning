@@ -1,7 +1,8 @@
-import { ArrowLeft, Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
+import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -90,9 +91,7 @@ export function PersonDetailPage() {
 
   return (
     <>
-      <Link to="/people" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Personnes
-      </Link>
+      <BackLink to="/people">Personnes</BackLink>
 
       {/* Profile header */}
       <Card className="mb-6 overflow-hidden">

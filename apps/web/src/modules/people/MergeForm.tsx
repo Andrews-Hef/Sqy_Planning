@@ -1,6 +1,7 @@
 import type { MergePreview, Person } from '@rassemble/shared'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { api } from '../../lib/api'
 import { fullName } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
@@ -70,11 +71,7 @@ export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
         <p className="text-sm font-semibold">L’autre fiche sera supprimée. La fusion est irréversible.</p>
       </section>
 
-      {error && (
-        <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
 
       <div className="flex flex-wrap justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onBack} disabled={busy}>

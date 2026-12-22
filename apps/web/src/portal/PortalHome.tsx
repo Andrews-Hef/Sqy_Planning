@@ -1,10 +1,11 @@
 import { ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { Card } from '../components/ui/Card'
-import { addMinutes, cn, formatLongDate, formatTime, isUpcoming } from '../lib/format'
+import { AccentZone } from '../components/ui/AccentZone'
+import { Card, EmptyCard } from '../components/ui/Card'
+import { addMinutes, cn, formatLongDate, formatTime, isUpcoming, localToday } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
-import { isShownOn, localToday } from '../modules/announcements/announcementUtils'
+import { isShownOn } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
 import { MyDataCard } from './MyDataCard'
@@ -57,12 +58,12 @@ export function PortalHome() {
       </Section>
 
       <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning" color="#16a34a">
-        {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <Empty>Aucun service prévu pour le moment.</Empty>}
+        {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
       </Section>
 
       <Section title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes" color="#7c3aed">
         {myGroups.length === 0 ? (
-          <Empty>Vous ne faites partie d’aucun groupe.</Empty>
+          <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {myGroups.slice(0, 4).map((g) => (
@@ -122,20 +123,18 @@ export function PortalHome() {
 
 function Section({ title, link, linkLabel, color, children }: { title: string; link?: string; linkLabel?: string; color: string; children: ReactNode }) {
   return (
-    <section style={{ '--accent': color } as CSSProperties}>
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="font-semibold">{title}</h2>
-        {link && (
-          <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
-            {linkLabel}
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
+    <AccentZone color={color}>
+      <section>
+        <div className="mb-3 flex items-baseline justify-between">
+          <h2 className="font-semibold">{title}</h2>
+          {link && (
+            <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
+              {linkLabel}
+            </Link>
+          )}
+        </div>
+        {children}
+      </section>
+    </AccentZone>
   )
-}
-
-function Empty({ children }: { children: ReactNode }) {
-  return <Card className="px-4 py-6 text-center text-sm text-ink-soft">{children}</Card>
 }

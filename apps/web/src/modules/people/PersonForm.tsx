@@ -4,7 +4,7 @@ import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ALL_STATUSES } from '../../components/ui/Badge'
-import { cn } from '../../lib/format'
+import { cn, localToday } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Person } from '@rassemble/shared'
 
@@ -22,7 +22,7 @@ const EMPTY: PersonDraft = {
   birthdate: '',
   status: 'visiteur',
   tags: ['Nouveau'],
-  joinedAt: new Date().toISOString().slice(0, 10),
+  joinedAt: localToday(),
   notes: '',
 }
 
@@ -38,13 +38,13 @@ interface Props {
 export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const people = useAppStore((s) => s.people)
   const [draft, setDraft] = useState<PersonDraft>(() => {
-    if (!initial) return { ...EMPTY, joinedAt: new Date().toISOString().slice(0, 10) }
+    if (!initial) return { ...EMPTY, joinedAt: localToday() }
     const { id: _id, ...rest } = initial
     return {
       ...rest,
       gender: rest.gender ?? EMPTY.gender,
       tags: rest.tags ?? [],
-      joinedAt: rest.joinedAt ?? new Date().toISOString().slice(0, 10),
+      joinedAt: rest.joinedAt ?? localToday(),
       birthdate: rest.birthdate ?? '',
       notes: rest.notes ?? '',
     }

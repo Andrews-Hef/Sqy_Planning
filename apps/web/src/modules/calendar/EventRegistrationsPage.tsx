@@ -1,8 +1,9 @@
 import type { Registration } from '@rassemble/shared'
-import { ArrowLeft, CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
+import { CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -50,9 +51,7 @@ export function EventRegistrationsPage() {
 
   return (
     <>
-      <Link to="/calendar" className="mb-4 inline-flex items-center gap-1.5 text-sm font-medium text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Agenda
-      </Link>
+      <BackLink to="/calendar">Agenda</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start gap-4">

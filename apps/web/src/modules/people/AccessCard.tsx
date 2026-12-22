@@ -5,6 +5,7 @@ import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { CopyField } from '../../components/ui/CopyField'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { formatDateYear, formatRelative } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
@@ -135,11 +136,7 @@ export function AccessCard({ person }: { person: Person }) {
 
         {link && <LinkBox person={person} email={account?.email ?? email} {...link} onDone={() => setLink(null)} />}
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
   )

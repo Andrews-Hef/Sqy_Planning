@@ -1,7 +1,8 @@
-import { ArrowLeft, Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
+import { Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -52,9 +53,7 @@ export function GroupDetailPage() {
 
   return (
     <>
-      <Link to="/groups" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Groupes
-      </Link>
+      <BackLink to="/groups">Groupes</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">

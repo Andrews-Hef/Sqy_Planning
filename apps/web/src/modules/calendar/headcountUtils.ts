@@ -1,5 +1,6 @@
 import type { Headcount } from '@rassemble/shared'
 import type { HeadcountValues } from '../../lib/api'
+import { plural } from '../../lib/format'
 import type { CalendarEntry } from './calendarUtils'
 
 /** A headcount with the event or service it is about. */
@@ -55,8 +56,6 @@ export function readDraft(draft: HeadcountDraft): { values: HeadcountValues } | 
   if ((adults ?? 0) > total || (children ?? 0) > total) return { problem: 'Le détail dépasse le total.' }
   return { values: { total, adults, children } }
 }
-
-const plural = (n: number, word: string) => `${n} ${word}${n > 1 ? 's' : ''}`
 
 export const presentLabel = (total: number) => plural(total, 'présent')
 

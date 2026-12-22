@@ -1,7 +1,7 @@
 import { Clock, TriangleAlert } from 'lucide-react'
 import { useMemo } from 'react'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
 import { formatLongDate, formatTime } from '../lib/format'
 import { conflictFor, conflictLabel, offersFor, seatsLeftLabel, type Offer } from '../modules/services/planUtils'
 import { useAppStore } from '../store/useAppStore'
@@ -14,7 +14,7 @@ export function OpenPositions() {
   const teams = useAppStore((s) => s.teams)
   const offers = useMemo(() => (me ? offersFor(me, openPositions, plans, teams) : []), [me, openPositions, plans, teams])
 
-  if (offers.length === 0) return <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun poste ouvert dans vos équipes pour le moment.</Card>
+  if (offers.length === 0) return <EmptyCard>Aucun poste ouvert dans vos équipes pour le moment.</EmptyCard>
   return (
     <ul className="space-y-3">
       {offers.map((offer) => (

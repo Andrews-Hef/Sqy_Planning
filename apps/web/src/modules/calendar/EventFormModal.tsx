@@ -3,16 +3,13 @@ import { DoorOpen, Package } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { addMinutes, cn, formatTime } from '../../lib/format'
+import { addMinutes, cn, formatTime, localDay, localTime } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
 import { availability, EVENT_CATEGORIES } from './calendarUtils'
-
-const pad = (n: number) => String(n).padStart(2, '0')
-const toDateInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-const toTimeInput = (d: Date) => `${pad(d.getHours())}:${pad(d.getMinutes())}`
 
 interface Props {
   open: boolean
@@ -64,8 +61,8 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
 
   const [title, setTitle] = useState(initial?.title ?? '')
   const [category, setCategory] = useState<EventCategory>(initial?.category ?? 'communaute')
-  const [date, setDate] = useState(() => toDateInput(start0 ?? defaultDate ?? new Date()))
-  const [time, setTime] = useState(start0 ? toTimeInput(start0) : '19:00')
+  const [date, setDate] = useState(() => localDay(start0 ?? defaultDate ?? new Date()))
+  const [time, setTime] = useState(start0 ? localTime(start0) : '19:00')
   const [duration, setDuration] = useState(initial?.durationMin ?? 90)
   const [location, setLocation] = useState(initial?.location ?? '')
   const [description, setDescription] = useState(initial?.description ?? '')
@@ -284,11 +281,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
         )}
       </fieldset>
 
-      {error && (
-        <p className="text-sm text-red-600" role="alert">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
