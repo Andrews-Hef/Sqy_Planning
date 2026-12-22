@@ -14,6 +14,9 @@ import type {
   CalendarEvent,
   CheckIn,
   CommunityStats,
+  CustomField,
+  CustomFieldType,
+  CustomValueInput,
   Donation,
   EventRequest,
   Group,
@@ -136,6 +139,12 @@ export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
 /** What an admin types for a task. */
 export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
 
+/** A custom field as an admin edits it: a choice without an id is a new one. */
+export interface CustomFieldInput {
+  name: string
+  options: { id?: string; name: string }[]
+}
+
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
@@ -211,8 +220,9 @@ export const api = {
   },
 
   people: {
-    create: (p: New<Person>) => post<Person>('/people', p),
-    update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
+    /** The answer does not repeat the custom values. */
+    create: (p: New<Person> & { customValues?: CustomValueInput[] }) => post<Person>('/people', p),
+    update: (id: string, p: Partial<Omit<Person, 'id'>> & { customValues?: CustomValueInput[] }) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
     /** The whole directory, or the fiches of a saved list. */
     exportCsv: (listId?: string) => get<string>(`/people/export${listId ? `?list=${encodeURIComponent(listId)}` : ''}`),
@@ -228,6 +238,17 @@ export const api = {
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
     myData: () => get<object>('/me/data'),
+  },
+
+  /** Admins only. */
+  customFields: {
+    create: (f: CustomFieldInput & { type: CustomFieldType }) => post<CustomField>('/custom-fields', f),
+    /** `options`: the whole list; refused if a choice left out is still used. */
+    update: (id: string, f: Partial<CustomFieldInput>) => patch<CustomField>(`/custom-fields/${id}`, f),
+    /** Returns every field, in the new order. */
+    move: (id: string, direction: -1 | 1) => post<CustomField[]>(`/custom-fields/${id}/move`, { direction }),
+    /** Its values go with it. */
+    remove: (id: string) => del(`/custom-fields/${id}`),
   },
 
   personLists: {

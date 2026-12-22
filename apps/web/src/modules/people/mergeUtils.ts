@@ -40,8 +40,8 @@ export function fieldText(person: Person, field: MergeField): string {
   }
 }
 
-export interface FieldComparison {
-  field: MergeField
+export interface FieldComparison<F extends string = string> {
+  field: F
   label: string
   kept: string
   absorbed: string
@@ -50,7 +50,7 @@ export interface FieldComparison {
 }
 
 /** The fields to choose: those with a different value on the two fiches. */
-export const differences = (kept: Person, absorbed: Person): FieldComparison[] =>
+export const differences = (kept: Person, absorbed: Person): FieldComparison<MergeField>[] =>
   FIELDS.map((field) => ({
     field,
     label: FIELD_LABEL[field],

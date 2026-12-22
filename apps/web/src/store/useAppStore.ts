@@ -25,6 +25,9 @@ import type {
   AssignmentStatus,
   BootstrapData,
   CalendarEvent,
+  CustomField,
+  CustomFieldType,
+  CustomValueInput,
   Donation,
   EventRequest,
   Group,
@@ -38,16 +41,18 @@ import type {
   MeetingAnswer,
   OpenPosition,
   Person,
+  PersonCustomValue,
   PersonList,
   Plan,
   PlanItem,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
+import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
+import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
 import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
 import { ConnectionError } from '../lib/http'
@@ -98,13 +103,21 @@ interface Actions {
   updatePublicPage: (patch: Partial<PublicPageSettings>) => Promise<void>
 
   // People
-  addPerson: (input: Omit<Person, 'id'>) => string
-  updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>) => void
+  /** `customValues`: only the custom fields that change, saved with the fiche. */
+  addPerson: (input: Omit<Person, 'id'>, customValues?: CustomValueInput[]) => string
+  updatePerson: (id: string, patch: Partial<Omit<Person, 'id'>>, customValues?: CustomValueInput[]) => void
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
   importPeople: (request: ImportRequest) => Promise<ImportResult>
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   mergePeople: (id: string, request: MergeRequest) => Promise<void>
+
+  // Custom fields (admin). Not optimistic: refused when the name is taken or a removed choice is still used.
+  addCustomField: (input: CustomFieldInput & { type: CustomFieldType }) => Promise<void>
+  updateCustomField: (id: string, input: Partial<CustomFieldInput>) => Promise<void>
+  moveCustomField: (id: string, direction: -1 | 1) => Promise<void>
+  /** Its values on every fiche are erased. */
+  removeCustomField: (id: string) => Promise<void>
 
   // Households (admin). A household without members disappears; fiches are never deleted.
   addHousehold: (input: Omit<Household, 'id'>) => void
@@ -259,9 +272,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[]; customFields: CustomField[]; customValues: PersonCustomValue[] } = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
@@ -290,6 +303,8 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'per
   headcounts: [],
   personLists: [],
   tasks: [],
+  customFields: [],
+  customValues: [],
   publicPage: undefined,
 }
 
@@ -341,7 +356,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         const data = await api.bootstrap()
         if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
@@ -363,15 +378,15 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
 
     // ── People ──
-    addPerson: (input) => {
+    addPerson: (input, customValues = []) => {
       const id = uid()
-      set((s) => ({ people: [...s.people, { ...input, id }] }))
-      sync(api.people.create({ ...input, id }))
+      set((s) => ({ people: [...s.people, { ...input, id }], customValues: withValues(s.customValues, id, customValues) }))
+      sync(api.people.create({ ...input, id, customValues }))
       return id
     },
-    updatePerson: (id, patch) => {
-      set((s) => ({ people: s.people.map((p) => (p.id === id ? { ...p, ...patch } : p)) }))
-      sync(api.people.update(id, nullify(patch)))
+    updatePerson: (id, patch, customValues = []) => {
+      set((s) => ({ people: s.people.map((p) => (p.id === id ? { ...p, ...patch } : p)), customValues: withValues(s.customValues, id, customValues) }))
+      sync(api.people.update(id, { ...nullify(patch), customValues }))
     },
     removePerson: (id) => {
       set((s) => ({
@@ -386,6 +401,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
         tasks: withoutTaskPerson(s.tasks, id, s.accounts),
+        customValues: s.customValues.filter((v) => v.personId !== id),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
         servicePreferences: s.servicePreferences.filter((p) => p.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
@@ -405,6 +421,24 @@ export const useAppStore = create<AppState>()((set, get) => {
     mergePeople: async (id, request) => {
       await api.people.merge(id, request)
       await get().load()
+    },
+
+    // ── Custom fields ──
+    addCustomField: async (input) => {
+      const field = await api.customFields.create(input)
+      set((s) => ({ customFields: [...s.customFields.filter((f) => f.id !== field.id), field] }))
+    },
+    updateCustomField: async (id, input) => {
+      const field = await api.customFields.update(id, input)
+      set((s) => ({ customFields: s.customFields.map((f) => (f.id === id ? field : f)) }))
+    },
+    moveCustomField: async (id, direction) => {
+      const customFields = await api.customFields.move(id, direction)
+      set({ customFields })
+    },
+    removeCustomField: async (id) => {
+      await api.customFields.remove(id)
+      set((s) => ({ customFields: s.customFields.filter((f) => f.id !== id), customValues: s.customValues.filter((v) => v.fieldId !== id) }))
     },
 
     // ── Saved lists ──

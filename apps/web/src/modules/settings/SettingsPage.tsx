@@ -13,14 +13,16 @@ import { fullName } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
+import { CustomFieldsCard } from './CustomFieldsCard'
 import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique et administrateurs" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et administrateurs" />
       <ChurchCard />
       <PublicPageCard />
+      <CustomFieldsCard />
       <AdminsCard />
       <JournalCard />
     </div>
