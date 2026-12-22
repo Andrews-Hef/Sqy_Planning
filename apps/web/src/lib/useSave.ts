@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAppStore } from '../store/useAppStore'
 import { ApiError } from './http'
 
 const uid = () => crypto.randomUUID()
@@ -35,8 +36,11 @@ export function useSave() {
       return true
     } catch (err) {
       setError((err as Error).message)
-      // Refused because of what exists: the message says so, and the same id would be refused for ever.
-      if (err instanceof ApiError && err.status === 409) renew()
+      // Refused because of what exists, perhaps the first try: show it. The same id would be refused for ever.
+      if (err instanceof ApiError && err.status === 409) {
+        renew()
+        void useAppStore.getState().load()
+      }
       return false
     } finally {
       setSaving(false)

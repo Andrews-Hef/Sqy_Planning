@@ -14,12 +14,14 @@ import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
 import { PortalSchedule } from './portal/PortalSchedule'
 import { PublicPage } from './public/PublicPage'
+import { useFocusKeeper } from './lib/useFocusKeeper'
 import { useAuthStore } from './store/useAuthStore'
 
 export default function App() {
   const session = useAuthStore((s) => s.session)
   const { pathname } = useLocation()
   const isAdmin = session?.user.role === 'admin'
+  useFocusKeeper()
 
   // Fetched with the data, and at hand when an admin leaves the portal. AdminArea shows a failure.
   useEffect(() => {
