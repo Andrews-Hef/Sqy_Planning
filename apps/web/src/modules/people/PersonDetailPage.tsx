@@ -11,7 +11,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
-import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
+import { formatDateYear, formatLongDate, fullName } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import type { Person } from '@rassemble/shared'
@@ -24,7 +24,7 @@ import { CustomValuesCard } from './CustomValuesCard'
 import { HouseholdCard } from './HouseholdCard'
 import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
-import { participation } from './participation'
+import { participation, participationSummary } from './participation'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
@@ -61,10 +61,7 @@ export function PersonDetailPage() {
   }
 
   const groups = allGroups.filter((g) => g.memberIds.includes(person.id))
-  const upcoming = history.filter((h) => h.kind === 'serve' && isUpcoming(h.date)).reverse()
-  const past = history.filter((h) => !isUpcoming(h.date))
-  const servedCount = past.filter((h) => h.kind === 'serve').length
-  const attendedCount = past.filter((h) => h.kind === 'checkin').length
+  const { upcoming, past, servedCount, attendedCount } = participationSummary(history)
 
   const remove = () => {
     if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {

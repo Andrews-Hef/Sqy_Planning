@@ -5,7 +5,7 @@ import { MODULES } from '../../app/modules'
 import { Avatar } from '../../components/ui/Avatar'
 import { AssignmentBadge } from '../../components/ui/Badge'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming } from '../../lib/format'
+import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { staffing } from '../services/planUtils'
 import { MyTasksCard } from '../tasks/MyTasksCard'
@@ -83,7 +83,7 @@ export function HomePage() {
                 })}
               </ul>
               {next.assignments.length > 8 && (
-                <p className="mt-2 text-xs text-ink-soft">+ {next.assignments.length - 8} autres bénévoles</p>
+                <p className="mt-2 text-xs text-ink-soft">+ {plural(next.assignments.length - 8, 'autre affectation', 'autres affectations')}</p>
               )}
             </div>
           </Card>

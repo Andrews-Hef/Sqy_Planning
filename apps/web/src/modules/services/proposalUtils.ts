@@ -1,6 +1,7 @@
 import type { Plan, ProposedAssignment, ServicePreference } from '@rassemble/shared'
 import { dayFormatter } from '../../lib/churchTime'
 import { formatDateYear } from '../../lib/format'
+import { countsAsService } from './planUtils'
 
 /** Same limit as the API. */
 export const MAX_PER_MONTH = 31
@@ -41,7 +42,7 @@ export function servicesThatMonth(plan: Plan, plans: Plan[], timeZone: string): 
   const counts = new Map<string, number>()
   for (const p of plans) {
     if (p.id === plan.id || month(p) !== month(plan)) continue
-    for (const a of p.assignments) if (a.status !== 'declined') counts.set(a.personId, (counts.get(a.personId) ?? 0) + 1)
+    for (const a of p.assignments) if (countsAsService(a.status)) counts.set(a.personId, (counts.get(a.personId) ?? 0) + 1)
   }
   return counts
 }

@@ -4,6 +4,16 @@
 
 **Sensible** : le responsable du dépôt relit le code, même si tout semble marcher.
 
+## Suivi du chargement des pages
+
+**Mission 44.** La fiche ne compte plus les services refusés. Une erreur de lecture de l’historique s’affiche dans la page qui attend les données. Si la page montre déjà le dernier résultat complet, une notification signale que l’actualisation a échoué.
+
+Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compressé suivant au démarrage d’un compte admin.
+
+- **Inscriptions (70,7 Ko).** La page des inscrits a besoin de la liste complète pour les confirmations, la file d’attente et le CSV. Le portail a seulement besoin des inscriptions du compte. L’historique par événement convient, les totaux de places sont déjà calculés séparément.
+- **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. Avant de les charger à part, vérifier les avertissements de suppression et de changement de responsable.
+- **Messages des groupes (46,4 Ko).** L’administration lit déjà la discussion à l’ouverture du groupe. Pour limiter aussi les messages des groupes dont on fait partie, prévoir une lecture des anciens messages dans le portail, qui n’a pas accès à la route admin.
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)

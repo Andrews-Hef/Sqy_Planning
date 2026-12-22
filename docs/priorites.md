@@ -24,7 +24,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
-| Personnes | Fiches des membres et des foyers | Fait | Une personne a un seul foyer. Visible des admins seulement |
+| Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
 | Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Célébrations | Équipes, postes et responsables | Fait | |
