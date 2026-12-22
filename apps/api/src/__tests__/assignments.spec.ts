@@ -6,6 +6,7 @@ import type * as db from '../generated/prisma/client'
 import type { PrismaService } from '../prisma/prisma.service'
 import { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansController, PlansService } from '../services/plans.controller'
+import { creationTable } from './creations'
 
 const member = (personId: string): AuthUser => ({ id: `u-${personId}`, email: `${personId}@exemple.fr`, role: 'member', personId })
 const admin: AuthUser = { ...member('julien'), role: 'admin' }
@@ -44,6 +45,7 @@ class FakeDb {
     }
   }
 
+  creation = creationTable()
   private by = (where: { id?: string; planId_personId?: { personId: string } }) => this.assignments.find((a) => (where.id ? a.id === where.id : a.personId === where.planId_personId?.personId))
   plan = {
     findUnique: this.slow(({ where }: any) => (where.id === 'plan' ? plan : null)),
@@ -81,13 +83,13 @@ beforeEach(() => {
   plans = new PlansService(fake as unknown as PrismaService, open)
 })
 
-const assign = (personId: string, over = {}) => plans.assign('plan', { personId, teamId: 'louange', position: 'Chant', ...over })
+const assign = (personId: string, over = {}) => plans.assign(admin, 'plan', { personId, teamId: 'louange', position: 'Chant', ...over })
 const outcomes = async (...requests: Promise<unknown>[]) => (await Promise.allSettled(requests)).map((r) => (r.status === 'fulfilled' ? 'ok' : (r.reason as Error).message))
 
 describe('affectation à la main', () => {
   it('crée une demande en attente et renvoie la célébration', async () => {
     expect((await assign('sophie', { id: 'neuf' })).assignments).toEqual([{ id: 'neuf', personId: 'sophie', teamId: 'louange', position: 'Chant', status: 'pending' }])
-    await expect(plans.assign('inconnu', { personId: 'sophie', teamId: 'louange', position: 'Chant' })).rejects.toThrow(NotFoundException)
+    await expect(plans.assign(admin, 'inconnu', { personId: 'sophie', teamId: 'louange', position: 'Chant' })).rejects.toThrow(NotFoundException)
   })
 
   it('un admin dépasse librement les places ouvertes', async () => {

@@ -1,10 +1,11 @@
 import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
-import { PartialType } from '@nestjs/swagger'
+import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator'
+import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { toGroupLink } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -14,28 +15,41 @@ export const MAX_GROUP_LINKS = 20
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateGroupLinkDto {
+  @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Donnez un titre au lien.' }) @MaxLength(100) title: string
   @Transform(trim) @IsString() @MaxLength(500) @IsWebLink('http', 'https') url: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(300) note?: string
 }
-export class UpdateGroupLinkDto extends PartialType(CreateGroupLinkDto) {}
+export class UpdateGroupLinkDto extends PartialType(OmitType(CreateGroupLinkDto, ['id'])) {}
+
+type Tx = Prisma.TransactionClient
 
 @Injectable()
 export class GroupLinksService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Runs `fn` for the group's leader or an admin, one write at a time per group: two additions cannot both take the last place. */
-  private managed<T>(user: AuthUser, groupId: string, fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+  private managed<T>(user: AuthUser, groupId: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
     return this.prisma.$transaction(async (tx) => {
-      checkGroupManager(user, await lockVisibleGroup(tx, user, groupId))
+      await this.hold(tx, user, groupId)
       return fn(tx)
     })
   }
 
+  private async hold(tx: Tx, user: AuthUser, groupId: string) {
+    checkGroupManager(user, await lockVisibleGroup(tx, user, groupId))
+  }
+
   create(user: AuthUser, groupId: string, dto: CreateGroupLinkDto) {
-    return this.managed(user, groupId, async (tx) => {
+    const create = async (tx: Tx) => {
+      await this.hold(tx, user, groupId)
       if ((await tx.groupLink.count({ where: { groupId } })) >= MAX_GROUP_LINKS) throw new ConflictException(`${MAX_GROUP_LINKS} liens au plus par groupe.`)
       return toGroupLink(await tx.groupLink.create({ data: { ...dto, groupId } }))
+    }
+    return createOnce(this.prisma, { user, kind: 'groupLink', request: { ...dto, groupId } }, create, async (tx, id) => {
+      await this.hold(tx, user, groupId)
+      const row = await tx.groupLink.findUnique({ where: { id } })
+      return row && toGroupLink(row)
     })
   }
 

@@ -1,5 +1,6 @@
 import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -17,9 +18,10 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -68,24 +70,30 @@ class UpdateTeamDto extends PartialType(CreateTeamDto) {}
 export class SetupService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async nextSortOrder(table: 'team' | 'serviceType') {
-    const agg = table === 'team' ? await this.prisma.team.aggregate({ _max: { sortOrder: true } }) : await this.prisma.serviceType.aggregate({ _max: { sortOrder: true } })
+  private async nextSortOrder(tx: Prisma.TransactionClient, table: 'team' | 'serviceType') {
+    const agg = table === 'team' ? await tx.team.aggregate({ _max: { sortOrder: true } }) : await tx.serviceType.aggregate({ _max: { sortOrder: true } })
     return (agg._max.sortOrder ?? -1) + 1
   }
 
   // ── Service types ──
 
-  async createType(dto: CreateServiceTypeDto) {
+  createType(user: AuthUser, dto: CreateServiceTypeDto) {
     const { teamIds, template, ...rest } = dto
-    const type = await this.prisma.serviceType.create({
-      data: {
-        ...rest,
-        sortOrder: await this.nextSortOrder('serviceType'),
-        template: (template ?? []) as unknown as Prisma.InputJsonValue,
-        ...(teamIds && { teams: { connect: teamIds.map((id) => ({ id })) } }),
-      },
+    const create = async (tx: Prisma.TransactionClient) => {
+      const type = await tx.serviceType.create({
+        data: {
+          ...rest,
+          sortOrder: await this.nextSortOrder(tx, 'serviceType'),
+          template: (template ?? []) as unknown as Prisma.InputJsonValue,
+          ...(teamIds && { teams: { connect: teamIds.map((id) => ({ id })) } }),
+        },
+      })
+      return toServiceType(type)
+    }
+    return createOnce(this.prisma, { user, kind: 'serviceType', request: dto }, create, async (tx, id) => {
+      const type = await tx.serviceType.findUnique({ where: { id } })
+      return type && toServiceType(type)
     })
-    return toServiceType(type)
   }
 
   async updateType(id: string, dto: UpdateServiceTypeDto) {
@@ -115,19 +123,25 @@ export class SetupService {
 
   // ── Teams ──
 
-  async createTeam(dto: CreateTeamDto) {
+  createTeam(user: AuthUser, dto: CreateTeamDto) {
     const { serviceTypeIds, leaderId, tag, ...rest } = dto
-    const team = await this.prisma.team.create({
-      data: {
-        ...rest,
-        tag: tag || rest.name,
-        leaderId: leaderId || null,
-        sortOrder: await this.nextSortOrder('team'),
-        serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) },
-      },
-      include: TEAM_INCLUDE,
+    const create = async (tx: Prisma.TransactionClient) => {
+      const team = await tx.team.create({
+        data: {
+          ...rest,
+          tag: tag || rest.name,
+          leaderId: leaderId || null,
+          sortOrder: await this.nextSortOrder(tx, 'team'),
+          serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) },
+        },
+        include: TEAM_INCLUDE,
+      })
+      return toTeam(team)
+    }
+    return createOnce(this.prisma, { user, kind: 'team', request: dto }, create, async (tx, id) => {
+      const team = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
+      return team && toTeam(team)
     })
-    return toTeam(team)
   }
 
   async updateTeam(id: string, dto: UpdateTeamDto) {
@@ -163,8 +177,8 @@ export class ServiceTypesController {
   constructor(private readonly service: SetupService) {}
 
   @Post()
-  create(@Body() dto: CreateServiceTypeDto) {
-    return this.service.createType(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateServiceTypeDto) {
+    return this.service.createType(user, dto)
   }
 
   @Patch(':id')
@@ -184,8 +198,8 @@ export class TeamsController {
   constructor(private readonly service: SetupService) {}
 
   @Post()
-  create(@Body() dto: CreateTeamDto) {
-    return this.service.createTeam(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateTeamDto) {
+    return this.service.createTeam(user, dto)
   }
 
   @Patch(':id')

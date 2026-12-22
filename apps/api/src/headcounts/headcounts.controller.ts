@@ -1,8 +1,10 @@
 import { Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put } from '@nestjs/common'
+import type { AuthUser } from '@rassemble/shared'
 import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { toHeadcount } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { headcountColumns, headcountsCsv, headcountTarget, type HeadcountLine, type HeadcountTarget } from './rules'
@@ -28,15 +30,19 @@ export class CreateHeadcountDto extends HeadcountValuesDto {
 export class HeadcountsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateHeadcountDto) {
+  async create(user: AuthUser, dto: CreateHeadcountDto) {
     const target = headcountTarget(dto)
     const columns = headcountColumns(dto)
+    const create = async (tx: Prisma.TransactionClient) => {
+      const start = await this.lockedStart(tx, target)
+      if (!start) throw new NotFoundException('eventId' in target ? 'Événement introuvable' : 'Plan introuvable')
+      if (start > new Date()) throw new ConflictException('Impossible de compter les présents avant le début.')
+      return toHeadcount(await tx.headcount.create({ data: { id: dto.id, ...target, ...columns } }))
+    }
     try {
-      return await this.prisma.$transaction(async (tx) => {
-        const start = await this.lockedStart(tx, target)
-        if (!start) throw new NotFoundException('eventId' in target ? 'Événement introuvable' : 'Plan introuvable')
-        if (start > new Date()) throw new ConflictException('Impossible de compter les présents avant le début.')
-        return toHeadcount(await tx.headcount.create({ data: { id: dto.id, ...target, ...columns } }))
+      return await createOnce(this.prisma, { user, kind: 'headcount', request: dto }, create, async (tx, id) => {
+        const row = await tx.headcount.findUnique({ where: { id } })
+        return row && toHeadcount(row)
       })
     } catch (err) {
       if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
@@ -92,8 +98,8 @@ export class HeadcountsController {
   }
 
   @Post()
-  create(@Body() dto: CreateHeadcountDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateHeadcountDto) {
+    return this.service.create(user, dto)
   }
 
   @Put(':id')

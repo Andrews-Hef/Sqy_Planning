@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer'
 import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import { toUnavailability } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { PrismaService } from '../prisma/prisma.service'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -25,10 +26,16 @@ export class UnavailabilitiesService {
     if (Number.isNaN(Date.parse(dto.startDate)) || Number.isNaN(Date.parse(dto.endDate))) throw new BadRequestException('Date invalide.')
     if (dto.endDate < dto.startDate) throw new BadRequestException('La date de fin doit être après la date de début.')
     const personId = isAdmin(user) && dto.personId ? dto.personId : user.personId
-    const row = await this.prisma.unavailability.create({
-      data: { id: dto.id, personId, startDate: new Date(dto.startDate), endDate: new Date(dto.endDate), reason: dto.reason ?? '' },
-    })
-    return toUnavailability(row)
+    const data = { id: dto.id, personId, startDate: new Date(dto.startDate), endDate: new Date(dto.endDate), reason: dto.reason ?? '' }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'unavailability', request: dto },
+      async (tx) => toUnavailability(await tx.unavailability.create({ data })),
+      async (tx, id) => {
+        const row = await tx.unavailability.findUnique({ where: { id } })
+        return row && toUnavailability(row)
+      },
+    )
   }
 
   /** Admins remove anyone's; members only their own. */

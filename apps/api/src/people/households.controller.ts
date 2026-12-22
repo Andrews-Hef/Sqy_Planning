@@ -1,9 +1,11 @@
 import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { updated } from '../common/updated'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -55,13 +57,16 @@ function rethrowTaken(err: unknown): never {
 export class HouseholdsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create({ id, name, members }: CreateHouseholdDto) {
-    return this.prisma
-      .$transaction(async (tx) => {
-        await holdPeople(tx, members.map((m) => m.personId))
-        return toHousehold(await tx.household.create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE }))
-      })
-      .catch(rethrowTaken)
+  create(user: AuthUser, dto: CreateHouseholdDto) {
+    const { id, name, members } = dto
+    const create = async (tx: Prisma.TransactionClient) => {
+      await holdPeople(tx, members.map((m) => m.personId))
+      return toHousehold(await tx.household.create({ data: { id, name, members: { create: members.map(({ personId, role }) => ({ personId, role })) } }, include: HOUSEHOLD_INCLUDE }))
+    }
+    return createOnce(this.prisma, { user, kind: 'household', request: dto }, create, async (tx, id) => {
+      const household = await tx.household.findUnique({ where: { id }, include: HOUSEHOLD_INCLUDE })
+      return household && toHousehold(household)
+    }).catch(rethrowTaken)
   }
 
   async rename(id: string, { name }: UpdateHouseholdDto) {
@@ -108,8 +113,8 @@ export class HouseholdsController {
   constructor(private readonly service: HouseholdsService) {}
 
   @Post()
-  create(@Body() dto: CreateHouseholdDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateHouseholdDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

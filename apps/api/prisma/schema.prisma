@@ -918,6 +918,22 @@ model JournalEntry {
   @@map("journal_entries")
 }
 
+/// Créations des deux derniers jours, pour reconnaître un formulaire envoyé deux fois (src/common/once.ts).
+/// Sans contenu : une empreinte de ce qui a été envoyé.
+model Creation {
+  /// Identifiant de l'élément créé, généré par l'application web.
+  id          String   @id
+  /// Type d'objet (JournalType dans packages/shared).
+  kind        String
+  /// Compte auteur. Sans clé étrangère, comme dans le journal.
+  authorId    String
+  contentHash String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("creations")
+}
+
 // ─── Demandes d'événements ────────────────────────────────────────────────
 
 /// Événement proposé par un membre. Rien n'apparaît dans l'agenda avant l'acceptation, qui crée l'événement.

@@ -7,6 +7,7 @@ import { CalendarModule, CalendarService, CreateEventDto, MAX_DURATION_MIN } fro
 import { Clearable } from '../common/clearable'
 import { lockBookings } from '../common/locks'
 import { toEventRequest } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -37,16 +38,19 @@ export class EventRequestsService {
   async create(user: AuthUser, dto: CreateEventRequestDto) {
     const start = new Date(dto.start)
     if (Number.isNaN(start.getTime())) throw new BadRequestException('Date invalide.')
-    if (start.getTime() < Date.now()) throw new BadRequestException('Cette date est déjà passée.')
-    const row = await this.prisma.$transaction(async (tx) => {
+    const create = async (tx: Prisma.TransactionClient) => {
+      if (start.getTime() < Date.now()) throw new BadRequestException('Cette date est déjà passée.')
       // One request at a time per person, so two sent together cannot both take the last place.
       await tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${`event-requests:${user.personId}`}))) AS l`
       const pending = await tx.eventRequest.count({ where: { authorId: user.personId, status: 'pending' } })
       if (pending >= MAX_PENDING) throw new ConflictException(`Vous avez déjà ${MAX_PENDING} demandes en attente. Attendez une réponse ou retirez-en une.`)
       if (dto.roomId && !(await tx.resource.count({ where: { id: dto.roomId, kind: 'room' } }))) throw new BadRequestException('Salle introuvable.')
-      return tx.eventRequest.create({ data: { ...dto, start, authorId: user.personId } })
+      return toEventRequest(await tx.eventRequest.create({ data: { ...dto, start, authorId: user.personId } }))
+    }
+    return createOnce(this.prisma, { user, kind: 'eventRequest', request: dto }, create, async (tx, id) => {
+      const row = await tx.eventRequest.findUnique({ where: { id } })
+      return row && toEventRequest(row)
     })
-    return toEventRequest(row)
   }
 
   /**
@@ -54,14 +58,18 @@ export class EventRequestsService {
    * is taken, nothing is written and the request stays pending. Taking the request first locks its
    * row, so of two simultaneous reviews (or a withdrawal) only one succeeds.
    */
-  accept(id: string, dto: CreateEventDto) {
-    return this.prisma.$transaction(async (tx) => {
+  accept(user: AuthUser, id: string, dto: CreateEventDto) {
+    const create = async (tx: Prisma.TransactionClient) => {
       // Before the request's row: deleting a room takes both too (see common/locks.ts).
       if (dto.bookings?.length) await lockBookings(tx)
       await this.review(tx, id, reviewColumns('accepted'))
       const event = await this.calendar.createEventIn(tx, dto)
       const request = await tx.eventRequest.update({ where: { id }, data: { eventId: event.id } })
       return { request: toEventRequest(request), event }
+    }
+    return createOnce(this.prisma, { user, kind: 'event', request: { ...dto, requestId: id } }, create, async (tx, eventId) => {
+      const request = await tx.eventRequest.findFirst({ where: { id, eventId } })
+      return request && { request: toEventRequest(request), event: await this.calendar.load(tx, eventId) }
     })
   }
 
@@ -97,8 +105,8 @@ export class EventRequestsController {
   /** The body is the event to create: the request, corrected if needed. */
   @Roles('admin')
   @Post(':id/accept')
-  accept(@Param('id') id: string, @Body() dto: CreateEventDto) {
-    return this.service.accept(id, dto)
+  accept(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateEventDto) {
+    return this.service.accept(user, id, dto)
   }
 
   @Roles('admin')

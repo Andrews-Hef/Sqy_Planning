@@ -1,10 +1,12 @@
 import { BadRequestException, Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { toTask } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -31,11 +33,20 @@ const NOT_FOUND = 'Tâche introuvable'
 export class TasksService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create({ id, title, details, ...links }: CreateTaskDto) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.checkAssignee(tx, links.assigneeId)
-      return toTask(await tx.task.create({ data: { id, title, details, ...this.links(links) } }))
-    })
+  create(user: AuthUser, dto: CreateTaskDto) {
+    const { id, title, details, ...links } = dto
+    return createOnce(
+      this.prisma,
+      { user, kind: 'task', request: dto },
+      async (tx) => {
+        await this.checkAssignee(tx, links.assigneeId)
+        return toTask(await tx.task.create({ data: { id, title, details, ...this.links(links) } }))
+      },
+      async (tx, id) => {
+        const row = await tx.task.findUnique({ where: { id } })
+        return row && toTask(row)
+      },
+    )
   }
 
   async update(id: string, { title, details, done, ...links }: UpdateTaskDto) {
@@ -72,8 +83,8 @@ export class TasksController {
   constructor(private readonly service: TasksService) {}
 
   @Post()
-  create(@Body() dto: CreateTaskDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateTaskDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')
