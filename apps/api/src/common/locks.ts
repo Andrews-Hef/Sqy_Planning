@@ -77,7 +77,8 @@ export const holdPeople = (tx: Tx, ids: string[]) => tx.$queryRaw`SELECT "id" FR
 
 /**
  * Before merging or deleting fiches: holds what points to them, then the fiches. From there, no other
- * request can attach anything to them (foreign keys wait for the lock). Returns the households held.
+ * request can attach anything to them (foreign keys wait for the lock). Returns the events and the
+ * households held: something may have been attached to another one just before.
  */
 export async function lockPeople(tx: Tx, ids: string[]) {
   const events = await tx.$queryRaw<Row[]>`SELECT DISTINCT "eventId" AS "id" FROM "registrations" WHERE "personId" = ANY(${ids}) ORDER BY 1`
@@ -103,5 +104,5 @@ export async function lockPeople(tx: Tx, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
-  return households.map((h) => h.id)
+  return { events: events.map((e) => e.id), households: households.map((h) => h.id) }
 }

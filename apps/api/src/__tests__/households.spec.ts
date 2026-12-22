@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
 import { Prisma } from '../generated/prisma/client'
+import type { RegistrationsService } from '../calendar/registrations.controller'
 import type { OrganizationService } from '../organization/organization.controller'
 import { CreateHouseholdDto, HouseholdsController, HouseholdsService } from '../people/households.controller'
 import { PeopleService } from '../people/people.controller'
@@ -33,6 +34,7 @@ class FakeDb {
   }
 
   user = { count: async () => 1 }
+  registration = { count: async () => 0 }
   person = {
     findUnique: async ({ where }: { where: { id: string } }) => (this.people.has(where.id) ? { id: where.id } : null),
     delete: async ({ where }: { where: { id: string } }) => {
@@ -93,7 +95,7 @@ beforeEach(async () => {
   db = new FakeDb()
   for (const id of ['a', 'b', 'c']) db.people.add(id)
   service = new HouseholdsService(db as unknown as PrismaService)
-  people = new PeopleService(db as unknown as PrismaService)
+  people = new PeopleService(db as unknown as PrismaService, { promote: async () => undefined } as unknown as RegistrationsService)
   await service.create({ id: 'f1', name: 'Foyer Test', members: [{ personId: 'a', role: 'adulte' }, { personId: 'b', role: 'enfant' }] })
 })
 

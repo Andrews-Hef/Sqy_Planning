@@ -1,10 +1,11 @@
-import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
 import { Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
+import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
 import { holdFields, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
@@ -44,7 +45,10 @@ class UpdatePersonDto extends PartialType(CreatePersonDto) {}
 
 @Injectable()
 export class PeopleService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly registrations: RegistrationsService,
+  ) {}
 
   private data(dto: Partial<CreatePersonDto>) {
     const { id: _id, customValues: _values, birthdate, joinedAt, ...rest } = dto
@@ -81,13 +85,16 @@ export class PeopleService {
     })
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too. */
+  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too, and the seats of the sign-ups go to the waiting lists. */
   async remove(id: string) {
     await this.ensure(id)
     await this.prisma.$transaction(async (tx) => {
       await keepAnAdmin(tx, id)
-      const households = await lockPeople(tx, [id])
+      const { events, households } = await lockPeople(tx, [id])
+      // An event joined just before is not held, and cannot be any more: see the order in common/locks.ts.
+      if (await tx.registration.count({ where: { personId: id, eventId: { notIn: events } } })) throw new ConflictException('Cette personne vient de s’inscrire à un événement. Réessayez.')
       await tx.person.delete({ where: { id } })
+      for (const eventId of events) await this.registrations.promote(tx, eventId)
       for (const household of households) await removeIfEmpty(tx, household)
     })
   }
