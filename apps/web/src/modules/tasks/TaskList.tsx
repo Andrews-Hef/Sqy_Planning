@@ -1,37 +1,100 @@
-import type { Task } from '@rassemble/shared'
+import type { Person, Task } from '@rassemble/shared'
 import { Check, Pencil, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
-import { IconButton } from '../../components/ui/Button'
-import { cn, formatDateYear, fullName } from '../../lib/format'
-import { useAppStore } from '../../store/useAppStore'
+import { Button, IconButton } from '../../components/ui/Button'
+import { cn, formatDateYear, fullName, plural } from '../../lib/format'
+import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { TaskFormModal } from './TaskFormModal'
 import { isLate } from './taskUtils'
 import { useAdmins } from './useAdmins'
 
-/** Rows of tasks, to tick, edit or delete. `today`: YYYY-MM-DD in the church's time zone. */
-export function TaskList({ tasks, today }: { tasks: Task[]; today: string }) {
+const DONE_BATCH = 10
+
+/** Rows of tasks, to tick, edit or delete. An optional history (latest first) is revealed in batches. */
+export function TaskList({ tasks, doneTasks = [], today }: { tasks: Task[]; doneTasks?: Task[]; today: string }) {
   const [editing, setEditing] = useState<Task | null>(null)
+  const [shown, setShown] = useState(DONE_BATCH)
+  const listId = useId()
+  const list = useRef<HTMLUListElement>(null)
+  const more = useRef<HTMLButtonElement>(null)
+  const nextFocus = useRef<number | 'more' | null>(null)
+  const peopleById = usePeopleById()
+  const admins = useAdmins()
+  const visibleDone = Math.min(shown, doneTasks.length)
+  const nextBatch = Math.min(DONE_BATCH, doneTasks.length - visibleDone)
+
+  useLayoutEffect(() => {
+    // Let keyboard users read the first added row, or return to the controls after reducing the list.
+    const target = nextFocus.current
+    nextFocus.current = null
+    if (target === 'more') more.current?.focus()
+    else if (target !== null) (list.current?.children.item(target) as HTMLLIElement | null)?.focus()
+  }, [shown])
+
   return (
     <>
-      <ul className="divide-y divide-line">
-        {tasks.map((t) => (
-          <TaskRow key={t.id} task={t} today={today} onEdit={() => setEditing(t)} />
+      <ul id={listId} ref={list} className="divide-y divide-line">
+        {[...tasks, ...doneTasks.slice(0, visibleDone)].map((t) => (
+          <TaskRow
+            key={t.id}
+            task={t}
+            today={today}
+            person={t.personId ? peopleById.get(t.personId) : undefined}
+            assigneeName={admins.find((a) => a.id === t.assigneeId)?.name}
+            onEdit={() => setEditing(t)}
+          />
         ))}
       </ul>
+      {doneTasks.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-line px-5 py-3">
+          <p role="status" className="text-sm text-ink-soft">
+            {visibleDone} sur {plural(doneTasks.length, 'tâche faite', 'tâches faites')}
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {nextBatch > 0 && (
+              <Button
+                ref={more}
+                variant="secondary"
+                size="sm"
+                aria-controls={listId}
+                onClick={() => {
+                  nextFocus.current = tasks.length + visibleDone
+                  setShown((n) => n + DONE_BATCH)
+                }}
+              >
+                Afficher {plural(nextBatch, 'tâche de plus', 'tâches de plus')}
+              </Button>
+            )}
+            {visibleDone > DONE_BATCH && (
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-controls={listId}
+                onClick={() => {
+                  nextFocus.current = 'more'
+                  setShown(DONE_BATCH)
+                }}
+              >
+                Réduire la liste
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       <TaskFormModal draft={editing} onClose={() => setEditing(null)} />
     </>
   )
 }
 
-function TaskRow({ task, today, onEdit }: { task: Task; today: string; onEdit: () => void }) {
+function TaskRow({ task, today, person, assigneeName, onEdit }: { task: Task; today: string; person?: Person; assigneeName?: string; onEdit: () => void }) {
   const setTaskDone = useAppStore((s) => s.setTaskDone)
   const removeTask = useAppStore((s) => s.removeTask)
   const done = !!task.doneAt
 
   return (
-    <li className="flex items-start gap-3 px-5 py-3">
+    <li aria-label={task.title} tabIndex={-1} className="flex items-start gap-3 px-5 py-3">
       <button
         type="button"
         role="checkbox"
@@ -49,7 +112,7 @@ function TaskRow({ task, today, onEdit }: { task: Task; today: string; onEdit: (
       <div className="min-w-0 flex-1 text-sm">
         <p className={cn('font-medium break-words', done && 'text-ink-soft line-through')}>{task.title}</p>
         {task.details && <p className="mt-0.5 break-words whitespace-pre-line text-ink-soft">{task.details}</p>}
-        <TaskMeta task={task} today={today} />
+        <TaskMeta task={task} today={today} person={person} assigneeName={assigneeName} />
       </div>
       <div className="flex shrink-0">
         <IconButton aria-label={`Modifier « ${task.title} »`} title="Modifier" onClick={onEdit}>
@@ -69,9 +132,7 @@ function TaskRow({ task, today, onEdit }: { task: Task; today: string; onEdit: (
 }
 
 /** Due date, who is in charge and who it is about. */
-function TaskMeta({ task, today }: { task: Task; today: string }) {
-  const person = useAppStore((s) => s.people.find((p) => p.id === task.personId))
-  const assignee = useAdmins().find((a) => a.id === task.assigneeId)
+function TaskMeta({ task, today, person, assigneeName }: { task: Task; today: string; person?: Person; assigneeName?: string }) {
   return (
     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
       {task.doneAt ? (
@@ -83,7 +144,7 @@ function TaskMeta({ task, today }: { task: Task; today: string }) {
           </Badge>
         )
       )}
-      <span>{assignee ? assignee.name : 'Sans responsable'}</span>
+      <span>{assigneeName ?? 'Sans responsable'}</span>
       {person && (
         <Link to={`/people/${person.id}`} className="font-medium text-(--accent) hover:underline">
           Concerne {fullName(person)}

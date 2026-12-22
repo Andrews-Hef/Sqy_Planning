@@ -10,14 +10,10 @@ import { TaskFormModal, type TaskDraft } from './TaskFormModal'
 import { TaskList } from './TaskList'
 import { groupTasks } from './taskUtils'
 
-/** Done tasks shown before « Tout afficher ». */
-const DONE_SHOWN = 10
-
 export function TasksPage() {
   const tasks = useAppStore((s) => s.tasks)
   const today = todayIn(useAppStore((s) => s.timeZone))
   const [draft, setDraft] = useState<TaskDraft | null>(null)
-  const [allDone, setAllDone] = useState(false)
   const { late, upcoming, undated, done } = groupTasks(tasks, today)
 
   return (
@@ -43,11 +39,11 @@ export function TasksPage() {
           <Section title="En retard" tasks={late} today={today} />
           <Section title="À venir" tasks={upcoming} today={today} />
           <Section title="Sans date" tasks={undated} today={today} />
-          <Section title="Faites" tasks={allDone ? done : done.slice(0, DONE_SHOWN)} total={done.length} today={today} />
-          {done.length > DONE_SHOWN && !allDone && (
-            <Button variant="secondary" onClick={() => setAllDone(true)}>
-              Tout afficher ({done.length} tâches faites)
-            </Button>
+          {done.length > 0 && (
+            <Card>
+              <CardHeader title={`Faites (${done.length})`} />
+              <TaskList tasks={[]} doneTasks={done} today={today} />
+            </Card>
           )}
         </div>
       )}
@@ -58,11 +54,11 @@ export function TasksPage() {
 }
 
 /** Nothing at all when there is no task in it. */
-function Section({ title, tasks, total = tasks.length, today }: { title: string; tasks: Task[]; total?: number; today: string }) {
+function Section({ title, tasks, today }: { title: string; tasks: Task[]; today: string }) {
   if (!tasks.length) return null
   return (
     <Card>
-      <CardHeader title={`${title} (${total})`} />
+      <CardHeader title={`${title} (${tasks.length})`} />
       <TaskList tasks={tasks} today={today} />
     </Card>
   )
