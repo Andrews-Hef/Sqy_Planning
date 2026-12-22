@@ -14,7 +14,7 @@ export type CustomValues = Record<string, CustomValue | undefined>
 export const valuesOf = (all: PersonCustomValue[], personId?: string): CustomValues => Object.fromEntries(all.filter((v) => v.personId === personId).map((v) => [v.fieldId, v.value]))
 
 /** A value as text; empty when the field is not filled in, "Non" when the answer is no. */
-export function customText(field: CustomField, value: CustomValue | undefined): string {
+export function customText(field: Pick<CustomField, 'type' | 'options'>, value: CustomValue | undefined): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
   if (field.type === 'date') return formatDateYear(value)
@@ -30,7 +30,7 @@ export const changedValues = (fields: CustomField[], before: CustomValues, after
   fields.filter((f) => clean(after[f.id]) !== clean(before[f.id])).map((f) => ({ fieldId: f.id, value: clean(after[f.id]) ?? null }))
 
 /** Messages by field id; empty when everything can be sent. */
-export function customErrors(fields: CustomField[], values: CustomValues): Record<string, string> {
+export function customErrors(fields: { id: string; type: string }[], values: Record<string, unknown>): Record<string, string> {
   const wrong = fields.filter((f) => {
     const value = values[f.id]
     return f.type === 'date' && typeof value === 'string' && value !== '' && (value < DAY_MIN || value > DAY_MAX)

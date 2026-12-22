@@ -168,11 +168,17 @@ export function parseStatus(value: string): MembershipStatus | null {
   return null
 }
 
-/** "Louange, Accueil" → ["Louange", "Accueil"] (also `;` or `|`), without repeats. */
+/** One tag of a list: between quotes (doubled inside, as in a CSV file), or up to the next separator. */
+const TAG = /\s*"((?:[^"]|"")*)"\s*(?=[,;|]|$)|[^,;|]+/g
+
+/** "Louange, Accueil" → ["Louange", "Accueil"] (also `;` or `|`), without repeats. A tag between quotes may hold a separator. */
 export function parseTags(value: string): string[] {
-  const tags = value.split(/[,;|]/).map((t) => t.trim()).filter(Boolean)
+  const tags = [...value.matchAll(TAG)].map(([raw, quoted]) => (quoted?.replaceAll('""', '"') ?? raw).trim()).filter(Boolean)
   return [...new Set(tags)]
 }
+
+/** Reverse of `parseTags`: only a tag that would be cut, or lose its quotes, is written between quotes. */
+export const tagsText = (tags: string[]) => tags.map((t) => (/[,;|]|^\s*"/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join(', ')
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -352,7 +358,7 @@ export function peopleCsv(people: Person[], extra: ExtraColumns): string {
     p.city,
     frDate(p.birthdate),
     STATUS_LABEL[p.status],
-    (p.tags ?? []).join(', '),
+    tagsText(p.tags ?? []),
     frDate(p.joinedAt),
     p.notes ?? '',
     ...extra.cellsOf(p.id),

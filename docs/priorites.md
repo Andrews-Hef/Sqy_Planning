@@ -26,7 +26,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Une personne a un seul foyer. Visible des admins seulement |
 | Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. À essayer avec un vrai tableur du groupe |
-| Personnes | Formulaires personnalisés | À faire | |
+| Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Célébrations | Équipes, postes et responsables | Fait | |
 | Célébrations | Planning des bénévoles par date | Fait | |
 | Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |

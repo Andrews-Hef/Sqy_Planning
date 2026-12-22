@@ -26,7 +26,8 @@ export function CustomFieldInputs({ fields, values, errors, onChange }: Props) {
   )
 }
 
-function CustomFieldInput({ field, value, onChange }: { field: CustomField; value: CustomValue | undefined; onChange: (value: CustomValue | undefined) => void }) {
+/** The control of one type of value, also used by the questions of a form. */
+export function CustomFieldInput({ field, value, onChange }: { field: Pick<CustomField, 'type' | 'options'>; value: CustomValue | undefined; onChange: (value: CustomValue | undefined) => void }) {
   const text = typeof value === 'string' ? value : ''
   switch (field.type) {
     case 'text':

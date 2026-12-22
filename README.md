@@ -91,6 +91,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Champs personnalisés** : dans les Réglages, les admins ajoutent leurs propres champs aux fiches (texte, date, oui/non, choix dans une liste). Seuls les admins les voient, et ils sont dans l'export CSV et reconnus à l'import par le nom de la colonne ; ils servent aussi de critères dans les listes ; chacun retrouve ses propres valeurs en téléchargeant ses données.
 
+**Formulaires** : un admin écrit des questions (texte, oui/non, date, choix), puis ouvre le formulaire. Les membres connectés répondent depuis l'accueil de leur portail et peuvent modifier ou retirer leur réponse jusqu'à la fermeture. Seuls les admins lisent les réponses, avec les totaux et un export CSV. Ne demandez pas d'information sensible (santé, situation familiale) sans nécessité. L'application n'envoie aucun e-mail.
+
 **Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.

@@ -18,6 +18,7 @@ const DAY_MAX = '2100-12-31'
 
 /** A single line: no line break, tab or other control character. */
 export const ONE_LINE = /^\P{Cc}*$/u
+const SEVERAL_LINES = /^[\P{Cc}\t\n\r]*$/u
 
 /** Two names are the same whatever the accents, case and spaces. Punctuation counts: "A+" is not "A-". */
 export const nameKey = (name: string) =>
@@ -61,6 +62,14 @@ export type ValueColumns = Pick<db.CustomValue, 'text' | 'date' | 'flag' | 'opti
 
 const EMPTY: ValueColumns = { text: null, date: null, flag: null, optionId: null }
 
+/** What to store for a typed text: its columns, null when it is blank, or the reason to refuse it. */
+export function readText(value: unknown, max: number, severalLines = false): { columns: ValueColumns | null } | { reason: string } {
+  if (typeof value !== 'string' || !(severalLines ? SEVERAL_LINES : ONE_LINE).test(value)) return { reason: severalLines ? 'texte attendu' : 'texte sur une ligne attendu' }
+  const text = value.trim()
+  if (text.length > max) return { reason: `${max} caractères au maximum` }
+  return { columns: text ? { ...EMPTY, text } : null }
+}
+
 /**
  * What to store for a value typed on a fiche: its columns, null to empty the field, or why it is refused.
  * `false` is a value: only null and a blank text empty a field.
@@ -76,10 +85,8 @@ export function readInput(field: Pick<CustomField, 'name' | 'type' | 'options'>,
     case 'choice':
       return field.options.some((o) => o.id === value) ? { columns: { ...EMPTY, optionId: value as string } } : refuse('ce choix n’existe pas ou plus')
     case 'text': {
-      if (typeof value !== 'string' || !ONE_LINE.test(value)) return refuse('texte sur une ligne attendu')
-      const text = value.trim()
-      if (text.length > TEXT_MAX) return refuse(`${TEXT_MAX} caractères au maximum`)
-      return { columns: text ? { ...EMPTY, text } : null }
+      const text = readText(value, TEXT_MAX)
+      return 'reason' in text ? refuse(text.reason) : text
     }
   }
 }
@@ -123,8 +130,8 @@ export const importTargets = (fields: CustomField[]): CustomTarget[] =>
 /** The value held by a row. */
 export const toCustomValue = (v: ValueColumns): CustomValue => v.text ?? v.optionId ?? v.date?.toISOString().slice(0, 10) ?? v.flag === true
 
-/** A value as text, for the CSV file. */
-function valueText(field: CustomField, value: CustomValue | undefined): string {
+/** A value as text, for a CSV file. */
+export function valueText(field: Pick<CustomField, 'type' | 'options'>, value: CustomValue | undefined): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
   if (field.type === 'date') return value.split('-').reverse().join('/')

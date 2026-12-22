@@ -19,6 +19,10 @@ import type {
   CustomValueInput,
   Donation,
   EventRequest,
+  Form,
+  FormAnswer,
+  FormQuestion,
+  FormResponse,
   Group,
   GroupJoinRequest,
   GroupLink,
@@ -145,6 +149,15 @@ export interface CustomFieldInput {
   options: { id?: string; name: string }[]
 }
 
+/** A question as an admin edits it: without an id, it is a new one. */
+export type FormQuestionInput = Omit<FormQuestion, 'id' | 'options'> & Pick<CustomFieldInput, 'options'> & { id?: string }
+
+/** What an admin types for a form; a null deadline removes it. */
+export type FormInput = Pick<Form, 'title' | 'intro'> & { deadline: string | null; questions: FormQuestionInput[] }
+
+/** `revision`: the version of the questions that was changed. `confirmedLoss`: number of answers the admin agrees to lose. */
+export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number }
+
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
@@ -264,6 +277,20 @@ export const api = {
     create: (t: TaskInput & { id: string }) => post<Task>('/tasks', t),
     update: (id: string, t: Partial<TaskInput> & { done?: boolean }) => patch<Task>(`/tasks/${id}`, t),
     remove: (id: string) => del(`/tasks/${id}`),
+  },
+
+  forms: {
+    create: (f: FormInput & { id: string }) => post<Form>('/forms', f),
+    /** Refused with `loss` when answers would be erased without `confirmedLoss`. */
+    update: (id: string, f: FormUpdate) => patch<Form>(`/forms/${id}`, f),
+    open: (id: string) => post<Form>(`/forms/${id}/open`),
+    close: (id: string) => post<Form>(`/forms/${id}/close`),
+    remove: (id: string, confirmedLoss = 0) => del(`/forms/${id}?confirmedLoss=${confirmedLoss}`),
+    responses: (id: string) => get<FormResponse[]>(`/forms/${id}/responses`),
+    exportCsv: (id: string) => get<string>(`/forms/${id}/export`),
+    /** The current user's own response, replaced as a whole. */
+    respond: (id: string, revision: number, answers: FormAnswer[]) => request<FormResponse>('PUT', `/forms/${id}/response`, { revision, answers }),
+    withdraw: (id: string) => del(`/forms/${id}/response`),
   },
 
   households: {

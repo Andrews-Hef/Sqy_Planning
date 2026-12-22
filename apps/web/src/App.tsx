@@ -5,6 +5,7 @@ import { loadAdminRoutes } from './app/loadAdminRoutes'
 import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
+import { PortalForm } from './portal/PortalForm'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
@@ -55,6 +56,7 @@ export default function App() {
           <Route path="groups" element={<PortalGroups />} />
           <Route path="groups/:groupId" element={<PortalGroup />} />
           <Route path="give" element={<PortalGive />} />
+          <Route path="forms/:formId" element={<PortalForm />} />
           <Route path="announcements" element={<PortalAnnouncements />} />
         </Route>
         {/* Everything else is the back office: members are sent to their portal. */}
