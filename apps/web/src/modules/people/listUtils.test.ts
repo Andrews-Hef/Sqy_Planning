@@ -42,7 +42,7 @@ describe('describeCriteria', () => {
       'Groupe : Jeunes adultes',
       'Équipe : Technique',
       'De 0 à 25 ans',
-      'Arrivée du 1 janvier 2026 au 30 juin 2026',
+      'Arrivée du 1er janvier 2026 au 30 juin 2026',
       'Sans e-mail ni téléphone',
       'Sans foyer',
     ])
@@ -52,8 +52,8 @@ describe('describeCriteria', () => {
     const texts = (c: ListCriteria) => describeCriteria(c, [], [])
     expect(texts({ age: { min: 18 } })).toEqual(['À partir de 18 ans'])
     expect(texts({ age: { max: 0 } })).toEqual(['Jusqu’à 0 ans'])
-    expect(texts({ joined: { from: '2026-01-01' } })).toEqual(['Arrivée depuis le 1 janvier 2026'])
-    expect(texts({ joined: { to: '2026-01-01' } })).toEqual(['Arrivée jusqu’au 1 janvier 2026'])
+    expect(texts({ joined: { from: '2026-01-01' } })).toEqual(['Arrivée depuis le 1er janvier 2026'])
+    expect(texts({ joined: { to: '2026-01-01' } })).toEqual(['Arrivée jusqu’au 1er janvier 2026'])
     expect(texts({ tags: { values: ['A', 'B'], match: 'all' } })).toEqual(['Tags : A et B'])
   })
 

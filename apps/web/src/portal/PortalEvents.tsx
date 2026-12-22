@@ -108,12 +108,13 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
 
 function SignUpForm({ event }: { event: CalendarEvent }) {
   const register = useAppStore((s) => s.register)
+  const timeZone = useAppStore((s) => s.timeZone)
   const settings = event.registration!
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
   const full = settings.capacity != null && (settings.waitlistSeats > 0 || settings.confirmedSeats + seats > settings.capacity)
 
-  if (!registrationOpen(event)) {
+  if (!registrationOpen(event, timeZone)) {
     return <p className="text-sm text-ink-soft">Les inscriptions sont closes.</p>
   }
 

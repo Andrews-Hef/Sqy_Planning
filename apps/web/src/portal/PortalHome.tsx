@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
-import { addMinutes, cn, formatLongDate, formatTime, isUpcoming, localToday } from '../lib/format'
+import { addMinutes, cn, formatLongDate, formatTime, isUpcoming, todayIn } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { isShownOn } from '../modules/announcements/announcementUtils'
 import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
@@ -19,7 +19,8 @@ export function PortalHome() {
   const entries = useCalendarEntries()
   const { upcoming } = useMySchedule()
   const announcements = useAppStore((s) => s.announcements)
-  const shown = announcements.filter((a) => isShownOn(a, localToday()))
+  const today = todayIn(useAppStore((s) => s.timeZone))
+  const shown = announcements.filter((a) => isShownOn(a, today))
 
   const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
   const pending = upcoming.filter((x) => x.assignment.status === 'pending')

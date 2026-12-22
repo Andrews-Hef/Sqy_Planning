@@ -54,6 +54,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
   const unassign = useAppStore((s) => s.unassign)
   const plans = useAppStore((s) => s.plans)
   const unavailabilities = useAppStore((s) => s.unavailabilities)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
   const assignments = plan.assignments.filter((a) => a.teamId === team.id)
   const confirmed = assignments.filter((a) => a.status === 'confirmed').length
@@ -97,7 +98,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                   {filled.map((a) => {
                     const person = peopleById.get(a.personId)
                     if (!person) return null
-                    const warning = a.status === 'declined' ? '' : conflictLabel(conflictFor(a.personId, plan, plans, unavailabilities))
+                    const warning = a.status === 'declined' ? '' : conflictLabel(conflictFor(a.personId, plan, plans, unavailabilities, timeZone))
                     return (
                       <li key={a.id} className="flex items-center gap-2.5">
                         <Avatar person={person} size="sm" />
@@ -158,7 +159,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
       .filter((p) => p.status !== 'inactif')
       .filter((p) => !q || normalize(fullName(p)).includes(q))
       .map((p) => {
-        const conflict = conflictLabel(conflictFor(p.id, plan, plans, unavailabilities))
+        const conflict = conflictLabel(conflictFor(p.id, plan, plans, unavailabilities, timeZone))
         const wishes = unmetWishes(preferences.find((x) => x.personId === p.id), plan, services.get(p.id) ?? 0)
         return { p, last: !!conflict || busy.has(p.id), wishes: wishes.length, warnings: [conflict, ...wishes].filter(Boolean) }
       })

@@ -1,4 +1,4 @@
-import { localDay } from '../../lib/format'
+import { dayFormatter } from '../../lib/format'
 import type { OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
 
 /**
@@ -86,13 +86,14 @@ export interface Conflict {
   otherPlan?: { plan: Plan; position: string }
 }
 
-/** Why someone might not be able to serve on `plan` (empty object when free). */
-export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavailabilities: Unavailability[]): Conflict {
-  const day = localDay(plan.date)
+/** Why someone might not be able to serve on `plan` (empty object when free). Days are those of the church, as in the API. */
+export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavailabilities: Unavailability[], timeZone: string): Conflict {
+  const dayOf = dayFormatter(timeZone)
+  const day = dayOf(plan.date)
   const unavailable = unavailabilities.find((u) => u.personId === personId && u.startDate <= day && day <= u.endDate)
   let otherPlan: Conflict['otherPlan']
   for (const p of plans) {
-    if (p.id === plan.id || localDay(p.date) !== day) continue
+    if (p.id === plan.id || dayOf(p.date) !== day) continue
     const a = p.assignments.find((x) => x.personId === personId && x.status !== 'declined')
     if (a) {
       otherPlan = { plan: p, position: a.position }

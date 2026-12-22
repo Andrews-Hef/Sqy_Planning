@@ -150,6 +150,7 @@ function PlanHeader({ plan, toFill, typeName }: { plan: Plan; toFill: number; ty
 function Cell({ cell: { plan, applicable, assignments, vacant, openSeats } }: { cell: GridCell }) {
   const plans = useAppStore((s) => s.plans)
   const unavailabilities = useAppStore((s) => s.unavailabilities)
+  const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
 
   if (!applicable) {
@@ -168,7 +169,7 @@ function Cell({ cell: { plan, applicable, assignments, vacant, openSeats } }: { 
         const person = peopleById.get(a.personId)
         if (!person) return null
         const { icon: Icon, className } = STATUS[a.status]
-        const warning = a.status === 'declined' ? '' : conflictLabel(conflictFor(a.personId, plan, plans, unavailabilities))
+        const warning = a.status === 'declined' ? '' : conflictLabel(conflictFor(a.personId, plan, plans, unavailabilities, timeZone))
         return (
           <span key={a.id} className="block">
             <span className="flex items-start gap-1.5">

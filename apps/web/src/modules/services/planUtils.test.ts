@@ -1,6 +1,7 @@
 import type { Assignment, OpenPosition, Person, Plan, Team } from '@rassemble/shared'
-import { describe, expect, it } from 'vitest'
-import { canOpen, isInTeam, offersFor, seatsLeft, seatsLeftLabel } from './planUtils'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { localDay } from '../../lib/format'
+import { canOpen, conflictFor, isInTeam, offersFor, seatsLeft, seatsLeftLabel } from './planUtils'
 
 const team: Team = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['culte'], leaderId: 'chef' }
 const person = (over: Partial<Person> = {}): Person => ({ id: 'moi', firstName: 'A', lastName: 'B', email: '', phone: '', address: '', city: '', status: 'membre', tags: ['Louange'], ...over })
@@ -66,5 +67,32 @@ describe('offersFor', () => {
 
   it('ne propose rien des autres équipes', () => {
     expect(offersFor(person({ tags: [] }), [open('a')], [plan('a', '2027-01-03T09:00:00Z')], [team])).toEqual([])
+  })
+})
+
+describe('conflictFor', () => {
+  const PARIS = 'Europe/Paris'
+  const evening = plan('soir', '2026-12-23T18:30:00Z')
+  const away = (day: string) => [{ id: 'u', personId: 'moi', startDate: day, endDate: day, reason: '' }]
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('compare avec le jour de l’église, même si l’appareil est dans un autre fuseau', () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland')
+    expect(localDay(evening.date)).toBe('2026-12-24')
+    expect(conflictFor('moi', evening, [], away('2026-12-23'), PARIS).unavailable).toBeDefined()
+    expect(conflictFor('moi', evening, [], away('2026-12-24'), PARIS)).toEqual({})
+  })
+
+  it('signale un autre service du même jour à l’église, pas une demande refusée', () => {
+    vi.stubEnv('TZ', 'Pacific/Auckland')
+    const morning = (status: Assignment['status']) => plan('matin', '2026-12-23T09:00:00Z', [{ personId: 'moi', status }])
+    // On this device the two services are on different days.
+    expect(localDay('2026-12-23T09:00:00Z')).toBe('2026-12-23')
+    expect(conflictFor('moi', evening, [evening, morning('pending')], [], PARIS).otherPlan?.plan.id).toBe('matin')
+    expect(conflictFor('moi', evening, [evening, morning('declined')], [], PARIS)).toEqual({})
+    // The next day at the church, the same day on this device.
+    const nextDay = plan('lendemain', '2026-12-24T09:00:00Z', [{ personId: 'moi' }])
+    expect(localDay(nextDay.date)).toBe(localDay(evening.date))
+    expect(conflictFor('moi', evening, [evening, nextDay], [], PARIS)).toEqual({})
   })
 })

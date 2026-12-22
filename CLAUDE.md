@@ -106,11 +106,13 @@ apps/api/
 - Un nouveau type de données : type dans `packages/shared`, modèle Prisma + migration, mapper, endpoint(s), ajout dans `BootstrapData` / `bootstrap.controller.ts`, action du store, et le seed.
 - Classes conditionnelles : `cn()` (fusionne les classes Tailwind en conflit).
 - Textes visibles en français (y compris les messages d'erreur de l'API), dates via les helpers de `lib/format.ts` (`fr-FR`).
-- Accessibilité : `aria-label` sur les boutons icône, rôles `tab` / `tablist` pour les onglets, fermeture des modales avec Échap.
+- Accessibilité : `aria-label` sur les boutons icône, onglets toujours par `components/ui/Tabs.tsx` (flèches, Début, Fin, panneau relié), fermeture des modales avec Échap.
 - Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `app/AdminRoutes.tsx` (administration : fichier jamais envoyé aux membres) ou dans `App.tsx` (portail), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
-- Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, jour de l'appareil par `localToday` / `localDay`, pluriels par `plural`.
+- Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, un jour de l'église (service, annonce, date limite, indisponibilité) se compare avec `todayIn(timeZone)` / `dayFormatter(timeZone)`, `localToday` / `localDay` seulement pour ce qui est propre à l'appareil, pluriels par `plural`.
 - Toute écriture d'une affectation prend `lockSchedule` (`apps/api/src/services/open-positions.controller.ts`) puis relit avant d'écrire. Un admin affecte qui il veut : seul un doublon sur le même plan est refusé.
 - Un champ texte qui devient une adresse web : `IsWebLink` à la création, `checkNewLink` à la modification (une ancienne valeur inchangée passe). Le refus s'affiche dans le formulaire : l'action du store attend l'API au lieu d'être optimiste.
+- Dates en toutes lettres : toujours par `lib/format.ts` (il écrit « 1er » et lit un jour sans heure à midi).
+- Un plan n'a ni lieu ni catégorie : ne rien afficher plutôt qu'une valeur devinée.
 - Un nouveau `JournalType` s'ajoute aussi à `TYPE_LABEL` dans `apps/api/src/journal/routes.ts` et dans `journalUtils.ts`.
 - Un membre ne reçoit dans `/bootstrap` que les chants des plans où il est affecté, sans `sections` (`songsWhere`, `toSongFor`).
 

@@ -4,10 +4,11 @@ import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { TaskFormModal, type TaskDraft } from './TaskFormModal'
 import { TaskList } from './TaskList'
-import { groupTasks, todayIn } from './taskUtils'
+import { groupTasks } from './taskUtils'
 
 /** Done tasks shown before « Tout afficher ». */
 const DONE_SHOWN = 10

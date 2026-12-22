@@ -1,4 +1,4 @@
-import type { Account, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -43,6 +43,28 @@ describe('tâches d’un admin rétrogradé', () => {
     useAppStore.setState({ accounts: [account], tasks: [task] })
     await useAppStore.getState().updateAccount('u', { role: 'member' })
     expect(useAppStore.getState().tasks).toEqual([{ ...task, assigneeId: undefined }])
+  })
+})
+
+describe('annonces', () => {
+  const saved: Announcement = { id: 'a', title: 'Repas', body: 'Texte', startDate: '2027-01-01', endDate: '2027-01-10', contact: 'C', location: '', audience: '', link: '', channels: ['portail'], status: 'pending' }
+  const { title, body, startDate, endDate, contact, location, audience, link, channels } = saved
+  const input = { title, body, startDate, endDate, contact, location, audience, link, channels }
+
+  it('n’affiche une annonce qu’une fois enregistrée, et transmet le refus au formulaire', async () => {
+    useAppStore.setState({ announcements: [saved], error: null })
+    vi.spyOn(api.announcements, 'create').mockRejectedValue(new Error('Lien refusé'))
+    vi.spyOn(api.announcements, 'update').mockRejectedValue(new Error('Lien refusé'))
+    const { proposeAnnouncement, addAnnouncement, updateAnnouncement } = useAppStore.getState()
+    for (const save of [proposeAnnouncement(input), addAnnouncement(input), updateAnnouncement('a', { link: 'x' })]) await expect(save).rejects.toThrow('Lien refusé')
+    expect(useAppStore.getState()).toMatchObject({ announcements: [saved], error: null })
+  })
+
+  it('ajoute l’annonce enregistrée une seule fois', async () => {
+    useAppStore.setState({ announcements: [saved] })
+    vi.spyOn(api.announcements, 'create').mockResolvedValue({ ...saved, title: 'À jour' })
+    await useAppStore.getState().proposeAnnouncement(input)
+    expect(useAppStore.getState().announcements).toEqual([{ ...saved, title: 'À jour' }])
   })
 })
 

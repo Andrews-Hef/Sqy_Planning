@@ -123,7 +123,7 @@ describe('CreateAnnouncementDto', () => {
   })
 
   it('n’accepte qu’un lien https://', async () => {
-    for (const link of ['http://exemple.fr', 'javascript:alert(1)', 'https://', 'exemple.fr', 'https://exemple .fr']) {
+    for (const link of ['http://exemple.fr', 'javascript:alert(1)', 'https://', 'exemple.fr', 'https://exemple .fr', 'https://exemple.fr@autre.fr', 'https://localhost', 'https://a.b:999999']) {
       expect((await check(CreateAnnouncementDto, { ...valid, link })).errors, link).toEqual(['link'])
     }
     expect((await check(CreateAnnouncementDto, { ...valid, link: '' })).errors).toEqual([])
@@ -162,7 +162,9 @@ function fakePrisma() {
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => rows.get(where.id)!,
       updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Partial<db.Announcement> }) => {
         const list = [...rows.values()].filter((r) => matches(r, where))
-        for (const r of list) rows.set(r.id, { ...r, ...data })
+        // Like Prisma, undefined leaves the column as it is.
+        const written = Object.fromEntries(Object.entries(data).filter(([, v]) => v !== undefined))
+        for (const r of list) rows.set(r.id, { ...r, ...written })
         return { count: list.length }
       },
       deleteMany: async ({ where }: { where: Record<string, unknown> }) => {
@@ -245,6 +247,28 @@ describe('AnnouncementsService : droits et changements d’état', () => {
     await service.create(sophie, dto({ id: 'x1' }))
     await service.review('x1', { status: 'accepted' })
     expect(await service.update(admin, 'x1', patch({ body: 'Texte corrigé' }))).toMatchObject({ body: 'Texte corrigé', status: 'accepted', authorId: 'p1' })
+  })
+
+  it('un ancien lien refusé aujourd’hui n’empêche ni de lire l’annonce ni d’enregistrer le reste', async () => {
+    const OLD = 'https://exemple.fr@autre.fr'
+    rows.set('x1', row({ id: 'x1', authorId: 'p1', status: 'pending', link: OLD }))
+    expect(toAnnouncementFor(sophie)(rows.get('x1')!).link).toBe(OLD)
+    // The form sends every field back, the link included.
+    const body = { title: 'Corrigé', link: OLD }
+    expect((await check(UpdateAnnouncementDto, body)).errors).toEqual([])
+    expect(await service.update(sophie, 'x1', patch(body))).toMatchObject({ title: 'Corrigé', link: OLD })
+    expect(await service.update(admin, 'x1', patch({ body: 'Texte' }))).toMatchObject({ body: 'Texte', link: OLD })
+    expect(await service.review('x1', { status: 'accepted' })).toMatchObject({ status: 'accepted', link: OLD })
+  })
+
+  it('un nouveau lien doit être en https://, un lien vidé est retiré', async () => {
+    await service.create(sophie, dto({ id: 'x1', link: 'https://exemple.fr' }))
+    for (const link of ['http://exemple.fr', 'javascript:alert(1)', 'https://exemple.fr@autre.fr', 'voir l’affiche']) {
+      await expect(service.update(sophie, 'x1', patch({ title: 'Changé', link })), link).rejects.toThrow('Le lien doit être une adresse https://.')
+    }
+    expect(rows.get('x1')).toMatchObject({ title: valid.title, link: 'https://exemple.fr' })
+    expect(await service.update(sophie, 'x1', patch({ link: ' https://exemple.fr/repas ' }))).toMatchObject({ link: 'https://exemple.fr/repas' })
+    expect(await service.update(sophie, 'x1', patch({ link: '' }))).toMatchObject({ link: '' })
   })
 
   it('retirer la date de l’événement retire aussi l’heure', async () => {

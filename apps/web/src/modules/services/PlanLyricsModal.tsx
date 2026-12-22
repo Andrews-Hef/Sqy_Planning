@@ -16,13 +16,14 @@ const PROBLEM = {
 /** Lyrics of the plan's songs as numbered text files, after showing what will be missing. */
 export function PlanLyricsModal({ open, onClose, plan }: { open: boolean; onClose: () => void; plan: Plan }) {
   const songs = useAppStore((s) => s.songs)
+  const timeZone = useAppStore((s) => s.timeZone)
   const list = useMemo(() => planSongs(plan, songs), [plan, songs])
   const files = list.flatMap((s) => s.file ?? [])
   const missing = list.length - files.length
 
   const download = () => {
     const zip = createZip(files.map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text) })))
-    downloadBlob(new Blob([zip], { type: 'application/zip' }), planZipName(plan))
+    downloadBlob(new Blob([zip], { type: 'application/zip' }), planZipName(plan, timeZone))
     onClose()
   }
 
