@@ -26,6 +26,8 @@ import type {
   JournalPage,
   Organization,
   Person,
+  PersonList,
+  PersonListResult,
   PublicOrganization,
   PublicPage,
   PublicPageSettings,
@@ -177,7 +179,8 @@ export const api = {
     create: (p: New<Person>) => post<Person>('/people', p),
     update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
     remove: (id: string) => del(`/people/${id}`),
-    exportCsv: () => get<string>('/people/export'),
+    /** The whole directory, or the fiches of a saved list. */
+    exportCsv: (listId?: string) => get<string>(`/people/export${listId ? `?list=${encodeURIComponent(listId)}` : ''}`),
     importTemplate: () => get<string>('/people/import/template'),
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
@@ -190,6 +193,15 @@ export const api = {
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
     myData: () => get<object>('/me/data'),
+  },
+
+  personLists: {
+    create: (l: PersonList) => post<PersonList>('/person-lists', l),
+    /** Replaces the name and all the criteria. */
+    update: ({ id, ...l }: PersonList) => patch<PersonList>(`/person-lists/${id}`, l),
+    remove: (id: string) => del(`/person-lists/${id}`),
+    /** Who is in the list right now. */
+    people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
   },
 
   households: {
