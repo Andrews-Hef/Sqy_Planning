@@ -16,7 +16,8 @@ import { EMPTY, type State } from './state'
 
 export type { EventInput } from './calendar'
 
-type Actions = LoadActions & SettingsActions & PeopleActions & FollowUpActions & FormsActions & ServicesActions & SongsActions & GroupsActions & CalendarActions & GivingActions & AnnouncementsActions
+/** An interface: TypeScript then refuses two domains whose actions share a name with different types. */
+interface Actions extends LoadActions, SettingsActions, PeopleActions, FollowUpActions, FormsActions, ServicesActions, SongsActions, GroupsActions, CalendarActions, GivingActions, AnnouncementsActions {}
 
 export type AppState = State & Actions
 
