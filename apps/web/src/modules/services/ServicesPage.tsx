@@ -4,12 +4,18 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, formatDuration, formatLongDate, formatTime, isUpcoming } from '../../lib/format'
+import { Tabs } from '../../components/ui/Tabs'
+import { formatDuration, formatLongDate, formatTime, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 import { PlanFormModal } from './PlanFormModal'
 import { ServicesNav } from './ServicesNav'
 import { staffing, totalDuration } from './planUtils'
+
+const TABS = [
+  { id: 'upcoming', label: 'À venir' },
+  { id: 'past', label: 'Passées' },
+] as const
 
 export function ServicesPage() {
   const plans = useAppStore((s) => s.plans)
@@ -34,54 +40,34 @@ export function ServicesPage() {
         }
       />
 
-      <div className="mb-6 inline-flex rounded-full border border-line bg-white p-1" role="tablist" aria-label="Période">
-        {(
-          [
-            ['upcoming', 'À venir'],
-            ['past', 'Passées'],
-          ] as const
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            role="tab"
-            aria-selected={tab === key}
-            onClick={() => setTab(key)}
-            className={cn(
-              'rounded-full px-4 py-1.5 text-sm font-semibold transition',
-              tab === key ? 'bg-(--accent) text-white shadow-sm' : 'text-ink-soft hover:text-ink',
-            )}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
-      <div className="space-y-8">
-        {serviceTypes.map((type) => {
-          const typePlans = visible.filter((p) => p.serviceTypeId === type.id)
-          if (typePlans.length === 0) return null
-          return (
-            <section key={type.id}>
-              <h2 className="mb-3 flex items-baseline gap-2 font-semibold">
-                {type.name}
-                <span className="text-sm font-normal text-ink-soft">{typePlans.length} plan{typePlans.length > 1 ? 's' : ''}</span>
-              </h2>
-              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                {typePlans.map((plan) => (
-                  <PlanCard key={plan.id} plan={plan} />
-                ))}
-              </div>
-            </section>
-          )
-        })}
-        {visible.length === 0 && (
-          <Card>
-            <EmptyState icon={<CalendarX className="size-6" />} title={tab === 'upcoming' ? 'Aucun plan à venir' : 'Aucun plan passé'}>
-              Créez un plan pour commencer à organiser une célébration.
-            </EmptyState>
-          </Card>
-        )}
-      </div>
+      <Tabs label="Période" tabs={TABS} value={tab} onChange={setTab} look="segmented">
+        <div className="space-y-8">
+          {serviceTypes.map((type) => {
+            const typePlans = visible.filter((p) => p.serviceTypeId === type.id)
+            if (typePlans.length === 0) return null
+            return (
+              <section key={type.id}>
+                <h2 className="mb-3 flex items-baseline gap-2 font-semibold">
+                  {type.name}
+                  <span className="text-sm font-normal text-ink-soft">{typePlans.length} plan{typePlans.length > 1 ? 's' : ''}</span>
+                </h2>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                  {typePlans.map((plan) => (
+                    <PlanCard key={plan.id} plan={plan} />
+                  ))}
+                </div>
+              </section>
+            )
+          })}
+          {visible.length === 0 && (
+            <Card>
+              <EmptyState icon={<CalendarX className="size-6" />} title={tab === 'upcoming' ? 'Aucun plan à venir' : 'Aucun plan passé'}>
+                Créez un plan pour commencer à organiser une célébration.
+              </EmptyState>
+            </Card>
+          )}
+        </div>
+      </Tabs>
 
       <PlanFormModal open={creating} onClose={() => setCreating(false)} onSaved={(id) => navigate(`/services/plans/${id}`)} />
     </>

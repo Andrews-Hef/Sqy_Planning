@@ -7,7 +7,8 @@ import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, todayIn } from '../../lib/format'
+import { Tabs, type TabItem } from '../../components/ui/Tabs'
+import { todayIn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm } from './AnnouncementForm'
@@ -35,11 +36,11 @@ export function AnnouncementsPage() {
     }
   }, [announcements, timeZone])
 
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'pending', label: 'À traiter' },
-    { id: 'current', label: 'En cours et à venir' },
-    { id: 'past', label: 'Passées' },
-    { id: 'rejected', label: 'Refusées' },
+  const tabs: TabItem<Tab>[] = [
+    { id: 'pending', label: 'À traiter', count: lists.pending.length, urgent: lists.pending.length > 0 },
+    { id: 'current', label: 'En cours et à venir', count: lists.current.length },
+    { id: 'past', label: 'Passées', count: lists.past.length },
+    { id: 'rejected', label: 'Refusées', count: lists.rejected.length },
   ]
   const list = lists[tab]
 
@@ -59,40 +60,21 @@ export function AnnouncementsPage() {
         }
       />
 
-      <div role="tablist" aria-label="Annonces" className="mb-4 flex gap-1 overflow-x-auto">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            onClick={() => setTab(t.id)}
-            className={cn(
-              'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition',
-              tab === t.id ? 'bg-(--accent) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
-            )}
-          >
-            {t.label}
-            <span className={cn('rounded-full px-1.5 text-xs tabular-nums', tab === t.id ? 'bg-white/25' : t.id === 'pending' && lists.pending.length ? 'bg-(--accent) text-white' : 'bg-slate-100')}>
-              {lists[t.id].length}
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {list.length === 0 ? (
-        <Card>
-          <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
-            {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
-          </EmptyState>
-        </Card>
-      ) : (
-        <div className="space-y-3">
-          {list.map((a) => (
-            <AdminAnnouncement key={a.id} announcement={a} />
-          ))}
-        </div>
-      )}
+      <Tabs label="Annonces" tabs={tabs} value={tab} onChange={setTab}>
+        {list.length === 0 ? (
+          <Card>
+            <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
+              {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
+            </EmptyState>
+          </Card>
+        ) : (
+          <div className="space-y-3">
+            {list.map((a) => (
+              <AdminAnnouncement key={a.id} announcement={a} />
+            ))}
+          </div>
+        )}
+      </Tabs>
 
       <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle annonce (acceptée)" size="lg">
         <AnnouncementForm
