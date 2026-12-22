@@ -1,14 +1,15 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
+import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { ArrangementsController, ArrangementsService } from './arrangements.controller'
-import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
+import { lockSchedule, OpenPositionsController, OpenPositionsService } from './open-positions.controller'
 import { PreferencesController, PreferencesService } from './preferences.controller'
 import { ProposalController, ProposalService } from './proposal.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
@@ -186,19 +187,39 @@ export class PlansService {
 
   // ── Volunteers ──
 
+  /**
+   * An admin may schedule anyone, whatever the seats, unavailabilities or preferences. Only a second
+   * assignment on the same plan is refused, even after a refusal: that answer is changed, not replaced.
+   */
   async assign(planId: string, dto: CreateAssignmentDto) {
-    await this.get(planId)
-    await this.prisma.assignment.create({ data: { ...dto, planId, status: 'pending' } })
-    return this.get(planId)
+    return this.prisma.$transaction(async (tx) => {
+      await lockSchedule(tx, planId, [dto.personId])
+      const plan = await tx.plan.findUnique({ where: { id: planId }, select: { id: true } })
+      if (!plan) throw new NotFoundException('Plan introuvable')
+      const existing = await tx.assignment.findUnique({ where: { planId_personId: { planId, personId: dto.personId } } })
+      if (existing) throw new ConflictException(`Cette personne est déjà affectée à cette célébration (${existing.position}).`)
+      await tx.assignment.create({ data: { ...dto, planId, status: 'pending' } })
+      return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+    })
+  }
+
+  /** The assignment, read again once its plan and its person are locked until the end of the transaction. */
+  private async lockAssignment(tx: Prisma.TransactionClient, planId: string, id: string) {
+    const find = async () => {
+      const a = await tx.assignment.findUnique({ where: { id } })
+      if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
+      return a
+    }
+    await lockSchedule(tx, planId, [(await find()).personId])
+    return find()
   }
 
   /** Admins change any status; a member may only answer for themselves. */
   async setStatus(user: AuthUser, planId: string, assignmentId: string, status: (typeof STATUSES)[number]) {
-    const a = await this.prisma.assignment.findUnique({ where: { id: assignmentId } })
-    if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
-    if (!isAdmin(user) && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
     const plan = await this.prisma.$transaction(async (tx) => {
-      if (!isAdmin(user) && status !== 'declined') await this.openPositions.checkReturn(tx, planId, assignmentId)
+      const a = await this.lockAssignment(tx, planId, assignmentId)
+      if (!isAdmin(user) && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
+      if (!isAdmin(user) && status !== 'declined') await this.openPositions.checkReturn(tx, a)
       await tx.assignment.update({ where: { id: assignmentId }, data: { status } })
       return tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
     })
@@ -206,10 +227,11 @@ export class PlansService {
   }
 
   async unassign(planId: string, assignmentId: string) {
-    const a = await this.prisma.assignment.findUnique({ where: { id: assignmentId } })
-    if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
-    await this.prisma.assignment.delete({ where: { id: assignmentId } })
-    return this.get(planId)
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockAssignment(tx, planId, assignmentId)
+      await tx.assignment.delete({ where: { id: assignmentId } })
+      return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+    })
   }
 }
 

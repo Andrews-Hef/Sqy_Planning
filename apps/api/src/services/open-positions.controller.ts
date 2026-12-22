@@ -4,7 +4,7 @@ import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-
 import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
-import type { Prisma } from '../generated/prisma/client'
+import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, signUpRefusal } from './rules'
 
@@ -35,7 +35,8 @@ const toSlot = (plan: { date: Date; items: { durationMin: number }[] }) => ({ st
 const CLOSED = 'Ce poste n’est plus ouvert aux inscriptions.'
 
 /**
- * Held until the end of the transaction. The plan's lock keeps two people from taking
+ * Taken by every write of an assignment, before reading what it relies on, and held until the end of
+ * the transaction. The plan's lock keeps two people from taking
  * the same last seat; a person's keeps them from being scheduled twice at the same time
  * on two plans. Always taken in this order, people sorted by id.
  */
@@ -99,12 +100,9 @@ export class OpenPositionsService {
 
   /**
    * A member who declined changes their mind. Their seat may have been taken since: on
-   * an open position, coming back follows the same rules as signing up.
+   * an open position, coming back follows the same rules as signing up. Call it under the lock.
    */
-  async checkReturn(tx: Tx, planId: string, assignmentId: string) {
-    const { personId } = await tx.assignment.findUniqueOrThrow({ where: { id: assignmentId }, select: { personId: true } })
-    await lockSchedule(tx, planId, [personId])
-    const { status, teamId, position } = await tx.assignment.findUniqueOrThrow({ where: { id: assignmentId } })
+  async checkReturn(tx: Tx, { planId, personId, status, teamId, position }: Assignment) {
     if (status !== 'declined') return
     const open = await tx.openPosition.findUnique({ where: { planId_teamId_position: { planId, teamId, position } }, include: OPEN_INCLUDE })
     if (open && isOffered(open)) await this.checkSeat(tx, open, personId)
