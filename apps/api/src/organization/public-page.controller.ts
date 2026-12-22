@@ -6,6 +6,8 @@ import { ArrayMaxSize, IsArray, IsBoolean, IsNotEmpty, IsObject, IsString, MaxLe
 import { siteAnnouncementsWhere } from '../announcements/rules'
 import { Public, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
+import { lockRow } from '../common/locks'
+import { checkPrevious } from '../common/previous'
 import { IsWebLink } from '../common/web-link'
 import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -43,6 +45,8 @@ export class UpdatePublicPageDto {
   @ValidateNested({ each: true })
   @Type(() => PublicLinkDto)
   links?: PublicLinkDto[]
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IfPresent() @IsObject() previous?: object
 }
 
 const isHttps = (url: string) => /^https:\/\/\S+$/i.test(url)
@@ -104,9 +108,14 @@ export class PublicPageService {
     }
   }
 
-  async update({ links, ...rest }: UpdatePublicPageDto): Promise<PublicPageSettings> {
+  async update(dto: UpdatePublicPageDto): Promise<PublicPageSettings> {
+    const { links, previous: _previous, ...rest } = dto
     const data = { ...rest, ...(links && { links: links.map(({ label, url }) => ({ label, url })) }) }
-    return toPublicPageSettings(await this.prisma.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data }))
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'public_page', 1)
+      checkPrevious(dto, toPublicPageSettings(await tx.publicPage.findUnique({ where: { id: 1 } })))
+      return toPublicPageSettings(await tx.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data }))
+    })
   }
 }
 

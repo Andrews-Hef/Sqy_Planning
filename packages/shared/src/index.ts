@@ -874,6 +874,8 @@ export interface ImportRequest {
   defaultGender?: 'F' | 'M'
   /** Line numbers of probable duplicates to create anyway (never overwrites a fiche). */
   includeDuplicates?: number[]
+  /** The file is an export of the app: keep its dates in the future, badly written e-mails, long lists of tags… */
+  keepDoubtful?: boolean
 }
 
 export interface ImportRow {
@@ -892,7 +894,8 @@ export interface ImportPreview {
   headers: string[]
   mapping: ImportMapping
   rows: ImportRow[]
-  counts: { ready: number; error: number; duplicate: number }
+  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. */
+  counts: { ready: number; error: number; duplicate: number; doubtful: number }
 }
 
 export interface ImportResult {
