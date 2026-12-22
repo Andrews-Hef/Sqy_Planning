@@ -5,7 +5,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { historyLabel, PREFERS_OTHERS } from './proposalUtils'
+import { historyLabel, PREFERS_OTHERS, WITH_HOUSEHOLD } from './proposalUtils'
 import { useProposal } from './useProposal'
 
 /** Each suggested person can be left out; nothing is saved before the admin confirms. */
@@ -80,6 +80,7 @@ function ProposalLine({ line, checked, onChange }: { line: ProposedAssignment; c
             {line.position} ({team?.name}) : {person ? fullName(person) : 'personne inconnue'}
           </span>
           <span className="block text-xs text-ink-soft">{historyLabel(line)}</span>
+          {line.withHousehold && <span className="block text-xs text-ink-soft">{WITH_HOUSEHOLD[line.withHousehold]}</span>}
           {line.prefersOtherTypes && <span className="block text-xs text-amber-700">{PREFERS_OTHERS}</span>}
         </span>
       </label>

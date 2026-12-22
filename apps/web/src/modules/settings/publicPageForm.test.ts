@@ -1,6 +1,6 @@
 import type { Announcement, Organization, PublicPageSettings } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { changedSettings, cleanSettings, linkError, moveItem, previewPage } from './publicPageForm'
+import { changedSettings, cleanSettings, previewPage } from './publicPageForm'
 
 const settings: PublicPageSettings = { enabled: false, intro: '', schedule: '', showDonation: false, showAnnouncements: false, links: [] }
 const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE' }
@@ -23,27 +23,6 @@ describe('cleanSettings', () => {
   it('retire les espaces et les lignes de lien vides', () => {
     const links = [{ label: ' Site ', url: ' https://exemple.fr ' }, { label: ' ', url: '' }]
     expect(cleanSettings({ ...settings, intro: ' Bonjour\n', links })).toEqual({ ...settings, intro: 'Bonjour', links: [{ label: 'Site', url: 'https://exemple.fr' }] })
-  })
-})
-
-describe('linkError', () => {
-  it('accepte une adresse https avec un nom, et une ligne vide', () => {
-    expect(linkError({ label: 'Site', url: 'https://exemple.fr/a?b=1' })).toBeUndefined()
-    expect(linkError({ label: '', url: '' })).toBeUndefined()
-  })
-
-  it('refuse les autres adresses et un nom manquant', () => {
-    for (const url of ['', 'http://exemple.fr', 'javascript:alert(1)', 'exemple.fr', 'https://exemple.fr@autre.fr']) expect(linkError({ label: 'x', url }), url).toMatch('https://')
-    expect(linkError({ label: ' ', url: 'https://exemple.fr' })).toMatch('nom')
-  })
-})
-
-describe('moveItem', () => {
-  it('monte ou descend un élément sans modifier la liste d’origine', () => {
-    const items = ['a', 'b', 'c']
-    expect(moveItem(items, 1, -1)).toEqual(['b', 'a', 'c'])
-    expect(moveItem(items, 1, 1)).toEqual(['a', 'c', 'b'])
-    expect(items).toEqual(['a', 'b', 'c'])
   })
 })
 

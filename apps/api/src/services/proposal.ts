@@ -20,6 +20,9 @@ export interface Volunteer {
   maxPerMonth: number | null
   /** Empty: no preferred type. */
   preferredTypeIds: string[]
+  householdId: string | null
+  /** Prefers to serve on the same day as their household. */
+  prefersHousehold: boolean
 }
 
 export interface ProposalTeam {
@@ -36,6 +39,8 @@ export interface Situation {
   /** In display order. */
   teams: ProposalTeam[]
   people: Volunteer[]
+  /** Households with someone serving on the day of the plan, on this plan or another. */
+  servingHouseholds: string[]
 }
 
 interface Seats {
@@ -102,16 +107,21 @@ function history({ services, preferredTypeIds }: Volunteer, { date, serviceTypeI
 /** Negative, zero or positive, whatever the language of the server. */
 const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
+/** Whether serving that day grants their wish to serve with their household. */
+const joinsHousehold = ({ prefersHousehold, householdId }: Volunteer, serving: ReadonlySet<string>) => prefersHousehold && householdId !== null && serving.has(householdId)
+
 /**
- * Who is asked first: those who do not prefer other types, then the least recent service (never
- * first), then the fewest services. Ties: last name, first name, then id, so the order never changes.
+ * Who is asked first: those who do not prefer other types, then those who prefer to serve with their
+ * household when it serves that day, then the least recent service (never first), then the fewest
+ * services. Ties: last name, first name, then id, so the order never changes.
  */
-export function ranked(people: Volunteer[], plan: Situation['plan']) {
+export function ranked(people: Volunteer[], plan: Situation['plan'], serving: ReadonlySet<string> = new Set()) {
   return people
     .map((person) => ({ person, ...history(person, plan) }))
     .sort(
       (a, b) =>
         Number(a.prefersOtherTypes) - Number(b.prefersOtherTypes) ||
+        Number(joinsHousehold(b.person, serving)) - Number(joinsHousehold(a.person, serving)) ||
         compare(a.lastServedOn ?? '', b.lastServedOn ?? '') ||
         a.servedCount - b.servedCount ||
         compare(a.person.lastName, b.person.lastName) ||
@@ -136,16 +146,18 @@ function emptyReason(team: ProposalTeam, { plan, people }: Situation): string {
  * Fills as many seats as possible, asking people in the order of ranked(). When every seat someone
  * could take is already suggested to others, those move to another empty seat they can take, if any:
  * nobody asked earlier loses their place, and existing assignments are never touched.
+ * Once someone is suggested, their household counts as serving that day for those still waiting.
  */
 export function propose(situation: Situation): PlanProposal {
   const { plan, people } = situation
   const groups = emptySeats(situation)
   const seats = groups.flatMap((g) => Array.from({ length: g.count }, () => g))
-  const order = ranked(people.filter((p) => obstacle(p, plan) === null), plan)
+  const serving = new Set(situation.servingHouseholds)
+  let waiting = ranked(people.filter((p) => obstacle(p, plan) === null), plan, serving)
   /** Person suggested on each seat. */
-  const taken = new Map<number, (typeof order)[number]>()
+  const taken = new Map<number, (typeof waiting)[number]>()
 
-  const place = (who: (typeof order)[number], tried: Set<number>): boolean => {
+  const place = (who: (typeof waiting)[number], tried: Set<number>): boolean => {
     const possible = seats.flatMap(({ team }, i) => (isInTeam(who.person, team) ? [i] : []))
     // A free seat first: nobody moves without need.
     for (const i of [...possible.filter((s) => !taken.has(s)), ...possible.filter((s) => taken.has(s))]) {
@@ -158,14 +170,29 @@ export function propose(situation: Situation): PlanProposal {
     }
     return false
   }
-  for (const who of order) place(who, new Set())
+  while (waiting.length) {
+    const [who, ...others] = waiting
+    const { householdId } = who.person
+    waiting = others
+    if (place(who, new Set()) && householdId !== null && !serving.has(householdId)) {
+      serving.add(householdId)
+      waiting = ranked(others.map((o) => o.person), plan, serving)
+    }
+  }
+
+  /** Why their wish to serve with their household is granted, if it is. */
+  const household = ({ person }: (typeof waiting)[number]): Pick<ProposedAssignment, 'withHousehold'> => {
+    if (joinsHousehold(person, new Set(situation.servingHouseholds))) return { withHousehold: 'serving' }
+    const relatives = [...taken.values()].flatMap((t) => (t.person.id !== person.id && t.person.householdId ? [t.person.householdId] : []))
+    return joinsHousehold(person, new Set(relatives)) ? { withHousehold: 'suggested' } : {}
+  }
 
   return {
     lines: seats.flatMap(({ team, position }, i): ProposedAssignment[] => {
       const who = taken.get(i)
       if (!who) return []
       const { person, lastServedOn, servedCount, prefersOtherTypes } = who
-      return [{ personId: person.id, teamId: team.id, position, ...(lastServedOn && { lastServedOn }), servedCount, prefersOtherTypes }]
+      return [{ personId: person.id, teamId: team.id, position, ...(lastServedOn && { lastServedOn }), servedCount, prefersOtherTypes, ...household(who) }]
     }),
     empty: groups.flatMap((group) => {
       const left = seats.filter((s, i) => s === group && !taken.has(i)).length

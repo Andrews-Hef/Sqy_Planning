@@ -29,6 +29,9 @@ export class ProposalDto {
 
 type Tx = Prisma.TransactionClient
 
+/** Longer than any day, even when the clocks go back. */
+const DAY_MARGIN_MS = 25 * 3_600_000
+
 @Injectable()
 export class ProposalService {
   constructor(private readonly prisma: PrismaService) {}
@@ -51,19 +54,32 @@ export class ProposalService {
         tags: true,
         unavailabilities: { where: { startDate: { lte: day }, endDate: { gte: day } }, select: { id: true } },
         assignments: { where: { planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true } } } },
-        servicePreference: { select: { maxPerMonth: true, serviceTypes: { select: { id: true } } } },
+        servicePreference: { select: { maxPerMonth: true, withHousehold: true, serviceTypes: { select: { id: true } } } },
+        household: { select: { householdId: true } },
       },
+    })
+    // Anyone's, not only the volunteers': a relative may serve in a team this plan does not have.
+    const relatives = await tx.assignment.findMany({
+      where: {
+        status: { not: 'declined' },
+        person: { household: { isNot: null } },
+        plan: { date: { gte: new Date(plan.date.getTime() - DAY_MARGIN_MS), lte: new Date(plan.date.getTime() + DAY_MARGIN_MS) } },
+      },
+      select: { plan: { select: { date: true } }, person: { select: { household: { select: { householdId: true } } } } },
     })
     return {
       plan,
       teams,
-      people: people.map(({ unavailabilities, assignments, servicePreference, ...person }) => ({
+      people: people.map(({ unavailabilities, assignments, servicePreference, household, ...person }) => ({
         ...person,
         unavailable: unavailabilities.length > 0,
         services: assignments.map((a) => a.plan.date),
         maxPerMonth: servicePreference?.maxPerMonth ?? null,
         preferredTypeIds: servicePreference?.serviceTypes.map((t) => t.id) ?? [],
+        householdId: household?.householdId ?? null,
+        prefersHousehold: servicePreference?.withHousehold ?? false,
       })),
+      servingHouseholds: relatives.filter((a) => today(a.plan.date) === today(plan.date)).flatMap((a) => a.person.household?.householdId ?? []),
     }
   }
 
