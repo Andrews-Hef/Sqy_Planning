@@ -1,21 +1,36 @@
-import type { PublicLink } from '@rassemble/shared'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { useId } from 'react'
-import { Button, IconButton } from '../../components/ui/Button'
-import { Input } from '../../components/ui/Field'
-import { LIMITS, linkError, moveItem, newLink, type LinkDraft } from './publicPageForm'
+import { Button, IconButton } from './Button'
+import { Input } from './Field'
+import { linkError, moveItem, newLink, type LinkDraft, type NamedLink } from '../../lib/links'
 
-/** Buttons of the public page: add, rename, reorder, remove. */
-export function PublicLinksEditor({ links, onChange }: { links: LinkDraft[]; onChange: (links: LinkDraft[]) => void }) {
+/** Same lengths as the API, for every list of links. */
+const LENGTHS = { label: 60, url: 500 } as const
+
+interface Props {
+  legend: string
+  links: LinkDraft[]
+  onChange: (links: LinkDraft[]) => void
+  max: number
+  /** Example of a name. */
+  placeholder: string
+  /** Refuse http:// addresses. */
+  httpsOnly?: boolean
+}
+
+/** A list of links: add, rename, reorder, remove. */
+export function LinksEditor({ legend, links, onChange, max, placeholder, httpsOnly = false }: Props) {
   return (
     <fieldset className="rounded-xl border border-line p-4">
-      <legend className="px-1 text-sm font-semibold">Liens vers d’autres sites</legend>
+      <legend className="px-1 text-sm font-semibold">{legend}</legend>
       {links.length > 0 && (
         <ul className="mb-3 space-y-4">
           {links.map((l, i) => (
             <LinkRow
               key={l.key}
               link={l}
+              placeholder={placeholder}
+              error={linkError(l, httpsOnly)}
               index={i}
               last={i === links.length - 1}
               onChange={(patch) => onChange(links.map((x) => (x.key === l.key ? { ...x, ...patch } : x)))}
@@ -26,34 +41,35 @@ export function PublicLinksEditor({ links, onChange }: { links: LinkDraft[]; onC
         </ul>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Button variant="secondary" size="sm" disabled={links.length >= LIMITS.links} onClick={() => onChange([...links, newLink()])}>
+        <Button variant="secondary" size="sm" disabled={links.length >= max} onClick={() => onChange([...links, newLink()])}>
           <Plus className="size-4" /> Ajouter un lien
         </Button>
-        <span className="text-xs text-ink-soft">{LIMITS.links} liens au plus.</span>
+        <span className="text-xs text-ink-soft">{max} liens au plus.</span>
       </div>
     </fieldset>
   )
 }
 
 interface RowProps {
-  link: PublicLink
+  link: NamedLink
+  placeholder: string
+  error?: string
   index: number
   last: boolean
-  onChange: (patch: Partial<PublicLink>) => void
+  onChange: (patch: Partial<NamedLink>) => void
   onMove: (direction: -1 | 1) => void
   onRemove: () => void
 }
 
-function LinkRow({ link, index, last, onChange, onMove, onRemove }: RowProps) {
+function LinkRow({ link, placeholder, error, index, last, onChange, onMove, onRemove }: RowProps) {
   const errorId = useId()
-  const error = linkError(link)
   const name = link.label.trim() || `lien ${index + 1}`
   const invalid = { 'aria-invalid': !!error, 'aria-describedby': error ? errorId : undefined }
 
   return (
     <li className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
-      <Input aria-label={`Nom du lien ${index + 1}`} {...invalid} value={link.label} onChange={(e) => onChange({ label: e.target.value })} maxLength={LIMITS.label} placeholder="Nom du bouton" />
-      <Input type="url" aria-label={`Adresse du lien ${index + 1}`} {...invalid} value={link.url} onChange={(e) => onChange({ url: e.target.value })} maxLength={LIMITS.url} placeholder="https://…" />
+      <Input aria-label={`Nom du lien ${index + 1}`} {...invalid} value={link.label} onChange={(e) => onChange({ label: e.target.value })} maxLength={LENGTHS.label} placeholder={placeholder} />
+      <Input type="url" aria-label={`Adresse du lien ${index + 1}`} {...invalid} value={link.url} onChange={(e) => onChange({ url: e.target.value })} maxLength={LENGTHS.url} placeholder="https://…" />
       <div className="flex items-center justify-end">
         <IconButton aria-label={`Monter « ${name} »`} disabled={index === 0} onClick={() => onMove(-1)}>
           <ArrowUp className="size-4" />

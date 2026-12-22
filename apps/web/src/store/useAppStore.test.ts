@@ -129,7 +129,7 @@ describe('annonces', () => {
 })
 
 describe('chants', () => {
-  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
+  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
   const songs = [song('a', 'Aube inventée'), song('b', 'Brise inventée')]
 
   it('un refus de l’API remonte au formulaire et ne change rien à l’écran', async () => {

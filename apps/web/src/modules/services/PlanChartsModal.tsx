@@ -2,6 +2,7 @@ import type { Plan } from '@rassemble/shared'
 import { Modal } from '../../components/ui/Modal'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementView } from './ArrangementView'
+import { SongLinks } from './SongLinks'
 import { playedAs } from './songArrangements'
 
 /** The plan's songs in order, each with that day's arrangement and key. Read-only, for the team as for admins. */
@@ -24,6 +25,7 @@ export function PlanChartsModal({ open, onClose, plan }: { open: boolean; onClos
                   {i + 1}. {it.title}
                   {song && song.arrangements.length > 1 && arrangement && <span className="font-normal text-ink-soft"> · {arrangement.name}</span>}
                 </h3>
+                {song && <SongLinks song={song} />}
                 {arrangement ? (
                   <ArrangementView arrangement={arrangement} playedKey={key} />
                 ) : (
