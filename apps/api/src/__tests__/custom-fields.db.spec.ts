@@ -6,35 +6,20 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { INestApplication } from '@nestjs/common'
-import { HttpAdapterHost } from '@nestjs/core'
-import { Test } from '@nestjs/testing'
 import type { BootstrapData, CustomField, ImportPreview, ImportResult, PersonListResult } from '@rassemble/shared'
-import * as argon2 from 'argon2'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { AppModule } from '../app.module'
-import { ApiExceptionFilter } from '../common/api-exception.filter'
-import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
-import { createValidationPipe } from '../common/validation.pipe'
-import { PrismaService } from '../prisma/prisma.service'
+import type { PrismaService } from '../prisma/prisma.service'
+import { startApi, type Who } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 
 describe.skipIf(!url)('champs personnalisés, vraie base', () => {
-  let app: INestApplication
-  let base: string
+  let api: Awaited<ReturnType<typeof startApi>>
   let prisma: PrismaService
-  const tokens = { admin: '', member: '' }
-  const ids = { admin: randomUUID(), member: randomUUID() }
-
-  type Who = keyof typeof tokens
-  async function call<T = unknown>(who: Who, method: string, path: string, body?: unknown) {
-    const res = await fetch(`${base}/api${path}`, { method, headers: { authorization: `Bearer ${tokens[who]}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
-    const text = await res.text()
-    return { status: res.status, text, data: (text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text) as T }
-  }
-  const fiche = (id: string, firstName: string) => ({ id, firstName, lastName: RUN, gender: 'F' as const, status: 'membre' as const, tags: [], joinedAt: new Date('2026-01-01') })
+  let ids: typeof api.ids
+  const call = <T = unknown>(who: Who, method: string, path: string, body?: unknown) => api.call<T>(who, method, path, body)
+  const newPerson = (firstName?: string) => api.newPerson(firstName)
   const createField = async (name: string, more: object = { type: 'text' }) => {
     const { status, data } = await call<CustomField>('admin', 'POST', '/custom-fields', { name: `${RUN} ${name}`, ...more })
     expect(status).toBe(201)
@@ -43,28 +28,10 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
   const fill = (personId: string, fieldId: string, value: unknown) => call('admin', 'PATCH', `/people/${personId}`, { customValues: [{ fieldId, value }] })
   const csv = (text: string) => Buffer.from(text).toString('base64')
   const valuesOf = (personId: string) => prisma.customValue.findMany({ where: { personId } })
-  const newPerson = async (firstName = 'Test') => (await prisma.person.create({ data: fiche(randomUUID(), firstName) })).id
 
   beforeAll(async () => {
-    vi.stubEnv('DATABASE_URL', url)
-    vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
-    vi.stubEnv('JWT_REFRESH_SECRET', 'rafraichissement-de-test')
-    const module = await Test.createTestingModule({ imports: [AppModule] }).compile()
-    app = module.createNestApplication({ logger: false })
-    app.setGlobalPrefix('api')
-    app.useGlobalPipes(createValidationPipe())
-    const { httpAdapter } = app.get(HttpAdapterHost)
-    app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))
-    await app.listen(0, '127.0.0.1')
-    base = await app.getUrl()
-    prisma = app.get(PrismaService)
-    const passwordHash = await argon2.hash('essai')
-    for (const role of ['admin', 'member'] as const) {
-      const email = `${RUN}-${role}@exemple.fr`
-      await prisma.person.create({ data: { ...fiche(ids[role], role), user: { create: { email, passwordHash, role } } } })
-      const res = await fetch(`${base}/api/auth/login`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password: 'essai' }) })
-      tokens[role] = ((await res.json()) as { accessToken: string }).accessToken
-    }
+    api = await startApi(url!, RUN)
+    ;({ prisma, ids } = api)
   })
   const clean = async () => {
     await prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -77,14 +44,7 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
   }
   const open = async (list: string) => (await call<PersonListResult>('admin', 'GET', `/person-lists/${list}/people`)).data
   afterEach(clean)
-  afterAll(async () => {
-    const people = { lastName: RUN }
-    const users = await prisma.user.findMany({ where: { person: people }, select: { id: true } })
-    await prisma.journalEntry.deleteMany({ where: { authorId: { in: users.map((u) => u.id) } } })
-    await prisma.person.deleteMany({ where: people })
-    await app.close()
-    vi.unstubAllEnvs()
-  })
+  afterAll(() => api.stop())
 
   it('un membre ne reçoit rien, sauf ses propres valeurs dans ses données', async () => {
     const secret = await createField('NOM-A')
