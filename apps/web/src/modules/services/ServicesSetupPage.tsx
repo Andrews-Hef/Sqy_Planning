@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { CheckboxChips } from '../../components/ui/CheckboxChips'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
@@ -117,8 +118,6 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
   const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
 
-  const toggle = (id: string) => setTeamIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
@@ -144,14 +143,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
         {teams.length === 0 ? (
           <p className="text-sm text-ink-soft">Aucune équipe pour l’instant.</p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {teams.map((t) => (
-              <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
-                <input type="checkbox" checked={teamIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
-                {t.name}
-              </label>
-            ))}
-          </div>
+          <CheckboxChips choices={teams} selected={teamIds} onChange={setTeamIds} />
         )}
       </fieldset>
 
@@ -283,7 +275,6 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
   const [error, setError] = useState('')
 
-  const toggle = (id: string) => setServiceTypeIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
   const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
 
   const submit = (e: FormEvent) => {
@@ -345,14 +336,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Sert sur</legend>
-        <div className="flex flex-wrap gap-2">
-          {serviceTypes.map((t) => (
-            <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
-              <input type="checkbox" checked={serviceTypeIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
-              {t.name}
-            </label>
-          ))}
-        </div>
+        <CheckboxChips choices={serviceTypes} selected={serviceTypeIds} onChange={setServiceTypeIds} />
       </fieldset>
 
       {error && <p className="text-sm text-red-600">{error}</p>}

@@ -11,6 +11,7 @@ import { cn, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
 import { OpenPositionControl } from './OpenPositionControl'
+import { ProposalButton } from './ProposalButton'
 import { conflictFor, conflictLabel, positionsFor, teamsForPlan } from './planUtils'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
@@ -27,6 +28,7 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {teams.length > 0 && <ProposalButton plan={plan} />}
       {teams.length === 0 && (
         <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">
           Aucune équipe ne sert sur ce type de célébration.{' '}

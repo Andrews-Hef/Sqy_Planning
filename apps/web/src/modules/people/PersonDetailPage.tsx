@@ -10,6 +10,7 @@ import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
+import { ServicePreferences } from '../services/ServicePreferences'
 import { Unavailabilities } from '../services/Unavailabilities'
 import { AccessCard } from './AccessCard'
 import { HouseholdCard } from './HouseholdCard'
@@ -167,6 +168,13 @@ export function PersonDetailPage() {
             <CardHeader title="Indisponibilités" subtitle="Jours où cette personne ne peut pas servir." />
             <div className="px-5 py-4">
               <Unavailabilities key={person.id} personId={person.id} />
+            </div>
+          </Card>
+
+          <Card>
+            <CardHeader title="Préférences de service" subtitle="Prises en compte quand une célébration propose des bénévoles." />
+            <div className="px-5 py-4">
+              <ServicePreferences key={person.id} personId={person.id} />
             </div>
           </Card>
 

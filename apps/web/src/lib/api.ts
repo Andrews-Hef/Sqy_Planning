@@ -36,9 +36,11 @@ import type {
   PublicPageSettings,
   Plan,
   PlanItem,
+  PlanProposal,
   Registration,
   RegistrationSettings,
   Resource,
+  ServicePreference,
   ServiceType,
   Song,
   Team,
@@ -190,6 +192,11 @@ export const api = {
     remove: (id: string) => del(`/unavailabilities/${id}`),
   },
 
+  servicePreferences: {
+    /** Replaces the whole preference; without `maxPerMonth`, no limit. */
+    save: ({ personId, ...p }: ServicePreference) => request<ServicePreference>('PUT', `/service-preferences/${personId}`, p),
+  },
+
   people: {
     create: (p: New<Person>) => post<Person>('/people', p),
     update: (id: string, p: Partial<Omit<Person, 'id'>>) => patch<Person>(`/people/${id}`, p),
@@ -239,6 +246,13 @@ export const api = {
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
     unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+  },
+
+  proposals: {
+    /** Volunteers suggested for the empty seats: nothing is saved. */
+    get: (planId: string) => get<PlanProposal>(`/plans/${planId}/proposal`),
+    /** All or nothing: refused when a line is no longer possible. */
+    accept: (planId: string, assignments: Pick<Assignment, 'personId' | 'teamId' | 'position'>[]) => post<Plan>(`/plans/${planId}/proposal`, { assignments }),
   },
 
   openPositions: {

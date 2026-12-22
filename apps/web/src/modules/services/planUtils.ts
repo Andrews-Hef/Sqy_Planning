@@ -23,9 +23,12 @@ export function staffing(plan: Plan, teams: Team[]) {
   return { needed, confirmed, pending, declined }
 }
 
+/** Its volunteers can no longer be asked for. */
+export const hasStarted = (plan: Plan, now = new Date()) => new Date(plan.date) <= now
+
 /** Whether an admin may open this position to sign-ups: upcoming plan, position still in a team serving on its type. */
 export function canOpen(plan: Plan, team: Team, position: string, now = new Date()) {
-  return new Date(plan.date) > now && team.serviceTypeIds.includes(plan.serviceTypeId) && team.positions.includes(position)
+  return !hasStarted(plan, now) && team.serviceTypeIds.includes(plan.serviceTypeId) && team.positions.includes(position)
 }
 
 /** The sign-up opening of a position, if any. */
