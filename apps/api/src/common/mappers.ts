@@ -14,8 +14,10 @@ import type {
   GroupMeeting,
   GroupMessage,
   Household,
+  ListCriteria,
   OpenPosition,
   Person,
+  PersonList,
   Plan,
   PlanItem,
   Registration,
@@ -73,6 +75,8 @@ export const toHousehold = (h: db.Household & { members: { personId: string; rol
   name: h.name,
   members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
 })
+
+export const toPersonList = (l: db.PersonList): PersonList => ({ id: l.id, name: l.name, criteria: l.criteria as ListCriteria })
 
 /** Teams are always loaded with the ids of their service types. */
 export const TEAM_INCLUDE = { serviceTypes: { select: { id: true } } } as const

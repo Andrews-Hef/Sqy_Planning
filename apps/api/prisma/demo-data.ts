@@ -13,6 +13,7 @@ import type {
   MeetingAnswer,
   OpenPosition,
   Person as SharedPerson,
+  PersonList,
   Plan,
   PlanItem,
   Registration,
@@ -281,6 +282,7 @@ export interface DemoData {
   announcements: Announcement[]
   eventRequests: EventRequest[]
   households: Household[]
+  personLists: PersonList[]
 }
 
 export const RESOURCES: Resource[] = [
@@ -575,6 +577,10 @@ export function createDemoData(): DemoData {
     households: [
       { id: 'foyer-1', name: 'Foyer Martin', members: [{ personId: byName('Sophie'), role: 'adulte' }, { personId: byName('Lucas'), role: 'adulte' }, { personId: byName('Léa'), role: 'enfant' }] },
       { id: 'foyer-2', name: 'Foyer Bonnet', members: [{ personId: byName('Paul'), role: 'adulte' }, { personId: byName('Claire'), role: 'adulte' }] },
+    ],
+    personLists: [
+      { id: 'liste-18-30', name: 'De 18 à 30 ans', criteria: { age: { min: 18, max: 30 } } },
+      { id: 'liste-louange-sans-foyer', name: 'Louange sans foyer', criteria: { tags: { values: ['Louange'], match: 'all' }, household: false } },
     ],
     people,
     teams: TEAMS,

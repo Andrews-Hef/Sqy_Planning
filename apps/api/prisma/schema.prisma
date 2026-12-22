@@ -129,6 +129,17 @@ model HouseholdMember {
   @@map("household_members")
 }
 
+/// Liste de fiches : seulement ses critères, jamais les personnes trouvées. Visible des admins seulement.
+model PersonList {
+  id        String   @id @default(uuid())
+  name      String
+  /// ListCriteria (@rassemble/shared). Les groupes et équipes y sont cités par leur id, sans clé étrangère.
+  criteria  Json
+  createdAt DateTime @default(now())
+
+  @@map("person_lists")
+}
+
 // ─── Célébrations ─────────────────────────────────────────────────────────
 
 model Team {

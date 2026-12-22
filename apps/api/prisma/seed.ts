@@ -47,6 +47,7 @@ async function main() {
     prisma.team.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
+    prisma.personList.deleteMany(),
     prisma.person.deleteMany(),
   ])
 
@@ -83,6 +84,8 @@ async function main() {
 
   await prisma.household.createMany({ data: data.households.map(({ id, name }) => ({ id, name })) })
   await prisma.householdMember.createMany({ data: data.households.flatMap((h) => h.members.map((m) => ({ ...m, householdId: h.id }))) })
+
+  await prisma.personList.createMany({ data: data.personLists.map((l) => ({ ...l, criteria: l.criteria as Prisma.InputJsonObject })) })
 
   console.log('Comptes…')
   const passwordHash = await argon2.hash(process.env.SEED_PASSWORD ?? 'rassemble')

@@ -17,6 +17,7 @@ import {
   toHousehold,
   toOpenPosition,
   toPerson,
+  toPersonList,
   toPlanFor,
   toPublicPerson,
   toRegistration,
@@ -51,7 +52,7 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const mine = admin ? {} : { personId: user.personId }
 
-    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests] = await Promise.all([
+    const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests, personLists] = await Promise.all([
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
@@ -85,6 +86,7 @@ export class BootstrapService {
       this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
       // Members: their own only. A request is never in `events` before it is accepted.
       this.prisma.eventRequest.findMany({ where: admin ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
+      admin ? this.prisma.personList.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
 
     // Single row, admins only.
@@ -115,6 +117,7 @@ export class BootstrapService {
       eventRequests: eventRequests.map(toEventRequest),
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(households && { households: households.map(toHousehold) }),
+      ...(personLists && { personLists: personLists.map(toPersonList) }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }
   }

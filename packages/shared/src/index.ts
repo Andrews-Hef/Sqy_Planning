@@ -39,6 +39,41 @@ export interface HouseholdMember {
   role: HouseholdRole
 }
 
+export type ContactField = 'email' | 'phone' | 'address'
+
+/** What a saved list looks for: a fiche must meet every criterion present. Never the notes, never the gifts. */
+export interface ListCriteria {
+  status?: MembershipStatus
+  /** `all`: carries every tag; `any`: at least one. */
+  tags?: { values: string[]; match: 'all' | 'any' }
+  /** Compared without accents, case or punctuation. */
+  city?: string
+  groupId?: string
+  teamId?: string
+  /** In years, both included. Someone without a birth date never matches. */
+  age?: { min?: number; max?: number }
+  /** Arrival date, YYYY-MM-DD, both included. */
+  joined?: { from?: string; to?: string }
+  /** Every one of them is empty on the fiche. */
+  missing?: ContactField[]
+  /** In a household, or in none. */
+  household?: boolean
+}
+
+/** A saved list (admins only). Holds no person: the server works it out each time it is opened. */
+export interface PersonList {
+  id: string
+  name: string
+  criteria: ListCriteria
+}
+
+/** GET /api/person-lists/:id/people */
+export interface PersonListResult {
+  personIds: string[]
+  /** Why the list cannot be worked out (its group was deleted…); `personIds` is then empty and means nothing. */
+  problems: string[]
+}
+
 export type AssignmentStatus = 'confirmed' | 'pending' | 'declined'
 
 export interface Team {
@@ -478,6 +513,8 @@ export interface BootstrapData {
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
+  /** Admins only. */
+  personLists?: PersonList[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
 }
@@ -548,6 +585,7 @@ export type JournalType =
   | 'openPosition'
   | 'organization'
   | 'person'
+  | 'personList'
   | 'plan'
   | 'planItem'
   | 'publicPage'
