@@ -1,41 +1,41 @@
 import { CircleAlert } from 'lucide-react'
-import { Component, lazy, Suspense, type ReactNode } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { Button } from '../components/ui/Button'
 import { Loading } from '../components/ui/Loading'
-import { loadAdminRoutes, LoadError } from './loadAdminRoutes'
+import { loadAdminRoutes } from './loadAdminRoutes'
 
-const AdminRoutes = lazy(loadAdminRoutes)
+/** The back office once downloaded, kept for the next time it is opened. */
+let downloaded: ComponentType | undefined
 
-/** Back office, downloaded the first time it is needed. */
+/** Back office, downloaded the first time it is needed. Not with `lazy`: React keeps its loading screen for 300 ms at least. */
 export function AdminArea() {
-  return (
-    <LoadBoundary>
-      <Suspense fallback={<Loading />}>
-        <AdminRoutes />
-      </Suspense>
-    </LoadBoundary>
-  )
-}
+  const [Routes, setRoutes] = useState(() => downloaded)
+  const [failed, setFailed] = useState(false)
 
-/** The file can't be downloaded: no connection, or a new version has replaced it. Any other error goes through. */
-class LoadBoundary extends Component<{ children: ReactNode }, { error?: unknown }> {
-  state: { error?: unknown } = {}
-
-  static getDerivedStateFromError(error: unknown) {
-    return { error }
-  }
-
-  render() {
-    const { error } = this.state
-    if (!error) return this.props.children
-    if (!(error instanceof LoadError)) throw error
-    return (
-      <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
-        <CircleAlert className="size-8 text-red-500" aria-hidden />
-        <h1 className="font-semibold">Cette partie de l’application n’a pas pu être chargée.</h1>
-        <p className="text-sm text-ink-soft">Vérifiez votre connexion, puis rechargez la page.</p>
-        <Button onClick={() => window.location.reload()}>Recharger</Button>
-      </div>
+  useEffect(() => {
+    if (downloaded) return
+    let current = true
+    loadAdminRoutes().then(
+      (file) => {
+        downloaded = file.default
+        if (current) setRoutes(() => file.default)
+      },
+      // No connection, or a new version has replaced the file.
+      () => current && setFailed(true),
     )
-  }
+    return () => {
+      current = false
+    }
+  }, [])
+
+  if (Routes) return <Routes />
+  if (!failed) return <Loading />
+  return (
+    <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
+      <CircleAlert className="size-8 text-red-500" aria-hidden />
+      <h1 className="font-semibold">Cette partie de l’application n’a pas pu être chargée.</h1>
+      <p className="text-sm text-ink-soft">Vérifiez votre connexion, puis rechargez la page.</p>
+      <Button onClick={() => window.location.reload()}>Recharger</Button>
+    </div>
+  )
 }
