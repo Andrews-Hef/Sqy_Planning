@@ -6,14 +6,14 @@ import { formatDateYear } from '../../lib/format'
 export const MAX_PER_MONTH = 31
 
 /** What the form holds; an empty number means no limit. */
-export function toPreference(personId: string, maxPerMonth: string, serviceTypeIds: string[]): ServicePreference {
-  return { personId, ...(maxPerMonth && { maxPerMonth: Number(maxPerMonth) }), serviceTypeIds }
+export function toPreference(personId: string, maxPerMonth: string, serviceTypeIds: string[], withHousehold = false): ServicePreference {
+  return { personId, ...(maxPerMonth && { maxPerMonth: Number(maxPerMonth) }), serviceTypeIds, withHousehold }
 }
 
 /** Whatever the order of the types. No saved preference is the same as an empty one. */
 export function samePreference(a: ServicePreference | undefined, b: ServicePreference) {
   const types = (p?: ServicePreference) => [...(p?.serviceTypeIds ?? [])].sort().join()
-  return a?.maxPerMonth === b.maxPerMonth && types(a) === types(b)
+  return a?.maxPerMonth === b.maxPerMonth && types(a) === types(b) && (a?.withHousehold ?? false) === b.withHousehold
 }
 
 /** Why this person is suggested: their last service, and how often they serve. */
@@ -24,6 +24,12 @@ export function historyLabel({ lastServedOn, servedCount }: Pick<ProposedAssignm
 }
 
 export const PREFERS_OTHERS = 'Préfère servir à d’autres célébrations'
+
+/** Why someone who prefers to serve with their household is suggested before others. */
+export const WITH_HOUSEHOLD: Record<NonNullable<ProposedAssignment['withHousehold']>, string> = {
+  serving: 'Préfère servir en famille : une personne de son foyer est déjà prévue ce jour-là',
+  suggested: 'Préfère servir en famille : une personne de son foyer est aussi proposée',
+}
 
 /**
  * How many times each person serves on the other plans of the plan's calendar month, refusals left

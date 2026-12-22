@@ -161,6 +161,7 @@ export const FIELD_LABELS: Record<string, string> = {
   value: 'Valeur',
   values: 'Étiquettes',
   website: 'Site web',
+  withHousehold: 'Servir en famille',
 }
 
 const count = (n: unknown) => Number(n).toLocaleString('fr-FR')

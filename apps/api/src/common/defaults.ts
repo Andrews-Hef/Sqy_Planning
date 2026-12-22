@@ -20,9 +20,9 @@ export const SUNDAY_TEMPLATE: TemplateItem[] = [
 
 /** Reference data a fresh installation starts with (used by the seed and create-admin). */
 export const DEFAULT_SERVICE_TYPES: ServiceType[] = [
-  { id: 'st-dimanche', name: 'Célébration du dimanche', defaultTime: '10:30', template: SUNDAY_TEMPLATE },
-  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30', template: [] },
-  { id: 'st-special', name: 'Événements spéciaux', defaultTime: '18:00', template: [] },
+  { id: 'st-dimanche', name: 'Célébration du dimanche', defaultTime: '10:30', category: 'culte', template: SUNDAY_TEMPLATE },
+  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30', category: 'priere', template: [] },
+  { id: 'st-special', name: 'Événements spéciaux', defaultTime: '18:00', category: 'culte', template: [] },
 ]
 
 const ALL_TYPES = DEFAULT_SERVICE_TYPES.map((t) => t.id)
@@ -36,7 +36,7 @@ export const DEFAULT_TEAMS: Team[] = [
 
 export async function insertServiceTypes(db: PrismaClient, types: ServiceType[]) {
   await db.serviceType.createMany({
-    data: types.map((t, sortOrder) => ({ id: t.id, name: t.name, defaultTime: t.defaultTime, template: t.template as unknown as Prisma.InputJsonValue, sortOrder })),
+    data: types.map((t, sortOrder) => ({ id: t.id, name: t.name, defaultTime: t.defaultTime, category: t.category, template: t.template as unknown as Prisma.InputJsonValue, sortOrder })),
   })
 }
 

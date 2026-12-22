@@ -270,6 +270,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Color and name of its plans in the calendar, as for an event. */
+  category: EventCategory
   /** Order of service copied into every new plan of this type. */
   template: TemplateItem[]
 }
@@ -304,10 +306,18 @@ export interface Song {
   ccli: string
   /** Link of the default arrangement. */
   link: string
+  /** Other links (recording, sheet music, video), in order: 10 at most, beside those of the arrangements. */
+  links: SongLink[]
   /** Lyrics, in order. Songs created before sections existed may have none. */
   sections: SongSection[]
   /** Never empty. The first one is the default. */
   arrangements: Arrangement[]
+}
+
+/** An address only, never a file. */
+export interface SongLink {
+  label: string
+  url: string // http:// or https://
 }
 
 /** What the song form edits: the key and link go to the default arrangement. */
@@ -365,6 +375,8 @@ export interface ServicePreference {
   maxPerMonth?: number
   /** Types of plan they prefer. Empty: all of them. */
   serviceTypeIds: string[]
+  /** They prefer to serve on the same day as their household. Members are never told who it is. */
+  withHousehold: boolean
 }
 
 export interface Assignment {
@@ -409,6 +421,11 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   servedCount: number
   /** They prefer other types of plan: only suggested when nobody else can. */
   prefersOtherTypes: boolean
+  /**
+   * They prefer to serve on the same day as their household, and someone from it already serves that
+   * day, or is suggested on this plan too. Absent: no such wish, or nobody from it.
+   */
+  withHousehold?: 'serving' | 'suggested'
 }
 
 export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'

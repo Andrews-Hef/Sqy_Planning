@@ -1,9 +1,10 @@
-import type { Announcement, Organization, PublicAnnouncement, PublicLink, PublicPageSettings } from '@rassemble/shared'
+import type { Announcement, Organization, PublicAnnouncement, PublicPageSettings } from '@rassemble/shared'
+import { cleanLinks } from '../../lib/links'
 import type { PublicPageContent } from '../../public/PublicPageView'
 import { isShownOn } from '../announcements/announcementUtils'
 
 /** Same limits as the API (UpdatePublicPageDto). */
-export const LIMITS = { intro: 2000, schedule: 1000, links: 8, label: 60, url: 500 } as const
+export const LIMITS = { intro: 2000, schedule: 1000, links: 8 } as const
 
 /** Texts trimmed, rows left entirely empty dropped: what is sent to the API. */
 export function cleanSettings({ links, intro, schedule, ...options }: PublicPageSettings): PublicPageSettings {
@@ -11,28 +12,9 @@ export function cleanSettings({ links, intro, schedule, ...options }: PublicPage
     ...options,
     intro: intro.trim(),
     schedule: schedule.trim(),
-    links: links.map(({ label, url }) => ({ label: label.trim(), url: url.trim() })).filter((l) => l.label || l.url),
+    links: cleanLinks(links),
   }
 }
-
-/** Explains a problem before saving; the API checks it too. */
-export function linkError({ label, url }: PublicLink): string | undefined {
-  if (!label.trim() && !url.trim()) return undefined
-  if (!/^https:\/\/[^\s/@]+\.[^\s@/]+(?:[/?#]\S*)?$/i.test(url.trim())) return 'Le lien doit être une adresse https://'
-  if (!label.trim()) return 'Donnez un nom à ce lien.'
-}
-
-/** The list with the item at `index` moved one step up (-1) or down (1). */
-export function moveItem<T>(items: T[], index: number, direction: -1 | 1): T[] {
-  const next = [...items]
-  const [moved] = next.splice(index, 1)
-  next.splice(index + direction, 0, moved)
-  return next
-}
-
-/** Links carry a local key while edited, so a field keeps its focus when rows move. */
-export type LinkDraft = PublicLink & { key: string }
-export const newLink = (link: PublicLink = { label: '', url: '' }): LinkDraft => ({ ...link, key: crypto.randomUUID() })
 
 /** Only the settings that changed, so another admin's change elsewhere is not overwritten. */
 export function changedSettings(next: PublicPageSettings, saved: PublicPageSettings): Partial<PublicPageSettings> {

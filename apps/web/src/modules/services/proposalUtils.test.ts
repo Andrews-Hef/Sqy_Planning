@@ -4,13 +4,15 @@ import { historyLabel, PREFERS_OTHERS, samePreference, servicesThatMonth, toPref
 
 describe('préférences', () => {
   it('un nombre vide veut dire sans limite', () => {
-    expect(toPreference('p', '', ['a'])).toEqual({ personId: 'p', serviceTypeIds: ['a'] })
-    expect(toPreference('p', '2', [])).toEqual({ personId: 'p', maxPerMonth: 2, serviceTypeIds: [] })
+    expect(toPreference('p', '', ['a'])).toEqual({ personId: 'p', serviceTypeIds: ['a'], withHousehold: false })
+    expect(toPreference('p', '2', [])).toEqual({ personId: 'p', maxPerMonth: 2, serviceTypeIds: [], withHousehold: false })
   })
 
   it('compare sans tenir compte de l’ordre ; rien d’enregistré vaut une préférence vide', () => {
     expect(samePreference(undefined, toPreference('p', '', []))).toBe(true)
     expect(samePreference(undefined, toPreference('p', '1', []))).toBe(false)
+    expect(samePreference(undefined, toPreference('p', '', [], true))).toBe(false)
+    expect(samePreference(toPreference('p', '', [], true), toPreference('p', '', [], true))).toBe(true)
     expect(samePreference(toPreference('p', '1', ['a', 'b']), toPreference('p', '1', ['b', 'a']))).toBe(true)
     expect(samePreference(toPreference('p', '1', ['a']), toPreference('p', '1', ['b']))).toBe(false)
   })

@@ -33,7 +33,7 @@ const row = {
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
-  servicePreference: { maxPerMonth: 2, serviceTypes: [{ name: 'M-servicePreference' }] },
+  servicePreference: { maxPerMonth: 2, withHousehold: true, serviceTypes: [{ name: 'M-servicePreference' }] },
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
   joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],

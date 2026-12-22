@@ -13,7 +13,7 @@ import { PlansController, PlansService } from '../services/plans.controller'
 import { SongsService } from '../services/songs.controller'
 
 const arrangement = (id: string, position: number, key: string): db.Arrangement => ({ id, songId: 's1', name: id, key, tempo: null, link: `https://exemple.fr/${id}`, chart: '', position })
-const songRow = (arrangements: db.Arrangement[]) => ({ id: 's1', title: 'Chant inventé', author: '', ccli: '', sections: [], createdAt: new Date(0), arrangements })
+const songRow = (arrangements: db.Arrangement[]) => ({ id: 's1', title: 'Chant inventé', author: '', ccli: '', sections: [], links: [], createdAt: new Date(0), arrangements })
 const both = () => [arrangement('a1', 0, 'Sol'), arrangement('a2', 1, 'Mi')]
 
 function service(arrangements: db.Arrangement[] | null) {

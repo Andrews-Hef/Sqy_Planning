@@ -1,4 +1,4 @@
-import type { CalendarEvent, Plan } from '@rassemble/shared'
+import type { CalendarEvent, Plan, ServiceType } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { calendarEntries, entriesByDay, monthGrid, registrationOpen } from './calendarUtils'
 
@@ -17,14 +17,19 @@ const event: CalendarEvent = {
 describe('calendarEntries', () => {
   const plan: Plan = { id: 'p', serviceTypeId: 'st-priere', title: 'Soirée inventée', date: '2026-12-23T18:30:00Z', items: [], assignments: [] }
 
-  it('n’invente ni lieu ni catégorie pour une célébration', () => {
-    const [prayer, other] = calendarEntries([], [plan, { ...plan, id: 'q', serviceTypeId: 'autre', date: '2026-12-27T09:00:00Z' }])
-    expect(prayer).toMatchObject({ kind: 'plan', location: '', category: 'culte' })
+  const types: ServiceType[] = [
+    { id: 'st-priere', name: 'Lundi', defaultTime: '19:30', category: 'priere', template: [] },
+    { id: 'autre', name: 'Soirée de prière', defaultTime: '19:30', category: 'culte', template: [] },
+  ]
+
+  it('une célébration a la catégorie de son type, jamais celle que son nom laisse penser, et aucun lieu', () => {
+    const [prayer, other] = calendarEntries([], [plan, { ...plan, id: 'q', serviceTypeId: 'autre', date: '2026-12-27T09:00:00Z' }], types)
+    expect(prayer).toMatchObject({ kind: 'plan', location: '', category: 'priere' })
     expect(other).toMatchObject({ kind: 'plan', location: '', category: 'culte' })
   })
 
   it('garde le lieu et la catégorie d’un événement, et trie par date', () => {
-    const entries = calendarEntries([{ ...event, location: 'Salle 2', category: 'priere' }], [{ ...plan, date: '2027-02-01T18:30:00Z' }])
+    const entries = calendarEntries([{ ...event, location: 'Salle 2', category: 'priere' }], [{ ...plan, serviceTypeId: 'autre', date: '2027-02-01T18:30:00Z' }], types)
     expect(entries.map((e) => [e.id, e.location, e.category])).toEqual([
       ['e', 'Salle 2', 'priere'],
       ['p', '', 'culte'],
@@ -46,7 +51,7 @@ describe('grille du mois', () => {
   it.each(['America/Martinique', 'Pacific/Auckland'])('range un événement au jour de l’église : %s', (device) => {
     vi.stubEnv('TZ', device)
     // 00:15 on the 14th, then 23:45, at the church.
-    const entries = calendarEntries([{ ...event, id: 'nuit', start: '2027-07-13T22:15:00Z' }, { ...event, id: 'soir', start: '2027-07-14T21:45:00Z' }], [])
+    const entries = calendarEntries([{ ...event, id: 'nuit', start: '2027-07-13T22:15:00Z' }, { ...event, id: 'soir', start: '2027-07-14T21:45:00Z' }], [], [])
     expect([...entriesByDay(entries, 'Europe/Paris')].map(([day, list]) => [day, list.map((e) => e.id)])).toEqual([['2027-07-14', ['nuit', 'soir']]])
   })
 })
