@@ -92,7 +92,7 @@ export class PeopleService {
     })
   }
 
-  /** Cascades remove assignments, memberships, messages and check-ins; gifts become anonymous, tasks stay without a fiche. A household left empty goes too, and the seats of the sign-ups go to the waiting lists. */
+  /** Cascades remove assignments, memberships, messages, check-ins and follow-ups in pathways; gifts become anonymous, tasks stay without a fiche. A household left empty goes too, and the seats of the sign-ups go to the waiting lists. */
   async remove(actor: AuthUser, id: string) {
     // It would remove their access too: same refusal as in AccountsService.
     if (id === actor.personId) throw new BadRequestException('Vous ne pouvez pas supprimer votre propre fiche : vous perdriez votre accès. Demandez à un autre administrateur.')

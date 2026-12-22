@@ -1,4 +1,4 @@
-import type { Account, Announcement, BootstrapData, CalendarEvent, Plan, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, PathwayFollowUp, Plan, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -72,6 +72,8 @@ describe('écritures d’un formulaire', () => {
     ['addResource', () => vi.spyOn(api.resources, 'create'), () => store.addResource(room, 'nouveau')],
     ['addPersonList', () => vi.spyOn(api.personLists, 'create'), () => store.addPersonList({ name: 'L', criteria: {} }, 'nouveau')],
     ['addForm', () => vi.spyOn(api.forms, 'create'), () => store.addForm({ title: 'F', intro: '', deadline: null, questions: [] }, 'nouveau')],
+    ['addPathway', () => vi.spyOn(api.pathways, 'create'), () => store.addPathway({ name: 'P', steps: [] }, 'nouveau')],
+    ['placeInPathway', () => vi.spyOn(api.pathways, 'place'), () => store.placeInPathway({ pathwayId: 'p', personId: 'x', stepId: 's' }, 'nouveau')],
     ['addGroupLink', () => vi.spyOn(api.groups, 'addLink'), () => store.addGroupLink('g', { title: 'L', url: 'https://exemple.fr', note: '' }, 'nouveau')],
     ['updateResource', () => vi.spyOn(api.resources, 'update'), () => store.updateResource('s', room)],
     ['register', () => vi.spyOn(api.events, 'register'), () => store.register('e', { seats: 1, answer: 'Oui' }, 'nouveau')],
@@ -111,14 +113,16 @@ describe('chargement', () => {
   })
 })
 
-describe('tâches d’un admin rétrogradé', () => {
+describe('tâches et suivis d’un admin rétrogradé', () => {
   it('restent à l’écran, sans responsable', async () => {
     const account: Account = { id: 'u', personId: 'x', email: 'x@exemple.fr', role: 'admin', status: 'active' }
     const task: Task = { id: 't', title: 'Appeler', details: '', assigneeId: 'u', createdAt: '2026-12-01T10:00:00.000Z' }
     vi.spyOn(api.accounts, 'update').mockResolvedValue({ ...account, role: 'member' })
-    useAppStore.setState({ accounts: [account], tasks: [task] })
+    const followUp: PathwayFollowUp = { id: 'f', pathwayId: 'v', personId: 'y', stepId: 's', assigneeId: 'u', enteredAt: '2026-12-01T10:00:00.000Z', events: [] }
+    useAppStore.setState({ accounts: [account], tasks: [task], pathwayFollowUps: [followUp] })
     await useAppStore.getState().updateAccount('u', { role: 'member' })
     expect(useAppStore.getState().tasks).toEqual([{ ...task, assigneeId: undefined }])
+    expect(useAppStore.getState().pathwayFollowUps).toEqual([{ ...followUp, assigneeId: undefined }])
   })
 })
 

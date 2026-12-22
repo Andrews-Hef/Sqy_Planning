@@ -1,4 +1,4 @@
-import { ChartColumn, Download, FileUp, SearchX, UserPlus } from 'lucide-react'
+import { ChartColumn, Download, FileUp, Route, SearchX, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -42,6 +42,9 @@ export function PeoplePage() {
           <div className="flex flex-wrap items-center gap-2">
             <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
               <ChartColumn className="size-4" aria-hidden /> Statistiques
+            </ButtonLink>
+            <ButtonLink to="/people/pathways" variant="secondary" className="min-h-10 py-2">
+              <Route className="size-4" aria-hidden /> Parcours
             </ButtonLink>
             <Button variant="secondary" onClick={exportCsv} disabled={exporting || (!!listId && !list)}>
               <Download className="size-4" /> {list ? 'Exporter la liste' : 'Exporter'}

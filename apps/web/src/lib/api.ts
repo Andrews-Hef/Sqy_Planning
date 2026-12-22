@@ -63,6 +63,10 @@ import type {
   SongImportInput,
   SongInput,
   SongImportResult,
+  Pathway,
+  PathwayFollowUp,
+  PathwayOutcome,
+  PathwayStep,
 } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
@@ -157,6 +161,13 @@ export type FormInput = Pick<Form, 'title' | 'intro'> & { deadline: string | nul
 
 /** `revision`: the version of the questions that was changed. `confirmedLoss`: number of answers the admin agrees to lose. */
 export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number }
+
+/** A pathway as an admin edits it: the whole list of steps, and where the people in a removed one go. A step with an unknown id is a new one. */
+export type PathwayInput = Pick<Pathway, 'name' | 'steps'>
+export type PathwayUpdate = PathwayInput & { removedSteps: { stepId: string; toStepId?: string }[] }
+
+/** Someone placed in a pathway. */
+export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'personId'>> & { stepId: PathwayStep['id']; assigneeId?: string }
 
 /** Typed client for the REST API. */
 export const api = {
@@ -291,6 +302,22 @@ export const api = {
     /** The current user's own response, replaced as a whole. */
     respond: (id: string, revision: number, answers: FormAnswer[]) => request<FormResponse>('PUT', `/forms/${id}/response`, { revision, answers }),
     withdraw: (id: string) => del(`/forms/${id}/response`),
+  },
+
+  pathways: {
+    create: (p: PathwayInput & { id: string }) => post<Pathway>('/pathways', p),
+    update: (id: string, p: PathwayUpdate) => patch<Pathway>(`/pathways/${id}`, p),
+    /** Refused with `loss` when finished follow-ups would be erased without `confirmedLoss`. */
+    remove: (id: string, confirmedLoss = 0) => del(`/pathways/${id}?confirmedLoss=${confirmedLoss}`),
+    place: ({ pathwayId, ...f }: PlacementInput & { id: string }) => post<PathwayFollowUp>(`/pathways/${pathwayId}/follow-ups`, f),
+  },
+
+  pathwayFollowUps: {
+    assign: (id: string, assigneeId: string | null) => patch<PathwayFollowUp>(`/pathway-follow-ups/${id}`, { assigneeId }),
+    /** Refused when the person has left `fromStepId` meanwhile. */
+    move: (id: string, fromStepId: string, stepId: string) => post<PathwayFollowUp>(`/pathway-follow-ups/${id}/move`, { fromStepId, stepId }),
+    end: (id: string, outcome: PathwayOutcome) => post<PathwayFollowUp>(`/pathway-follow-ups/${id}/end`, { outcome }),
+    resume: (id: string) => post<PathwayFollowUp>(`/pathway-follow-ups/${id}/resume`),
   },
 
   households: {

@@ -7,8 +7,8 @@ import { Modal } from '../../components/ui/Modal'
 import { fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { AssigneeSelect } from './AssigneeSelect'
 import { TASK_LIMITS } from './taskUtils'
-import { useAdmins } from './useAdmins'
 
 /** A task to edit, or what a new one starts with. */
 export type TaskDraft = Task | { id?: undefined; personId?: string }
@@ -31,7 +31,6 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
   const people = useAppStore((s) => s.people)
   const addTask = useAppStore((s) => s.addTask)
   const updateTask = useAppStore((s) => s.updateTask)
-  const admins = useAdmins()
   const initial = draft.id ? draft : undefined
   const [title, setTitle] = useState(initial?.title ?? '')
   const [details, setDetails] = useState(initial?.details ?? '')
@@ -66,14 +65,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
           <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </Field>
         <Field label="Confiée à">
-          <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-            <option value="">Personne pour l’instant</option>
-            {admins.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name}
-              </option>
-            ))}
-          </Select>
+          <AssigneeSelect value={assigneeId} onChange={setAssigneeId} />
         </Field>
       </div>
       <Field label="Personne concernée">

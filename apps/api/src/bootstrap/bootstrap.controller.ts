@@ -3,9 +3,11 @@ import type { AuthUser, BootstrapData } from '@rassemble/shared'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
+  FOLLOW_UP_INCLUDE,
   GROUP_INCLUDE,
   HOUSEHOLD_INCLUDE,
   MEETING_INCLUDE,
+  PATHWAY_INCLUDE,
   PLAN_INCLUDE,
   PREFERENCE_INCLUDE,
   SONG_INCLUDE,
@@ -13,6 +15,7 @@ import {
   toCheckIn,
   toDonation,
   toEvent,
+  toFollowUp,
   toGroup,
   toGroupLink,
   toGroupMeetingFor,
@@ -21,6 +24,7 @@ import {
   toHousehold,
   toJoinRequest,
   toOpenPosition,
+  toPathway,
   toPerson,
   toPersonList,
   toPlanFor,
@@ -113,6 +117,9 @@ export class BootstrapService {
     })
     // Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } }) : null
+    // Same for the pathways: a member finds their own in GET /me/data only.
+    const pathways = admin ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
+    const followUps = admin ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null
     // Members receive neither the custom fields, not even their names, nor any value: only GET /me/data gives them their own.
     const custom = admin ? await loadCustomData(this.prisma) : null
     // Members: the forms open today, never a draft nor a closed one; their own responses to those. How many people answered is for the admins.
@@ -158,6 +165,8 @@ export class BootstrapService {
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
       ...(tasks && { tasks: tasks.map(toTask) }),
+      ...(pathways && { pathways: pathways.map(toPathway) }),
+      ...(followUps && { pathwayFollowUps: followUps.map(toFollowUp) }),
       ...(custom && { customFields: custom.fields, customValues: custom.values }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
     }

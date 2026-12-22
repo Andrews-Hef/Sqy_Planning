@@ -43,16 +43,19 @@ import type {
   PersonList,
   Plan,
   PlanItem,
+  Pathway,
+  PathwayFollowUp,
+  PathwayOutcome,
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type FormInput, type FormUpdate, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
+import { api, type AnnouncementInput, type CustomFieldInput, type EventPayload, type EventRequestInput, type FormInput, type FormUpdate, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type PathwayInput, type PathwayUpdate, type PlacementInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { withArrangements } from '../modules/services/songArrangements'
 import { withValues } from '../modules/people/customFields'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
-import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
+import { withoutAssignee, withoutFollowed, withoutTaskPerson } from '../modules/tasks/taskUtils'
 import { byName, setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
@@ -124,11 +127,20 @@ interface Actions {
   removeHouseholdMember: (id: string, personId: string) => void
 
   // Saved lists of fiches (admin): criteria only, the server finds the people
-  /** Creates the list, or replaces it when `id` is given. Not optimistic: refused if its group or team was deleted. Returns its id. */
-  /** Returns its id. */
+  /** Not optimistic: refused if its group or team was deleted. Both return its id. */
   addPersonList: (input: Omit<PersonList, 'id'>, id: string) => Promise<string>
   updatePersonList: (id: string, input: Omit<PersonList, 'id'>) => Promise<string>
   removePersonList: (id: string) => void
+
+  // Pathways (admin). Never optimistic: someone else may have moved the same person. Refused, everything is reloaded.
+  addPathway: (input: PathwayInput, id: string) => Promise<void>
+  updatePathway: (id: string, input: PathwayUpdate) => Promise<void>
+  removePathway: (id: string, confirmedLoss?: number) => Promise<void>
+  placeInPathway: (input: PlacementInput, id: string) => Promise<void>
+  assignFollowUp: (id: string, assigneeId: string | null) => Promise<void>
+  moveFollowUp: (id: string, fromStepId: string, stepId: string) => Promise<void>
+  endFollowUp: (id: string, outcome: PathwayOutcome) => Promise<void>
+  resumeFollowUp: (id: string) => Promise<void>
 
   // Tasks (admin)
   addTask: (input: TaskInput, id: string) => Promise<void>
@@ -285,7 +297,7 @@ interface Actions {
 }
 
 /** What the API only sends to admins: empty lists for a member. */
-type AdminLists = 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts'
+type AdminLists = 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
 type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
 
 export type AppState = Data & Status & Actions
@@ -324,6 +336,8 @@ const EMPTY: Data = {
   forms: [],
   formResponses: [],
   formCounts: [],
+  pathways: [],
+  pathwayFollowUps: [],
   publicPage: undefined,
 }
 
@@ -364,7 +378,9 @@ export const useAppStore = create<AppState>()((set, get) => {
   }
   /** The latest first. */
   const putForm = (form: Form) => set((s) => ({ forms: put(s.forms, form).sort((a, b) => b.createdAt.localeCompare(a.createdAt)) }))
-  /** Writes the user's own response. Refused, the form has closed or changed: show it as it is now. */
+  const putPathway = (pathway: Pathway) => set((s) => ({ pathways: put(s.pathways, pathway).sort(byName) }))
+  const putFollowUp = (f: PathwayFollowUp) => set((s) => ({ pathwayFollowUps: put(s.pathwayFollowUps, f) }))
+  /** Writes what someone else may have changed meanwhile (a form being answered, a pathway). Refused: show it as it is now. */
   const answering = async <T>(request: Promise<T>): Promise<T> => {
     try {
       return await request
@@ -409,7 +425,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         if (outdated()) return
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
@@ -453,6 +469,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
         tasks: withoutTaskPerson(s.tasks, id, s.accounts),
+        pathwayFollowUps: withoutFollowed(s.pathwayFollowUps, id, s.accounts),
         customValues: s.customValues.filter((v) => v.personId !== id),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
         servicePreferences: s.servicePreferences.filter((p) => p.personId !== id),
@@ -518,6 +535,23 @@ export const useAppStore = create<AppState>()((set, get) => {
       set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
       sync(api.tasks.remove(id))
     },
+
+    // ── Pathways ──
+    addPathway: async (input, id) => putPathway(await answering(api.pathways.create({ ...input, id }))),
+    updatePathway: async (id, input) => {
+      putPathway(await answering(api.pathways.update(id, input)))
+      // The people of a removed step are now in another one.
+      if (input.removedSteps.length) await get().load()
+    },
+    removePathway: async (id, confirmedLoss) => {
+      await answering(api.pathways.remove(id, confirmedLoss))
+      set((s) => ({ pathways: s.pathways.filter((p) => p.id !== id), pathwayFollowUps: s.pathwayFollowUps.filter((f) => f.pathwayId !== id) }))
+    },
+    placeInPathway: async (input, id) => putFollowUp(await answering(api.pathways.place({ ...input, id }))),
+    assignFollowUp: async (id, assigneeId) => putFollowUp(await answering(api.pathwayFollowUps.assign(id, assigneeId))),
+    moveFollowUp: async (id, fromStepId, stepId) => putFollowUp(await answering(api.pathwayFollowUps.move(id, fromStepId, stepId))),
+    endFollowUp: async (id, outcome) => putFollowUp(await answering(api.pathwayFollowUps.end(id, outcome))),
+    resumeFollowUp: async (id) => putFollowUp(await answering(api.pathwayFollowUps.resume(id))),
 
     // ── Forms ──
     addForm: async (input, id) => putForm(await api.forms.create({ ...input, id })),
@@ -987,7 +1021,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     updateAccount: async (id, patch) => {
       const account = await api.accounts.update(id, patch)
-      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id) }) }))
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }) }))
     },
     newAccountLink: async (id) => {
       const { account, link } = await api.accounts.newLink(id)
@@ -996,7 +1030,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeAccount: async (id) => {
       await api.accounts.remove(id)
-      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id) }))
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
     },
   }
 })

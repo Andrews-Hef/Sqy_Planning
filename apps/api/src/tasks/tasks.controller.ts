@@ -1,14 +1,14 @@
-import { BadRequestException, Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsBoolean, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
+import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
 import { toTask } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
-import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
 export class CreateTaskDto {
@@ -27,6 +27,7 @@ export class UpdateTaskDto extends PartialType(OmitType(CreateTaskDto, ['id'])) 
 }
 
 const NOT_FOUND = 'Tâche introuvable'
+const NOT_ADMIN = 'Une tâche ne peut être confiée qu’à un administrateur.'
 
 /** What the admins have to do. Never sent to a member: the text may be about someone. */
 @Injectable()
@@ -39,7 +40,7 @@ export class TasksService {
       this.prisma,
       { user, kind: 'task', request: dto },
       async (tx) => {
-        await this.checkAssignee(tx, links.assigneeId)
+        await checkAssignee(tx, links.assigneeId, NOT_ADMIN)
         return toTask(await tx.task.create({ data: { id, title, details, ...this.links(links) } }))
       },
       async (tx, id) => {
@@ -51,7 +52,7 @@ export class TasksService {
 
   async update(id: string, { title, details, done, ...links }: UpdateTaskDto) {
     return this.prisma.$transaction(async (tx) => {
-      await this.checkAssignee(tx, links.assigneeId)
+      await checkAssignee(tx, links.assigneeId, NOT_ADMIN)
       const current = await tx.task.findUnique({ where: { id }, select: { doneAt: true } })
       if (!current) throw new NotFoundException(NOT_FOUND)
       // Marked done twice: the first date stays.
@@ -67,13 +68,6 @@ export class TasksService {
 
   private links({ dueDate, assigneeId, personId }: Pick<UpdateTaskDto, 'dueDate' | 'assigneeId' | 'personId'>) {
     return { dueDate: dueDate && new Date(dueDate), assigneeId, personId }
-  }
-
-  /** Holds the account until the end of the transaction: it cannot lose its role between the check and the write. */
-  private async checkAssignee(tx: Prisma.TransactionClient, id?: string | null) {
-    if (!id) return
-    const admins = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "users" WHERE "id" = ${id} AND "role" = 'admin' FOR SHARE`
-    if (!admins.length) throw new BadRequestException('Une tâche ne peut être confiée qu’à un administrateur.')
   }
 }
 

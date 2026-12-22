@@ -1,12 +1,13 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, HttpStatus, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
-import type { AuthUser, Form, FormAnswer, FormLossRefusal, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
+import type { AuthUser, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
+import { checkLoss } from '../common/loss'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toForm, toFormResponse } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
@@ -64,11 +65,6 @@ type Tx = Prisma.TransactionClient
 
 /** The same for a draft and for an unknown form: a member never learns that a draft exists. */
 const NOT_FOUND = 'Formulaire introuvable'
-
-/** Refused until the admin sends back the number of answers they agree to lose; asked again if it has changed since. */
-function checkLoss(loss: number, confirmed: number | undefined, message: string) {
-  if (loss > 0 && loss !== confirmed) throw new ConflictException({ statusCode: HttpStatus.CONFLICT, message, loss } satisfies FormLossRefusal & { statusCode: number })
-}
 
 /** Forms, written by the admins. */
 @Injectable()

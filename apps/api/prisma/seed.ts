@@ -49,6 +49,7 @@ async function main() {
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
     prisma.task.deleteMany(),
+    prisma.pathway.deleteMany(),
     prisma.form.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
@@ -120,6 +121,20 @@ async function main() {
       doneAt: t.doneAt ? date(t.doneAt) : null,
     })),
   })
+
+  for (const { steps, ...p } of data.pathways)
+    await prisma.pathway.create({ data: { ...p, steps: { create: steps.map((s, position) => ({ ...s, position })) } } })
+  for (const { mine, events, enteredAt, endedAt, ...f } of data.pathwayFollowUps)
+    await prisma.pathwayFollowUp.create({
+      data: {
+        ...f,
+        active: f.outcome ? null : true,
+        assigneeId: mine ? adminId : null,
+        enteredAt: date(enteredAt),
+        endedAt: endedAt ? date(endedAt) : null,
+        events: { create: events.map((e) => ({ ...e, at: date(e.at) })) },
+      },
+    })
 
   console.log('Équipes, types de célébration, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)

@@ -45,6 +45,7 @@ class FakeDb {
       return { count: before - this.tasks.length }
     },
   }
+  pathwayFollowUp = { updateMany: async () => ({ count: 0 }) }
   user = {
     count: async () => 1,
     findUnique: async ({ where }: { where: { id: string } }) => this.users.find((u) => u.id === where.id) ?? null,

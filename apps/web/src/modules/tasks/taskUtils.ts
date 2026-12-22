@@ -1,4 +1,4 @@
-import type { Account, Task } from '@rassemble/shared'
+import type { Account, PathwayFollowUp, Task } from '@rassemble/shared'
 import { plural } from '../../lib/format'
 
 /** Same limits as the API (CreateTaskDto). */
@@ -36,26 +36,43 @@ export function openTasks(tasks: Task[], today: string): Task[] {
   return [...late, ...upcoming, ...undated]
 }
 
-/** Nobody is in charge any more: the account was removed, or is no longer an admin's. */
-export const withoutAssignee = (tasks: Task[], accountId: string) => tasks.map((t) => (t.assigneeId === accountId ? { ...t, assigneeId: undefined } : t))
+/** Nobody is in charge any more: the account was removed, or is no longer an admin's. Same rule for the tasks and the follow-ups of a pathway. */
+export const withoutAssignee = <T extends { assigneeId?: string }>(items: T[], accountId: string) => items.map((t) => (t.assigneeId === accountId ? { ...t, assigneeId: undefined } : t))
+
+const withoutAccountOf = <T extends { assigneeId?: string }>(items: T[], personId: string, accounts: Account[]) => {
+  const account = accounts.find((a) => a.personId === personId)
+  return account ? withoutAssignee(items, account.id) : items
+}
 
 /** The fiche was deleted, and its account with it: the tasks stay. */
-export function withoutTaskPerson(tasks: Task[], personId: string, accounts: Account[]) {
-  const account = accounts.find((a) => a.personId === personId)
-  const unlinked = tasks.map((t) => (t.personId === personId ? { ...t, personId: undefined } : t))
-  return account ? withoutAssignee(unlinked, account.id) : unlinked
+export const withoutTaskPerson = (tasks: Task[], personId: string, accounts: Account[]) =>
+  withoutAccountOf(tasks.map((t) => (t.personId === personId ? { ...t, personId: undefined } : t)), personId, accounts)
+
+/** Same, but the follow-ups of a deleted fiche go with it. */
+export const withoutFollowed = (followUps: PathwayFollowUp[], personId: string, accounts: Account[]) =>
+  withoutAccountOf(followUps.filter((f) => f.personId !== personId), personId, accounts)
+
+/** What is given to the admins, or about someone: the store has it all. */
+interface Given {
+  tasks: Task[]
+  pathwayFollowUps: PathwayFollowUp[]
 }
 
 /** End of the question asked before an admin loses their role or access; empty when nothing is assigned to them. */
-export function assigneeLossNotice(tasks: Task[], accountId: string) {
+export function assigneeLossNotice({ tasks, pathwayFollowUps }: Given, accountId: string) {
   const n = tasks.filter((t) => t.assigneeId === accountId).length
-  return n ? ` ${plural(n, 'tâche confiée à cette personne restera, sans responsable.', 'tâches confiées à cette personne resteront, sans responsable.')}` : ''
+  const followed = pathwayFollowUps.filter((f) => !f.outcome && f.assigneeId === accountId).length
+  return (
+    (n ? ` ${plural(n, 'tâche confiée à cette personne restera, sans responsable.', 'tâches confiées à cette personne resteront, sans responsable.')}` : '') +
+    (followed ? ` ${plural(followed, 'suivi de parcours confié à cette personne restera, sans responsable.', 'suivis de parcours confiés à cette personne resteront, sans responsable.')}` : '')
+  )
 }
 
 /** End of the question asked before a fiche is deleted. */
-export function personRemovalNotice(tasks: Task[], accounts: Account[], personId: string) {
-  const n = tasks.filter((t) => t.personId === personId).length
+export function personRemovalNotice(given: Given & { accounts: Account[] }, personId: string) {
+  const n = given.tasks.filter((t) => t.personId === personId).length
   const about = n ? ` ${plural(n, 'tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte.', 'tâches qui la concernent resteront, sans lien vers sa fiche : relisez leur texte.')}` : ''
-  const account = accounts.find((a) => a.personId === personId)
-  return about + (account ? assigneeLossNotice(tasks, account.id) : '')
+  const followed = given.pathwayFollowUps.some((f) => f.personId === personId) ? ' Ses parcours et leur historique seront effacés.' : ''
+  const account = given.accounts.find((a) => a.personId === personId)
+  return about + followed + (account ? assigneeLossNotice(given, account.id) : '')
 }
