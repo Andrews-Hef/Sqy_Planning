@@ -6,7 +6,7 @@ import { RolesGuard } from '../auth/guards'
 import { decodeCsv, neutralize, parseCsv, toCsv, unneutralize } from '../people/csv'
 import { customColumns, importTargets, toCustomValue } from '../people/custom-fields'
 import { PeopleImportController, PeopleImportService } from '../people/import.controller'
-import { analyzeImport, mappingErrors, MAX_ROWS, parseDate, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
+import { analyzeImport, mappingErrors, MAX_ROWS, parseDate, parseTags, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const b64 = (s: string | Uint8Array) => Buffer.from(s).toString('base64')
@@ -60,6 +60,17 @@ describe('dates', () => {
     expect(parseDate('1990/03/12')).toHaveProperty('error')
     // 04/05 is always 4 May, never 5 April.
     expect(parseDate('04/05/1990')).toBe('1990-05-04')
+  })
+})
+
+describe('étiquettes', () => {
+  it('une étiquette entre guillemets garde ses virgules ; sans guillemets, rien ne change', () => {
+    expect(parseTags('Louange, Accueil;Son | Louange,, ')).toEqual(['Louange', 'Accueil', 'Son'])
+    expect(parseTags('Louange, "Son, lumière" ; "a ""b"" | c"')).toEqual(['Louange', 'Son, lumière', 'a "b" | c'])
+  })
+
+  it('des guillemets au milieu, ou jamais fermés, sont du texte', () => {
+    expect(parseTags('dit "Zo", "Accueil, Son')).toEqual(['dit "Zo"', '"Accueil', 'Son'])
   })
 })
 
@@ -203,7 +214,7 @@ describe('export', () => {
         city: 'Lyon',
         birthdate: '1984-03-05',
         status: 'participant',
-        tags: ['Louange', 'Accueil'],
+        tags: ['Louange', 'Accueil', 'Équipe son, lumière', 'dit "Zo"', '"cité" ; | fin'],
         joinedAt: '2015-09-13',
         notes: 'Ligne 1\nLigne 2',
       },
