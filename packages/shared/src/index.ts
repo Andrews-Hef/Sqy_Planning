@@ -269,6 +269,15 @@ export interface GroupMeeting {
   responses?: { personId: string; answer: MeetingAnswer }[]
 }
 
+/** A useful link shared in a group: an address only, never a file. */
+export interface GroupLink {
+  id: string
+  groupId: string
+  title: string
+  url: string // http:// or https://
+  note: string
+}
+
 export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
 
 export interface CalendarEvent {
@@ -557,6 +566,8 @@ export interface BootstrapData {
   groupMessages: GroupMessage[]
   /** Admins: every group's. Members: only those of the groups they belong to. */
   groupMeetings: GroupMeeting[]
+  /** Members: only for the groups they belong to. Oldest first. */
+  groupLinks: GroupLink[]
   /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
   groupRequests: GroupJoinRequest[]
   events: CalendarEvent[]
@@ -639,6 +650,7 @@ export type JournalType =
   | 'event'
   | 'eventRequest'
   | 'group'
+  | 'groupLink'
   | 'headcount'
   | 'household'
   | 'meeting'

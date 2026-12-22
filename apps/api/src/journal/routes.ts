@@ -47,6 +47,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   'groups/requests': { type: 'group', action: 'update', target: 'parent' },
   'groups/requests/review': { type: 'group', action: 'update', target: 'parent' },
   'groups/messages': { type: 'message' },
+  'groups/links': { type: 'groupLink' },
   'groups/meetings': { type: 'meeting' },
   'groups/meetings/response': { type: 'meeting', action: 'update' },
   headcounts: { type: 'headcount' },

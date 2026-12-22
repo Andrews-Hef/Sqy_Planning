@@ -37,6 +37,7 @@ async function main() {
     prisma.calendarEvent.deleteMany(),
     prisma.groupMessage.deleteMany(),
     prisma.groupMeeting.deleteMany(),
+    prisma.groupLink.deleteMany(),
     prisma.groupMember.deleteMany(),
     prisma.group.deleteMany(),
     prisma.assignment.deleteMany(),
@@ -138,6 +139,7 @@ async function main() {
   await prisma.groupJoinRequest.createMany({ data: data.groupRequests.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.groupMeeting.createMany({ data: data.groupMeetings.map(({ responses: _r, ...m }) => m) })
   await prisma.groupMeetingResponse.createMany({ data: data.groupMeetings.flatMap((m) => m.responses.map((r) => ({ ...r, meetingId: m.id }))) })
+  await prisma.groupLink.createMany({ data: data.groupLinks })
 
   console.log('Agenda, présences, dons…')
   await prisma.resource.createMany({ data: data.resources.map((r) => ({ ...r, capacity: r.capacity ?? null })) })
