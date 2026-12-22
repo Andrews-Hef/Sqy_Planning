@@ -7,7 +7,7 @@ interface Props {
   values: CustomValues
   /** By field id. */
   errors: Record<string, string>
-  onChange: (fieldId: string, value: CustomValue | undefined) => void
+  onChange: (field: CustomField, value: CustomValue | undefined) => void
 }
 
 /** The custom fields in the form of a fiche. */
@@ -18,7 +18,7 @@ export function CustomFieldInputs({ fields, values, errors, onChange }: Props) {
       <div className="grid gap-4 sm:grid-cols-2">
         {fields.map((f) => (
           <Field key={f.id} label={f.name} error={errors[f.id]} className="min-w-0 break-words">
-            <CustomFieldInput field={f} value={values[f.id]} onChange={(value) => onChange(f.id, value)} />
+            <CustomFieldInput field={f} value={values[f.id]} onChange={(value) => onChange(f, value)} />
           </Field>
         ))}
       </div>
