@@ -681,8 +681,11 @@ export type RealtimeEvent = 'invalidate'
 /** Person fields a CSV column can be mapped to. */
 export type ImportField = 'firstName' | 'lastName' | 'gender' | 'email' | 'phone' | 'address' | 'city' | 'birthdate' | 'status' | 'tags' | 'joinedAt' | 'notes'
 
-/** Column index (0-based) chosen for each field; absent or null: not imported. */
-export type ImportMapping = Partial<Record<ImportField, number | null>>
+/** What a column can be mapped to: a field of the fiche, or a custom field by its id. */
+export type ImportTarget = ImportField | `custom:${string}`
+
+/** Column index (0-based) chosen for each target; absent or null: not imported. */
+export type ImportMapping = Partial<Record<ImportTarget, number | null>>
 
 /** What the admin sends to preview or import a file. The file travels as base64, unchanged. */
 export interface ImportRequest {

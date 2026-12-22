@@ -7,6 +7,7 @@
  *
  *  0. who is an admin: lockAdmins
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
+ *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
@@ -18,7 +19,7 @@
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
  *
  * Taken alone, hence outside this order: one song (arrangements.controller.ts), the proposals of one
- * person (event-requests.controller.ts), the imports.
+ * person (event-requests.controller.ts), the import of songs.
  */
 import type { Prisma } from '../generated/prisma/client'
 

@@ -9,7 +9,7 @@ import { randomUUID } from 'node:crypto'
 import type { INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
-import type { BootstrapData, CustomField } from '@rassemble/shared'
+import type { BootstrapData, CustomField, ImportPreview, ImportResult } from '@rassemble/shared'
 import * as argon2 from 'argon2'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../app.module'
@@ -41,6 +41,7 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
     return data
   }
   const fill = (personId: string, fieldId: string, value: unknown) => call('admin', 'PATCH', `/people/${personId}`, { customValues: [{ fieldId, value }] })
+  const csv = (text: string) => Buffer.from(text).toString('base64')
   const valuesOf = (personId: string) => prisma.customValue.findMany({ where: { personId } })
   const newPerson = async (firstName = 'Test') => (await prisma.person.create({ data: fiche(randomUUID(), firstName) })).id
 
@@ -94,6 +95,9 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
       await call('member', 'PATCH', `/people/${ids.member}`, { customValues: [{ fieldId: secret.id, value: 'x' }] }),
       await call('member', 'GET', `/people/${ids.member}/data`),
       await call('member', 'GET', '/people/export'),
+      await call('member', 'GET', '/people/import/template'),
+      await call('member', 'POST', '/people/import/preview', { file: csv('Prénom;Nom\nA;B') }),
+      await call('member', 'POST', '/people/import', { file: csv('Prénom;Nom\nA;B'), mapping: { firstName: 0, lastName: 1 } }),
       await call('member', 'GET', `/people/${ids.member}/merge/${ids.admin}`),
     ]
     for (const { status, text } of refused) {
@@ -197,6 +201,73 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
 
     expect((await call('admin', 'DELETE', `/people/${id}`)).status).toBe(204)
     expect(await valuesOf(id)).toEqual([])
+  })
+
+  it('import : l’export d’une fiche réimporté redonne ses valeurs, sans créer de champ ni de choix', async () => {
+    const text = await createField('=texte')
+    const date = await createField('Né à l’église le', { type: 'date' })
+    const flag = await createField('Oui-non', { type: 'boolean' })
+    const choice = await createField('Choix', { type: 'choice', options: [{ name: 'Été' }, { name: '-A' }] })
+    const id = await newPerson('Aller-retour')
+    const sent = { [text.id]: "'=çà ; \"dit\"", [date.id]: '2031-02-01', [flag.id]: false, [choice.id]: choice.options[1].id }
+    expect((await call('admin', 'PATCH', `/people/${id}`, { customValues: Object.entries(sent).map(([fieldId, value]) => ({ fieldId, value })) })).status).toBe(200)
+
+    const read = async (personId: string) => (await valuesOf(personId)).map(({ personId: _p, ...v }) => v).sort((a, b) => a.fieldId.localeCompare(b.fieldId))
+    const before = await read(id)
+    expect(before).toHaveLength(4)
+    const exported = (await call<string>('admin', 'GET', '/people/export')).text.split('\r\n')
+    const file = csv([exported[0], exported.find((l) => l.includes('Aller-retour'))].join('\r\n'))
+    const counts = async () => [await prisma.customField.count(), await prisma.customFieldOption.count()]
+    const definitions = await counts()
+
+    // While the fiche exists it is a probable duplicate: skipped, and never changed.
+    await fill(id, text.id, 'changé depuis')
+    const { mapping } = (await call<ImportPreview>('admin', 'POST', '/people/import/preview', { file })).data
+    expect((await call('admin', 'POST', '/people/import', { file, mapping })).status).toBe(400)
+    expect((await valuesOf(id)).find((v) => v.fieldId === text.id)?.text).toBe('changé depuis')
+
+    await call('admin', 'DELETE', `/people/${id}`)
+    expect((await call<ImportResult>('admin', 'POST', '/people/import', { file, mapping })).data).toEqual({ created: 1, skippedDuplicates: 0 })
+    const back = await prisma.person.findFirstOrThrow({ where: { lastName: RUN, firstName: 'Aller-retour' } })
+    expect(await read(back.id)).toEqual(before)
+    expect(await counts()).toEqual(definitions)
+  })
+
+  it('import : une valeur refusée donne sa raison dans l’aperçu, et rien n’est créé', async () => {
+    const choice = await createField('Choix', { type: 'choice', options: [{ name: 'A' }] })
+    const file = csv(`Prénom;Nom;Genre;${choice.name}\nImport1;${RUN};F;A\nImport2;${RUN};F;B\n`)
+    const preview = (await call<ImportPreview>('admin', 'POST', '/people/import/preview', { file })).data
+    expect(preview.rows.map((r) => r.errors)).toEqual([[], [`${choice.name} : ce choix ne figure pas dans la liste du champ.`]])
+    expect(await call('admin', 'POST', '/people/import', { file, mapping: preview.mapping })).toMatchObject({ status: 400, text: expect.stringContaining('ligne 3') })
+    expect(await prisma.person.count({ where: { firstName: { startsWith: 'Import' }, lastName: RUN } })).toBe(0)
+    expect(await prisma.customFieldOption.count({ where: { fieldId: choice.id } })).toBe(1)
+  })
+
+  it('import pendant la suppression du champ ou d’un choix : tout ou rien, jamais d’erreur 500', async () => {
+    const outcomes = new Set<number>()
+    for (let round = 0; round < 10; round++) {
+      const field = await createField(`import ${round}`, { type: 'choice', options: [{ name: 'A' }, { name: 'B' }] })
+      const lines = Array.from({ length: 50 }, (_, i) => `Course${round}-${i};${RUN};F;A`)
+      const request = { file: csv(`Prénom;Nom;Genre;Choix\n${lines.join('\n')}\n`), mapping: { firstName: 0, lastName: 1, gender: 2, [`custom:${field.id}`]: 3 } }
+      const byChoice = round % 2 === 0
+      const change = () => (byChoice ? call('admin', 'PATCH', `/custom-fields/${field.id}`, { options: [field.options[1]] }) : call('admin', 'DELETE', `/custom-fields/${field.id}`))
+      // Each one starts first in turn.
+      const importFirst = round % 4 < 2
+      const sent = importFirst ? [call('admin', 'POST', '/people/import', request), change()] : [change(), call('admin', 'POST', '/people/import', request)]
+      const [imported, changed] = importFirst ? await Promise.all(sent) : (await Promise.all(sent)).reverse()
+      outcomes.add(imported.status)
+      const created = await prisma.person.findMany({ where: { lastName: RUN, firstName: { startsWith: `Course${round}-` } }, include: { customValues: true } })
+      if (imported.status === 201) {
+        expect(created).toHaveLength(50)
+        // A used choice cannot be removed; a deleted field takes its values with it.
+        expect(changed.status).toBe(byChoice ? 409 : 204)
+        for (const p of created) expect(p.customValues).toHaveLength(byChoice ? 1 : 0)
+      } else {
+        expect(imported.status).toBe(byChoice ? 400 : 409)
+        expect(created).toEqual([])
+      }
+    }
+    expect([...outcomes]).not.toContain(500)
   })
 
   it('une valeur refusée annule tout l’enregistrement de la fiche, à la création aussi', async () => {
