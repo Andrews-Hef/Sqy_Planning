@@ -1,11 +1,12 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
-import type { CustomField, CustomFieldType, CustomValue, CustomValueInput } from '@rassemble/shared'
+import type { AuthUser, CustomField, CustomFieldType, CustomValue, CustomValueInput } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateIf, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockFields } from '../common/locks'
+import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -55,15 +56,22 @@ export class CustomFieldsService {
     })
   }
 
-  create({ id, name, type, options = [] }: CreateCustomFieldDto): Promise<CustomField> {
+  async create(user: AuthUser, dto: CreateCustomFieldDto): Promise<CustomField> {
+    const { id, name, type, options = [] } = dto
     const refusal = optionsRefusal(type, options)
     if (refusal) throw new BadRequestException(refusal)
-    return this.change(async (tx, fields) => {
+    const create = async (tx: Prisma.TransactionClient) => {
+      await lockFields(tx)
+      const fields = await listFields(tx)
       if (fields.length >= FIELDS_MAX) throw new ConflictException(`${FIELDS_MAX} champs personnalisés au plus.`)
       this.checkName(name, fields)
       const last = await tx.customField.aggregate({ _max: { position: true } })
       const data = { id, name, type, position: (last._max.position ?? -1) + 1, options: { create: options.map((o, position) => ({ id: o.id, name: o.name, position })) } }
       return toCustomField(await tx.customField.create({ data, include: FIELD_INCLUDE }))
+    }
+    return createOnce(this.prisma, { user, kind: 'customField', request: dto }, create, async (tx, id) => {
+      const field = await tx.customField.findUnique({ where: { id }, include: FIELD_INCLUDE })
+      return field && toCustomField(field)
     })
   }
 
@@ -126,8 +134,8 @@ export class CustomFieldsController {
   constructor(private readonly service: CustomFieldsService) {}
 
   @Post()
-  create(@Body() dto: CreateCustomFieldDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateCustomFieldDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

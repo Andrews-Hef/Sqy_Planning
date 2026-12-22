@@ -1,5 +1,5 @@
 import type { Song, SongInput } from '@rassemble/shared'
-import { AlertTriangle, ClipboardList, Download, ExternalLink, FileUp, Music, Pencil, Plus, Search, Trash2 } from 'lucide-react'
+import { AlertTriangle, ClipboardList, Download, ExternalLink, FileUp, Music, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
@@ -10,6 +10,7 @@ import { Field, Input } from '../../components/ui/Field'
 import { LinksEditor } from '../../components/ui/LinksEditor'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { downloadBlob } from '../../lib/download'
 import { formatDateYear, isUpcoming, normalize, plural } from '../../lib/format'
 import { cleanLinks, linkError, newLink, type LinkDraft } from '../../lib/links'
@@ -72,10 +73,7 @@ export function SongsPage() {
         }
       />
 
-      <div className="relative mb-4 max-w-md">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-        <Input type="search" placeholder="Rechercher un titre ou un auteur…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" aria-label="Rechercher un chant" />
-      </div>
+      <SearchInput className="mb-4 max-w-md" placeholder="Rechercher un titre ou un auteur…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un chant" />
 
       <Card>
         {visible.length === 0 ? (
@@ -237,7 +235,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')
     const clean = { title: draft.title.trim(), author: draft.author.trim(), key: draft.key.trim(), ccli: draft.ccli.trim(), link: draft.link.trim(), links: cleanLinks(draft.links), sections }
-    if (await save(() => (song ? updateSong(song.id, clean) : addSong(clean)))) onDone()
+    if (await save((id) => (song ? updateSong(song.id, clean) : addSong(clean, id)))) onDone()
   }
 
   const remove = () => {

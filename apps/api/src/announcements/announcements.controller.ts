@@ -36,6 +36,7 @@ import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { isRealDay } from '../common/days'
 import { toAnnouncement } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
@@ -122,22 +123,28 @@ export class AnnouncementsService {
     if (accept && !admin) throw new ForbiddenException('Seul un administrateur peut accepter une annonce.')
     if (!admin && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
     const accepted = admin && accept === true
-    const row = await this.prisma.announcement.create({
-      data: {
-        ...columns(fields),
-        id,
-        title: fields.title,
-        body: fields.body,
-        contact: fields.contact,
-        channels: fields.channels,
-        startDate: new Date(fields.startDate),
-        endDate: new Date(fields.endDate),
-        authorId: user.personId,
-        status: accepted ? 'accepted' : 'pending',
-        reviewedAt: accepted ? new Date() : null,
+    const data: Prisma.AnnouncementUncheckedCreateInput = {
+      ...columns(fields),
+      id,
+      title: fields.title,
+      body: fields.body,
+      contact: fields.contact,
+      channels: fields.channels,
+      startDate: new Date(fields.startDate),
+      endDate: new Date(fields.endDate),
+      authorId: user.personId,
+      status: accepted ? 'accepted' : 'pending',
+      reviewedAt: accepted ? new Date() : null,
+    }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'announcement', request: dto },
+      async (tx) => toAnnouncement(await tx.announcement.create({ data })),
+      async (tx, id) => {
+        const row = await tx.announcement.findUnique({ where: { id } })
+        return row && toAnnouncement(row)
       },
-    })
-    return toAnnouncement(row)
+    )
   }
 
   /** Admins correct any announcement. Members change their own while it is still pending. */

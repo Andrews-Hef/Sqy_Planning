@@ -95,8 +95,3 @@ export function renderChart(chart: string, { from, to, notation }: ChartOptions 
     })
   })
 }
-
-export const transposeChart = (chart: string, options: ChartOptions) =>
-  renderChart(chart, options)
-    .map((line) => line.map((p) => p.text).join(''))
-    .join('\n')

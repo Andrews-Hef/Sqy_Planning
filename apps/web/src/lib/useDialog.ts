@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { focusNear } from './useFocusKeeper'
 
 /** What had the focus when each window opened. */
 const openers = new WeakMap<Element, Element | null>()
@@ -35,6 +36,8 @@ export function useDialog<T extends HTMLElement>(onClose: () => void) {
       const target = stillThere(opener)
       // A window opened by this one has already taken the focus.
       if (target instanceof HTMLElement && document.activeElement === document.body) target.focus({ preventScroll: true })
+      // What opened it has been deleted from it.
+      else if (opener && !target) focusNear(opener)
     }
   }, [opener])
 

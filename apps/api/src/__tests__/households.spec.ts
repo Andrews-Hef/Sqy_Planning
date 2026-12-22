@@ -13,6 +13,7 @@ import type { OrganizationService } from '../organization/organization.controlle
 import { CreateHouseholdDto, HouseholdsController, HouseholdsService } from '../people/households.controller'
 import { PeopleService } from '../people/people.controller'
 import type { PrismaService } from '../prisma/prisma.service'
+import { creationTable } from './creations'
 
 const admin: AuthUser = { id: 'u', email: 'admin@exemple.fr', role: 'admin', personId: 'admin' }
 
@@ -88,6 +89,7 @@ class FakeDb {
     this.locks.push(id)
     return this.households.has(id) ? [{ id }] : []
   }
+  creation = creationTable()
   $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
 }
 
@@ -100,7 +102,7 @@ beforeEach(async () => {
   for (const id of ['a', 'b', 'c']) db.people.add(id)
   service = new HouseholdsService(db as unknown as PrismaService)
   people = new PeopleService(db as unknown as PrismaService, { promote: async () => undefined } as unknown as RegistrationsService)
-  await service.create({ id: 'f1', name: 'Foyer Test', members: [{ personId: 'a', role: 'adulte' }, { personId: 'b', role: 'enfant' }] })
+  await service.create(admin, { id: 'f1', name: 'Foyer Test', members: [{ personId: 'a', role: 'adulte' }, { personId: 'b', role: 'enfant' }] })
 })
 
 describe('foyers', () => {
@@ -119,8 +121,8 @@ describe('foyers', () => {
   })
 
   it('refuse une personne qui a déjà un foyer', async () => {
-    await expect(service.create({ id: 'f2', name: 'Autre', members: [{ personId: 'a', role: 'adulte' }] })).rejects.toThrow(ConflictException)
-    await service.create({ id: 'f2', name: 'Autre', members: [{ personId: 'c', role: 'adulte' }] })
+    await expect(service.create(admin, { id: 'f3', name: 'Autre', members: [{ personId: 'a', role: 'adulte' }] })).rejects.toThrow(ConflictException)
+    await service.create(admin, { id: 'f2', name: 'Autre', members: [{ personId: 'c', role: 'adulte' }] })
     await expect(service.addMembers('f2', { members: [{ personId: 'b', role: 'adulte' }] })).rejects.toThrow('fait déjà partie d’un foyer')
   })
 
@@ -152,7 +154,7 @@ describe('foyers', () => {
     // The fiche had no household yet when those to hold were read.
     db.$queryRaw = async (sql, id) => {
       const held = await lock(sql, id)
-      if (sql[0].includes('"households"') && typeof id !== 'string') await service.create({ id: 'f2', name: 'Nouveau', members: [{ personId: 'c', role: 'adulte' }] })
+      if (sql[0].includes('"households"') && typeof id !== 'string') await service.create(admin, { id: 'f2', name: 'Nouveau', members: [{ personId: 'c', role: 'adulte' }] })
       return held
     }
     await expect(people.remove(admin, 'c')).rejects.toThrow('vient de rejoindre un foyer')

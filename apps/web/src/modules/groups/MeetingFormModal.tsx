@@ -46,7 +46,7 @@ function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
     if (endTime <= startTime) return setError('L’heure de fin doit être après l’heure de début.')
     if (everyWeeks && !validCount) return setError(`Choisissez entre 2 et ${MAX_OCCURRENCES} rencontres.`)
     const input = { date, startTime, endTime, location: location.trim(), note: note.trim() }
-    if (await save(() => (meeting ? updateGroupMeeting(meeting, input) : addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) })))) onClose()
+    if (await save((id) => (meeting ? updateGroupMeeting(meeting, input) : addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) }, id)))) onClose()
   }
 
   return (

@@ -9,7 +9,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { cn, fullName, plural } from '../../lib/format'
+import { byLastName, cn, fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
@@ -126,7 +126,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, category, template }
-    if (await save(() => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds)))) onDone()
+    if (await save((id) => (type ? updateServiceType(type.id, input, teamIds) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
@@ -287,7 +287,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
   const { error, setError, saving, save } = useSave()
 
-  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -295,7 +295,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
     const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (await save(() => (team ? updateTeam(team.id, input) : addTeam(input)))) onDone()
+    if (await save((id) => (team ? updateTeam(team.id, input) : addTeam(input, id)))) onDone()
   }
 
   return (

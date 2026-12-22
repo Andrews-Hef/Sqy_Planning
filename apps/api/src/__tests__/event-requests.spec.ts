@@ -12,6 +12,7 @@ import { CreateEventRequestDto, EventRequestsController, EventRequestsService, M
 import type * as db from '../generated/prisma/client'
 import type { OrganizationService } from '../organization/organization.controller'
 import type { PrismaService } from '../prisma/prisma.service'
+import { creationTable } from './creations'
 
 const admin: AuthUser = { id: 'u-admin', email: 'a@exemple.fr', role: 'admin', personId: 'p-admin' }
 const sophie: AuthUser = { id: 'u1', email: 's@exemple.fr', role: 'member', personId: 'p1' }
@@ -59,6 +60,7 @@ function fakePrisma() {
   const find = async ({ where }: { where: { id: string } }) => requests.find((r) => r.id === where.id) ?? null
   const prisma = {
     $queryRaw: async () => [],
+    creation: creationTable(),
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
       const before = [requests, events]
       try {
@@ -157,28 +159,28 @@ describe('EventRequestsService', () => {
 
   it('l’acceptation crée l’événement tel que corrigé par l’admin et le relie à la demande', async () => {
     await service.create(sophie, dto({ id: 'x1' }))
-    const { request, event } = await service.accept('x1', eventDto({ title: 'Atelier dessin', durationMin: 60 }))
+    const { request, event } = await service.accept(admin, 'x1', eventDto({ title: 'Atelier dessin', durationMin: 60 }))
     expect(event).toMatchObject({ title: 'Atelier dessin', durationMin: 60, bookings: [{ resourceId: 'salle-1', quantity: 1 }] })
     expect(request).toMatchObject({ status: 'accepted', eventId: event.id, title: 'Atelier peinture' })
     expect(fake.events()).toHaveLength(1)
   })
 
   it('une salle déjà prise laisse la demande en attente, sans événement ; une autre heure passe ensuite', async () => {
-    await fake.calendar.createEvent(eventDto({ title: 'Répétition' }))
+    await fake.calendar.createEvent(admin, eventDto({ title: 'Répétition' }))
     await service.create(sophie, dto({ id: 'x1' }))
-    await expect(service.accept('x1', eventDto())).rejects.toThrow('« Salle 1 » est déjà réservée pour « Répétition »')
+    await expect(service.accept(admin, 'x1', eventDto())).rejects.toThrow('« Salle 1 » est déjà réservée pour « Répétition »')
     expect(fake.request('x1')).toMatchObject({ status: 'pending', eventId: null, reviewedAt: null })
     expect(fake.events()).toHaveLength(1)
-    expect((await service.accept('x1', eventDto({ start: '2099-01-10T17:00:00.000Z' }))).request.status).toBe('accepted')
+    expect((await service.accept(admin, 'x1', eventDto({ start: '2099-01-10T17:00:00.000Z' }))).request.status).toBe('accepted')
   })
 
   it('une demande n’est traitée qu’une fois', async () => {
     await service.create(sophie, dto({ id: 'x1' }))
-    await service.accept('x1', eventDto({ bookings: [] }))
-    await expect(service.accept('x1', eventDto({ bookings: [] }))).rejects.toThrow(ConflictException)
+    await service.accept(admin, 'x1', eventDto({ bookings: [] }))
+    await expect(service.accept(admin, 'x1', eventDto({ bookings: [] }))).rejects.toThrow(ConflictException)
     await expect(service.reject('x1', { reason: 'Trop tard' })).rejects.toThrow(ConflictException)
     expect(fake.events()).toHaveLength(1)
-    await expect(service.accept('inconnue', eventDto())).rejects.toThrow(NotFoundException)
+    await expect(service.accept(admin, 'inconnue', eventDto())).rejects.toThrow(NotFoundException)
   })
 
   it('un refus exige un motif, que l’auteur reçoit', async () => {
@@ -190,7 +192,7 @@ describe('EventRequestsService', () => {
 
   it('un admin supprime une demande acceptée sans toucher à l’événement', async () => {
     await service.create(sophie, dto({ id: 'x1' }))
-    await service.accept('x1', eventDto())
+    await service.accept(admin, 'x1', eventDto())
     await service.remove(admin, 'x1')
     expect(fake.request('x1')).toBeUndefined()
     expect(fake.events()).toHaveLength(1)

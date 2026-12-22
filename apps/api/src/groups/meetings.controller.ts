@@ -1,3 +1,4 @@
+import { createHash, randomUUID } from 'node:crypto'
 import {
   BadRequestException,
   Body,
@@ -16,10 +17,12 @@ import {
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
+import { createOnce } from '../common/once'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkGroupManager, findVisibleGroup } from './access'
 import { seriesDates, wallClock, zonedInstant } from './rules'
@@ -32,6 +35,8 @@ export const MAX_OCCURRENCES = 26
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateMeetingDto {
+  /** Id of the first meeting of the series. */
+  @IsOptional() @IsUUID() id?: string
   /** Date and times as read on the church's clock (APP_TIME_ZONE). */
   @Matches(DAY, { message: 'Date invalide.' }) date: string
   @Matches(TIME, { message: 'Heure de début invalide.' }) startTime: string
@@ -47,7 +52,7 @@ export class CreateMeetingDto {
   occurrences?: number
 }
 
-export class UpdateMeetingDto extends PartialType(OmitType(CreateMeetingDto, ['everyWeeks', 'occurrences'] as const)) {
+export class UpdateMeetingDto extends PartialType(OmitType(CreateMeetingDto, ['id', 'everyWeeks', 'occurrences'] as const)) {
   @IsOptional() @IsBoolean() cancelled?: boolean
 }
 
@@ -62,6 +67,12 @@ function slot(date: string, startTime: string, endTime: string) {
   const end = zonedInstant(date, endTime)
   if (endTime <= startTime || end <= start) throw new BadRequestException('L’heure de fin doit être après l’heure de début.')
   return { start, end }
+}
+
+/** Ids of a series, always the same for the same first one: sent twice, its meetings are found again. */
+export function seriesIds(first: string, count: number): string[] {
+  const next = (i: number) => createHash('sha256').update(`${first}:${i}`).digest('hex').replace(/^(.{8})(.{4}).(.{3}).(.{3})(.{12}).*$/, '$1-$2-8$3-8$4-$5')
+  return Array.from({ length: count }, (_, i) => (i ? next(i) : first))
 }
 
 @Injectable()
@@ -88,11 +99,18 @@ export class GroupMeetingsService {
     if (!isRealDay(dto.date)) throw new BadRequestException('Date invalide.')
     // Each date is converted on its own: 19:00 stays 19:00 across a clock change.
     const slots = seriesDates(dto.date, dto.everyWeeks ?? 1, occurrences).map((date) => slot(date, dto.startTime, dto.endTime))
-    if (slots[0].start <= new Date()) throw new BadRequestException('La rencontre doit être dans le futur.')
-    const rows = await this.prisma.groupMeeting.createManyAndReturn({
-      data: slots.map((s) => ({ ...s, groupId, location: dto.location ?? '', note: dto.note ?? '' })),
+    const ids = seriesIds(dto.id ?? randomUUID(), occurrences)
+    const create = async (tx: Prisma.TransactionClient) => {
+      if (slots[0].start <= new Date()) throw new BadRequestException('La rencontre doit être dans le futur.')
+      const rows = await tx.groupMeeting.createManyAndReturn({
+        data: slots.map((s, i) => ({ ...s, id: ids[i], groupId, location: dto.location ?? '', note: dto.note ?? '' })),
+      })
+      return rows.map((r) => toGroupMeetingFor(user)({ ...r, responses: [], group }))
+    }
+    return createOnce(this.prisma, { user, kind: 'meeting', request: { ...dto, groupId } }, create, async (tx) => {
+      const rows = await tx.groupMeeting.findMany({ where: { id: { in: ids } }, include: MEETING_INCLUDE, orderBy: { start: 'asc' } })
+      return rows.length ? rows.map(toGroupMeetingFor(user)) : null
     })
-    return rows.map((r) => toGroupMeetingFor(user)({ ...r, responses: [], group }))
   }
 
   /** Changes this meeting only. A new day clears the answers: they were given for another date. */

@@ -1,13 +1,13 @@
-import { Search, Settings2, TriangleAlert, UserPlus, X } from 'lucide-react'
+import { Settings2, TriangleAlert, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { ASSIGNMENT_LABEL, Badge } from '../../components/ui/Badge'
 import { IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
-import { cn, fullName, normalize } from '../../lib/format'
+import { SearchInput } from '../../components/ui/SearchInput'
+import { byLastName, cn, fullName, normalize } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
 import { OpenPositionControl } from './OpenPositionControl'
@@ -169,16 +169,13 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
           Number(a.last) - Number(b.last) ||
           Number(!!b.p.tags?.includes(team.tag)) - Number(!!a.p.tags?.includes(team.tag)) ||
           a.wishes - b.wishes ||
-          a.p.lastName.localeCompare(b.p.lastName, 'fr'),
+          byLastName(a.p, b.p),
       )
   }, [people, query, team.tag, plan, plans, unavailabilities, preferences, timeZone, busy])
 
   return (
     <div>
-      <div className="relative mb-3">
-        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-        <Input autoFocus type="search" placeholder="Rechercher un bénévole…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" aria-label="Rechercher un bénévole" />
-      </div>
+      <SearchInput className="mb-3" autoFocus placeholder="Rechercher un bénévole…" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Rechercher un bénévole" />
       <p className="mb-2 text-xs text-ink-soft">
         La personne recevra une demande <b>en attente</b> de confirmation.
       </p>

@@ -78,9 +78,9 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
       return
     }
     const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: start }
-    const saved = await save(async () => {
+    const saved = await save(async (newId) => {
       if (plan) await updatePlan(plan.id, input)
-      const id = plan?.id ?? (await addPlan(input))
+      const id = plan?.id ?? (await addPlan(input, newId))
       onSaved?.(id)
     })
     if (saved) onClose()

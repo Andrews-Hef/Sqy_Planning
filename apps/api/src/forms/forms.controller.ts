@@ -9,6 +9,7 @@ import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
 import { checkLoss } from '../common/loss'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toForm, toFormResponse } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { ONE_LINE, OPTIONS_MAX } from '../people/custom-fields'
@@ -89,11 +90,20 @@ export class FormsService {
   }
 
   /** Always a draft. */
-  async create({ id, title, intro, deadline, questions = [] }: CreateFormDto): Promise<Form> {
+  async create(user: AuthUser, dto: CreateFormDto): Promise<Form> {
+    const { id, title, intro, deadline, questions = [] } = dto
     const refusal = questionsRefusal(questions)
     if (refusal) throw new BadRequestException(refusal)
     const data = { id, title, intro, deadline: deadline && new Date(deadline), questions: { create: questions.map((q, position) => this.newQuestion(q, position)) } }
-    return toForm(await this.prisma.form.create({ data, include: FORM_INCLUDE }))
+    return createOnce(
+      this.prisma,
+      { user, kind: 'form', request: dto },
+      async (tx) => toForm(await tx.form.create({ data, include: FORM_INCLUDE })),
+      async (tx, id) => {
+        const row = await tx.form.findUnique({ where: { id }, include: FORM_INCLUDE })
+        return row && toForm(row)
+      },
+    )
   }
 
   private newQuestion({ options = [], ...q }: QuestionInput, position: number) {
@@ -242,8 +252,8 @@ export class FormsController {
   constructor(private readonly service: FormsService) {}
 
   @Post()
-  create(@Body() dto: CreateFormDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateFormDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

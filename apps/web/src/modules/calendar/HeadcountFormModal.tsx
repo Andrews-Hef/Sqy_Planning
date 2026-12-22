@@ -44,7 +44,7 @@ function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
     const result = readDraft(draft)
     if (!entry) return setError('Choisissez un événement ou une célébration.')
     if ('problem' in result) return setError(result.problem)
-    if (await save(() => (headcount ? updateHeadcount(headcount.id, result.values) : addHeadcount({ ...targetOf(entry), ...result.values })))) onClose()
+    if (await save((id) => (headcount ? updateHeadcount(headcount.id, result.values) : addHeadcount({ ...targetOf(entry), ...result.values }, id)))) onClose()
   }
 
   const numberInput = (field: keyof typeof draft) => (

@@ -28,14 +28,16 @@ export function ListFormModal({ draft, onClose, onSaved }: Props) {
 }
 
 function ListForm({ draft, onClose, onSaved }: Props & { draft: ListDraft }) {
-  const savePersonList = useAppStore((s) => s.savePersonList)
+  const addPersonList = useAppStore((s) => s.addPersonList)
+  const updatePersonList = useAppStore((s) => s.updatePersonList)
   const [name, setName] = useState(draft.name ?? '')
   const [form, setForm] = useState(() => toListForm(draft.criteria))
   const { error, saving, save } = useSave()
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    await save(async () => onSaved(await savePersonList({ name: name.trim(), criteria: toCriteria(form) }, draft.id)))
+    const input = { name: name.trim(), criteria: toCriteria(form) }
+    await save(async (id) => onSaved(await (draft.id ? updatePersonList(draft.id, input) : addPersonList(input, id))))
   }
 
   return (

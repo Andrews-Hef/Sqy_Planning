@@ -82,8 +82,8 @@ export function AnnouncementsPage() {
         <AnnouncementForm
           submitLabel="Publier l’annonce"
           onCancel={() => setCreating(false)}
-          onSubmit={async (input) => {
-            await addAnnouncement(input)
+          onSubmit={async (input, id) => {
+            await addAnnouncement(input, id)
             setCreating(false)
             setTab('current')
           }}

@@ -1,11 +1,11 @@
-import { Clock, MapPin, MessageCircle, Plus, Search, SearchX } from 'lucide-react'
+import { Clock, MapPin, MessageCircle, Plus, SearchX } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
-import { Input } from '../../components/ui/Field'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { SearchInput } from '../../components/ui/SearchInput'
 import { cn, fullName, normalize, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Group, GroupCategory } from '@rassemble/shared'
@@ -56,10 +56,7 @@ export function GroupsPage() {
             </button>
           ))}
         </div>
-        <div className="relative ml-auto w-full sm:w-64">
-          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-400" />
-          <Input type="search" aria-label="Rechercher un groupe" placeholder="Rechercher…" value={query} onChange={(e) => setQuery(e.target.value)} className="pl-9" />
-        </div>
+        <SearchInput className="ml-auto w-full sm:w-64" aria-label="Rechercher un groupe" placeholder="Rechercher…" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
 
       {filtered.length === 0 ? (
