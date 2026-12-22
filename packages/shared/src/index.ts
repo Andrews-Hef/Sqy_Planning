@@ -728,3 +728,42 @@ export interface MergePreview {
   /** Reasons why the merge is refused, empty when it is possible. */
   blockers: string[]
 }
+
+// ─── Statistiques (admin) ─────────────────────────────────────────────────
+
+/** GET /api/stats?from&to: totals only, never a name or an id. */
+export interface CommunityStats {
+  /** Days covered, YYYY-MM-DD, both included. `to` is never after today. */
+  from: string
+  to: string
+  /** Fiches today, whatever the period. */
+  total: number
+  /** Today's statuses: the past ones are not kept anywhere. */
+  statuses: Record<MembershipStatus, number>
+  /** People who are not `inactif`, today. */
+  active: {
+    total: number
+    /** In years, both included; the last bracket has no `max`. */
+    ages: { min: number; max?: number; count: number }[]
+    withoutBirthdate: number
+    inGroup: number
+    inTeam: number
+    inHousehold: number
+  }
+  /** Every month of the period, oldest first. The first and last ones only cover the days of the period. */
+  months: StatsMonth[]
+}
+
+export interface StatsMonth {
+  /** YYYY-MM */
+  month: string
+  /** Fiches whose arrival date is in this month. */
+  arrivals: number
+  /** Today's fiches that had arrived by the end of this month. */
+  people: number
+  /** Number of headcounts. */
+  headcounts: number
+  /** Sum of the headcounts and mean of one; null without headcount, which does not mean zero. Never mixed with the check-ins. */
+  attendance: number | null
+  averageAttendance: number | null
+}
