@@ -11,6 +11,8 @@ import type {
   CheckIn,
   Donation,
   EventRequest,
+  Form,
+  FormResponse,
   Group,
   GroupJoinRequest,
   GroupLink,
@@ -36,6 +38,7 @@ import type {
   TemplateItem,
   Unavailability,
 } from '@rassemble/shared'
+import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
 import { wallClock } from '../groups/rules'
 
@@ -93,6 +96,30 @@ export const toTask = (t: db.Task): Task => ({
   personId: opt(t.personId),
   createdAt: t.createdAt.toISOString(),
   doneAt: t.doneAt?.toISOString(),
+})
+
+export const FORM_INCLUDE = { questions: { include: { options: { orderBy: { position: 'asc' } } }, orderBy: { position: 'asc' } } } as const satisfies db.Prisma.FormInclude
+
+/** Without any count: who answered, or how many, is for the admins only. */
+export const toForm = (f: db.Prisma.FormGetPayload<{ include: typeof FORM_INCLUDE }>): Form => ({
+  id: f.id,
+  title: f.title,
+  intro: f.intro,
+  deadline: f.deadline ? day(f.deadline) : undefined,
+  status: f.status,
+  revision: f.revision,
+  questions: f.questions.map((q) => ({ id: q.id, title: q.title, help: q.help, type: q.type, required: q.required, options: q.options.map(({ id, name }) => ({ id, name })) })),
+  createdAt: f.createdAt.toISOString(),
+})
+
+export const RESPONSE_INCLUDE = { answers: { include: { question: { select: { type: true } } }, orderBy: { id: 'asc' } } } as const satisfies db.Prisma.FormResponseInclude
+
+export const toFormResponse = (r: db.Prisma.FormResponseGetPayload<{ include: typeof RESPONSE_INCLUDE }>): FormResponse => ({
+  formId: r.formId,
+  personId: r.personId,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+  answers: toFormAnswers(r.answers),
 })
 
 /** Teams are always loaded with the ids of their service types. */
