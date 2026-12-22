@@ -1016,7 +1016,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     // ── Accounts ──
     createAccount: async (input) => {
       const { account, link } = await api.accounts.create(input)
-      set((s) => ({ accounts: [...s.accounts, account] }))
+      set((s) => ({ accounts: put(s.accounts, account) }))
       return link
     },
     updateAccount: async (id, patch) => {
