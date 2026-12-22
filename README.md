@@ -81,6 +81,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Listes de fiches** : Personnes → « Nouvelle liste » (admin). Une liste garde des critères (statut, étiquettes, ville, groupe, équipe, âge, date d’arrivée, coordonnées manquantes, foyer), pas des noms : elle se met à jour à chaque ouverture et s'exporte en CSV. Si le groupe ou l'équipe choisis sont supprimés, la liste l'indique et n'affiche personne.
 
+**Tâches** : les administrateurs notent ce qu'il y a à faire, avec une date limite, un responsable et une personne concernée si besoin. Les membres ne les voient pas. L'application n'envoie aucun rappel.
+
 **Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.

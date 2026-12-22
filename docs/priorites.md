@@ -86,7 +86,7 @@ Le détail des lots 1 à 3 est dans [prochaines-taches.md](prochaines-taches.md)
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Places limitées et liste d'attente | Fait |
-| Général | Tâches à faire et tableau de bord | Partiel : tableau de bord, sans tâches |
+| Général | Tâches à faire et tableau de bord | Fait (admin), sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |

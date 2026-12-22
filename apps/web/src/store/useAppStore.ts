@@ -13,6 +13,7 @@ import type {
   SongImportInput,
   SongInput,
   SongImportResult,
+  Task,
   Team,
   TemplateItem,
   Unavailability,
@@ -42,11 +43,12 @@ import type {
 } from '@rassemble/shared'
 import { useMemo } from 'react'
 import { create } from 'zustand'
-import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput } from '../lib/api'
+import { api, type AnnouncementInput, type EventPayload, type EventRequestInput, type GroupLinkInput, type HeadcountValues, type MeetingInput, type NewMeetingInput, type RegistrationInput, type TaskInput } from '../lib/api'
 import { withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer, withoutPerson } from '../modules/groups/meetingUtils'
 import { patchSong, withArrangements } from '../modules/services/songArrangements'
 import { withoutHouseholdMember } from '../modules/people/householdUtils'
+import { withoutAssignee, withoutTaskPerson } from '../modules/tasks/taskUtils'
 import { ConnectionError } from '../lib/http'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
@@ -115,6 +117,12 @@ interface Actions {
   /** Creates the list, or replaces it when `id` is given. Not optimistic: refused if its group or team was deleted. Returns its id. */
   savePersonList: (input: Omit<PersonList, 'id'>, id?: string) => Promise<string>
   removePersonList: (id: string) => void
+
+  // Tasks (admin)
+  addTask: (input: TaskInput) => void
+  updateTask: (id: string, patch: Partial<TaskInput>) => void
+  setTaskDone: (id: string, done: boolean) => void
+  removeTask: (id: string) => void
 
   // Services: plans
   addPlan: (input: PlanInput) => string
@@ -246,9 +254,9 @@ interface Actions {
   removeAccount: (id: string) => Promise<void>
 }
 
-export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[] } & Status & Actions
+export type AppState = Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } & Status & Actions
 
-const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[] } = {
+const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks'> & { accounts: Account[]; households: Household[]; headcounts: Headcount[]; personLists: PersonList[]; tasks: Task[] } = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
   organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
@@ -275,6 +283,7 @@ const EMPTY: Omit<BootstrapData, 'accounts' | 'households' | 'headcounts' | 'per
   households: [],
   headcounts: [],
   personLists: [],
+  tasks: [],
   publicPage: undefined,
 }
 
@@ -290,6 +299,7 @@ export const useAppStore = create<AppState>()((set, get) => {
   const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
   const replaceHousehold = (household: Household) => set((s) => ({ households: s.households.map((h) => (h.id === household.id ? household : h)) }))
+  const replaceTask = (task: Task) => set((s) => ({ tasks: s.tasks.map((t) => (t.id === task.id ? task : t)) }))
   const replaceGroup = (group: Group) =>
     set((s) => ({ groups: s.groups.map((g) => (g.id === group.id ? group : g)), groupRequests: withoutSettledRequests(s.groupRequests, group) }))
   const dropRequest = (id: string) => set((s) => ({ groupRequests: s.groupRequests.filter((r) => r.id !== id) }))
@@ -325,7 +335,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         const data = await api.bootstrap()
         if (outdated()) return
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         if (get().status !== 'ready') set({ status: 'error', error: (err as Error).message })
@@ -369,6 +379,7 @@ export const useAppStore = create<AppState>()((set, get) => {
         donations: s.donations.map((d) => (d.personId === id ? { ...d, personId: undefined } : d)),
         accounts: s.accounts.filter((a) => a.personId !== id),
         households: withoutHouseholdMember(s.households, id),
+        tasks: withoutTaskPerson(s.tasks, id, s.accounts),
         unavailabilities: s.unavailabilities.filter((u) => u.personId !== id),
         teams: s.teams.map((t) => (t.leaderId === id ? { ...t, leaderId: undefined } : t)),
         plans: s.plans.map((plan) => ({
@@ -398,6 +409,25 @@ export const useAppStore = create<AppState>()((set, get) => {
     removePersonList: (id) => {
       set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
       sync(api.personLists.remove(id))
+    },
+
+    // ── Tasks ──
+    addTask: (input) => {
+      const id = uid()
+      set((s) => ({ tasks: [...s.tasks, { ...input, id, createdAt: new Date().toISOString() }] }))
+      sync(api.tasks.create({ ...input, id }), replaceTask)
+    },
+    updateTask: (id, patch) => {
+      set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, ...patch } : t)) }))
+      sync(api.tasks.update(id, nullify(patch)), replaceTask)
+    },
+    setTaskDone: (id, done) => {
+      set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, doneAt: done ? new Date().toISOString() : undefined } : t)) }))
+      sync(api.tasks.update(id, { done }), replaceTask)
+    },
+    removeTask: (id) => {
+      set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
+      sync(api.tasks.remove(id))
     },
 
     // ── Households ──
@@ -921,7 +951,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     updateAccount: async (id, patch) => {
       const account = await api.accounts.update(id, patch)
-      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id) }) }))
     },
     newAccountLink: async (id) => {
       const { account, link } = await api.accounts.newLink(id)
@@ -930,7 +960,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     },
     removeAccount: async (id) => {
       await api.accounts.remove(id)
-      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id) }))
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id) }))
     },
   }
 })

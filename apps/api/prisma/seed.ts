@@ -47,6 +47,7 @@ async function main() {
     prisma.song.deleteMany(),
     prisma.serviceType.deleteMany(),
     prisma.team.deleteMany(),
+    prisma.task.deleteMany(),
     prisma.user.deleteMany(),
     prisma.household.deleteMany(),
     prisma.personList.deleteMany(),
@@ -95,6 +96,17 @@ async function main() {
     data: data.people
       .filter((p) => p.email)
       .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const) })),
+  })
+
+  const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } })
+  await prisma.task.createMany({
+    data: data.tasks.map(({ mine, ...t }) => ({
+      ...t,
+      assigneeId: mine ? adminId : null,
+      dueDate: t.dueDate ? date(t.dueDate) : null,
+      createdAt: date(t.createdAt),
+      doneAt: t.doneAt ? date(t.doneAt) : null,
+    })),
   })
 
   console.log('Équipes, types de célébration, plans…')

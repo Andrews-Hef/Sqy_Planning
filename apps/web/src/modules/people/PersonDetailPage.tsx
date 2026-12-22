@@ -11,6 +11,8 @@ import { formatDateYear, formatLongDate, fullName, isUpcoming } from '../../lib/
 import { useAppStore } from '../../store/useAppStore'
 import type { AssignmentStatus } from '@rassemble/shared'
 import { Unavailabilities } from '../services/Unavailabilities'
+import { PersonTasksCard } from '../tasks/PersonTasksCard'
+import { personRemovalNotice } from '../tasks/taskUtils'
 import { AccessCard } from './AccessCard'
 import { HouseholdCard } from './HouseholdCard'
 import { MergePeopleModal } from './MergePeopleModal'
@@ -37,6 +39,8 @@ export function PersonDetailPage() {
   const teams = useAppStore((s) => s.teams)
   const checkIns = useAppStore((s) => s.checkIns)
   const allGroups = useAppStore((s) => s.groups)
+  const tasks = useAppStore((s) => s.tasks)
+  const accounts = useAppStore((s) => s.accounts)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const [editing, setEditing] = useState(false)
@@ -82,7 +86,7 @@ export function PersonDetailPage() {
   const attendedCount = past.filter((h) => h.kind === 'checkin').length
 
   const remove = () => {
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(tasks, accounts, person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }
@@ -204,6 +208,8 @@ export function PersonDetailPage() {
             <Stat label="Présences enregistrées" value={attendedCount} />
             <Stat label="Fois au service" value={servedCount} />
           </div>
+
+          <PersonTasksCard key={`taches-${person.id}`} person={person} />
 
           {upcoming.length > 0 && (
             <Card>
