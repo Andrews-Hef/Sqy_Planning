@@ -42,7 +42,7 @@ export function PlanPage() {
   if (!plan) {
     return (
       <Card>
-        <EmptyState icon={<CalendarX className="size-6" />} title="Plan introuvable">
+        <EmptyState icon={<CalendarX className="size-6" />} title="Plan introuvable" page>
           <Link to="/services" className="font-semibold text-(--accent) hover:underline">
             Retour aux célébrations
           </Link>

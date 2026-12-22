@@ -68,7 +68,7 @@ export function PersonDetailPage() {
   if (!person) {
     return (
       <Card>
-        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable">
+        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable" page>
           <Link to="/people" className="font-semibold text-(--accent) hover:underline">
             Retour à l’annuaire
           </Link>

@@ -30,7 +30,7 @@ export function GroupDetailPage() {
   if (!group) {
     return (
       <Card>
-        <EmptyState icon={<SearchX className="size-6" />} title="Groupe introuvable">
+        <EmptyState icon={<SearchX className="size-6" />} title="Groupe introuvable" page>
           <Link to="/groups" className="font-semibold text-(--accent) hover:underline">
             Retour aux groupes
           </Link>

@@ -1,9 +1,10 @@
-import { ChevronRight, Clock, LogOut, MapPin } from 'lucide-react'
+import { ChevronRight, Clock, LogOut, MapPin, SearchX } from 'lucide-react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/ui/Avatar'
 import { BackLink } from '../components/ui/BackLink'
 import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { EmptyState } from '../components/ui/PageHeader'
 import { cn, formatRelative } from '../lib/format'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
@@ -82,11 +83,12 @@ export function PortalGroup() {
 
   if (!group) {
     return (
-      <Card className="px-4 py-8 text-center text-sm">
-        Groupe introuvable.{' '}
-        <Link to="/portal/groups" className="font-semibold text-(--accent)">
-          Retour
-        </Link>
+      <Card>
+        <EmptyState icon={<SearchX className="size-6" />} title="Groupe introuvable" page>
+          <Link to="/portal/groups" className="font-semibold text-(--accent) hover:underline">
+            Retour à mes groupes
+          </Link>
+        </EmptyState>
       </Card>
     )
   }

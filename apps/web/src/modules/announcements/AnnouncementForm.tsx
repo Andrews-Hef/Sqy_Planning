@@ -144,7 +144,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
             )
           })}
         </div>
-        {show('channels') && <span className="mt-1 block text-xs text-red-600">{show('channels')}</span>}
+        {show('channels') && <span role="alert" className="mt-1 block text-xs text-red-600">{show('channels')}</span>}
       </fieldset>
 
       <Field label="Personne à contacter * (affichée avec l’annonce)" error={show('contact')}>

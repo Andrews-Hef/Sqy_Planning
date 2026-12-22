@@ -32,7 +32,7 @@ export function EventRegistrationsPage() {
   if (!event) {
     return (
       <Card className="mt-6">
-        <EmptyState icon={<CalendarX className="size-6" />} title="Événement introuvable">
+        <EmptyState icon={<CalendarX className="size-6" />} title="Événement introuvable" page>
           <Link to="/calendar" className="font-semibold text-(--accent) hover:underline">
             Retour à l’agenda
           </Link>

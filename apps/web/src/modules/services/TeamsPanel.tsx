@@ -65,7 +65,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
     <Card>
       <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-3">
         <div className="min-w-0">
-          <h3 className="font-semibold">{team.name}</h3>
+          <h2 className="font-semibold">{team.name}</h2>
           {leader && <p className="truncate text-xs text-ink-soft">Responsable : {fullName(leader)}</p>}
         </div>
         <span className="shrink-0 text-sm text-ink-soft">
@@ -116,7 +116,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                           aria-label={`Statut de ${fullName(person)}`}
                           value={a.status}
                           onChange={(e) => setAssignmentStatus(plan.id, a.id, e.target.value as AssignmentStatus)}
-                          className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-xs font-semibold focus:outline-none', STATUS_STYLE[a.status])}
+                          className={cn('cursor-pointer rounded-full border px-2 py-0.5 text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)', STATUS_STYLE[a.status])}
                         >
                           {(Object.keys(ASSIGNMENT_LABEL) as AssignmentStatus[]).map((s) => (
                             <option key={s} value={s}>

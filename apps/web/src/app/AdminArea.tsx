@@ -32,7 +32,7 @@ class LoadBoundary extends Component<{ children: ReactNode }, { error?: unknown 
     return (
       <div role="alert" className="flex h-full flex-col items-center justify-center gap-3 px-4 text-center">
         <CircleAlert className="size-8 text-red-500" aria-hidden />
-        <p className="font-semibold">Cette partie de l’application n’a pas pu être chargée.</p>
+        <h1 className="font-semibold">Cette partie de l’application n’a pas pu être chargée.</h1>
         <p className="text-sm text-ink-soft">Vérifiez votre connexion, puis rechargez la page.</p>
         <Button onClick={() => window.location.reload()}>Recharger</Button>
       </div>

@@ -74,7 +74,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder="Écrire un message…"
-          className="h-10 flex-1 rounded-full border border-line bg-slate-50 px-4 text-sm focus:border-(--accent) focus:bg-white focus:outline-none"
+          className="h-10 flex-1 rounded-full border border-line bg-slate-50 px-4 text-sm focus:border-(--accent) focus:bg-white focus:ring-3 focus:ring-(--accent)/15 focus:outline-none"
         />
         <IconButton type="submit" aria-label="Envoyer" disabled={!text.trim()} className="size-10 rounded-full bg-(--accent) text-white hover:bg-(--accent) hover:text-white hover:brightness-110">
           <SendHorizontal className="size-4" />

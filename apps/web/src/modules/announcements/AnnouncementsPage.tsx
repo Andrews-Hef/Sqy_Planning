@@ -69,6 +69,7 @@ export function AnnouncementsPage() {
           </Card>
         ) : (
           <div className="space-y-3">
+            <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
               <AdminAnnouncement key={a.id} announcement={a} />
             ))}

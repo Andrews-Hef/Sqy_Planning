@@ -93,7 +93,7 @@ function GroupCard({ group }: { group: Group }) {
           <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
           <GroupBadges group={group} />
         </div>
-        <h3 className="mt-3 font-semibold">{group.name}</h3>
+        <h2 className="mt-3 font-semibold">{group.name}</h2>
         <p className="mt-1 line-clamp-2 text-sm text-ink-soft">{group.description}</p>
         <div className="mt-3 space-y-1 text-sm text-ink-soft">
           {group.schedule && (
