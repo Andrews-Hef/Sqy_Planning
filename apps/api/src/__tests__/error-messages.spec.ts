@@ -4,6 +4,7 @@ import { Test } from '@nestjs/testing'
 import { getMetadataStorage } from 'class-validator'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AppModule } from '../app.module'
+import { CreateEventDto } from '../calendar/calendar.controller'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe, FIELD_LABELS, RULE_MESSAGES } from '../common/validation.pipe'
@@ -27,6 +28,11 @@ class ProbeController {
   @Get('songs/:id')
   readSong(@Param('id') id: string, @Query('list') list?: string) {
     return { id, list }
+  }
+
+  @Post('events')
+  event(@Body() dto: CreateEventDto) {
+    return dto
   }
 
   @Post('service-types')
@@ -110,6 +116,15 @@ describe('messages de validation', () => {
     expect(await call('/songs/a%00b')).toEqual(refused)
     expect(await call('/songs/a?list=%00')).toEqual(refused)
     expect((await post('/songs', song('Ô joie 🎵\tà\u0001 tous'))).status).toBe(201)
+  })
+
+  it('refuse une date qui n’existe pas', async () => {
+    const event = { title: 'Été', category: 'culte', durationMin: 60, checkInEnabled: false }
+    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13'])
+      expect(await post('/events', { ...event, start }), start).toEqual({ status: 400, message: ['Début : date invalide.'] })
+    expect((await post('/events', { ...event, start: '2028-02-29T10:00:00+01:00' })).status).toBe(201)
+    const registration = { maxPerSignup: 1, question: '', deadline: '2027-13-45' }
+    expect((await post('/events', { ...event, start: '2028-02-29', registration })).message).toEqual(['Inscriptions : Date limite invalide.'])
   })
 
   it('refuse des données imbriquées sans fin', async () => {

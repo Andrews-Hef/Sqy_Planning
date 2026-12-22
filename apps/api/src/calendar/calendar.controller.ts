@@ -44,7 +44,7 @@ export class RegistrationSettingsDto {
   /** Seats available; null or absent = unlimited. */
   @Clearable() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
   /** Last day to sign up (inclusive); null or absent = until the event starts. */
-  @Clearable() @Matches(DAY, { message: 'Date limite invalide.' }) deadline?: string | null
+  @Clearable() @Matches(DAY, { message: 'Date limite invalide.' }) @IsDateString({}, { message: 'Date limite invalide.' }) deadline?: string | null
   @IsInt() @Min(1) @Max(20) maxPerSignup: number
   @Transform(trim) @IsString() @MaxLength(200) question: string
 }
