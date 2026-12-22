@@ -17,3 +17,10 @@ export const IsWebLink = (...protocols: Protocol[]) => IsUrl(options(protocols),
 export function checkNewLink(link: string | undefined, saved: string, ...protocols: Protocol[]) {
   if (link && link !== saved && !isURL(link, options(protocols))) throw new BadRequestException(message(protocols))
 }
+
+/** Same rule for a list of named links, saved together: an address already in the list is accepted. The refusal names the link. */
+export function checkNewLinks(links: { label: string; url: string }[], saved: { url: string }[], ...protocols: Protocol[]) {
+  const known = new Set(saved.map((l) => l.url))
+  const wrong = links.find((l) => !known.has(l.url) && !isURL(l.url, options(protocols)))
+  if (wrong) throw new BadRequestException(`« ${wrong.label} » : ${message(protocols)}`)
+}

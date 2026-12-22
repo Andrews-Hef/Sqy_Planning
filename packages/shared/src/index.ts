@@ -263,10 +263,18 @@ export interface Song {
   ccli: string
   /** Link of the default arrangement. */
   link: string
+  /** Other links (recording, sheet music, video), in order: 10 at most, beside those of the arrangements. */
+  links: SongLink[]
   /** Lyrics, in order. Songs created before sections existed may have none. */
   sections: SongSection[]
   /** Never empty. The first one is the default. */
   arrangements: Arrangement[]
+}
+
+/** An address only, never a file. */
+export interface SongLink {
+  label: string
+  url: string // http:// or https://
 }
 
 /** What the song form edits: the key and link go to the default arrangement. */

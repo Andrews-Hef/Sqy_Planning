@@ -28,6 +28,7 @@ import type {
   ServicePreference,
   ServiceType,
   Song,
+  SongLink,
   Task,
   Team,
   Unavailability,
@@ -162,6 +163,13 @@ const DEMO_EXTRA_ARRANGEMENTS: Record<string, Omit<Arrangement, 'id'>[]> = {
   'Grâce infinie': [{ name: 'Acoustique', key: 'Mi', tempo: 68, link: '', chart: 'Couplet 1\nMi           La\nTa grâce est là chaque matin\nDo#m7           Si\nElle me tient par la main' }],
 }
 
+const DEMO_LINKS: Record<string, SongLink[]> = {
+  'Grâce infinie': [
+    { label: 'Enregistrement', url: 'https://exemple.fr/grace-infinie/audio' },
+    { label: 'Partition', url: 'https://exemple.fr/grace-infinie/partition' },
+  ],
+}
+
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
 export const SONGS: Song[] = (
   [
@@ -177,7 +185,7 @@ export const SONGS: Song[] = (
 ).map(([title, author, key], i) => {
   const id = `song-${i + 1}`
   const arrangements = [{ name: 'Principal', key, link: '', chart: DEMO_CHARTS[title] ?? '' }, ...(DEMO_EXTRA_ARRANGEMENTS[title] ?? [])]
-  return { id, title, author, key, ccli: '', link: '', sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
+  return { id, title, author, key, ccli: '', link: '', links: DEMO_LINKS[title] ?? [], sections: DEMO_LYRICS[title] ?? [], arrangements: arrangements.map((a, k) => ({ ...a, id: `${id}-arr-${k + 1}` })) }
 })
 
 const SERMONS = [
