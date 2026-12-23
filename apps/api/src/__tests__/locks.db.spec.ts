@@ -240,7 +240,6 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
           plans.setStatus(admin, planId, assigned, 'confirmed'),
           plans.assign(admin, planId, { teamId: team.id, position: 'a', personId: staying }),
           people.remove(admin, leaving),
-          // One at a time: deleting a song or an arrangement does not hold the plans that play it, which the others rely on.
           ...[
             () => [songs.remove(song.id)],
             () => [arrangements.remove(song.id, song.arrangements[1].id)],
@@ -250,6 +249,28 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       }
     } finally {
       await prisma.team.delete({ where: { id: team.id } })
+    }
+  })
+
+  it('chant ou arrangement supprimé pendant que les célébrations qui le jouent sont supprimées ou réordonnées', async () => {
+    const [songs, arrangements] = [new SongsService(prisma), new ArrangementsService(prisma)]
+    for (let i = 0; i < ROUNDS * 3; i++) {
+      const song = await prisma.song.create({ data: { title: RUN, author: '', ccli: '', arrangements: { create: [{ name: 'A', key: 'Do', position: 0 }, { name: 'B', key: 'Ré', position: 1 }] } }, include: { arrangements: { orderBy: { position: 'asc' } } } })
+      const [first, second] = [await plan(Array.from({ length: 6 }, () => ({}))), await plan(Array.from({ length: 6 }, () => ({})))]
+      const played = [...first.items, ...second.items].map((it) => it.id)
+      await prisma.planItem.updateMany({ where: { id: { in: played } }, data: { kind: 'song', songId: song.id, arrangementId: song.arrangements[1].id } })
+      await together(
+        arrangements.remove(song.id, song.arrangements[1].id),
+        ...(i % 2 ? [songs.remove(song.id)] : []),
+        plans.remove(admin, first.id),
+        plans.moveItem(second.id, second.items[5].id, -1),
+        plans.moveItem(second.id, second.items[1].id, 1),
+        plans.removeItem(second.id, second.items[0].id),
+        plans.updateItem(second.id, second.items[3].id, { kind: 'song', songId: song.id, arrangementId: song.arrangements[0].id }),
+      )
+      const left = await prisma.planItem.findMany({ where: { planId: second.id } })
+      expect(left.map((it) => it.position).sort()).toEqual([0, 1, 2, 3, 4])
+      if (i % 2) expect(left.filter((it) => it.songId || it.arrangementId)).toEqual([])
     }
   })
 

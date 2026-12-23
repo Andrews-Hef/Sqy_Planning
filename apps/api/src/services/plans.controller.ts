@@ -4,7 +4,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { lockPlan, lockRow, lockSchedule } from '../common/locks'
+import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
@@ -166,7 +166,7 @@ export class PlansService {
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
     const { id: _id, previous: _previous, personId, songId, description, arrangementId, songKey, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
-      await lockRow(tx, 'plan_items', itemId)
+      await lockPlan(tx, planId)
       const current = await this.ensureItem(planId, itemId, tx)
       checkPrevious(dto, toPlanItem(current))
       await tx.planItem.update({

@@ -4,6 +4,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { Equals, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { lockPlansOf } from '../common/locks'
 import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { Clearable } from '../common/clearable'
@@ -96,7 +97,10 @@ export class ArrangementsService {
 
   /** One write at a time per song (row lock), so it never loses its last arrangement. */
   private write(songId: string, change: Change) {
-    return this.prisma.$transaction((tx) => this.writeIn(tx, songId, change))
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlansOf(tx, songId)
+      return this.writeIn(tx, songId, change)
+    })
   }
 
   private async writeIn(tx: Prisma.TransactionClient, songId: string, change: Change) {
