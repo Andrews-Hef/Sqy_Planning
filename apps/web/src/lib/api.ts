@@ -308,8 +308,8 @@ export const api = {
 
   personLists: {
     create: (l: PersonList) => post<PersonList>('/person-lists', l),
-    /** Replaces the name and all the criteria. */
-    update: ({ id, ...l }: PersonList) => patch<PersonList>(`/person-lists/${id}`, l),
+    /** The criteria are replaced all together. */
+    update: (id: string, l: Changes<Omit<PersonList, 'id'>>) => patch<PersonList>(`/person-lists/${id}`, l),
     remove: (id: string) => del(`/person-lists/${id}`),
     /** Who is in the list right now. */
     people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
