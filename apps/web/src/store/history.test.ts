@@ -553,6 +553,19 @@ describe('discussion d’un groupe', () => {
     expect(state().groupMessages).toEqual([preview, sent, elsewhere])
   })
 
+  it('garde la réponse à une rencontre donnée pendant la lecture de la discussion', async () => {
+    const meeting = (going: string[]) => ({ id: 'm', groupId: 'g', going }) as unknown as GroupMeeting
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...snapshot(), groupMeetings: [meeting([])] })
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ groupMessages: [preview], groupMeetings: [meeting(['p'])] })
+    await state().load()
+    open('messages/g')
+    useAppStore.setState({ groupMeetings: [meeting(['p'])] })
+    old.answer({ groupMessages: [preview], groupMeetings: [meeting([])] })
+    await settled()
+    expect(state().groupMeetings).toEqual([meeting(['p'])])
+  })
+
   it('ignore une confirmation d’envoi tardive quand la personne a quitté le groupe', async () => {
     const pending = later<GroupMessage>()
     vi.spyOn(api.groups, 'send').mockReturnValue(pending.promise)

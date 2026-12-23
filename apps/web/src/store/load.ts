@@ -196,7 +196,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     readHistory: async (scope) => {
       if (retryTogether.has(scope)) return get().load()
       const before = loads
-      const { tasks, groupMessages } = get()
+      const { tasks, groupMessages, groupMeetings } = get()
       const request = Symbol()
       latestRead.set(scope, request)
       // A `load` started since reads it too, and more recently; a closed page no longer needs it.
@@ -205,7 +205,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       try {
         const part = await readPart(scope, get())
         if (superseded() || !opened.includes(scope)) return
-        if ((scope === 'tasks' && get().tasks !== tasks) || (isDiscussion(scope) && get().groupMessages !== groupMessages)) {
+        if ((scope === 'tasks' && get().tasks !== tasks) || (isDiscussion(scope) && (get().groupMessages !== groupMessages || get().groupMeetings !== groupMeetings))) {
           return get().readHistory(scope)
         }
         set((s) => ({ ...pageData(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
