@@ -7,7 +7,7 @@ import { Modal } from '../components/ui/Modal'
 import { todayIn } from '../lib/churchTime'
 import { formatRelative } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
-import { AnnouncementForm } from '../modules/announcements/AnnouncementForm'
+import { AnnouncementForm, EditAnnouncementForm } from '../modules/announcements/AnnouncementForm'
 import { isShownOn } from '../modules/announcements/announcementUtils'
 import { useAppStore } from '../store/useAppStore'
 
@@ -94,7 +94,6 @@ export function PortalAnnouncements() {
 }
 
 function MyRequest({ announcement: a }: { announcement: Announcement }) {
-  const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
   const [editing, setEditing] = useState(false)
   const pending = a.status === 'pending'
@@ -115,16 +114,7 @@ function MyRequest({ announcement: a }: { announcement: Announcement }) {
         <span className="text-xs text-ink-soft">Demande traitée : elle ne peut plus être modifiée.</span>
       )}
       <Modal open={editing} onClose={() => setEditing(false)} title="Modifier ma demande" size="lg">
-        <AnnouncementForm
-          announcement={a}
-          member
-          submitLabel="Enregistrer"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (input) => {
-            await updateAnnouncement(a.id, input)
-            setEditing(false)
-          }}
-        />
+        <EditAnnouncementForm announcement={a} member onDone={() => setEditing(false)} />
       </Modal>
     </AnnouncementCard>
   )

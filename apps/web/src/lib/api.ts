@@ -148,7 +148,6 @@ export type AnnouncementInput = Pick<
   Announcement,
   'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
 >
-type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTime'>> & { eventDate?: string | null; eventTime?: string | null }
 
 /** What the group's leader types: date and times on the church's clock. */
 export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
@@ -455,7 +454,7 @@ export const api = {
   announcements: {
     /** `accept` (admins only) creates it already accepted. */
     create: (a: AnnouncementInput & { id: string; accept?: boolean }) => post<Announcement>('/announcements', a),
-    update: (id: string, a: AnnouncementPatch) => patch<Announcement>(`/announcements/${id}`, a),
+    update: (id: string, a: Changes<AnnouncementInput>) => patch<Announcement>(`/announcements/${id}`, a),
     review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
     remove: (id: string) => del(`/announcements/${id}`),
   },
