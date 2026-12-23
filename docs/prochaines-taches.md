@@ -104,9 +104,9 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 ### 2.5 Étudier la playlist automatique (essai)
 
-Aucune méthode officielle n'a été trouvée pour créer une playlist depuis un autre outil. Il existe un [projet non officiel](https://github.com/greyshirtguy/ProPresenter7-Proto) qui décrit les fichiers de ProPresenter 7.
+- [x] **Mission 52.** [Étude de faisabilité et risques](playlist-propresenter.md). L’API officielle permet de créer une playlist de présentations existantes. L’import des paroles et la vérification des diapositives restent à faire dans ProPresenter.
 
-- [ ] Conclusion écrite : faisable ou non, avec quels risques.
+Le protocole d’essai proposé utilise une copie de la bibliothèque. La compatibilité avec la version de l’équipe reste à vérifier. Aucune connexion à ProPresenter n’a été ajoutée à Rassemble.
 
 ## Décisions pour le groupe
 
