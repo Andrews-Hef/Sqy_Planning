@@ -101,3 +101,19 @@ export function toPromote(capacity: number | null, confirmedSeats: number, waiti
   }
   return ids
 }
+
+/**
+ * An event as `checkPrevious` compares it: the bookings are a set, in no order, and the sign-up settings
+ * leave out the seats already taken, which change with every sign-up. `event` may come from the request.
+ */
+export function eventFields(event: object): object {
+  const { bookings, registration, ...rest } = event as { bookings?: unknown; registration?: Partial<Record<'capacity' | 'deadline' | 'maxPerSignup' | 'question', unknown>> | null }
+  const resourceOf = (booking: unknown) => String((booking as { resourceId?: unknown } | null)?.resourceId)
+  return {
+    ...rest,
+    ...(bookings !== undefined && { bookings: Array.isArray(bookings) ? [...bookings].sort((a, b) => resourceOf(a).localeCompare(resourceOf(b))) : bookings }),
+    ...(registration !== undefined && {
+      registration: registration && { capacity: registration.capacity ?? null, deadline: registration.deadline ?? null, maxPerSignup: registration.maxPerSignup, question: registration.question },
+    }),
+  }
+}

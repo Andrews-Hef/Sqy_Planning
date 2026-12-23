@@ -7,7 +7,7 @@ import { nullify, put, uid, type Slice } from './slice'
 export type EventInput = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationInput }
 
 /** API body for an event: null clears the settings or their optional fields. */
-function eventPayload(input: Partial<EventInput>): Partial<EventPayload> {
+function eventPayload(input: Changes<EventInput>): Changes<EventPayload> {
   const { registration, ...rest } = input
   if (!('registration' in input)) return rest
   return { ...rest, registration: registration ? { ...registration, capacity: registration.capacity ?? null, deadline: registration.deadline ?? null } : null }
@@ -20,7 +20,7 @@ export interface CalendarActions {
   // Calendar & check-ins
   addEvent: (input: EventInput, id: string) => Promise<void>
   /** Pass `registration: undefined` explicitly to close sign-ups. */
-  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
+  updateEvent: (id: string, patch: Changes<EventInput>) => Promise<void>
   /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
   removeEvent: (id: string) => Promise<void>
 

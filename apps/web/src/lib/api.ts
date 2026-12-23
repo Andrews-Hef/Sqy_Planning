@@ -415,7 +415,7 @@ export const api = {
   events: {
     create: (e: EventPayload & { id: string }) => post<CalendarEvent>('/events', e),
     /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
-    update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
+    update: (id: string, e: Changes<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
   },

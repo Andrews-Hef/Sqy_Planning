@@ -10,6 +10,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -21,16 +22,17 @@ import {
 } from 'class-validator'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { holdPeople, lockBookings, lockEvent } from '../common/locks'
+import { holdPeople, lockBookings, lockEvent, lockRow } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
-import { bookingConflicts, EVENT_CATEGORIES } from './rules'
+import { bookingConflicts, EVENT_CATEGORIES, eventFields } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -66,7 +68,10 @@ export class CreateEventDto {
   @Clearable() @ValidateNested() @Type(() => RegistrationSettingsDto) registration?: RegistrationSettingsDto | null
 }
 
-class UpdateEventDto extends PartialType(CreateEventDto) {}
+class UpdateEventDto extends PartialType(CreateEventDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 class CheckInDto {
   @IsOptional() @IsUUID() id?: string
@@ -163,17 +168,20 @@ export class CalendarService {
   }
 
   async updateEvent(id: string, dto: UpdateEventDto) {
-    const { id: _id, bookings, registration, start, ...rest } = dto
+    const { id: _id, previous = {}, bookings, registration, start, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
+      // The three before reading, in this order (common/locks.ts): the bookings checked are those that will be saved.
+      await lockBookings(tx)
+      await lockEvent(tx, id)
+      await lockRow(tx, 'events', id)
       const current = await tx.calendarEvent.findUnique({ where: { id }, include: EVENT_INCLUDE })
       if (!current) throw new NotFoundException('Événement introuvable')
+      checkPrevious({ ...eventFields(dto), previous: eventFields(previous) }, eventFields({ registration: null, ...toEvent(current) }))
       const startDate = start ? new Date(start) : current.start
       const durationMin = dto.durationMin ?? current.durationMin
       // New time or new bookings: check the bookings that will apply.
       const wanted = bookings ?? current.bookings
       const checked = await this.checkBookings(tx, id, startDate, durationMin, wanted)
-      // Before the event's row: see common/locks.ts.
-      await lockEvent(tx, id)
       if (bookings) await tx.resourceBooking.deleteMany({ where: { eventId: id } })
       await tx.calendarEvent.update({
         where: { id },
