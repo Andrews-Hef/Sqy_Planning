@@ -28,13 +28,13 @@ export function parseAdminArgs(args: string[]): AdminInput | null {
 
 /**
  * Creates the administrator, or promotes the existing account and replaces its password.
- * In that case its sessions are signed out, a pending link is cancelled, and the person's fiche (name, gender) is left as is.
+ * In that case its sessions are signed out, a pending link is cancelled, its delegated roles are cleared, and the person's fiche (name, gender) is left as is.
  */
 export async function saveAdmin(prisma: Pick<PrismaClient, 'user' | 'person'>, input: AdminInput, password: string): Promise<'created' | 'promoted'> {
   const { email, firstName, lastName, gender } = input
   const existing = await prisma.user.findUnique({ where: { email } })
   if (existing) {
-    await prisma.user.update({ where: { id: existing.id }, data: { role: 'admin', ...(await passwordColumns(password)) } })
+    await prisma.user.update({ where: { id: existing.id }, data: { role: 'admin', accessRoles: { set: [] }, ...(await passwordColumns(password)) } })
     return 'promoted'
   }
   const person = await prisma.person.create({

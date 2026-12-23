@@ -5,6 +5,7 @@ import { JwtService } from '@nestjs/jwt'
 import type { AccessRole, Account, AuthResponse, AuthUser, Permission, PlanProposal } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
+import { saveAdmin } from '../cli/admin'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -157,6 +158,19 @@ describe.skipIf(!url)('rôles délégués, vraie base', () => {
     expect(await call('PATCH', `/accounts/${member.id}`, { role: 'member' })).toMatchObject({ status: 200, data: { role: 'member', accessRoleIds: [] } })
     expect(await version(member.id)).toBe(3)
     expect((await me(await tokenFor(member.id))).data.permissions ?? []).toEqual([])
+  })
+
+  it('promu par la commande create-admin, un compte perd aussi ses rôles délégués', async () => {
+    const role = await makeRole(['songs'])
+    const member = await newAccount()
+    await assign(member.id, [role.id])
+    const held = await tokenFor(member.id)
+    const { email } = await api.prisma.user.findUniqueOrThrow({ where: { id: member.id } })
+    expect(await saveAdmin(api.prisma, { email, firstName: 'Test', lastName: RUN, gender: 'F' }, randomUUID())).toBe('promoted')
+    expect(await me(held)).toMatchObject({ status: 401 })
+    expect(await api.prisma.user.findUnique({ where: { id: member.id }, include: { accessRoles: true } })).toMatchObject({ role: 'admin', accessRoles: [] })
+    // A role left on an admin could be neither withdrawn nor deleted.
+    expect((await call('DELETE', `/access-roles/${role.id}`)).status).toBe(204)
   })
 
   it('l’agenda ne révèle les pointages qu’avec le droit des présences et les identifiants des plans et événements restent distincts', async () => {
