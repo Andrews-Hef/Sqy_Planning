@@ -14,25 +14,30 @@ Les commandes exactes sont dans le [README](../README.md#déployer-sur-un-serveu
 
 Garder une copie du `.env` en lieu sûr, hors du dépôt.
 
-## Essayé en local le 21/12/2026
+## Essayé en local le 23/12/2026
 
-Sur un Mac (Docker, puce ARM), avec les données de démonstration. La base a grandi depuis (migrations et tables ajoutées) : refaire cet essai avec la version à mettre en ligne.
+Sur un Mac (Docker, puce ARM), avec des données de démonstration. Version essayée : `dev` à `88ee698` (rôles délégués compris), installée d'abord dans sa version de la veille (`7d52a47`), puis mise à jour. Refaire l'essai si de nouvelles migrations arrivent avant la mise en ligne.
 
-- [x] Construction des images, démarrage, toutes les migrations du moment appliquées sur une base vide.
-- [x] Premier administrateur créé, connexion réussie.
-- [x] Mise à jour avec `up -d --build` : données conservées.
-- [x] Sauvegarde, destruction de la base, restauration : toutes les tables ont un contenu identique.
-- [x] Restauration d'une sauvegarde plus ancienne que le schéma : la migration manquante est appliquée au démarrage.
-- [x] Arrêt brutal de l'API, arrêt de la base, redémarrage complet : le service revient seul, sans perte.
-- [x] Portail installable selon Chrome, page « pas de connexion », passage à une nouvelle version.
+- [x] Construction des images, démarrage sur une base vide, toutes les migrations appliquées.
+- [x] Premier administrateur créé, connexion réussie, mauvais mot de passe refusé.
+- [x] Mise à jour avec `up -d --build` : la migration des rôles s'applique, les autres tables ont un contenu identique.
+- [x] Sauvegarde, destruction de la base, restauration : les 54 tables ont un contenu identique.
+- [x] Sauvegarde de la veille restaurée sur la nouvelle version : la migration manquante est appliquée au démarrage, données identiques.
+- [x] Arrêt de l'API et de la base, puis extinction complète : le service revient, les données restent.
+- [x] Rôles : droit donné, limité à son domaine, puis retiré ; la session ouverte est coupée à chaque changement.
+- [x] Mise à jour en direct entre deux comptes à travers Caddy. Aucune erreur dans les journaux de l'API et de Caddy.
 
-Corrigé pendant l'essai :
+Après `docker kill`, Docker ne relance pas l'API : il considère l'arrêt comme voulu. La relancer avec `up -d`. Si l'API s'arrête d'elle-même, elle redémarre seule.
+
+Mémoire utilisée au repos : environ 165 Mo pour les trois conteneurs. La construction des images en demande bien plus (non mesuré).
+
+Non revérifié ce jour-là, essayé le 21/12 avec Chrome : portail installable, page « pas de connexion », passage à une nouvelle version.
+
+Corrigé pendant l'essai du 21/12 :
 
 - L'ancienne commande de restauration (`pg_restore --clean`) échouait avec une sauvegarde plus ancienne que le schéma, et l'API ne redémarrait plus.
 - Après une mise à jour, le navigateur pouvait garder l'ancienne page, ou garder un an une mauvaise réponse pour un fichier disparu.
 - Le réglage `APP_TIME_ZONE` n'était pas transmis à l'API.
-
-Mémoire utilisée au repos : environ 170 Mo pour les trois conteneurs. La construction des images en demande bien plus (non mesuré).
 
 ## Sauvegarde automatique
 
