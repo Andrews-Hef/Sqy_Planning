@@ -8,6 +8,7 @@ const plan = (id: string, date: string, assignments: Partial<Assignment>[] = [],
   serviceTypeId,
   title: id,
   date,
+  moment: 'morning',
   items: [],
   assignments: assignments.map((a, i) => ({ id: `${id}-${i}`, personId: `p${i}`, teamId: 'louange', position: 'Chant', status: 'confirmed', ...a })),
 })

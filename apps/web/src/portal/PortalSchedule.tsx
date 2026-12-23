@@ -47,7 +47,7 @@ export function PortalSchedule() {
       <section>
         <h2 className="mb-3 font-semibold">Mes préférences</h2>
         <Card className="p-4">
-          <ServicePreferences personId={me} intro="Facultatif. Seuls vous et les administrateurs voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
+          <ServicePreferences personId={me} intro="Facultatif. Seuls vous, les administrateurs et les responsables du planning voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
         </Card>
       </section>
 

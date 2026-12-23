@@ -371,13 +371,18 @@ export interface Unavailability {
   reason: string
 }
 
-/** What a volunteer wishes, seen by them and the admins only. No entry: no preference. */
+/** Part of the day a plan starts in, on the church's clock: before noon, from noon to 6 pm, from 6 pm. */
+export type DayMoment = 'morning' | 'afternoon' | 'evening'
+
+/** What a volunteer wishes, seen by them, the admins and those in charge of the planning. No entry: no preference. */
 export interface ServicePreference {
   personId: string
   /** At most, per calendar month. Absent: no limit. */
   maxPerMonth?: number
   /** Types of plan they prefer. Empty: all of them. */
   serviceTypeIds: string[]
+  /** Parts of the day they prefer. Empty: all of them. */
+  moments: DayMoment[]
   /** They prefer to serve on the same day as their household. Members are never told who it is. */
   withHousehold: boolean
 }
@@ -398,6 +403,8 @@ export interface Plan {
   title: string
   series?: string
   date: string // ISO datetime of the start
+  /** Worked out by the API from `date`, never sent to it. */
+  moment: DayMoment
   items: PlanItem[]
   assignments: Assignment[]
 }
@@ -426,6 +433,8 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   servedCount: number
   /** They prefer other types of plan: only suggested when nobody else can. */
   prefersOtherTypes: boolean
+  /** They prefer other parts of the day: same treatment, after the types. */
+  prefersOtherMoments: boolean
   /**
    * They prefer to serve on the same day as their household, and someone from it already serves that
    * day, or is suggested on this plan too. Absent: no such wish, or nobody from it.

@@ -1,8 +1,18 @@
-import type { AuthUser } from '@rassemble/shared'
+import type { AuthUser, DayMoment } from '@rassemble/shared'
 import { can } from '../auth/decorators'
 import { overlaps, today, type Slot } from '../calendar/rules'
 import type { Prisma } from '../generated/prisma/client'
-import { zonedInstant } from '../groups/rules'
+import { wallClock, zonedInstant } from '../groups/rules'
+
+/** In the order of the day. */
+export const DAY_MOMENTS = ['morning', 'afternoon', 'evening'] as const satisfies readonly DayMoment[]
+
+/** Part of the day a plan starts in, on the church's clock. The only place with these limits: the web app receives the result. */
+export function dayMoment(start: Date): DayMoment {
+  const { time } = wallClock(start)
+  if (time < '12:00') return 'morning'
+  return time < '18:00' ? 'afternoon' : 'evening'
+}
 
 /** Songs a user may load: the library for songs and planning managers, otherwise songs of their assigned plans. */
 export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
