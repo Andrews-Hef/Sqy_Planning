@@ -219,6 +219,29 @@ describe('historique d’une page', () => {
   })
 })
 
+describe('écriture pendant une actualisation', () => {
+  it.each<[string, Partial<BootstrapData>, Partial<BootstrapData>, () => Promise<unknown>]>([
+    ['informations de l’église', { organization: { ...EMPTY.organization, phone: 'ancien' } }, { organization: { ...EMPTY.organization, phone: 'nouveau' } }, () => {
+      vi.spyOn(api.organization, 'update').mockResolvedValue({ ...EMPTY.organization, phone: 'nouveau' })
+      return state().updateOrganization({ phone: 'nouveau' })
+    }],
+    ['pointage', { checkIns: [] }, { checkIns: [arrival('a')] }, async () => {
+      vi.spyOn(api.checkIns, 'create').mockResolvedValue(arrival('a'))
+      state().checkIn({ personId: 'p-a', eventId: 'e', eventName: 'Culte', date: arrival('a').date })
+      await settled()
+    }],
+  ])('%s : la réponse lue avant ne ramène pas l’ancienne valeur', async (_, before, after, write) => {
+    const old = later<BootstrapData>()
+    vi.spyOn(api, 'bootstrap').mockReturnValueOnce(old.promise).mockResolvedValue(bootstrap(after))
+    useAppStore.setState(before as Partial<ReturnType<typeof state>>)
+    const loading = state().load()
+    await write()
+    old.answer(bootstrap(before))
+    await loading
+    expect(state()).toMatchObject(after)
+  })
+})
+
 describe('historique des tâches', () => {
   const todo: Task = { id: 'a', title: 'Rappeler', details: '', createdAt: '2026-01-02T10:00:00Z' }
   const done = { ...todo, id: 'b', doneAt: '2026-01-03T10:00:00Z' }
