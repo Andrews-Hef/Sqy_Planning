@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, CustomField, CustomValue, CustomValueInput, Group, GroupLink, Household, Organization, Person, PublicPageSettings, Resource, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -15,6 +15,8 @@ import { startApi } from './live-api'
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 const text = (t: string) => ({ type: 'couplet', text: `Paroles inventées ${t}` })
+/** A room booked by the events of this test. */
+const ROOM = randomUUID()
 const step = (title: string) => ({ kind: 'item', title, durationMin: 5 })
 
 describe.skipIf(!url)('modifications croisées, vraie base', () => {
@@ -27,10 +29,16 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     api = await startApi(url!, RUN)
     page = await api.prisma.publicPage.findUnique({ where: { id: 1 } })
     church = await api.prisma.organization.findUnique({ where: { id: 1 } })
+    await api.prisma.resource.create({ data: { id: ROOM, name: `${RUN} salle réservée`, kind: 'room' } })
   })
   afterAll(async () => {
     await api.prisma.accessRole.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.song.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.announcement.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.calendarEvent.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.plan.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.personList.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.pathway.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -60,7 +68,41 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['téléphone de l’église', async () => organization(), 'phone', '00 00 00 00 01', '00 00 00 00 02', { city: RUN }],
     ['description d’un groupe', async () => group(), 'description', 'Texte A', 'Texte B', { schedule: 'Le mardi' }],
     ['adresse d’un lien de groupe', async () => groupLink(), 'url', 'https://exemple.fr/a', 'https://exemple.fr/b', { note: 'Note' }],
+    ['texte d’une annonce', async () => announcement(), 'body', 'Texte A', 'Texte B', { location: 'Salle' }],
+    ['lieux de diffusion d’une annonce', async () => announcement(), 'channels', ['portail', 'site'], ['culte'], { contact: 'Accueil' }],
+    ['description d’un événement', async () => event(), 'description', 'Texte A', 'Texte B', { location: 'Salle' }],
+    ['salles d’un événement', async () => event(), 'bookings', [{ resourceId: ROOM, quantity: 1 }], [], { title: `${RUN} renommé` }],
+    ['date d’une célébration', async () => plan(), 'date', '2031-01-12T09:00:00.000Z', '2031-01-19T09:00:00.000Z', { series: 'Série' }],
+    ['série d’une célébration', async () => plan(), 'series', 'Série A', 'Série B', { title: `${RUN} renommée` }],
+    ['note d’une rencontre', async () => meeting(), 'note', 'Mot A', 'Mot B', { location: 'Salle' }],
+    ['critères d’une liste', async () => personList(), 'criteria', { status: 'membre', city: 'Lyon' }, { status: 'visiteur' }, { name: `${RUN} renommée` }],
+    ['nom d’un parcours', async () => pathway(), 'name', `${RUN} A`, `${RUN} B`, {}],
   ]
+  const announcement = async () => {
+    const { data } = await send<Announcement>('POST', '/announcements', { title: `${RUN} annonce`, body: 'Texte', contact: 'Contact', startDate: '2031-01-01', endDate: '2031-01-10', channels: ['portail'] })
+    return { path: `/announcements/${data.id}`, opened: data }
+  }
+  const event = async (more: object = {}) => {
+    const { data } = await send<CalendarEvent>('POST', '/events', { title: `${RUN} événement`, category: 'communaute', start: '2031-01-05T18:00:00.000Z', durationMin: 60, checkInEnabled: false, ...more })
+    return { path: `/events/${data.id}`, opened: data }
+  }
+  const plan = async () => {
+    const { data } = await send<Plan>('POST', '/plans', { title: `${RUN} culte`, serviceTypeId: ((await type()).opened as ServiceType).id, date: '2031-01-05T09:00:00.000Z' })
+    return { path: `/plans/${data.id}`, opened: data }
+  }
+  const meeting = async () => {
+    const { path } = await group()
+    const { data } = await send<GroupMeeting[]>('POST', `${path}/meetings`, { date: '2031-01-06', startTime: '19:00', endTime: '21:00' })
+    return { path: `${path}/meetings/${data[0].id}`, opened: data[0], groupPath: path }
+  }
+  const personList = async (criteria: object = { status: 'membre' }) => {
+    const { data } = await send<PersonList>('POST', '/person-lists', { name: `${RUN} liste`, criteria })
+    return { path: `/person-lists/${data.id}`, opened: data }
+  }
+  const pathway = async () => {
+    const { data } = await send<Pathway>('POST', '/pathways', { name: `${RUN} ${randomUUID().slice(0, 8)}`, steps: [{ name: 'Un' }, { name: 'Deux' }] })
+    return { path: `/pathways/${data.id}`, opened: data }
+  }
   const task = async () => {
     const { data } = await send<Task>('POST', '/tasks', { title: `${RUN} tâche` })
     return { path: `/tasks/${data.id}`, opened: data }
@@ -122,8 +164,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     saved.data = again.data
 
     // Another field, from the same old screen: both changes are kept.
-    const [field] = Object.keys(other)
-    const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: before(field) })
+    const [field = list] = Object.keys(other)
+    const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: field === list ? {} : before(field) })
     expect(merged).toMatchObject({ status: 200, data: other })
     expect(merged.data[list]).toEqual(saved.data[list])
     // Opened again, the form can replace the list.
@@ -261,6 +303,225 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       const { path } = await song()
       const answers = await Promise.all(['B', 'C', 'D'].map((t) => send('PATCH', path, { sections: [text(t)], previous: { sections: [text('A')] } })))
       expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+    }
+  })
+
+  /** Changes one thing from an old screen: `opened` is what it showed. */
+  const from = <T>(path: string, opened: object, next: object, method = 'PATCH') =>
+    send<T>(method, path, { ...next, previous: Object.fromEntries(Object.keys(next).map((field) => [field, (opened as Record<string, unknown>)[field] ?? null])) })
+
+  it('au même instant, un seul des trois enregistrements passe', async () => {
+    const itemOf = async () => {
+      const { path } = await plan()
+      const item = (await send<Plan>('POST', `${path}/items`, { kind: 'item', title: 'Lecture', durationMin: 5 })).data.items.at(-1)!
+      return { path: `${path}/items/${item.id}`, opened: item }
+    }
+    const cases: [() => Promise<{ path: string; opened: object }>, string][] = [
+      [announcement, 'body'], [event, 'description'], [plan, 'series'], [itemOf, 'title'], [meeting, 'note'], [personList, 'name'], [pathway, 'name'],
+    ]
+    for (const [make, field] of cases) {
+      for (let round = 0; round < 3; round++) {
+        const { path, opened } = await make()
+        const answers = await Promise.all([1, 2, 3].map((n) => from(path, opened, { [field]: `${RUN} ${round} ${n}` })))
+        expect(answers.map((answer) => answer.status).sort(), path).toEqual([200, 409, 409])
+      }
+    }
+  })
+
+  describe('champs liés : jamais un mélange de deux saisies', () => {
+    it('date et heures d’une rencontre : l’autre horaire est refusé, la note passe, les réponses restent', async () => {
+      const { path, opened, groupPath } = await meeting()
+      const { date, startTime, endTime } = opened
+      await send('POST', `${groupPath}/members`, { personIds: [api.ids.admin] })
+      expect((await from(path, opened, { date: '2031-01-07', startTime, endTime })).status).toBe(200)
+      expect(await send('PUT', `${path}/response`, { answer: 'yes' })).toMatchObject({ status: 200, data: { counts: { yes: 1 } } })
+
+      expect(await from(path, opened, { date, startTime: '20:00', endTime: '22:00' })).toMatchObject(REFUSED)
+      expect(await from(path, opened, { note: 'Un plat chacun' })).toMatchObject({ status: 200, data: { date: '2031-01-07', startTime: '19:00', note: 'Un plat chacun', counts: { yes: 1 } } })
+      // The first answer was lost: the day is the same, nobody has to answer again.
+      expect(await from(path, opened, { date: '2031-01-07', startTime, endTime })).toMatchObject({ status: 200, data: { counts: { yes: 1 } } })
+      // A click, not a form.
+      for (const cancelled of [true, false]) expect(await send('PATCH', path, { cancelled })).toMatchObject({ status: 200, data: { cancelled } })
+    })
+
+    it('trois nombres d’un comptage : tous ou aucun', async () => {
+      const { opened: past } = await event({ start: '2026-01-05T18:00:00.000Z' })
+      const { data: opened } = await send<Headcount>('POST', '/headcounts', { eventId: (past as CalendarEvent).id, total: 100, adults: 80, children: 20 })
+      const path = `/headcounts/${opened.id}`
+      const count = (total: number, adults: number | null, children: number | null) => from<Headcount>(path, opened, { total, adults, children }, 'PUT')
+      expect((await count(110, 90, 20)).status).toBe(200)
+      // Only `children` is new here: with the total of the first one, nothing would add up.
+      expect(await count(105, 80, 25)).toMatchObject(REFUSED)
+      // The same total, by chance.
+      expect(await count(110, 80, 30)).toMatchObject(REFUSED)
+      expect(await count(110, 90, 20)).toMatchObject({ status: 200, data: { total: 110, adults: 90, children: 20 } })
+      // Without `previous`: replaces, as before. Emptied twice: a lost answer.
+      expect((await send('PUT', path, { total: 50 })).status).toBe(200)
+      const emptied = { total: 50, adults: 10, children: 40 }
+      expect(await from(path, emptied, { total: 50, adults: null, children: null }, 'PUT')).toMatchObject({ status: 200 })
+    })
+
+    it('comptage : trois personnes au même instant, un seul passe et ses nombres vont ensemble', async () => {
+      const { opened: past } = await event({ start: '2026-01-05T18:00:00.000Z' })
+      const { data: opened } = await send<Headcount>('POST', '/headcounts', { eventId: (past as CalendarEvent).id, total: 3, adults: 1, children: 2 })
+      const answers = await Promise.all([10, 20, 30].map((n) => from<Headcount>(`/headcounts/${opened.id}`, opened, { total: 2 * n, adults: n, children: n }, 'PUT')))
+      expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+      const saved = await api.prisma.headcount.findUniqueOrThrow({ where: { id: opened.id } })
+      expect(saved.adults! + saved.children!).toBe(saved.total)
+    })
+
+    it('chant et tonalité d’un élément : la tonalité d’un autre chant est refusée', async () => {
+      const { path } = await plan()
+      const [a, b] = [(await song()).opened as Song, (await song()).opened as Song]
+      const { data } = await send<Plan>('POST', `${path}/items`, { kind: 'song', title: a.title, durationMin: 5, songId: a.id })
+      const item = data.items.at(-1)!
+      const itemPath = `${path}/items/${item.id}`
+      const played = { kind: 'song', songId: a.id, arrangementId: null, songKey: null }
+      const now = async () => (await send<Plan>('PATCH', itemPath, {})).data.items.find((it) => it.id === item.id)!
+
+      expect((await from(itemPath, item, { ...played, songId: b.id, title: b.title })).status).toBe(200)
+      expect(await from(itemPath, item, { ...played, songKey: 'Ré' })).toMatchObject(REFUSED)
+      expect(await from(itemPath, item, { ...played, arrangementId: a.arrangements[0].id })).toMatchObject(REFUSED)
+      // Something else, and the order meanwhile: all of it is kept.
+      expect((await from(itemPath, item, { description: 'Deux fois' })).status).toBe(200)
+      expect((await send('POST', `${itemPath}/move`, { direction: -1 })).status).toBe(200)
+      expect((await from(itemPath, item, { kind: 'song', durationMin: 7 })).status).toBe(200)
+      expect(await now()).toMatchObject<Partial<PlanItem>>({ songId: b.id, description: 'Deux fois', durationMin: 7 })
+      expect(await from(itemPath, item, { description: 'Trois fois' })).toMatchObject(REFUSED)
+    })
+  })
+
+  describe('événement', () => {
+    const settings = { capacity: 1, deadline: null, maxPerSignup: 1, question: '' }
+
+    it('des inscriptions entre-temps ne bloquent pas ses réglages, et la liste d’attente suit', async () => {
+      const { path, opened } = await event({ registration: settings })
+      const people = [await api.newPerson(), await api.newPerson()]
+      for (const personId of people) expect((await send('POST', `${path}/registrations`, { personId, seats: 1 })).status).toBe(201)
+      // As the API sent them, counts included.
+      const more = await from<CalendarEvent>(path, opened, { registration: { ...settings, capacity: 2 } })
+      expect(more).toMatchObject({ status: 200, data: { registration: { capacity: 2, confirmedSeats: 2, waitlistSeats: 0 } } })
+      expect((await from(path, opened, { registration: { ...settings, capacity: 2 } })).status).toBe(200)
+      expect(await from(path, opened, { registration: { ...settings, question: 'Allergies ?' } })).toMatchObject(REFUSED)
+      expect(await from(path, opened, { registration: null })).toMatchObject(REFUSED)
+      expect(await from(path, opened, { title: `${RUN} fête` })).toMatchObject({ status: 200, data: { registration: { capacity: 2 } } })
+    })
+
+    it('salles : leur ordre ne compte pas, et le créneau est vérifié avec celles qui restent', async () => {
+      const [a, b] = [((await room()).opened as Resource).id, ((await room()).opened as Resource).id]
+      const [first, second] = [{ resourceId: a, quantity: 1 }, { resourceId: b, quantity: 1 }]
+      const { path } = await event({ bookings: [first, second] })
+      expect((await send('PATCH', path, { bookings: [first], previous: { bookings: [second, first] } })).status).toBe(200)
+      expect(await send('PATCH', path, { bookings: [second], previous: { bookings: [first, second] } })).toMatchObject(REFUSED)
+
+      await event({ start: '2031-01-06T18:00:00.000Z', bookings: [first] })
+      // This screen has not seen that the room `a` stays: moving there is refused for the room, not saved without it.
+      const moved = await send<{ message: string }>('PATCH', path, { start: '2031-01-06T18:00:00.000Z', durationMin: 60, previous: { start: '2031-01-05T18:00:00.000Z', durationMin: 60 } })
+      expect(moved.status).toBe(409)
+      expect(moved.data.message).not.toContain('Quelqu’un d’autre')
+    })
+
+    it('un `previous` mal formé est refusé sans erreur interne', async () => {
+      const { path } = await event({ registration: settings })
+      for (const previous of [{ bookings: 'x' }, { bookings: [null, 3] }, { registration: 'x' }, { registration: [] }]) expect((await send('PATCH', path, { title: `${RUN} x`, previous })).status).toBe(409)
+    })
+  })
+
+  it('liste : l’ordre des critères ne compte pas ; la renommer reste possible quand un critère n’existe plus', async () => {
+    const { opened: g, path: groupPath } = await group()
+    const { path, opened } = await personList({ status: 'membre', groupId: (g as Group).id, age: { min: 5, max: 9 } })
+    const { criteria } = opened as PersonList
+    const reversed = Object.fromEntries(Object.entries(criteria).reverse())
+    expect((await send('PATCH', path, { criteria: { ...criteria, city: 'Lyon' }, previous: { criteria: reversed } })).status).toBe(200)
+    expect((await send('DELETE', groupPath)).status).toBe(204)
+    expect(await from(path, opened, { name: `${RUN} autre` })).toMatchObject({ status: 200, data: { criteria: { city: 'Lyon' } } })
+  })
+
+  it('parcours : étape renommée et parcours renommé sont gardés, la même étape est refusée', async () => {
+    const { path, opened } = await pathway()
+    const { steps, name } = opened as Pathway
+    const renamed = (first: string) => [{ ...steps[0], name: first }, steps[1]]
+    expect((await from(path, opened, { steps: renamed('Accueil') })).status).toBe(200)
+    expect(await from(path, opened, { name: `${name} b` })).toMatchObject({ status: 200, data: { name: `${name} b`, steps: [{ name: 'Accueil' }, { name: 'Deux' }] } })
+    expect(await from(path, opened, { steps: renamed('Bienvenue') })).toMatchObject(REFUSED)
+    // Without `previous`: as before.
+    expect(await send('PATCH', path, { name, steps: renamed('Bienvenue') })).toMatchObject({ status: 200, data: { name, steps: [{ name: 'Bienvenue' }, { name: 'Deux' }] } })
+  })
+
+  describe('annonce', () => {
+    const asMember = async () => {
+      const { data } = await api.call<Announcement>('member', 'POST', '/announcements', { title: `${RUN} demande`, body: 'Texte', contact: 'Contact', startDate: '2031-01-01', endDate: '2031-01-10', channels: ['portail'] })
+      return { path: `/announcements/${data.id}`, opened: data }
+    }
+    const edit = (path: string, body: object) => api.call<{ message: string }>('member', 'PATCH', path, body)
+
+    it('auteur et responsable : même champ refusé, champs différents gardés, accepter ne demande rien', async () => {
+      const { path } = await asMember()
+      expect((await send('PATCH', path, { body: 'Corrigé', previous: { body: 'Texte' } })).status).toBe(200)
+      expect(await edit(path, { body: 'Texte plus long', previous: { body: 'Texte' } })).toMatchObject(REFUSED)
+      expect(await edit(path, { location: 'Salle', previous: { location: '' } })).toMatchObject({ status: 200, data: { body: 'Corrigé', location: 'Salle' } })
+
+      // Accepted while somebody corrects it: the correction passes, for the manager only.
+      expect(await send('POST', `${path}/review`, { status: 'accepted' })).toMatchObject({ status: 201 })
+      expect(await edit(path, { audience: 'Tous', previous: { audience: '' } })).toMatchObject({ status: 409, data: { message: expect.stringContaining('déjà été traitée') } })
+      expect(await send('PATCH', path, { audience: 'Tous', previous: { audience: '' } })).toMatchObject({ status: 200, data: { status: 'accepted' } })
+    })
+
+    it('la demande d’un autre : refusée de la même façon, que `previous` soit juste ou non', async () => {
+      const { path } = await announcement()
+      const answers = await Promise.all(['Texte', 'autre'].map((body) => edit(path, { title: 'x', previous: { body } })))
+      expect(answers.map((a) => a.status)).toEqual([403, 403])
+      expect(answers[0].text).toBe(answers[1].text)
+    })
+
+    it('modifiée par son auteur pendant qu’elle est acceptée : jamais changée après l’accord', async () => {
+      for (let round = 0; round < 10; round++) {
+        const { path, opened } = await asMember()
+        const [changed, accepted] = await Promise.all([edit(path, { body: 'Dernière minute', previous: { body: 'Texte' } }), send<Announcement>('POST', `${path}/review`, { status: 'accepted' })])
+        expect(accepted.status).toBe(201)
+        expect([200, 409]).toContain(changed.status)
+        const { body, status } = await api.prisma.announcement.findUniqueOrThrow({ where: { id: opened.id } })
+        expect({ body, status }).toEqual({ body: changed.status === 200 ? 'Dernière minute' : 'Texte', status: 'accepted' })
+      }
+    })
+  })
+
+  it('responsables délégués et responsable d’un groupe : ce que leur écran a reçu suffit pour enregistrer', async () => {
+    const { opened: place, groupPath } = await meeting()
+    const { opened: past } = await event({ start: '2026-01-05T18:00:00.000Z', registration: { maxPerSignup: 1, question: '' }, bookings: [{ resourceId: ROOM, quantity: 1 }] })
+    await send('POST', '/headcounts', { eventId: (past as CalendarEvent).id, total: 10, adults: 4, children: 6 })
+    await announcement()
+    await plan()
+    await pathway()
+    const personId = await api.newPerson()
+    const member = await api.signIn(personId, 'member')
+    await send('PATCH', groupPath, { leaderId: personId })
+    const delegate = async (permission: Permission) => {
+      const id = await api.newPerson()
+      const token = await api.signIn(id, 'member')
+      const role = await api.prisma.accessRole.create({ data: { name: `${RUN} ${permission}`, permissions: [permission] } })
+      await api.prisma.user.update({ where: { personId: id }, data: { accessRoles: { connect: { id: role.id } } } })
+      return token
+    }
+    const mine = (row: { title?: string; name?: string }) => (row.title ?? row.name)!.startsWith(RUN)
+    type Screen = { path: string; row: object; next: Record<string, unknown>; method?: string }
+    const screens: [string, (data: BootstrapData) => Screen][] = [
+      [await delegate('announcements'), (d) => pick('/announcements', d.announcements.find(mine)!, { body: 'Délégué', channels: ['site'] })],
+      [await delegate('events'), (d) => pick('/events', d.events.find((e) => e.id === (past as CalendarEvent).id)!, { description: 'Délégué', bookings: [], registration: null })],
+      [await delegate('planning'), (d) => pick('/plans', d.plans.find(mine)!, { title: `${RUN} délégué`, series: 'Délégué' })],
+      [await delegate('attendance'), (d) => ({ ...pick('/headcounts', d.headcounts!.find((h) => h.eventId === (past as CalendarEvent).id)!, { total: 12, adults: 5, children: 7 }), method: 'PUT' })],
+      [await delegate('pathways'), (d) => pick('/pathways', d.pathways!.find(mine)!, { name: `${RUN} délégué` })],
+      [member, (d) => pick(`${groupPath}/meetings`, d.groupMeetings.find((m) => m.id === place.id)!, { date: '2031-01-08', startTime: '18:00', endTime: '19:00', note: 'Délégué' })],
+    ]
+    const pick = (path: string, row: { id: string }, next: Record<string, unknown>): Screen => ({ path: `${path}/${row.id}`, row, next })
+    for (const [token, open] of screens) {
+      const { path, row, next, method = 'PATCH' } = open((await api.callAs<BootstrapData>(token, 'GET', '/bootstrap')).data)
+      const previous = Object.fromEntries(Object.keys(next).map((field) => [field, (row as Record<string, unknown>)[field] ?? null]))
+      const saved = await api.callAs(token, method, path, { ...next, previous })
+      expect(saved.status, `${path} ${saved.text}`).toBe(200)
+      const [field] = Object.keys(next)
+      const other = method === 'PUT' ? { total: 20, adults: 9, children: 11 } : { [field]: field === 'channels' ? ['culte'] : field === 'date' ? '2031-01-09' : `${RUN} trop tard` }
+      expect(await api.callAs(token, method, path, { ...other, previous }), path).toMatchObject(REFUSED)
     }
   })
 
