@@ -6,8 +6,9 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CheckIn, GroupMessage, Permission } from '@rassemble/shared'
+import type { CheckIn, GroupMessage } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { checkInAudience, messageAudience } from '../realtime/audience'
 import { startApi } from './live-api'
@@ -15,7 +16,6 @@ import { startApi } from './live-api'
 const url = process.env.TEST_DATABASE_URL
 const run = `audience-${randomUUID()}`
 const ids = { event: randomUUID(), group: randomUUID() }
-const GRANTS: Permission[] = ['attendance', 'planning', 'events', 'people', 'stats']
 
 describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
@@ -25,12 +25,12 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
   beforeAll(async () => {
     api = await startApi(url!, run)
     const { prisma } = api
-    for (const name of ['admin', 'arrivé', 'du groupe', 'responsable du groupe', 'autre', ...GRANTS]) {
+    for (const name of ['admin', 'arrivé', 'du groupe', 'responsable du groupe', 'autre', ...PERMISSIONS]) {
       const personId = await api.newPerson(name)
       accounts.set(name, { personId, token: await api.signIn(personId, name === 'admin' ? 'admin' : 'member') })
     }
     const personIdOf = (name: string) => accounts.get(name)!.personId
-    for (const grant of GRANTS) {
+    for (const grant of PERMISSIONS) {
       await prisma.accessRole.create({ data: { name: `${run} ${grant}`, permissions: [grant], users: { connect: { personId: personIdOf(grant) } } } })
     }
     await prisma.calendarEvent.create({ data: { id: ids.event, title: run, category: 'culte', start: new Date(), durationMin: 60 } })
@@ -71,7 +71,7 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
   it('pointage : la personne arrivée et ceux qui gèrent les présences', async () => {
     const { personId } = accounts.get('arrivé')!
     let made!: CheckIn
-    const changed = await changedBy(['/bootstrap', `/history/events/${ids.event}`, `/history/people/${personId}`], async () => {
+    const changed = await changedBy(['/bootstrap', '/history/plans', '/stats?from=2026-01-01&to=2026-12-31', `/history/events/${ids.event}`, `/history/people/${personId}`], async () => {
       const res = await api.call<CheckIn>('admin', 'POST', '/check-ins', { id: randomUUID(), personId, eventId: ids.event, eventName: run, date: new Date().toISOString() })
       made = res.data
       return res
