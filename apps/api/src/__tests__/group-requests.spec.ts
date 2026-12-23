@@ -304,7 +304,7 @@ describe('GET /bootstrap : demandes', () => {
 describe('GET /groups/:id/messages : discussion du portail', () => {
   it('un membre reçoit uniquement les messages du groupe demandé', async () => {
     expect(await service.messages(sophie, 'secret')).toMatchObject({ groupMessages: [{ id: 'msg-secret', groupId: 'secret' }] })
-    expect(await service.messages(admin, 'secret')).toEqual({ groupMessages: [] })
+    expect(await service.messages(admin, 'secret')).toEqual({ groupMessages: [], groupMeetings: [] })
     fake.members.push({ groupId: 'secret', personId: admin.personId })
     expect(await service.messages(admin, 'secret')).toMatchObject({ groupMessages: [{ id: 'msg-secret' }] })
   })
@@ -316,8 +316,8 @@ describe('GET /groups/:id/messages : discussion du portail', () => {
       fake.members = fake.members.filter((m) => m.personId !== sophie.personId)
       return row
     }
-    expect(await service.messages(sophie, 'libre')).toEqual({ groupMessages: [] })
-    expect(await service.messages(paul, 'libre')).toEqual({ groupMessages: [] })
+    expect(await service.messages(sophie, 'libre')).toEqual({ groupMessages: [], groupMeetings: [] })
+    expect(await service.messages(paul, 'libre')).toEqual({ groupMessages: [], groupMeetings: [] })
   })
 })
 

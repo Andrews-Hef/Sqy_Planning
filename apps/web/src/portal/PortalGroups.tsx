@@ -133,7 +133,7 @@ export function PortalGroup() {
         )}
       </Card>
       <GroupRequests group={group} />
-      {isMember && <GroupMeetings group={group} />}
+      {isMember && <GroupMeetings group={group} history={discussion} />}
       {isMember && <GroupLinks group={group} />}
       {isMember ? (
         <Card className="flex h-[60vh] min-h-96 flex-col">

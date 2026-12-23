@@ -1,7 +1,7 @@
 import type { CalendarEvent, EventRequest, Headcount, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
-import { nullify, put, uid, type Slice } from './slice'
+import { byStart, nullify, put, uid, type Slice } from './slice'
 
 /** An event as the admin edits it: sign-up settings without the server's counts. */
 export type EventInput = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationInput }
@@ -12,8 +12,6 @@ function eventPayload(input: Changes<EventInput>): Changes<EventPayload> {
   if (!('registration' in input)) return rest
   return { ...rest, registration: registration ? { ...registration, capacity: registration.capacity ?? null, deadline: registration.deadline ?? null } : null }
 }
-
-const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
 
 /** Events, rooms, sign-ups, check-ins, headcounts and the events proposed by members. */
 export interface CalendarActions {

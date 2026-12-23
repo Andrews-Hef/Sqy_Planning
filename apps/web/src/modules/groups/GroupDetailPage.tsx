@@ -94,7 +94,7 @@ export function GroupDetailPage() {
 
       <GroupRequests group={group} className="mb-6" />
       {history.ready ? (
-        <GroupMeetings group={group} className="mb-6" />
+        <GroupMeetings group={group} history={history} className="mb-6" />
       ) : (
         <Card className="mb-6">
           <CardHeader title="Prochaines rencontres" />

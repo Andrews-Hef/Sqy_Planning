@@ -17,6 +17,8 @@ import { useAppStore } from './useAppStore'
 const PARIS = 'Europe/Paris'
 const SINCE = '2026-11-01'
 const dayOf = dayFormatter(PARIS)
+/** Past services the portal shows (PortalSchedule), and as many as the API sends. */
+const SERVED = 6
 const PEOPLE = Array.from({ length: 12 }, (_, i) => `p${i}`)
 const songs = Array.from({ length: 9 }, (_, i) => ({ id: `s${i}`, title: `Chant inventé ${i}`, author: '', ccli: i % 2 ? `${i}` : '' })) as Song[]
 const types = [{ id: 'culte', name: 'Culte', category: 'culte' }, { id: 'jeunes', name: 'Jeunes', category: 'jeunes' }] as ServiceType[]
@@ -60,7 +62,8 @@ beforeEach(() => {
   state().clear()
   useAppStore.setState({ status: 'ready' })
   // What the API sends (checked in history.db.spec.ts): the admin is p0.
-  const recent = ALL.filter((p) => dayOf(p.date) >= SINCE || p.assignments.some((a) => a.personId === 'p0'))
+  const served = ALL.filter((p) => new Date(p.date) < new Date() && p.assignments.some((a) => a.personId === 'p0')).slice(-SERVED)
+  const recent = ALL.filter((p) => dayOf(p.date) >= SINCE || served.includes(p))
   vi.spyOn(api, 'bootstrap').mockResolvedValue({ currentUserId: 'p0', timeZone: PARIS, people: [], checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: recent, plansSince: SINCE } as unknown as BootstrapData)
   vi.spyOn(api, 'history').mockImplementation(async (scope): Promise<Partial<HistoryData>> => {
     if (scope === 'plans') return { plans: ALL }
@@ -149,6 +152,8 @@ describe('pages qui ne lisent rien de plus', () => {
     for (const day of monthGrid('2026-12-22')) expect(held.get(day)).toEqual(all.get(day))
     const lastWeek = (list: Plan[]) => list.filter((p) => new Date(p.date).getTime() > Date.now() - 7 * 86_400_000)
     expect(lastWeek(plans)).toEqual(lastWeek(ALL))
-    expect(participation('p0', plans, teams, [])).toEqual(participation('p0', ALL, teams, []))
+    const [mine, everyone] = [plans, ALL].map((list) => participation('p0', list, teams, []))
+    const upcoming = everyone.filter((x) => isUpcoming(x.date)).length
+    expect(mine.slice(0, upcoming + SERVED)).toEqual(everyone.slice(0, upcoming + SERVED))
   })
 })

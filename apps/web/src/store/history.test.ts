@@ -1,4 +1,4 @@
-import type { BootstrapData, CheckIn, Donation, Group, GroupMessage, HistoryData, Registration, Task } from '@rassemble/shared'
+import type { BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, Registration, Task, Unavailability } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
@@ -9,7 +9,7 @@ import { useAppStore } from './useAppStore'
 const gift = (id: string, amount = 10): Donation => ({ id, amount, fund: 'offrandes', method: 'cheque', date: '2026-01-04T10:00:00.000Z', recurring: false })
 const arrival = (id: string, eventId = 'e'): CheckIn => ({ id, personId: `p-${id}`, eventId, eventName: 'Culte', date: '2026-01-04T10:00:00.000Z' })
 const signup = (id: string, eventId = 'e', status: Registration['status'] = 'confirmed'): Registration => ({ id, personId: `p-${id}`, eventId, seats: 1, answer: '', status, createdAt: '2026-01-04T10:00:00.000Z' })
-const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [] }
+const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [], events: [], unavailabilities: [] }
 const bootstrap = (more: Partial<BootstrapData> = {}) => ({ timeZone: 'Europe/Paris', people: [], ...nothing, ...more }) as unknown as BootstrapData
 
 /** A request answered when the test says so. */
@@ -50,6 +50,21 @@ describe('withHistory', () => {
     expect(merged.registrations).toEqual([signup('a'), signup('b'), signup('ailleurs', 'f')])
     expect(withHistory(merged, new Map([['events/e', { registrations: [] }]])).registrations).toEqual([signup('ailleurs', 'f')])
   })
+
+  it('complète événements (par date), rencontres et indisponibilités sans doublon ; la version lue l’emporte', () => {
+    const event = (id: string, day: string, title = id) => ({ id, title, start: `${day}T10:00:00.000Z` }) as CalendarEvent
+    const meeting = (id: string) => ({ id, groupId: 'g' }) as GroupMeeting
+    const away = (id: string) => ({ id, personId: 'p' }) as Unavailability
+    const data = { ...nothing, events: [event('récent', '2026-12-01', 'avant'), event('ajouté', '2026-12-05')], groupMeetings: [meeting('à venir')], unavailabilities: [away('récente')] }
+    const merged = withHistory(data, new Map([
+      ['events', { events: [event('ancien', '2021-01-01'), event('récent', '2026-12-01', 'après')] }],
+      ['messages/g', { groupMessages: [], groupMeetings: [meeting('passée'), meeting('à venir')] }],
+      ['plans', { plans: [], unavailabilities: [away('ancienne'), away('récente')] }],
+    ]))
+    expect(merged.events.map((e) => e.title)).toEqual(['ancien', 'après', 'ajouté'])
+    expect(merged.groupMeetings.map((m) => m.id)).toEqual(['passée', 'à venir'])
+    expect(merged.unavailabilities.map((u) => u.id)).toEqual(['ancienne', 'récente'])
+  })
 })
 
 describe('historique d’une page', () => {
@@ -60,6 +75,22 @@ describe('historique d’une page', () => {
     await settled()
     expect(state().history.donations).toBe('ready')
     expect(state().donations).toEqual([gift('a')])
+  })
+
+  it('les anciens événements suivent le temps réel et partent quand la page ferme', async () => {
+    const event = (id: string) => ({ id, start: `${id}T10:00:00.000Z` }) as CalendarEvent
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ events: [event('2021-01-01'), event('2021-02-01'), event('2026-12-01')] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ events: [event('2026-12-01')], eventsSince: '2026-11-01' }))
+    open('events')
+    await settled()
+    expect(state().events).toHaveLength(3)
+    read.mockResolvedValue({ events: [event('2021-02-01'), event('2026-12-01')] })
+    await state().load()
+    expect(state().events.map((e) => e.id)).toEqual(['2021-02-01', '2026-12-01'])
+    expect(state().eventsSince).toBe('2026-11-01')
+    close.pop()!()
+    await state().load()
+    expect(state().events.map((e) => e.id)).toEqual(['2026-12-01'])
   })
 
   it('dit pourquoi il manque, puis se relit à la demande', async () => {
@@ -520,6 +551,19 @@ describe('discussion d’un groupe', () => {
     old.answer({ groupMessages: [preview] })
     await reload
     expect(state().groupMessages).toEqual([preview, sent, elsewhere])
+  })
+
+  it('garde la réponse à une rencontre donnée pendant la lecture de la discussion', async () => {
+    const meeting = (going: string[]) => ({ id: 'm', groupId: 'g', going }) as unknown as GroupMeeting
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...snapshot(), groupMeetings: [meeting([])] })
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ groupMessages: [preview], groupMeetings: [meeting(['p'])] })
+    await state().load()
+    open('messages/g')
+    useAppStore.setState({ groupMeetings: [meeting(['p'])] })
+    old.answer({ groupMessages: [preview], groupMeetings: [meeting([])] })
+    await settled()
+    expect(state().groupMeetings).toEqual([meeting(['p'])])
   })
 
   it('ignore une confirmation d’envoi tardive quand la personne a quitté le groupe', async () => {

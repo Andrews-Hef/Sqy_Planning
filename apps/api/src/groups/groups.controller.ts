@@ -1,17 +1,18 @@
 import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser, Group, GroupMessage } from '@rassemble/shared'
+import type { AuthUser, Group, HistoryData } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
-import { toGroupMessage, toJoinRequest } from '../common/mappers'
+import { MEETING_INCLUDE, toGroupMeetingFor, toGroupMessage, toJoinRequest } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { Concerns, messageAudience } from '../realtime/audience'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
@@ -181,15 +182,16 @@ export class GroupsService {
     })
   }
 
-  /** The portal discussion is only for members of the group, including admins. */
-  async messages(user: AuthUser, groupId: string): Promise<{ groupMessages: GroupMessage[] }> {
+  /** What the portal page of a group shows: its discussion and all its meetings, past ones included. Only for members of the group, admins too. */
+  async messages(user: AuthUser, groupId: string): Promise<Pick<HistoryData, 'groupMessages' | 'groupMeetings'>> {
     await findVisibleGroup(this.prisma, user, groupId)
-    // Check membership in the message query itself: it may have changed since the visibility check.
-    const messages = await this.prisma.groupMessage.findMany({
-      where: { groupId, group: { members: { some: { personId: user.personId } } } },
-      orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
-    })
-    return { groupMessages: messages.map(toGroupMessage) }
+    // Check membership in the queries themselves: it may have changed since the visibility check.
+    const where = { groupId, group: { members: { some: { personId: user.personId } } } }
+    const [messages, meetings] = await Promise.all([
+      this.prisma.groupMessage.findMany({ where, orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] }),
+      this.prisma.groupMeeting.findMany({ where, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
+    ])
+    return { groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }
   }
 
   async send(user: AuthUser, groupId: string, dto: MessageDto) {
@@ -265,6 +267,7 @@ export class GroupsController {
     return this.service.messages(user, id)
   }
 
+  @Concerns(messageAudience)
   @Post(':id/messages')
   send(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: MessageDto) {
     return this.service.send(user, id, dto)
