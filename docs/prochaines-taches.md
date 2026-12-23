@@ -108,6 +108,10 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 Le protocole d’essai proposé utilise une copie de la bibliothèque. La compatibilité avec la version de l’équipe reste à vérifier. Aucune connexion à ProPresenter n’a été ajoutée à Rassemble.
 
+## Propositions en discussion
+
+- [Faire une demande à un département](demandes-departements.md). Point d’entrée commun, questions selon le besoin, circuits de validation et vue hebdomadaire pour la communication. Les destinataires et les règles de confidentialité restent à définir.
+
 ## Décisions pour le groupe
 
 - Membres : gardent-ils le statut (visiteur, inactif) des autres dans ce qu'ils reçoivent ?
