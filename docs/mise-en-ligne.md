@@ -16,20 +16,28 @@ Garder une copie du `.env` en lieu sûr, hors du dépôt.
 
 ## Essayé en local le 23/12/2026
 
-Sur un Mac (Docker, puce ARM), avec des données de démonstration. Version essayée : `dev` à `88ee698` (rôles délégués compris), installée d'abord dans sa version de la veille (`7d52a47`), puis mise à jour. **À refaire** : la migration `preference_horaires` est arrivée depuis, et n'a pas été essayée avec Docker.
+Sur un Mac (Docker, puce ARM), avec des données de démonstration. Dernier essai (mission 63) : `dev` à `88ee698`, sauvegardé, puis mis à jour vers la version qui réunit les propositions ouvertes, migration `preference_horaires` comprise. Un essai plus tôt le même jour avait mis à jour `7d52a47` vers `88ee698`.
 
 - [x] Construction des images, démarrage sur une base vide, toutes les migrations appliquées.
 - [x] Premier administrateur créé, connexion réussie, mauvais mot de passe refusé.
-- [x] Mise à jour avec `up -d --build` : la migration des rôles s'applique, les autres tables ont un contenu identique.
-- [x] Sauvegarde, destruction de la base, restauration : les 54 tables ont un contenu identique.
-- [x] Sauvegarde de la veille restaurée sur la nouvelle version : la migration manquante est appliquée au démarrage, données identiques.
-- [x] Arrêt de l'API et de la base, puis extinction complète : le service revient, les données restent.
+- [x] Mise à jour avec `up -d --build` : seule la migration manquante s'applique. Les 53 tables de données ont un contenu identique, colonne ajoutée mise à part. Le site n'a pas répondu pendant environ 6 secondes. Une session ouverte avant la mise à jour reste valable.
+- [x] `deploy/sauvegarder.sh` puis `deploy/essayer-sauvegarde.sh` : 53 tables et 1 142 lignes restaurées, base temporaire supprimée, vraie base inchangée. Une sauvegarde coupée est refusée.
+- [x] Sauvegarde, destruction de la base, restauration : contenu identique.
+- [x] Sauvegarde d'avant la mise à jour restaurée sur la nouvelle version : la migration manquante est appliquée au démarrage, données identiques.
+- [x] Arrêt de l'API et de la base, de la base seule, puis extinction complète (`down`, sans `-v`) : le service revient, les données restent.
 - [x] Rôles : droit donné, limité à son domaine, puis retiré ; la session ouverte est coupée à chaque changement.
-- [x] Mise à jour en direct entre deux comptes à travers Caddy. Aucune erreur dans les journaux de l'API et de Caddy.
+- [x] Mise à jour en direct entre deux comptes à travers Caddy, avant et après la mise à jour et les restaurations. Dans les journaux, une seule erreur de l'API : la connexion essayée pendant l'arrêt volontaire de la base.
+
+Conditions de cet essai, différentes d'un vrai serveur :
+
+- macOS n'a ni `flock` ni la commande `date` de Linux : deux petits remplaçants ont servi pour les scripts. Sans `flock`, ils s'arrêtent avec un message clair.
+- La ligne `# syntax=docker/dockerfile:1` des Dockerfile a été retirée de la copie d'essai, pour ne télécharger aucune image de plus.
+- Une partie de la construction était déjà en cache : sa durée n'a pas été mesurée utilement.
+- L'interface n'a pas été parcourue dans un navigateur sur cette installation : page d'accueil, API et temps réel ont été vérifiés par un script.
 
 Après `docker kill`, Docker ne relance pas l'API : il considère l'arrêt comme voulu. La relancer avec `up -d`. Si l'API s'arrête d'elle-même, elle redémarre seule.
 
-Mémoire utilisée au repos : environ 165 Mo pour les trois conteneurs. La construction des images en demande bien plus (non mesuré).
+Mémoire utilisée : environ 165 Mo au repos pour les trois conteneurs, 240 Mo juste après les essais. La construction des images en demande bien plus (non mesuré).
 
 Non revérifié ce jour-là, essayé le 21/12 avec Chrome : portail installable, page « pas de connexion », passage à une nouvelle version.
 

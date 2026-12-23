@@ -85,6 +85,7 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 - [ ] Vrai serveur de test, avec les données de démonstration.
 - [x] Scripts de sauvegarde automatique et d’essai de restauration, essayés en local.
+- [x] Mise à jour de `88ee698` vers l’ensemble des propositions ouvertes, essayée en local avec Docker (mission 63).
 - [ ] Sauvegarde automatique programmée, puis restaurée avec succès sur ce serveur.
 - [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
@@ -118,8 +119,8 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Une modification croisée est refusée au lieu d’être écrasée : tâches, salles, groupes, liens, foyers, informations de l’église, annonces, événements, célébrations et leur déroulé, rencontres, comptages, listes et parcours.
 - [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
 - [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
-- [ ] À vérifier : préférences des bénévoles et titre d’un formulaire, si deux personnes les modifient en même temps.
-- [ ] Accepter une annonce porte sur son texte actuel, même si l’auteur l’a changé depuis que le responsable l’a lue. À corriger.
+- [x] Préférences d’un bénévole, titre, introduction et date limite d’un formulaire : même règle. L’écrasement a été constaté, puis corrigé.
+- [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
 
 ## Propositions en discussion
