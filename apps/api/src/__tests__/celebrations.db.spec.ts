@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { BootstrapData, MergePreview, Plan, PlanProposal, ServicePreference, ServiceType, Song } from '@rassemble/shared'
+import type { BootstrapData, DayMoment, MergePreview, Plan, PlanProposal, ServicePreference, ServiceType, Song } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
 import { startApi, type Who } from './live-api'
@@ -71,7 +71,7 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect(await propose(target.id)).toMatchObject([{ personId: other }])
 
     const saved = await wish('member', ids.member)
-    expect([saved.status, saved.data]).toEqual([200, { personId: ids.member, serviceTypeIds: [], withHousehold: true }])
+    expect([saved.status, saved.data]).toEqual([200, { personId: ids.member, serviceTypeIds: [], moments: [], withHousehold: true }])
     expect((await wish('member', other)).status).toBe(403)
     expect(await propose(target.id)).toMatchObject([{ personId: other }])
 
@@ -96,13 +96,70 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect((await call('member', 'GET', '/me/data')).text).toContain('"servirEnFamille":true')
   })
 
-  it('la fusion de deux fiches garde le souhait', async () => {
+  it('moments préférés : proposé après les autres, jamais écarté, et jamais effacé par une ancienne page', async () => {
+    const path = `/service-preferences/${ids.member}`
+    const save = (who: Who, body: object) => call<ServicePreference>(who, 'PUT', path, { serviceTypeIds: [], ...body })
+    const saved = async () => prisma.servicePreference.findUnique({ where: { personId: ids.member } })
+    await prisma.person.updateMany({ where: { lastName: RUN }, data: { tags: [] } })
+    await prisma.person.update({ where: { id: ids.member }, data: { tags: [RUN] } })
+
+    expect((await save('member', { moments: ['evening', 'morning'] })).data).toEqual({ personId: ids.member, serviceTypeIds: [], moments: ['morning', 'evening'], withHousehold: false })
+    // A page opened before the field existed does not send it.
+    expect((await save('member', { maxPerMonth: 9 })).data.moments).toEqual(['morning', 'evening'])
+    expect((await save('member', {})).data).toMatchObject({ moments: ['morning', 'evening'] })
+    expect((await bootstrap('member')).data.servicePreferences).toMatchObject([{ personId: ids.member, moments: ['morning', 'evening'] }])
+    expect((await bootstrap('admin')).data.servicePreferences).toContainEqual(expect.objectContaining({ personId: ids.member, moments: ['morning', 'evening'] }))
+    expect((await call('member', 'GET', '/me/data')).text).toContain('"momentsPreferes":["matin","soir"]')
+
+    // Refused: nothing changes.
+    for (const moments of [null, ['nuit'], [null], ['morning', 'morning']]) expect((await save('member', { moments })).status).toBe(400)
+    const other = await volunteer('Moment')
+    expect((await call('member', 'PUT', `/service-preferences/${other}`, { serviceTypeIds: [], moments: ['morning'] })).status).toBe(403)
+    expect(await saved()).toMatchObject({ moments: ['morning', 'evening'] })
+
+    // 11:59, 12:00 and 18:00 at the church, in summer.
+    const days: [string, DayMoment, string][] = [['2030-08-04T09:59:00Z', 'morning', ids.member], ['2030-08-11T10:00:00Z', 'afternoon', other], ['2030-08-18T16:00:00Z', 'evening', ids.member]]
+    // The other served last: without any wish, the member would come first each time.
+    const before = await plan('2030-07-21T08:00:00Z')
+    await call('admin', 'POST', `/plans/${before.id}/assignments`, { personId: other, teamId, position: 'Accueil' })
+    for (const [date, moment, expected] of days) {
+      const target = await plan(date)
+      expect(target.moment).toBe(moment)
+      expect(await propose(target.id), date).toMatchObject([{ personId: expected, prefersOtherMoments: false }])
+    }
+
+    // Someone in charge of the planning gets the same suggestion and sees the wish, without changing it.
+    const helper = await api.newPerson('Planning')
+    const token = await api.signIn(helper, 'member')
+    const role = await prisma.accessRole.create({ data: { name: RUN, permissions: ['planning'], users: { connect: { personId: helper } } } })
+    const afternoon = await plan('2030-09-01T13:00:00Z')
+    expect((await api.callAs<PlanProposal>(token, 'GET', `/plans/${afternoon.id}/proposal`)).data.lines).toMatchObject([{ personId: other, prefersOtherMoments: false }])
+    expect((await api.callAs<BootstrapData>(token, 'GET', '/bootstrap')).data.servicePreferences).toContainEqual(expect.objectContaining({ personId: ids.member, moments: ['morning', 'evening'] }))
+    expect((await api.callAs(token, 'PUT', path, { serviceTypeIds: [], moments: [] })).status).toBe(403)
+    await prisma.accessRole.delete({ where: { id: role.id } })
+
+    // Alone in the team, they are suggested all the same, and the line can be saved.
+    await prisma.person.update({ where: { id: other }, data: { tags: [] } })
+    const alone = await plan('2030-08-25T12:00:00Z')
+    const lines = await propose(alone.id)
+    expect(lines).toMatchObject([{ personId: ids.member, prefersOtherMoments: true }])
+    expect((await call('admin', 'POST', `/plans/${alone.id}/proposal`, { assignments: [{ personId: ids.member, teamId, position: 'Accueil' }] })).status).toBe(201)
+
+    // A plan moved to another time changes its moment.
+    expect((await call<Plan>('admin', 'PATCH', `/plans/${before.id}`, { date: '2030-07-21T18:00:00Z' })).data.moment).toBe('evening')
+
+    // Nothing wished any more: no row left.
+    expect((await save('admin', { moments: [] })).data).toEqual({ personId: ids.member, serviceTypeIds: [], moments: [], withHousehold: false })
+    expect(await saved()).toBeNull()
+  })
+
+  it('la fusion de deux fiches garde les souhaits', async () => {
     const [kept, absorbed] = [await api.newPerson('gardée'), await api.newPerson('absorbée')]
-    await call('admin', 'PUT', `/service-preferences/${kept}`, { serviceTypeIds: [], maxPerMonth: 3 })
-    await wish('admin', absorbed)
+    await call('admin', 'PUT', `/service-preferences/${kept}`, { serviceTypeIds: [], maxPerMonth: 3, moments: ['evening'] })
+    await call('admin', 'PUT', `/service-preferences/${absorbed}`, { serviceTypeIds: [], moments: ['morning'], withHousehold: true })
     expect((await call<MergePreview>('admin', 'GET', `/people/${kept}/merge/${absorbed}`)).text).toContain('servir en famille')
     expect((await call('admin', 'POST', `/people/${kept}/merge`, { absorbedId: absorbed, choices: KEEP })).status).toBeLessThan(300)
-    expect(await prisma.servicePreference.findUnique({ where: { personId: kept } })).toMatchObject({ maxPerMonth: 3, withHousehold: true })
+    expect(await prisma.servicePreference.findUnique({ where: { personId: kept } })).toMatchObject({ maxPerMonth: 3, moments: ['morning', 'evening'], withHousehold: true })
   })
 
   it('liens d’un chant : dans l’ordre, à part du lien principal, reçus par un membre seulement s’il sert', async () => {

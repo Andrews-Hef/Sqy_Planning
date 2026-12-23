@@ -46,7 +46,7 @@ import { can } from '../auth/decorators'
 import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
 import { wallClock } from '../groups/rules'
-import { memberPlansSince } from '../services/rules'
+import { dayMoment, memberPlansSince } from '../services/rules'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
@@ -239,6 +239,7 @@ export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { 
   personId: p.personId,
   maxPerMonth: opt(p.maxPerMonth),
   serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  moments: p.moments,
   withHousehold: p.withHousehold,
 })
 
@@ -268,6 +269,7 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   title: p.title,
   series: opt(p.series),
   date: p.date.toISOString(),
+  moment: dayMoment(p.date),
   items: [...p.items].sort((a, b) => a.position - b.position).map(toPlanItem),
   assignments: p.assignments.map(toAssignment),
 })

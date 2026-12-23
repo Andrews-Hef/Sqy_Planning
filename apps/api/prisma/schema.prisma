@@ -929,6 +929,13 @@ model Unavailability {
   @@map("unavailabilities")
 }
 
+/// Moment de la journée où commence une célébration : avant 12 h, de 12 h à 18 h, à partir de 18 h.
+enum DayMoment {
+  morning
+  afternoon
+  evening
+}
+
 /// Ce qu'un bénévole souhaite, visible de lui et des admins seulement. Pas de ligne : aucune préférence.
 model ServicePreference {
   personId     String        @id
@@ -937,6 +944,8 @@ model ServicePreference {
   maxPerMonth  Int?
   /// Types de célébration préférés. Vide : tous.
   serviceTypes ServiceType[]
+  /// Moments de la journée préférés. Vide : tous.
+  moments      DayMoment[]   @default([])
   /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
   withHousehold Boolean      @default(false)
 

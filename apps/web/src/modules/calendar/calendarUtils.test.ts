@@ -15,7 +15,7 @@ const event: CalendarEvent = {
 }
 
 describe('calendarEntries', () => {
-  const plan: Plan = { id: 'p', serviceTypeId: 'st-priere', title: 'Soirée inventée', date: '2026-12-23T18:30:00Z', items: [], assignments: [] }
+  const plan: Plan = { id: 'p', serviceTypeId: 'st-priere', title: 'Soirée inventée', date: '2026-12-23T18:30:00Z', moment: 'evening', items: [], assignments: [] }
 
   const types: ServiceType[] = [
     { id: 'st-priere', name: 'Lundi', defaultTime: '19:30', category: 'priere', template: [] },

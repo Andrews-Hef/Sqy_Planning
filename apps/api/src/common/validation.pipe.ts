@@ -101,6 +101,7 @@ export const FIELD_LABELS: Record<string, string> = {
   method: 'Moyen de paiement',
   min: 'Âge minimum',
   missing: 'Coordonnée manquante',
+  moments: 'Moments de la journée préférés',
   name: 'Nom',
   note: 'Note',
   notes: 'Notes',
