@@ -6,9 +6,9 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, CustomField, CustomValue, CustomValueInput, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
+import type { AccessRole, CustomField, CustomValue, CustomValueInput, Group, GroupLink, Household, Organization, Person, PublicPageSettings, Resource, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { PublicPage } from '../generated/prisma/client'
+import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
 import { startApi } from './live-api'
 
@@ -20,11 +20,13 @@ const step = (title: string) => ({ kind: 'item', title, durationMin: 5 })
 describe.skipIf(!url)('modifications croisées, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
   let page: PublicPage | null
+  let church: OrganizationRow | null
   const send = <T>(method: string, path: string, body?: unknown) => api.call<T>('admin', method, path, body)
 
   beforeAll(async () => {
     api = await startApi(url!, RUN)
     page = await api.prisma.publicPage.findUnique({ where: { id: 1 } })
+    church = await api.prisma.organization.findUnique({ where: { id: 1 } })
   })
   afterAll(async () => {
     await api.prisma.accessRole.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -32,13 +34,18 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.task.deleteMany({ where: { title: { startsWith: RUN } } })
+    await api.prisma.resource.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.group.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.household.deleteMany({ where: { name: { startsWith: RUN } } })
+    if (church) await api.prisma.organization.update({ where: { id: 1 }, data: { phone: church.phone, city: church.city } })
     if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { schedule: page.schedule, links: page.links as object[] } })
     else await api.prisma.publicPage.deleteMany()
     await api.stop()
   })
 
-  /** Each case: what is edited, a list and what two admins make of it, and another field changed meanwhile. */
-  const cases: [string, () => Promise<{ path: string; opened: object }>, string, unknown[], unknown[], object][] = [
+  /** Each case: what is edited, one of its fields and what two admins make of it, and another field changed meanwhile. */
+  const cases: [string, () => Promise<{ path: string; opened: object }>, string, unknown, unknown, object][] = [
     ['droits d’un rôle', async () => accessRole(), 'permissions', ['songs', 'teams'], ['planning'], { name: `${RUN} renommé` }],
     ['paroles d’un chant', async () => song(), 'sections', [text('A'), text('B')], [text('A corrigé')], { author: 'Auteur inventé' }],
     ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
@@ -47,7 +54,31 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['étiquettes d’une fiche', async () => person(), 'tags', [`${RUN} a`], [`${RUN} b`], { notes: 'Suivi inventé' }],
     ['postes d’une équipe', async () => team(), 'positions', ['Chant', 'Basse'], ['Batterie'], { tag: `${RUN} b` }],
     ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
+    ['détail d’une tâche', async () => task(), 'details', 'Mot A', 'Mot B', { title: `${RUN} renommée` }],
+    ['date limite d’une tâche', async () => task(), 'dueDate', '2027-01-05', '2027-01-06', { details: 'Mot' }],
+    ['description d’une salle', async () => room(), 'description', 'Étage 1', 'Étage 2', { capacity: 40 }],
+    ['téléphone de l’église', async () => organization(), 'phone', '00 00 00 00 01', '00 00 00 00 02', { city: RUN }],
+    ['description d’un groupe', async () => group(), 'description', 'Texte A', 'Texte B', { schedule: 'Le mardi' }],
+    ['adresse d’un lien de groupe', async () => groupLink(), 'url', 'https://exemple.fr/a', 'https://exemple.fr/b', { note: 'Note' }],
   ]
+  const task = async () => {
+    const { data } = await send<Task>('POST', '/tasks', { title: `${RUN} tâche` })
+    return { path: `/tasks/${data.id}`, opened: data }
+  }
+  const room = async () => {
+    const { data } = await send<Resource>('POST', '/resources', { name: `${RUN} salle`, kind: 'room' })
+    return { path: `/resources/${data.id}`, opened: data }
+  }
+  const organization = async () => ({ path: '/organization', opened: (await send<Organization>('PATCH', '/organization', { phone: '' })).data })
+  const group = async () => {
+    const { data } = await send<Group>('POST', '/groups', { name: `${RUN} groupe`, category: 'maison' })
+    return { path: `/groups/${data.id}`, opened: data }
+  }
+  const groupLink = async () => {
+    const { path } = await group()
+    const { data } = await send<GroupLink>('POST', `${path}/links`, { title: `${RUN} lien`, url: 'https://exemple.fr/x' })
+    return { path: `${path}/links/${data.id}`, opened: data }
+  }
   const accessRole = async () => {
     const { data } = await send<AccessRole>('POST', '/access-roles', { name: `${RUN} louange`, permissions: ['songs'] })
     return { path: `/access-roles/${data.id}`, opened: data }
@@ -76,7 +107,9 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
 
   it.each(cases)('%s : le second enregistrement est refusé, le premier reste entier', async (_, create, list, first, second, other) => {
     const { path, opened } = await create()
-    const previous = { [list]: (opened as Record<string, unknown>)[list] }
+    // An empty field is absent from what the API sends: the form sends null.
+    const before = (field: string) => ({ [field]: (opened as Record<string, unknown>)[field] ?? null })
+    const previous = before(list)
     const saved = await send<Record<string, unknown>>('PATCH', path, { [list]: first, previous })
     expect(saved.status).toBe(200)
 
@@ -90,11 +123,31 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
 
     // Another field, from the same old screen: both changes are kept.
     const [field] = Object.keys(other)
-    const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: { [field]: (opened as Record<string, unknown>)[field] } })
+    const merged = await send<Record<string, unknown>>('PATCH', path, { ...other, previous: before(field) })
     expect(merged).toMatchObject({ status: 200, data: other })
     expect(merged.data[list]).toEqual(saved.data[list])
     // Opened again, the form can replace the list.
     expect((await send('PATCH', path, { [list]: second, previous: { [list]: saved.data[list] } })).status).toBe(200)
+  })
+
+  it('nom d’un foyer : même règle', async () => {
+    const { data } = await send<Household>('POST', '/households', { name: `${RUN} foyer`, members: [{ personId: await api.newPerson(), role: 'adulte' }] })
+    const rename = (name: string, before: string) => send<{ name: string }>('PATCH', `/households/${data.id}`, { name, previous: { name: before } })
+    expect((await rename(`${RUN} foyer A`, data.name)).status).toBe(200)
+    expect((await rename(`${RUN} foyer B`, data.name)).status).toBe(409)
+    expect((await rename(`${RUN} foyer A`, data.name)).status).toBe(200)
+    // Saved without any change.
+    expect(await send('PATCH', `/households/${data.id}`, { previous: {} })).toMatchObject({ status: 200, data: { name: `${RUN} foyer A` } })
+    expect((await rename('  ', `${RUN} foyer A`)).status).toBe(400)
+  })
+
+  it('même champ d’une tâche ou d’une salle au même instant : un seul passe', async () => {
+    for (let round = 0; round < 5; round++)
+      for (const [create, field] of [[task, 'details'], [room, 'description']] as const) {
+        const { path } = await create()
+        const answers = await Promise.all(['A', 'B', 'C'].map((text) => send('PATCH', path, { [field]: text, previous: { [field]: '' } })))
+        expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+      }
   })
 
   it('grille d’un arrangement : même règle', async () => {

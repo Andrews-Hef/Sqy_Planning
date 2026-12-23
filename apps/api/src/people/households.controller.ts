@@ -1,11 +1,13 @@
 import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType, PickType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { holdPeople, lockHousehold } from '../common/locks'
 import { HOUSEHOLD_INCLUDE, toHousehold } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import { Prisma } from '../generated/prisma/client'
@@ -16,10 +18,6 @@ const HOUSEHOLD_ROLES = ['adulte', 'enfant'] as const
 export class HouseholdMemberDto {
   @IsString() @IsNotEmpty() personId: string
   @IsIn(HOUSEHOLD_ROLES, { message: 'Le rôle doit être adulte ou enfant.' }) role: (typeof HOUSEHOLD_ROLES)[number]
-}
-
-export class UpdateHouseholdDto {
-  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom du foyer est obligatoire.' }) @MaxLength(80, { message: 'Le nom du foyer est trop long (80 caractères au plus).' }) name: string
 }
 
 export class AddHouseholdMembersDto {
@@ -36,6 +34,11 @@ export class CreateHouseholdDto extends AddHouseholdMembersDto {
   /** Optional client-generated id (optimistic UI). */
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom du foyer est obligatoire.' }) @MaxLength(80, { message: 'Le nom du foyer est trop long (80 caractères au plus).' }) name: string
+}
+
+export class UpdateHouseholdDto extends PartialType(PickType(CreateHouseholdDto, ['name'] as const)) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 export class UpdateHouseholdMemberDto {
@@ -69,8 +72,12 @@ export class HouseholdsService {
     }).catch(rethrowTaken)
   }
 
-  async rename(id: string, { name }: UpdateHouseholdDto) {
-    return toHousehold(updated(await this.prisma.household.update({ where: { id }, data: { name }, include: HOUSEHOLD_INCLUDE })))
+  async rename(id: string, dto: UpdateHouseholdDto) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockHousehold(tx, id))) throw new NotFoundException(NOT_FOUND)
+      checkPrevious(dto, await tx.household.findUniqueOrThrow({ where: { id }, select: { name: true } }))
+      return toHousehold(updated(await tx.household.update({ where: { id }, data: { name: dto.name }, include: HOUSEHOLD_INCLUDE })))
+    })
   }
 
   /** Deletes the household and its links; the fiches stay. */

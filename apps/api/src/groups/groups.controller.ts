@@ -2,12 +2,13 @@ import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, H
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser, Group, GroupMessage } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
 import { toGroupMessage, toJoinRequest } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -28,7 +29,10 @@ class CreateGroupDto {
   @IsOptional() @IsString() @MaxLength(200) location?: string
   @IsOptional() @IsIn(ACCESS) access?: (typeof ACCESS)[number]
 }
-class UpdateGroupDto extends PartialType(CreateGroupDto) {}
+class UpdateGroupDto extends PartialType(CreateGroupDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 class AddMembersDto {
   @IsArray() @ArrayMaxSize(500) @IsString({ each: true }) personIds: string[]
@@ -93,8 +97,9 @@ export class GroupsService {
 
   /** A group that becomes confidential forgets its requests: their authors must no longer see it. */
   update(user: AuthUser, id: string, dto: UpdateGroupDto) {
-    return this.locked(user, id, async (tx) => {
-      const { id: _id, leaderId, ...rest } = dto
+    return this.locked(user, id, async (tx, group) => {
+      const { id: _id, previous: _previous, leaderId, ...rest } = dto
+      checkPrevious(dto, group)
       await tx.group.update({ where: { id }, data: { ...rest, ...(leaderId !== undefined && { leaderId: leaderId || null }) } })
       if (leaderId) await this.addTo(tx, id, [leaderId])
       if (dto.access === 'confidential') await tx.groupJoinRequest.deleteMany({ where: { groupId: id } })
