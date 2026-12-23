@@ -11,6 +11,7 @@ import { createOnce } from '../common/once'
 import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { Concerns, messageAudience } from '../realtime/audience'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
@@ -261,6 +262,7 @@ export class GroupsController {
     return this.service.messages(user, id)
   }
 
+  @Concerns(messageAudience)
   @Post(':id/messages')
   send(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: MessageDto) {
     return this.service.send(user, id, dto)

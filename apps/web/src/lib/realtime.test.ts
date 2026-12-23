@@ -31,6 +31,31 @@ describe('followChanges', () => {
     expect(t.reload).toHaveBeenCalledTimes(1)
   })
 
+  it('une suite de changements ne repousse pas le rechargement et n’en demande pas un chacun', async () => {
+    const t = setup()
+    for (let i = 0; i < 50; i++) {
+      t.emit('invalidate')
+      await vi.advanceTimersByTimeAsync(200)
+    }
+    // 10 s of changes: a reload after 0.8 s, then one every 3.5 s.
+    expect(t.reload).toHaveBeenCalledTimes(3)
+    // The last change is never left out.
+    await vi.advanceTimersByTimeAsync(4_000)
+    expect(t.reload).toHaveBeenCalledTimes(4)
+  })
+
+  it('n’appelle pas l’API au même instant que les autres écrans', async () => {
+    vi.mocked(Math.random).mockReturnValueOnce(0).mockReturnValueOnce(0.9)
+    const [first, last] = [setup(), setup()]
+    first.emit('invalidate')
+    last.emit('invalidate')
+    await vi.advanceTimersByTimeAsync(400)
+    expect(first.reload).toHaveBeenCalledTimes(1)
+    expect(last.reload).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(900)
+    expect(last.reload).toHaveBeenCalledTimes(1)
+  })
+
   it('recharge à la reprise, pour ce qui a été manqué', async () => {
     const t = setup()
     t.emit('connect')

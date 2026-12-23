@@ -28,6 +28,7 @@ import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
+import { checkInAudience, Concerns } from '../realtime/audience'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
 import { bookingConflicts, EVENT_CATEGORIES } from './rules'
@@ -255,6 +256,7 @@ export class CalendarController {
   }
 
   @Delegate('attendance')
+  @Concerns(checkInAudience)
   @Post('check-ins')
   checkIn(@CurrentUser() user: AuthUser, @Body() dto: CheckInDto) {
     return this.service.checkIn(user, dto)
