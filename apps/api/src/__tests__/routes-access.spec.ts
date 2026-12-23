@@ -103,6 +103,7 @@ const ROUTES = {
     'GET history/groups/:id',
     'GET history/people/:id',
     'GET history/plans',
+    'GET history/tasks',
     'POST households',
     'DELETE households/:id',
     'PATCH households/:id',

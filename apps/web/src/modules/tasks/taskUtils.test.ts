@@ -83,4 +83,16 @@ describe('fiche ou compte retiré', () => {
       ' Ses parcours et leur historique seront effacés. 1 suivi de parcours confié à cette personne restera, sans responsable.',
     )
   })
+
+  it('signale aussi les tâches terminées, même lorsqu’aucune tâche ouverte ne concerne la personne', () => {
+    const doneAt = '2026-12-02T10:00:00.000Z'
+    const done = [
+      task('faite-sur-p1', { personId: 'p1', doneAt }),
+      task('faite-par-u1', { assigneeId: 'u1', doneAt }),
+    ]
+    expect(personRemovalNotice({ tasks: done, accounts, pathwayFollowUps: [] }, 'p1')).toBe(
+      ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. 1 tâche confiée à cette personne restera, sans responsable.',
+    )
+    expect(assigneeLossNotice({ tasks: done, pathwayFollowUps: [] }, 'u1')).toBe(' 1 tâche confiée à cette personne restera, sans responsable.')
+  })
 })

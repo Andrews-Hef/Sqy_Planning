@@ -8,8 +8,10 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -117,6 +119,7 @@ function ChurchCard() {
 }
 
 function AdminsCard() {
+  const tasksHistory = useHistory('tasks')
   const accounts = useAppStore((s) => s.accounts)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const peopleById = usePeopleById()
@@ -144,6 +147,7 @@ function AdminsCard() {
   }
 
   const demote = (id: string, personId: string) => {
+    if (!tasksHistory.ready) return
     if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.${assigneeLossNotice(useAppStore.getState(), id)}`)) return
     void run(() => updateAccount(id, { role: 'member' }))
   }
@@ -181,7 +185,7 @@ function AdminsCard() {
                     <ShieldCheck className="size-3" /> Vous
                   </Badge>
                 ) : (
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => demote(a.id, a.personId)} aria-label={`Retirer le rôle administrateur à ${label(a.personId)}`}>
+                  <Button variant="ghost" size="sm" disabled={busy || !tasksHistory.ready} onClick={() => demote(a.id, a.personId)} aria-label={`Retirer le rôle administrateur à ${label(a.personId)}`}>
                     <UserMinus className="size-4" /> Retirer
                   </Button>
                 )}
@@ -189,6 +193,8 @@ function AdminsCard() {
             )
           })}
         </ul>
+
+        {!tasksHistory.ready && <HistoryPending error={tasksHistory.error} retry={tasksHistory.retry} />}
 
         <form onSubmit={promote} className="flex flex-wrap items-end gap-2">
           <Field label="Ajouter un administrateur" className="min-w-60 flex-1">

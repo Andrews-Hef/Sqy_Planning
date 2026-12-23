@@ -2,10 +2,11 @@ import 'reflect-metadata'
 import { BadRequestException, ForbiddenException, NotFoundException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import type { AuthUser } from '@rassemble/shared'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AccountsService } from '../accounts/accounts.controller'
 import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
+import { HistoryController } from '../bootstrap/history.controller'
 import { createValidationPipe } from '../common/validation.pipe'
 import type * as db from '../generated/prisma/client'
 import type { OrganizationService } from '../organization/organization.controller'
@@ -157,19 +158,16 @@ describe('droits', () => {
     expect(can('admin')).toBe(true)
   })
 
-  it('/bootstrap : rien pour un membre, même sur lui, et la table n’est pas lue', async () => {
-    const read: string[] = []
+  it('/bootstrap : rien pour un membre, et seules les tâches ouvertes pour un admin', async () => {
+    const open = { id: 't', title: 'TITRE-PRIVE', ...EMPTY, details: 'DETAIL-PRIVE', personId: 'p1' }
+    const done = { ...open, id: 'terminee', doneAt: created }
+    const task = {
+      findMany: vi.fn(async ({ where }: { where?: { doneAt: null } }) =>
+        [open, done].filter((t) => !where || t.doneAt === where.doneAt)),
+    }
     const prisma = new Proxy(
-      {},
-      {
-        get: (_, table: string) => ({
-          findMany: async () => {
-            read.push(table)
-            return table === 'task' ? [{ id: 't', title: 'TITRE-PRIVE', ...EMPTY, details: 'DETAIL-PRIVE', personId: 'p1' }] : []
-          },
-          groupBy: async () => [],
-        }),
-      },
+      { task },
+      { get: (tables, table) => table === 'task' ? tables.task : { findMany: async () => [], groupBy: async () => [] } },
     ) as unknown as PrismaService
     const load = (role: 'admin' | 'member') =>
       new BootstrapService(prisma, { get: async () => ({}) } as unknown as OrganizationService).load({ id: 'u1', personId: 'p1', email: 'x@exemple.fr', role })
@@ -177,7 +175,38 @@ describe('droits', () => {
     const member = await load('member')
     expect('tasks' in member).toBe(false)
     expect(JSON.stringify(member)).not.toContain('PRIVE')
-    expect(read).not.toContain('task')
-    expect((await load('admin')).tasks).toMatchObject([{ title: 'TITRE-PRIVE', details: 'DETAIL-PRIVE', personId: 'p1' }])
+    expect(task.findMany).not.toHaveBeenCalled()
+    expect((await load('admin')).tasks).toMatchObject([{ id: 't', title: 'TITRE-PRIVE', details: 'DETAIL-PRIVE', personId: 'p1' }])
+    expect(task.findMany).toHaveBeenCalledExactlyOnceWith({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } })
+  })
+
+  it('/history/tasks : toutes les tâches, dans l’ordre de création et au format habituel', async () => {
+    const completed = {
+      id: 'terminee',
+      title: 'Rappeler',
+      ...EMPTY,
+      doneAt: created,
+      createdAt: new Date('2026-11-30T10:00:00Z'),
+      dueDate: new Date('2026-12-01T00:00:00Z'),
+      assigneeId: 'u1',
+      personId: 'p1',
+      details: 'Note',
+    }
+    const open = { id: 'ouverte', title: 'Écrire', ...EMPTY }
+    const findMany = vi.fn(async () => [completed, open])
+    const history = new HistoryController({ task: { findMany } } as unknown as PrismaService)
+
+    expect(await history.tasks()).toEqual({
+      tasks: [
+        {
+          id: 'terminee', title: 'Rappeler', details: 'Note', dueDate: '2026-12-01', assigneeId: 'u1', personId: 'p1',
+          createdAt: '2026-11-30T10:00:00.000Z', doneAt: '2026-12-01T10:00:00.000Z',
+        },
+        { id: 'ouverte', title: 'Écrire', details: '', createdAt: '2026-12-01T10:00:00.000Z' },
+      ],
+    })
+    expect(findMany).toHaveBeenCalledExactlyOnceWith({ orderBy: { createdAt: 'asc' } })
+    findMany.mockResolvedValueOnce([])
+    expect(await history.tasks()).toEqual({ tasks: [] })
   })
 })

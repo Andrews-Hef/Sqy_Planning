@@ -52,7 +52,7 @@ export const withoutTaskPerson = (tasks: Task[], personId: string, accounts: Acc
 export const withoutFollowed = (followUps: PathwayFollowUp[], personId: string, accounts: Account[]) =>
   withoutAccountOf(followUps.filter((f) => f.personId !== personId), personId, accounts)
 
-/** What is given to the admins, or about someone: the store has it all. */
+/** All tasks (open and done) and pathway follow-ups, once the tasks history is ready. */
 interface Given {
   tasks: Task[]
   pathwayFollowUps: PathwayFollowUp[]

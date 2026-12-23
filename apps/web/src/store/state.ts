@@ -5,7 +5,7 @@ interface Status {
   /** Last error shown to the user (toast). */
   error: string | null
   /** The parts of the history that the open pages show. Absent: being read, or no page shows it. */
-  history: Partial<Record<HistoryScope, 'ready' | { error: string }>>
+  history: Partial<Record<HistoryScope, 'ready' | { error: string; stale?: boolean }>>
 }
 
 /** What the API only sends to admins: empty lists for a member. */

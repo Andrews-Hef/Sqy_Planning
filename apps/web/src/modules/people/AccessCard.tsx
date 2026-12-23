@@ -16,10 +16,10 @@ import { assigneeLossNotice } from '../tasks/taskUtils'
 const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrateur' }
 
 /** Who can sign in to the app, from a person's page (admins only). */
-export function AccessCard({ person }: { person: Person }) {
+export function AccessCard({ person, tasksReady }: { person: Person; tasksReady: boolean }) {
   const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
   const me = useAuthStore((s) => s.session?.user.id)
-  const givenNotice = useAppStore((s) => (account ? assigneeLossNotice(s, account.id) : ''))
+  const givenNotice = useAppStore((s) => (account && tasksReady ? assigneeLossNotice(s, account.id) : ''))
   const createAccount = useAppStore((s) => s.createAccount)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const newAccountLink = useAppStore((s) => s.newAccountLink)
@@ -82,10 +82,11 @@ export function AccessCard({ person }: { person: Person }) {
             <Field label="Rôle">
               <Select
                 value={account.role}
-                disabled={isMe || busy}
+                disabled={isMe || busy || (account.role === 'admin' && !tasksReady)}
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
                 onChange={(e) => {
                   const next = e.target.value as Role
+                  if (next === 'member' && !tasksReady) return
                   if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
                   void save(() => updateAccount(account.id, { role: next }))
                 }}
@@ -114,8 +115,9 @@ export function AccessCard({ person }: { person: Person }) {
                   <Button
                     variant="ghost"
                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                    disabled={busy}
+                    disabled={busy || !tasksReady}
                     onClick={() => {
+                      if (!tasksReady) return
                       if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${givenNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
@@ -128,6 +130,8 @@ export function AccessCard({ person }: { person: Person }) {
         )}
 
         {link && <LinkBox person={person} email={account?.email ?? email} {...link} onDone={() => setLink(null)} />}
+
+        {account && !isMe && !tasksReady && <p className="text-xs text-ink-soft">Pour retirer un accès ou le rôle administrateur, attendez le chargement de la carte « Tâches ».</p>}
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>

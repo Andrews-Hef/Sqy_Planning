@@ -38,11 +38,17 @@ export const followUpActions: Slice<FollowUpActions> = ({ set, get, sync, answer
     },
     setTaskDone: (id, done) => {
       set((s) => ({ tasks: s.tasks.map((t) => (t.id === id ? { ...t, doneAt: done ? new Date().toISOString() : undefined } : t)) }))
-      sync(api.tasks.update(id, { done }), replaceTask)
+      sync(api.tasks.update(id, { done }), (task) => {
+        // A refresh on Home can omit a task while it is being reopened. Check that it still exists.
+        if (!task.doneAt && !get().tasks.some((t) => t.id === id)) void get().load()
+        else replaceTask(task)
+      })
     },
     removeTask: (id) => {
-      set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
-      sync(api.tasks.remove(id))
+      // A page opened during the deletion may have read the row before the server removed it.
+      const discard = () => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
+      discard()
+      sync(api.tasks.remove(id), discard)
     },
 
     // ── Pathways ──

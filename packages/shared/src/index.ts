@@ -834,7 +834,7 @@ export interface BootstrapData {
   /** Admins only. */
   headcounts?: Headcount[]
   personLists?: PersonList[]
-  /** Admins only. */
+  /** Admins only: open tasks. The full list is available with GET /history/tasks. */
   tasks?: Task[]
   /** Admins only, by name. */
   pathways?: Pathway[]
@@ -849,13 +849,13 @@ export interface BootstrapData {
 }
 
 /**
- * What grows year after year. /bootstrap gives everyone their own part only; an admin's page reads the
- * part it shows when it opens, with GET /history/<HistoryScope>.
+ * What grows year after year. /bootstrap gives everyone their own part and admins all open tasks;
+ * an admin's page reads the part it shows when it opens, with GET /history/<HistoryScope>.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks'>
 
-/** Every donation, every plan, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
-export type HistoryScope = 'donations' | 'plans' | `events/${string}` | `people/${string}` | `groups/${string}`
+/** Every donation, every plan, every task, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | `events/${string}` | `people/${string}` | `groups/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
