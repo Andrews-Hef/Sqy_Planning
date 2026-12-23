@@ -23,15 +23,15 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 | Domaine | Ce que le responsable peut faire |
 |---|---|
 | Chants | Gérer la bibliothèque, les paroles, les arrangements et les imports. Consulter le rapport d’utilisation. |
-| Équipes | Gérer les équipes et les types de célébrations. Choisir une étiquette déjà utilisée par une équipe. La première étiquette et les nouvelles étiquettes d’équipe nécessitent un super-administrateur. |
-| Planning des célébrations | Préparer les plans, gérer postes et affectations, consulter les chants, les indisponibilités et les préférences utiles au planning. Les propositions déléguées ne tiennent pas compte des foyers. **Le motif d’une indisponibilité est lisible tel que la personne l’a écrit : il peut être personnel.** |
+| Équipes | Gérer les équipes et les types de célébrations. Choisir une étiquette déjà utilisée par une équipe. Supprimer une équipe où des bénévoles sont affectés demande aussi le droit Planning. La première étiquette et les nouvelles étiquettes d’équipe nécessitent un super-administrateur. |
+| Planning des célébrations | Préparer les plans, gérer postes et affectations, consulter les chants, les indisponibilités et les préférences utiles au planning, sans modifier celles des autres. Supprimer un plan avec des présences saisies demande aussi le droit Présences. Les propositions déléguées ne tiennent pas compte des foyers. **Le motif d’une indisponibilité est lisible tel que la personne l’a écrit : il peut être personnel.** |
 | Annonces | Lire les demandes, les corriger, les accepter ou les refuser, gérer leur diffusion et préparer la projection. |
 | Présences | Consulter les inscriptions, pointer les arrivées et gérer les comptages. |
 | Personnes | Créer et modifier les fiches courantes, **y compris les coordonnées, les étiquettes et les notes de suivi**. Les étiquettes peuvent influer sur les propositions de bénévoles. **Donner l’étiquette d’une équipe à une personne la fait entrer dans cette équipe : elle peut alors s’inscrire à ses postes ouverts.** |
 | Parcours de suivi | Gérer les parcours et faire avancer les personnes. L’attribution du suivi à un compte administrateur reste réservée aux super-administrateurs. |
 | Statistiques | Consulter les chiffres agrégés de la communauté. |
 | Formulaires | Gérer les formulaires, lire et exporter toutes les réponses. |
-| Événements | Gérer les événements, les demandes, les inscriptions, les salles et le matériel. Le pointage nécessite aussi le droit Présences. |
+| Événements | Gérer les événements, les demandes, les inscriptions, les salles et le matériel. Le pointage, et la suppression d’un événement avec des présences saisies, demandent aussi le droit Présences. |
 
 **Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les notes ou réponses concernées. Avant d’attribuer Planning, vérifier la même chose pour les motifs d’indisponibilité (santé, famille…). Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
 
@@ -39,12 +39,11 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les rôles, les réglages, le journal, les dons de la communauté, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
 
-Promouvoir un membre au rang de super-administrateur efface ses délégations. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
+Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 
 L’API contrôle les droits à chaque requête, même si une personne saisit directement une adresse. Deux modifications concurrentes de la même liste de rôles peuvent nécessiter de rouvrir le formulaire. Le journal enregistre les changements sans recopier les notes des fiches.
 
 ## Repères pour les contributeurs
 
-- La nouvelle migration ajoute les rôles et leur association aux comptes, sans modifier les anciennes migrations ni promouvoir un membre.
 - Le [catalogue](../apps/api/src/access-roles/rules.ts) fixe les droits délégables. Sur une route administrative, ajouter explicitement `@Delegate` à `@Roles('admin')` pour ouvrir un domaine. Les routes communes au portail et à la gestion vérifient la portée dans le service.
 - Vérifier ensemble les réponses du démarrage, les historiques, la navigation et les effets indirects des suppressions. Les [tests de routes](../apps/api/src/__tests__/routes-access.spec.ts) décrivent les exceptions. Les [essais PostgreSQL](../apps/api/src/__tests__/access-roles.db.spec.ts) couvrent notamment les cumuls et les retraits.

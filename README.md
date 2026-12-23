@@ -66,13 +66,15 @@ Créer le premier administrateur (il crée aussi les équipes et types de célé
 docker compose -f docker-compose.prod.yml exec api node dist/cli/create-admin.js prenom.nom@mail.fr Prénom Nom
 ```
 
-Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`). Ajouter `--genre F` à la fin pour une administratrice (`M` par défaut). Sur un compte existant, la commande le rend administrateur, remplace son mot de passe et coupe ses sessions ouvertes.
+Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `exec`). Ajouter `--genre F` à la fin pour une administratrice (`M` par défaut). Sur un compte existant, la commande le rend administrateur, remplace son mot de passe, efface ses rôles délégués et coupe ses sessions ouvertes.
 
 **Renseigner l'église** : une fois connecté, menu **Réglages** → « Informations de l'église » (nom, ville, contact). Le nom et la ville s'affichent dans la barre latérale et sur la page de connexion.
 
 **Page publique** : Réglages → « Page publique » pour mettre en ligne `/bienvenue`, lisible sans connexion (présentation, horaires, adresse, liens). Elle est désactivée par défaut ; le lien de don et les annonces du site se publient chacun par une case à part.
 
 **Administrateurs** : Réglages → « Administrateurs » liste les admins et permet de donner ou retirer le rôle à un compte existant. Gardez-en au moins deux.
+
+**Rôles délégués** : Réglages → « Rôles délégués » donne à un membre la gestion d'un ou plusieurs domaines (chants, planning, annonces, présences, formulaires…) sans l'accès complet. Dans ces domaines, ce qui est écrit ci-dessous pour un admin vaut aussi pour le responsable, sauf les exceptions du [guide](docs/roles-et-permissions.md) (import, export et fusion de fiches, listes…).
 
 **Fiches en double** : sur une fiche, « Fusionner » compare deux fiches et montre ce qui sera rattaché avant de confirmer. L'autre fiche est supprimée, sans retour possible.
 
@@ -98,7 +100,7 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Parcours** : depuis Personnes, les administrateurs suivent des personnes étape par étape (accueil d'un visiteur, adhésion…), avec un délai conseillé et un responsable si besoin. Les membres ne voient pas ces écrans, mais leurs parcours figurent dans le fichier de leurs données : choisissez des noms d'étapes que la personne peut lire. L'application n'envoie aucun rappel.
 
-**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir, ainsi que les célébrations et les moments de la journée (matin, après-midi, soir) qu'il préfère. Sur une célébration à venir, un admin peut demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé. Quand un admin affecte quelqu'un à la main, l'application signale ses préférences non respectées, sans l'empêcher. Chacun peut aussi demander à servir de préférence le même jour que son foyer.
+**Préférences des bénévoles** : chacun peut indiquer combien de fois par mois il souhaite servir, ainsi que les célébrations et les moments de la journée (matin, après-midi, soir) qu'il préfère. Les admins et les responsables du planning voient ces préférences. Sur une célébration à venir, ils peuvent demander une proposition pour les postes vides, retirer des personnes, puis valider : les bénévoles voient la demande dans leur portail, sans message envoyé. Quand quelqu'un est affecté à la main, l'application signale ses préférences non respectées, sans l'empêcher. Chacun peut aussi demander à servir de préférence le même jour que son foyer.
 
 **Liens des chants** : une adresse http:// ou https:// est demandée pour un chant ou un arrangement. Un ancien lien écrit autrement est gardé tant qu'on ne le change pas. Un chant peut avoir jusqu'à 10 autres liens nommés (enregistrement, partition, vidéo), visibles des bénévoles prévus sur une célébration où il est chanté.
 
@@ -106,7 +108,7 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Champs personnalisés** : dans les Réglages, les admins ajoutent leurs propres champs aux fiches (texte, date, oui/non, choix dans une liste). Seuls les admins les voient, et ils sont dans l'export CSV et reconnus à l'import par le nom de la colonne ; ils servent aussi de critères dans les listes ; chacun retrouve ses propres valeurs en téléchargeant ses données.
 
-**Formulaires** : un admin écrit des questions (texte, oui/non, date, choix), puis ouvre le formulaire. Les membres connectés répondent depuis l'accueil de leur portail et peuvent modifier ou retirer leur réponse jusqu'à la fermeture. Seuls les admins lisent les réponses, avec les totaux et un export CSV. Ne demandez pas d'information sensible (santé, situation familiale) sans nécessité. L'application n'envoie aucun e-mail.
+**Formulaires** : un admin écrit des questions (texte, oui/non, date, choix), puis ouvre le formulaire. Les membres connectés répondent depuis l'accueil de leur portail et peuvent modifier ou retirer leur réponse jusqu'à la fermeture. Les admins et les responsables des formulaires lisent les réponses, avec les totaux et un export CSV. Ne demandez pas d'information sensible (santé, situation familiale) sans nécessité. L'application n'envoie aucun e-mail.
 
 **Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 
