@@ -11,6 +11,7 @@ import { HeadcountFormModal } from '../modules/calendar/HeadcountFormModal'
 import { MeetingFormModal } from '../modules/groups/MeetingFormModal'
 import { ListFormModal } from '../modules/people/ListFormModal'
 import { PathwayFormModal } from '../modules/people/pathways/PathwayFormModal'
+import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { ItemEditor } from '../modules/services/OrderOfService'
 import { PlanFormModal } from '../modules/services/PlanFormModal'
 import { useAppStore } from '../store/useAppStore'
@@ -77,6 +78,7 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
     ['élément du déroulé', () => submitted(<ItemEditor plan={plan} item={item} onDone={nothing} />, vi.spyOn(api.plans, 'updateItem'))],
     ['rencontre', () => submitted(<MeetingFormModal open group={group} meeting={meeting} onClose={nothing} />, vi.spyOn(api.groups, 'updateMeeting'))],
     ['liste de personnes', () => submitted(<ListFormModal draft={list} onClose={nothing} onSaved={nothing} />, vi.spyOn(api.personLists, 'update'))],
+    ['préférences', () => submitted(<ServicePreferences personId="p" />, vi.spyOn(api.servicePreferences, 'save'))],
     ['parcours', () => submitted(<PathwayFormModal draft={pathway} onClose={nothing} onSaved={nothing} />, vi.spyOn(api.pathways, 'update'))],
   ])('%s : enregistré tel quel, aucun champ', (_, submit) => {
     expect(submit()).toEqual({ previous: {} })

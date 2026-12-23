@@ -13,15 +13,9 @@ export const MOMENTS: { id: DayMoment; name: string }[] = [
   { id: 'evening', name: 'Soir (à partir de 18 h)' },
 ]
 
-/** What the form holds; an empty number means no limit. */
+/** What the form holds; an empty number means no limit. Types and moments are sorted: their order means nothing. */
 export function toPreference(personId: string, maxPerMonth: string, serviceTypeIds: string[], moments: DayMoment[] = [], withHousehold = false): ServicePreference {
-  return { personId, ...(maxPerMonth && { maxPerMonth: Number(maxPerMonth) }), serviceTypeIds, moments, withHousehold }
-}
-
-/** Whatever the order of the types and moments. No saved preference is the same as an empty one. */
-export function samePreference(a: ServicePreference | undefined, b: ServicePreference) {
-  const same = (x: string[] = [], y: string[]) => [...x].sort().join() === [...y].sort().join()
-  return a?.maxPerMonth === b.maxPerMonth && same(a?.serviceTypeIds, b.serviceTypeIds) && same(a?.moments, b.moments) && (a?.withHousehold ?? false) === b.withHousehold
+  return { personId, maxPerMonth: maxPerMonth ? Number(maxPerMonth) : undefined, serviceTypeIds: [...serviceTypeIds].sort(), moments: [...moments].sort(), withHousehold }
 }
 
 /** Why this person is suggested: their last service, and how often they serve. */

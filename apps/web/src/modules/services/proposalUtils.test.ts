@@ -1,6 +1,7 @@
 import type { Assignment, Plan } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { historyLabel, PREFERS_OTHER_MOMENTS, PREFERS_OTHERS, samePreference, servicesThatMonth, toPreference, unmetWishes } from './proposalUtils'
+import { changedFields } from '../../lib/changes'
+import { historyLabel, PREFERS_OTHER_MOMENTS, PREFERS_OTHERS, servicesThatMonth, toPreference, unmetWishes } from './proposalUtils'
 
 describe('préférences', () => {
   it('un nombre vide veut dire sans limite', () => {
@@ -8,15 +9,10 @@ describe('préférences', () => {
     expect(toPreference('p', '2', [])).toEqual({ personId: 'p', maxPerMonth: 2, serviceTypeIds: [], moments: [], withHousehold: false })
   })
 
-  it('compare sans tenir compte de l’ordre ; rien d’enregistré vaut une préférence vide', () => {
-    expect(samePreference(undefined, toPreference('p', '', []))).toBe(true)
-    expect(samePreference(undefined, toPreference('p', '1', []))).toBe(false)
-    expect(samePreference(undefined, toPreference('p', '', [], [], true))).toBe(false)
-    expect(samePreference(undefined, toPreference('p', '', [], ['morning']))).toBe(false)
-    expect(samePreference(toPreference('p', '', [], ['morning', 'evening']), toPreference('p', '', [], ['evening', 'morning']))).toBe(true)
-    expect(samePreference(toPreference('p', '', [], [], true), toPreference('p', '', [], [], true))).toBe(true)
-    expect(samePreference(toPreference('p', '1', ['a', 'b']), toPreference('p', '1', ['b', 'a']))).toBe(true)
-    expect(samePreference(toPreference('p', '1', ['a']), toPreference('p', '1', ['b']))).toBe(false)
+  it('compare sans tenir compte de l’ordre ; une limite vidée est un changement', () => {
+    const saved = toPreference('p', '1', ['a', 'b'], ['morning', 'evening'])
+    expect(changedFields(saved, toPreference('p', '1', ['b', 'a'], ['evening', 'morning']))).toEqual({})
+    expect(Object.keys(changedFields(saved, toPreference('p', '', ['a'], ['morning', 'evening'])))).toEqual(['maxPerMonth', 'serviceTypeIds'])
   })
 })
 

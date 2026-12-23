@@ -316,7 +316,9 @@ describe('ProposalService', () => {
 describe('PreferencesService', () => {
   const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null; moments?: DayMoment[]; withHousehold: boolean } }) => ({ ...create, moments: create.moments ?? [], serviceTypes: [{ id: 'culte' }] }))
   const deleteMany = vi.fn()
-  const prisma = { person: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === 'inconnue' ? null : where) }, servicePreference: { upsert, deleteMany } }
+  const findUnique = vi.fn(async (): Promise<unknown> => null)
+  const tx = { $queryRaw: async (_sql: TemplateStringsArray, ids: string[]) => ids.filter((id) => id !== 'inconnue').map((id) => ({ id })), servicePreference: { findUnique, upsert, deleteMany } }
+  const prisma = { $transaction: async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx) }
   const service = new PreferencesService(prisma as unknown as PrismaService)
   const wish = { maxPerMonth: 2, serviceTypeIds: ['culte'] }
   beforeEach(() => void vi.clearAllMocks())
@@ -337,8 +339,8 @@ describe('PreferencesService', () => {
 
   it('range les moments dans l’ordre du jour ; sans ce champ, ceux déjà enregistrés restent', async () => {
     expect(await service.save(member, 'sophie', { ...wish, moments: ['evening', 'morning'] })).toMatchObject({ moments: ['morning', 'evening'] })
-    await service.save(member, 'sophie', wish)
-    expect(upsert).toHaveBeenLastCalledWith(expect.objectContaining({ update: expect.objectContaining({ moments: undefined }) }))
+    findUnique.mockResolvedValueOnce({ personId: 'sophie', maxPerMonth: null, moments: ['evening'], withHousehold: true, serviceTypes: [] })
+    expect(await service.save(member, 'sophie', wish)).toMatchObject({ moments: ['evening'], withHousehold: false })
     for (const moments of [[], ['afternoon']]) expect(await refusal(ServicePreferenceDto, { ...wish, moments })).toBeUndefined()
     for (const moments of [null, 'morning', ['nuit'], [null], ['morning', 'morning']]) {
       const messages = await refusal(ServicePreferenceDto, { ...wish, moments })
@@ -368,6 +370,9 @@ describe('PreferencesService', () => {
   it('exige un nombre entier de 1 à 31, sans champ libre', async () => {
     for (const maxPerMonth of [1, 31, null]) expect(await refusal(ServicePreferenceDto, { ...wish, maxPerMonth })).toBeUndefined()
     for (const maxPerMonth of [0, 32, 1.5, '2']) expect(await refusal(ServicePreferenceDto, { ...wish, maxPerMonth })).toHaveLength(1)
+    // Only what was changed: the types may be left out.
+    expect(await refusal(ServicePreferenceDto, { maxPerMonth: 2 })).toHaveLength(1)
+    expect(await refusal(ServicePreferenceDto, { maxPerMonth: 2, previous: { maxPerMonth: null } })).toBeUndefined()
     expect(await refusal(ServicePreferenceDto, { ...wish, comment: 'texte' })).toEqual(['Champ non reconnu : « comment ».'])
   })
 })

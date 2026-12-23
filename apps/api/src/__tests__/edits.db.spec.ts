@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -446,6 +446,50 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect(await from(path, opened, { steps: renamed('Bienvenue') })).toMatchObject(REFUSED)
     // Without `previous`: as before.
     expect(await send('PATCH', path, { name, steps: renamed('Bienvenue') })).toMatchObject({ status: 200, data: { name, steps: [{ name: 'Bienvenue' }, { name: 'Deux' }] } })
+  })
+
+  describe('préférences d’un bénévole', () => {
+    const volunteer = async () => `/service-preferences/${await api.newPerson()}`
+    const put = (path: string, body: object) => send<ServicePreference>('PUT', path, body)
+    const EMPTY = { maxPerMonth: null, serviceTypeIds: [], moments: [], withHousehold: false }
+
+    it('même champ refusé, champs différents gardés, même la première fois', async () => {
+      const path = await volunteer()
+      const limit = (maxPerMonth: number | null, before: number | null) => put(path, { maxPerMonth, previous: { maxPerMonth: before } })
+      expect((await limit(2, null)).status).toBe(200)
+      expect(await limit(4, null)).toMatchObject(REFUSED)
+      expect((await limit(2, null)).status).toBe(200)
+      for (const next of [{ moments: ['evening'] }, { withHousehold: true }]) expect((await from(path, EMPTY, next, 'PUT')).status).toBe(200)
+      expect((await put(path, { previous: {} })).data).toMatchObject({ maxPerMonth: 2, serviceTypeIds: [], moments: ['evening'], withHousehold: true })
+      expect((await limit(null, 2)).data).toEqual({ personId: path.split('/').at(-1), serviceTypeIds: [], moments: ['evening'], withHousehold: true })
+    })
+
+    it('types et moments : leur ordre ne compte pas', async () => {
+      const path = await volunteer()
+      const [a, b] = [((await type()).opened as ServiceType).id, ((await type()).opened as ServiceType).id]
+      expect((await from(path, EMPTY, { serviceTypeIds: [a, b], moments: ['morning', 'evening'] }, 'PUT')).status).toBe(200)
+      for (const ids of [[a, b], [b, a]]) expect((await put(path, { serviceTypeIds: [a, b], previous: { serviceTypeIds: ids } })).status).toBe(200)
+      expect(await from(path, EMPTY, { serviceTypeIds: [b] }, 'PUT')).toMatchObject(REFUSED)
+      expect(await put(path, { serviceTypeIds: [b], moments: [], previous: { serviceTypeIds: [b, a], moments: ['evening', 'morning'] } })).toMatchObject({ status: 200, data: { serviceTypeIds: [b], moments: [] } })
+    })
+
+    it('au même instant, avec ou sans préférences déjà enregistrées : un seul passe', async () => {
+      for (let round = 0; round < 10; round++) {
+        const path = await volunteer()
+        if (round % 2) await put(path, { ...EMPTY, withHousehold: true })
+        const answers = await Promise.all([1, 2, 3].map((maxPerMonth) => from(path, EMPTY, { maxPerMonth }, 'PUT')))
+        expect(answers.map((a) => a.status).sort()).toEqual([200, 409, 409])
+        expect(answers.filter((a) => a.status === 409)).toMatchObject([REFUSED, REFUSED])
+      }
+    })
+
+    it('sans `previous`, tout est remplacé et les types restent obligatoires ; un `previous` mal formé est refusé', async () => {
+      const path = await volunteer()
+      expect((await put(path, { maxPerMonth: 3, serviceTypeIds: [], withHousehold: true })).status).toBe(200)
+      expect((await put(path, { serviceTypeIds: [] })).data).toMatchObject({ withHousehold: false })
+      expect((await put(path, { maxPerMonth: 3 })).status).toBe(400)
+      for (const previous of [{ serviceTypeIds: 'x' }, { moments: [null, 3] }, { moments: { a: 1 } }]) expect((await put(path, { maxPerMonth: 5, previous })).status).toBe(409)
+    })
   })
 
   describe('annonce', () => {

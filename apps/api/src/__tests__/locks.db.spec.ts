@@ -24,6 +24,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { ArrangementsService } from '../services/arrangements.controller'
 import { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
+import { PreferencesService } from '../services/preferences.controller'
 import { SongsService } from '../services/songs.controller'
 
 const url = process.env.TEST_DATABASE_URL
@@ -147,6 +148,23 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         expect(seats).toBeLessThanOrEqual(2)
         if (rows.some((r) => r.status === 'waitlist')) expect(seats).toBe(2)
       }
+    }
+  })
+
+  it('préférences enregistrées pendant une fusion ou une suppression de la fiche : rien d’orphelin, un doublon ne bloque pas', async () => {
+    const preferences = new PreferencesService(prisma)
+    for (let i = 0; i < ROUNDS; i++) {
+      const [kept, absorbed] = [await person(), await person()]
+      const save = (id: string, maxPerMonth: number) => preferences.save(admin, id, { maxPerMonth, serviceTypeIds: [typeId] })
+      await save(absorbed, 1)
+      await together(
+        i % 2 ? people.remove(admin, absorbed) : merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }),
+        save(absorbed, 2),
+        save(kept, 3),
+        save(absorbed, 4),
+      )
+      expect(await prisma.servicePreference.count({ where: { personId: absorbed } })).toBe(0)
+      expect(await prisma.servicePreference.count({ where: { personId: kept } })).toBe(1)
     }
   })
 

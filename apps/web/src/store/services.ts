@@ -1,5 +1,5 @@
-import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServicePreference, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
-import { api } from '../lib/api'
+import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
+import { api, type ServicePreferenceInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byDate, nullify, put, uid, type Slice } from './slice'
 
@@ -57,8 +57,8 @@ export interface ServicesActions {
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>, id: string) => Promise<void>
   removeUnavailability: (id: string) => void
-  /** Replaces a volunteer's preferences (members: their own). */
-  saveServicePreference: (preference: ServicePreference) => Promise<void>
+  /** Changes a volunteer's preferences (members: their own). */
+  saveServicePreference: (personId: string, changes: Changes<ServicePreferenceInput>) => Promise<void>
 }
 
 export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
@@ -196,8 +196,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       set((s) => ({ unavailabilities: s.unavailabilities.filter((u) => u.id !== id) }))
       sync(api.unavailabilities.remove(id))
     },
-    saveServicePreference: async (preference) => {
-      const saved = await api.servicePreferences.save(preference)
+    saveServicePreference: async (personId, changes) => {
+      const saved = await api.servicePreferences.save(personId, nullify(changes))
       set((s) => ({ servicePreferences: [...s.servicePreferences.filter((p) => p.personId !== saved.personId), saved] }))
     },
   }

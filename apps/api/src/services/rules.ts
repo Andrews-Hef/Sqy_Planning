@@ -7,6 +7,12 @@ import { wallClock, zonedInstant } from '../groups/rules'
 /** In the order of the day. */
 export const DAY_MOMENTS = ['morning', 'afternoon', 'evening'] as const satisfies readonly DayMoment[]
 
+/** A volunteer's preference as `checkPrevious` compares it: types and moments are sets, in no order. It may come from the request. */
+export function preferenceFields(preference: object): object {
+  const inOrder = ([field, value]: [string, unknown]) => [field, Array.isArray(value) ? value.map(String).sort() : value]
+  return Object.fromEntries(Object.entries(preference).map(inOrder))
+}
+
 /** Part of the day a plan starts in, on the church's clock. The only place with these limits: the web app receives the result. */
 export function dayMoment(start: Date): DayMoment {
   const { time } = wallClock(start)

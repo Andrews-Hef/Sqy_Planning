@@ -178,6 +178,9 @@ export type FormQuestionInput = Omit<FormQuestion, 'id' | 'options'> & Pick<Cust
 /** What an admin types for a form; a null deadline removes it. */
 export type FormInput = Pick<Form, 'title' | 'intro'> & { deadline: string | null; questions: FormQuestionInput[] }
 
+/** What a volunteer wishes, as typed. */
+export type ServicePreferenceInput = Omit<ServicePreference, 'personId'>
+
 /** `revision`: the version of the questions that was changed. `confirmedLoss`: number of answers the admin agrees to lose. */
 export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number }
 
@@ -270,8 +273,8 @@ export const api = {
   },
 
   servicePreferences: {
-    /** Replaces the whole preference; without `maxPerMonth`, no limit. */
-    save: ({ personId, ...p }: ServicePreference) => request<ServicePreference>('PUT', `/service-preferences/${personId}`, p),
+    /** Only the changed fields. */
+    save: (personId: string, p: Changes<ServicePreferenceInput>) => request<ServicePreference>('PUT', `/service-preferences/${personId}`, p),
   },
 
   people: {
