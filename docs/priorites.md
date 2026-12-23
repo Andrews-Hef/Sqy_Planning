@@ -42,7 +42,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
 | Chants | Fichiers audio et partitions pour répéter | Partiel | Jusqu'à 10 liens nommés par chant. Aucun fichier déposé dans l'application |
-| Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Les paroles d'un chant, ou de tous les chants d'un déroulé (.zip), se téléchargent en texte. Essai dans ProPresenter à faire (tâche 2.1) |
+| Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Export en texte ou ZIP. [Création automatique d’une playlist](playlist-propresenter.md) possible pour les présentations existantes, à tester puis à développer. Essai d’import des paroles à faire (tâche 2.1) |
 | Groupes | Création et gestion de groupes | Fait | |
 | Groupes | Calendrier du groupe et réponses de présence | Fait | Seuls le responsable et les admins voient les noms |
 | Agenda | Suivi des présences | Fait | |
