@@ -362,10 +362,10 @@ export const api = {
 
   plans: {
     create: (p: Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'> & { id?: string }) => post<Plan>('/plans', p),
-    update: (id: string, p: Partial<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
+    update: (id: string, p: Changes<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
     remove: (id: string) => del(`/plans/${id}`),
     addItem: (planId: string, it: New<PlanItem>) => post<Plan>(`/plans/${planId}/items`, it),
-    updateItem: (planId: string, itemId: string, it: Partial<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
+    updateItem: (planId: string, itemId: string, it: Changes<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
     moveItem: (planId: string, itemId: string, direction: -1 | 1) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction }),
     removeItem: (planId: string, itemId: string) => del<Plan>(`/plans/${planId}/items/${itemId}`),
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),

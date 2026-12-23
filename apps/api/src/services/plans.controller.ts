@@ -1,12 +1,13 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
-import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { lockPlan, lockSchedule } from '../common/locks'
-import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
+import { lockPlan, lockRow, lockSchedule } from '../common/locks'
+import { PLAN_INCLUDE, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -28,7 +29,10 @@ class CreatePlanDto {
   @Clearable() @IsString() @MaxLength(120) series?: string | null
   @IsDateString() date: string
 }
-class UpdatePlanDto extends PartialType(CreatePlanDto) {}
+class UpdatePlanDto extends PartialType(CreatePlanDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 export class CreateItemDto {
   @IsOptional() @IsUUID() id?: string
@@ -42,7 +46,10 @@ export class CreateItemDto {
   @Clearable() @IsString() arrangementId?: string | null
   @Clearable() @IsString() @MaxLength(20) songKey?: string | null
 }
-export class UpdateItemDto extends PartialType(CreateItemDto) {}
+export class UpdateItemDto extends PartialType(CreateItemDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 class MoveItemDto {
   @IsIn([-1, 1]) direction: -1 | 1
@@ -116,16 +123,17 @@ export class PlansService {
   }
 
   async update(id: string, dto: UpdatePlanDto) {
-    await this.get(id)
-    const { id: _id, date, series, ...rest } = dto
-    await this.prisma.$transaction(async (tx) => {
+    const { id: _id, previous: _previous, date, series, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlan(tx, id)
+      checkPrevious(dto, await this.get(id, tx))
       const plan = await tx.plan.update({
         where: { id },
         data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
       })
       await checkCountedDate(tx, { planId: id }, plan.date)
+      return this.get(id, tx)
     })
-    return this.get(id)
   }
 
   async remove(user: AuthUser, id: string) {
@@ -156,20 +164,24 @@ export class PlansService {
   }
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
-    const current = await this.ensureItem(planId, itemId)
-    const { id: _id, personId, songId, description, arrangementId, songKey, ...rest } = dto
-    await this.prisma.planItem.update({
-      where: { id: itemId },
-      data: {
-        ...rest,
-        ...(rest.kind === 'header' && { durationMin: 0 }),
-        ...(personId !== undefined && { personId: personId || null }),
-        ...(songId !== undefined && { songId: songId || null }),
-        ...(await this.songChoice({ kind: dto.kind, songId, arrangementId, songKey }, current)),
-        ...(description !== undefined && { description: description || null }),
-      },
+    const { id: _id, previous: _previous, personId, songId, description, arrangementId, songKey, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'plan_items', itemId)
+      const current = await this.ensureItem(planId, itemId, tx)
+      checkPrevious(dto, toPlanItem(current))
+      await tx.planItem.update({
+        where: { id: itemId },
+        data: {
+          ...rest,
+          ...(rest.kind === 'header' && { durationMin: 0 }),
+          ...(personId !== undefined && { personId: personId || null }),
+          ...(songId !== undefined && { songId: songId || null }),
+          ...(await this.songChoice({ kind: dto.kind, songId, arrangementId, songKey }, current, tx)),
+          ...(description !== undefined && { description: description || null }),
+        },
+      })
+      return this.get(planId, tx)
     })
-    return this.get(planId)
   }
 
   async removeItem(planId: string, itemId: string) {
@@ -223,8 +235,8 @@ export class PlansService {
     return { arrangementId, songKey: dto.songKey === undefined ? unchosen : dto.songKey?.trim() || null }
   }
 
-  private async ensureItem(planId: string, itemId: string) {
-    const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, select: { planId: true, kind: true, songId: true } })
+  private async ensureItem(planId: string, itemId: string, tx: Tx = this.prisma) {
+    const item = await tx.planItem.findUnique({ where: { id: itemId } })
     if (!item || item.planId !== planId) throw new NotFoundException('Élément introuvable')
     return item
   }

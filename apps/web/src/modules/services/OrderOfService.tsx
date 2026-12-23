@@ -6,6 +6,7 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
 import { addMinutes, byLastName, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -175,7 +176,14 @@ function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem
   )
 }
 
-function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone: () => void }) {
+/** A key is chosen for a song, and a section neither plays one nor lasts. */
+const LINKED: (keyof Omit<PlanItem, 'id'>)[][] = [
+  ['kind', 'songId', 'arrangementId', 'songKey'],
+  ['kind', 'durationMin'],
+]
+
+/** `item`: as it was when the form opened. */
+export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone: () => void }) {
   const updatePlanItem = useAppStore((s) => s.updatePlanItem)
   const people = useAppStore((s) => s.people)
   const songs = useAppStore((s) => s.songs)
@@ -206,7 +214,7 @@ function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem; onDone
       // Only songs link to the library.
       ...(draft.kind !== 'song' && { songId: undefined, arrangementId: undefined, songKey: undefined }),
     }
-    if (await save(() => updatePlanItem(plan.id, item.id, next))) onDone()
+    if (await save(() => updatePlanItem(plan.id, item.id, changesSince<Omit<PlanItem, 'id'>>(item, next, LINKED)))) onDone()
   }
 
   return (
