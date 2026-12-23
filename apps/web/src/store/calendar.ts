@@ -38,7 +38,8 @@ export interface CalendarActions {
   // Headcounts, without names (admin)
   /** Not optimistic: refused when someone else has just counted the same event. */
   addHeadcount: (input: Omit<Headcount, 'id'>, id: string) => Promise<void>
-  updateHeadcount: (id: string, values: HeadcountValues) => Promise<void>
+  /** `opened`: the three numbers as the form showed them. */
+  updateHeadcount: (id: string, values: HeadcountValues, opened: HeadcountValues) => Promise<void>
   removeHeadcount: (id: string) => void
 
   // Events proposed by members
@@ -147,8 +148,8 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       // The realtime reload may have brought it already.
       set((s) => ({ headcounts: [...s.headcounts.filter((h) => h.id !== created.id), created] }))
     },
-    updateHeadcount: async (id, values) => {
-      const updated = await api.headcounts.update(id, values)
+    updateHeadcount: async (id, values, { total, adults, children }) => {
+      const updated = await api.headcounts.update(id, { ...nullify(values), previous: nullify({ total, adults, children }) })
       set((s) => ({ headcounts: s.headcounts.map((h) => (h.id === id ? updated : h)) }))
     },
     removeHeadcount: (id) => {

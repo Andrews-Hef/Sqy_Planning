@@ -1,10 +1,12 @@
 import { Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
-import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
+import { IsInt, IsObject, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { lockRow } from '../common/locks'
 import { toHeadcount } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { headcountColumns, headcountsCsv, headcountTarget, type HeadcountLine, type HeadcountTarget } from './rules'
@@ -23,6 +25,11 @@ export class CreateHeadcountDto extends HeadcountValuesDto {
   /** Exactly one of the two. */
   @IsOptional() @IsString() eventId?: string
   @IsOptional() @IsString() planId?: string
+}
+
+export class UpdateHeadcountDto extends HeadcountValuesDto {
+  /** What the three numbers were when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 /** Number of people present, without names. Never mixed with the check-ins (CheckIn), which name people. */
@@ -63,10 +70,15 @@ export class HeadcountsService {
   }
 
   /** Replaces the three numbers: a detail left out is cleared. */
-  async update(id: string, dto: HeadcountValuesDto) {
-    const { count } = await this.prisma.headcount.updateMany({ where: { id }, data: headcountColumns(dto) })
-    if (!count) throw new NotFoundException('Comptage introuvable')
-    return toHeadcount(await this.prisma.headcount.findUniqueOrThrow({ where: { id } }))
+  async update(id: string, dto: UpdateHeadcountDto) {
+    const data = headcountColumns(dto)
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'headcounts', id)
+      const current = await tx.headcount.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Comptage introuvable')
+      checkPrevious({ ...data, previous: dto.previous }, toHeadcount(current))
+      return toHeadcount(await tx.headcount.update({ where: { id }, data }))
+    })
   }
 
   async remove(id: string) {
@@ -104,7 +116,7 @@ export class HeadcountsController {
   }
 
   @Put(':id')
-  update(@Param('id') id: string, @Body() dto: HeadcountValuesDto) {
+  update(@Param('id') id: string, @Body() dto: UpdateHeadcountDto) {
     return this.service.update(id, dto)
   }
 

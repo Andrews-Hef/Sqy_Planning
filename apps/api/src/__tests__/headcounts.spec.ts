@@ -61,17 +61,16 @@ class FakeDb {
       this.counts = [...this.counts, row]
       return row
     },
-    updateMany: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => {
-      const count = this.counts.filter((c) => c.id === where.id).length
+    update: async ({ where, data }: { where: { id: string }; data: Partial<Row> }) => {
       this.counts = this.counts.map((c) => (c.id === where.id ? { ...c, ...data } : c))
-      return { count }
+      return this.counts.find((c) => c.id === where.id)
     },
     deleteMany: async ({ where }: { where: { id: string } }) => {
       const before = this.counts.length
       this.counts = this.counts.filter((c) => c.id !== where.id)
       return { count: before - this.counts.length }
     },
-    findUniqueOrThrow: async ({ where }: { where: { id: string } }) => this.counts.find((c) => c.id === where.id),
+    findUnique: async ({ where }: { where: { id: string } }) => this.counts.find((c) => c.id === where.id) ?? null,
     findFirst: async ({ where }: { where: Partial<Row> }) => this.counts.find((c) => (where.eventId ? c.eventId === where.eventId : c.planId === where.planId)) ?? null,
     findMany: async () =>
       this.counts.map((c) => ({ ...c, event: this.events.find((e) => e.id === c.eventId) ?? null, plan: this.plans.find((p) => p.id === c.planId) ?? null })),

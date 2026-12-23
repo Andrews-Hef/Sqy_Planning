@@ -73,6 +73,8 @@ const CLEARABLE = [
   'UpdateFollowUpDto.assigneeId',
   'UpdateFormDto.deadline',
   'UpdateGroupDto.leaderId',
+  'UpdateHeadcountDto.adults',
+  'UpdateHeadcountDto.children',
   'UpdateItemDto.arrangementId',
   'UpdateItemDto.description',
   'UpdateItemDto.personId',

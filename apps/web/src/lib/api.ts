@@ -445,8 +445,8 @@ export const api = {
   /** Admins only. */
   headcounts: {
     create: (h: New<Headcount>) => post<Headcount>('/headcounts', h),
-    /** Replaces the three numbers: a detail left out is cleared. */
-    update: (id: string, h: HeadcountValues) => request<Headcount>('PUT', `/headcounts/${id}`, h),
+    /** Replaces the three numbers: a detail left out is cleared. `previous`: the three as the form showed them. */
+    update: (id: string, h: HeadcountValues & { previous?: HeadcountValues }) => request<Headcount>('PUT', `/headcounts/${id}`, h),
     remove: (id: string) => del(`/headcounts/${id}`),
     exportCsv: () => get<string>('/headcounts/export'),
   },
