@@ -12,6 +12,7 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
+import { useAccess } from '../../app/useAccess'
 import { useHistory, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -23,6 +24,7 @@ const DAY = 86_400_000
 
 /** Fast check-in station: pick an event, search a name, tap to check in. */
 export function CheckInPage() {
+  const { can } = useAccess()
   const entries = useCalendarEntries()
   const people = useAppStore((s) => s.people)
   const allCheckIns = useAppStore((s) => s.checkIns)
@@ -51,7 +53,7 @@ export function CheckInPage() {
   const asked = params.get('event')
   const found = entries.find((e) => e.id === asked)
   // Asked for an old service, or one not received: never show another one in its place meanwhile.
-  const past = usePastPlans(useAppStore((s) => asked !== null && (!found || (found.kind === 'plan' && isBeforePlans(found.start, s.plansSince, s.timeZone)))))
+  const past = usePastPlans(useAppStore((s) => !s.plansSince || (asked !== null && (!found || (found.kind === 'plan' && isBeforePlans(found.start, s.plansSince, s.timeZone))))))
   const event = past.ready ? (found ?? fallback) : undefined
   const history = useHistory(event && `events/${event.id}`)
 
@@ -181,12 +183,12 @@ export function CheckInPage() {
                     </li>
                   )
                 })}
-                {results.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">Aucune personne trouvée. Ajoutez un visiteur ci-dessous.</li>}
+                {results.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">Aucune personne trouvée.{can('people') && ' Ajoutez un visiteur ci-dessous.'}</li>}
               </ul>
             )}
           </Card>
 
-          <Card className="p-5">
+          {can('people') && <Card className="p-5">
             <h2 className="mb-3 flex items-center gap-2 font-semibold">
               <UserPlus className="size-4 text-(--accent)" /> Nouveau visiteur
             </h2>
@@ -197,8 +199,8 @@ export function CheckInPage() {
                 Créer et pointer
               </Button>
             </form>
-            {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
-          </Card>
+          </Card>}
+          {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
         </div>
 
         <Card className="lg:col-span-2">

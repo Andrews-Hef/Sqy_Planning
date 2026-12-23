@@ -391,6 +391,8 @@ export interface Assignment {
 }
 
 export interface Plan {
+  /** Original duration when historical items are hidden for a delegated viewer. */
+  totalDurationMin?: number
   id: string
   serviceTypeId: string
   title: string

@@ -35,7 +35,7 @@ export function CalendarPage() {
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const past = usePastPlans(plansSince !== undefined && (days[0] < plansSince || selectedDay < plansSince))
+  const past = usePastPlans(plansSince === undefined ? can('attendance') : days[0] < plansSince || selectedDay < plansSince)
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []

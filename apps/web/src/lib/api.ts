@@ -76,7 +76,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
 import type { Changes } from './changes'
 import type { Period } from './period'
-import { ConnectionError, readBody, send, toApiError } from './http'
+import { ApiError, ConnectionError, readBody, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>

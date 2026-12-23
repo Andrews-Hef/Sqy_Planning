@@ -2,8 +2,8 @@ import { ConflictException, ForbiddenException } from '@nestjs/common'
 import type { AuthUser, Permission } from '@rassemble/shared'
 import { describe, expect, it, vi } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
-import { CalendarService } from './calendar.controller'
-import { RegistrationsService } from './registrations.controller'
+import { CalendarService } from '../calendar/calendar.controller'
+import { RegistrationsService } from '../calendar/registrations.controller'
 
 const member = (...permissions: Permission[]): AuthUser => ({ id: 'u', email: 'u@example.fr', role: 'member', personId: 'p', permissions })
 

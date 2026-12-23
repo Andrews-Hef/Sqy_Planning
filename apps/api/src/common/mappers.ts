@@ -285,7 +285,7 @@ export const toHistoricalPlanFor = (user: AuthUser, now = new Date()) => (p: Par
     return toPlanFor(user)(p)
   }
   const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null })) : []
-  return toPlan({ ...p, items, assignments: [] })
+  return { ...toPlan({ ...p, items, assignments: [] }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
 }
 
 export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })

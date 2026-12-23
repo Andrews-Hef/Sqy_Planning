@@ -4,10 +4,10 @@ import { describe, expect, it, vi } from 'vitest'
 import type { Assignment, PlanItem } from '../generated/prisma/client'
 import { toHistoricalPlanFor } from '../common/mappers'
 import type { PrismaService } from '../prisma/prisma.service'
-import type { OpenPositionsService } from './open-positions.controller'
-import { PlansService } from './plans.controller'
-import { SetupService } from './setup.controller'
-import { plansWhere, songsWhere } from './rules'
+import type { OpenPositionsService } from '../services/open-positions.controller'
+import { PlansService } from '../services/plans.controller'
+import { SetupService } from '../services/setup.controller'
+import { plansWhere, songsWhere } from '../services/rules'
 
 const member = (...permissions: Permission[]): AuthUser => ({ id: 'm', email: 'm@example.fr', role: 'member', personId: 'p', permissions })
 const now = new Date('2027-01-15T10:00:00Z')
@@ -33,7 +33,7 @@ describe('lecture des célébrations par délégation', () => {
     expect(song.items[0].description).toBeUndefined()
     expect(song.assignments).toEqual([])
     for (const permission of ['teams', 'attendance'] as const) {
-      expect(toHistoricalPlanFor(member(permission), now)(old)).toMatchObject({ items: [], assignments: [] })
+      expect(toHistoricalPlanFor(member(permission), now)(old)).toMatchObject({ items: [], assignments: [], totalDurationMin: 10 })
     }
     const planning = toHistoricalPlanFor(member('planning'), now)(old)
     expect(planning.items).toHaveLength(2)
