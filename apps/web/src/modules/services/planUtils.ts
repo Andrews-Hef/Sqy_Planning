@@ -5,6 +5,9 @@ import type { AssignmentStatus, OpenPosition, Person, Plan, Team, Unavailability
 /** As in the API's scheduling rules, both confirmed and pending assignments count as services. */
 export const countsAsService = (status: AssignmentStatus) => status !== 'declined'
 
+/** What deleting a team takes away from the plans. */
+export const assignmentCount = (plans: Plan[], teamId: string) => plans.reduce((n, p) => n + p.assignments.filter((a) => a.teamId === teamId).length, 0)
+
 /**
  * Teams shown on a plan: those serving on its service type, plus any team that
  * still has someone scheduled on it (so no assignment is ever hidden).

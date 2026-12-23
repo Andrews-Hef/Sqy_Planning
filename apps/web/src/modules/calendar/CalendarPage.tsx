@@ -5,12 +5,14 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
 import { useHistory, usePastPlans } from '../../lib/useHistory'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -149,6 +151,7 @@ export function CalendarPage() {
 
       <EventFormModal open={creating} onClose={() => setCreating(false)} defaultDate={selectedDay} />
       <EntryModal
+        key={opened?.id}
         entry={opened}
         onClose={() => setOpened(null)}
         onEdit={(event) => {
@@ -192,6 +195,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
   const headcounts = useAppStore((s) => s.headcounts)
+  const { error, saving, save } = useSave()
   if (!entry) return null
   const booked = (event?.bookings ?? [])
     .map((b) => {
@@ -200,6 +204,10 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
     })
     .filter(Boolean)
   const cat = EVENT_CATEGORIES[entry.category]
+  const remove = async () => {
+    if (!confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) return
+    if (await save(() => removeEvent(entry.id))) onClose()
+  }
 
   return (
     <Modal
@@ -209,16 +217,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
       footer={
         <>
           {can('events') && entry.kind === 'event' && (
-            <Button
-              variant="danger"
-              className="mr-auto"
-              onClick={() => {
-                if (confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) {
-                  removeEvent(entry.id)
-                  onClose()
-                }
-              }}
-            >
+            <Button variant="danger" className="mr-auto" disabled={saving} onClick={remove}>
               <Trash2 className="size-4" /> Supprimer
             </Button>
           )}
@@ -270,6 +269,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         )}
       </div>
       {entry.description && <p className="mt-3 text-sm">{entry.description}</p>}
+      {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
     </Modal>
   )
 }

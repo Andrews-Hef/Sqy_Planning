@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import type { EventCategory, ServiceType, Team, TemplateItem } from '@rassemble/shared'
 import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -12,11 +13,13 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useIsAdmin } from '../../store/useAuthStore'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
+import { assignmentCount } from './planUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
@@ -214,19 +217,20 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
 // ─── Teams ────────────────────────────────────────────────────────────────
 
 function TeamsCard() {
-  const full = useIsAdmin()
+  const { full, can } = useAccess()
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const plans = useAppStore((s) => s.plans)
   const removeTeam = useAppStore((s) => s.removeTeam)
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState<Team | 'new' | null>(null)
+  const { error, saving, save } = useSave()
   const typeName = new Map(serviceTypes.map((t) => [t.id, t.name]))
 
   const remove = (team: Team) => {
-    const n = plans.reduce((sum, p) => sum + p.assignments.filter((a) => a.teamId === team.id).length, 0)
+    const n = assignmentCount(plans, team.id)
     const warn = n ? ` ${plural(n, 'affectation dans les plans sera aussi supprimée', 'affectations dans les plans seront aussi supprimées')}.` : ''
-    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) removeTeam(team.id)
+    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) void save(() => removeTeam(team.id))
   }
 
   return (
@@ -240,14 +244,17 @@ function TeamsCard() {
           </Button>
         )}
       />
+      {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {teams.length === 0 ? (
         <EmptyState icon={<Users className="size-6" />} title="Aucune équipe">
-          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super administrateur doit créer la première équipe et son étiquette.'}
+          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super-administrateur doit créer la première équipe et son étiquette.'}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {teams.map((team) => {
             const leader = team.leaderId ? peopleById.get(team.leaderId) : undefined
+            // Its volunteers would go with it: refused by the API without the planning.
+            const kept = !can('planning') && assignmentCount(plans, team.id) > 0
             return (
               <li key={team.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
@@ -267,12 +274,13 @@ function TeamsCard() {
                       <span className="text-xs text-amber-700">Ne sert sur aucun type</span>
                     )}
                   </div>
+                  {kept && <p className="mt-2 text-xs text-ink-soft">Des bénévoles y sont affectés : la supprimer demande aussi le droit « {PERMISSION_LABELS.planning} ».</p>}
                 </div>
                 <div className="flex gap-1">
                   <IconButton aria-label={`Modifier ${team.name}`} onClick={() => setEditing(team)}>
                     <Pencil className="size-4" />
                   </IconButton>
-                  <IconButton aria-label={`Supprimer ${team.name}`} className="hover:text-red-600" onClick={() => remove(team)}>
+                  <IconButton aria-label={`Supprimer ${team.name}`} disabled={kept || saving} className="hover:text-red-600" onClick={() => remove(team)}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 </div>
