@@ -801,7 +801,7 @@ export interface BootstrapData {
   /** The user's own. */
   checkIns: CheckIn[]
   groups: Group[]
-  /** Of the groups the user belongs to. */
+  /** Only the latest message of each group the user belongs to. */
   groupMessages: GroupMessage[]
   /** Admins only: every group's. */
   messageCounts?: MessageCount[]
@@ -850,12 +850,12 @@ export interface BootstrapData {
 
 /**
  * What grows year after year. /bootstrap gives everyone their own part and admins all open tasks;
- * an admin's page reads the part it shows when it opens, with GET /history/<HistoryScope>.
+ * admin pages read more with GET /history/<HistoryScope>. The portal uses GET /groups/:id/messages.
  */
 export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks'>
 
-/** Every donation, every plan, every task, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group. */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | `events/${string}` | `people/${string}` | `groups/${string}`
+/** Every donation, every plan, every task, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group, or its messages alone in the portal. */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'

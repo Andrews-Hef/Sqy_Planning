@@ -1,6 +1,7 @@
-import type { BootstrapData, CheckIn, Donation, GroupMessage, HistoryData, Registration, Task } from '@rassemble/shared'
+import type { BootstrapData, CheckIn, Donation, Group, GroupMessage, HistoryData, Registration, Task } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
+import { ApiError } from '../lib/http'
 import { withHistory } from './history'
 import { useAppStore } from './useAppStore'
 
@@ -430,9 +431,245 @@ describe('inscriptions à un événement', () => {
   })
 })
 
+describe('discussion d’un groupe', () => {
+  const group = (id: string, memberIds = ['p']): Group => ({
+    id, name: id, category: 'maison', description: '', schedule: '', location: '', access: 'open', memberIds,
+  })
+  const message = (id: string, groupId = 'g'): GroupMessage => ({
+    id, groupId, personId: 'p', text: id, sentAt: '2026-01-04T10:00:00.000Z',
+  })
+  const preview = message('dernier')
+  const elsewhere = message('ailleurs', 'h')
+  const snapshot = () => bootstrap({ groupRequests: [], groupLinks: [], currentUserId: 'p', groups: [group('g'), group('h')], groupMessages: [preview, elsewhere] })
+
+  it('ouvre la discussion complète en gardant les autres aperçus', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    const pending = later<Partial<HistoryData>>()
+    const read = vi.spyOn(api, 'history').mockReturnValue(pending.promise)
+    await state().load()
+    open('messages/g')
+    expect(read).toHaveBeenCalledWith('messages/g')
+    expect(state().history['messages/g']).toBeUndefined()
+    expect(state().groupMessages).toEqual([preview, elsewhere])
+    pending.answer({ groupMessages: [message('ancien'), preview] })
+    await settled()
+    expect(state().history['messages/g']).toBe('ready')
+    expect(state().groupMessages).toEqual([message('ancien'), preview, elsewhere])
+  })
+
+  it('applique les suppressions distantes, même si la discussion devient vide, puis revient aux aperçus à la fermeture', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ groupMessages: [message('ancien'), preview] })
+    await state().load()
+    open('messages/g')
+    await settled()
+    read.mockResolvedValue({ groupMessages: [message('ancien')] })
+    await state().load()
+    expect(state().groupMessages).toEqual([message('ancien'), elsewhere])
+    read.mockResolvedValue({ groupMessages: [] })
+    await state().load()
+    expect(state().groupMessages).toEqual([elsewhere])
+    close.pop()!()
+    load.mockResolvedValue(snapshot())
+    await state().load()
+    expect(read).toHaveBeenCalledTimes(3)
+    expect(state().groupMessages).toEqual([preview, elsewhere])
+    expect(state().history['messages/g']).toBeUndefined()
+  })
+
+  it('applique le départ du groupe pendant une actualisation sans relire sa discussion', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ groupMessages: [message('ancien'), preview] })
+    await state().load()
+    open('messages/g')
+    await settled()
+    load.mockResolvedValue(bootstrap({ currentUserId: 'p', groups: [group('g', []), group('h')], groupMessages: [elsewhere] }))
+    await state().load()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(state().groups).toEqual([group('g', []), group('h')])
+    expect(state().groupMessages).toEqual([elsewhere])
+    expect(state().status).toBe('ready')
+  })
+
+  it('ne restaure pas une discussion devenue confidentielle entre deux lectures', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ groupMessages: [preview] }).mockRejectedValue(new ApiError('Groupe introuvable', 404))
+    await state().load()
+    open('messages/g')
+    await settled()
+    await state().load()
+    expect(state().groups.map((g) => g.id)).toEqual(['h'])
+    expect(state().groupMessages).toEqual([elsewhere])
+    expect(state().error).toBeNull()
+  })
+
+  it('ne perd pas le message envoyé pendant une actualisation', async () => {
+    const sent = message('nouveau')
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    vi.spyOn(api.groups, 'send').mockResolvedValue(sent)
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ groupMessages: [preview] }).mockReturnValueOnce(old.promise)
+      .mockResolvedValue({ groupMessages: [preview, sent] })
+    await state().load()
+    open('messages/g')
+    await settled()
+    const reload = state().load()
+    await settled()
+    await state().sendGroupMessage('g', sent.text, sent.id)
+    old.answer({ groupMessages: [preview] })
+    await reload
+    expect(state().groupMessages).toEqual([preview, sent, elsewhere])
+  })
+
+  it('ignore une confirmation d’envoi tardive quand la personne a quitté le groupe', async () => {
+    const pending = later<GroupMessage>()
+    vi.spyOn(api.groups, 'send').mockReturnValue(pending.promise)
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    await state().load()
+    const sending = state().sendGroupMessage('g', 'Texte', 'nouveau')
+    load.mockResolvedValue(bootstrap({ currentUserId: 'p', groups: [group('g', [])], groupMessages: [] }))
+    await state().load()
+    pending.answer(message('nouveau'))
+    await sending
+    expect(state().groupMessages).toEqual([])
+  })
+
+  it('ferme une discussion confidentielle même si un autre historique échoue', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    vi.spyOn(api, 'history').mockImplementation(async (scope) => {
+      if (scope === 'donations') throw new Error('Dons indisponibles.')
+      return { groupMessages: [message('ancien'), preview] }
+    })
+    await state().load()
+    open('messages/g')
+    await settled()
+    open('donations')
+    load.mockResolvedValue({ ...snapshot(), groups: [group('h')], groupMessages: [elsewhere] })
+    await state().load()
+    expect(state().groups).toEqual([group('h')])
+    expect(state().groupMessages).toEqual([elsewhere])
+  })
+
+  it('retire aussi l’aperçu si le groupe disparaît pendant la fermeture de la page', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    let reject!: (err: Error) => void
+    const pending = new Promise<Partial<HistoryData>>((_, r) => (reject = r))
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ groupMessages: [preview] }).mockReturnValueOnce(pending)
+    await state().load()
+    open('messages/g')
+    await settled()
+    const reload = state().load()
+    await settled()
+    close.pop()!()
+    reject(new ApiError('Groupe introuvable', 404))
+    await reload
+    expect(state().groups).toEqual([group('h')])
+    expect(state().groupMessages).toEqual([elsewhere])
+  })
+
+  it('retire le groupe et son aperçu si la première lecture échoue après fermeture', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    let reject!: (err: Error) => void
+    const pending = new Promise<Partial<HistoryData>>((_, r) => (reject = r))
+    vi.spyOn(api, 'history').mockReturnValueOnce(pending)
+    await state().load()
+    open('messages/g')
+    close.pop()!()
+    load.mockResolvedValue(bootstrap({ currentUserId: 'p', groups: [group('h')], groupMessages: [elsewhere] }))
+    reject(new ApiError('Groupe introuvable', 404))
+    await settled()
+    expect(state().groups).toEqual([group('h')])
+    expect(state().groupMessages).toEqual([elsewhere])
+  })
+
+  it('ignore une ancienne erreur 404 après une réouverture réussie puis fermée', async () => {
+    let reject!: (err: Error) => void
+    const pending = new Promise<Partial<HistoryData>>((_, r) => (reject = r))
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    vi.spyOn(api, 'history').mockReturnValueOnce(pending).mockResolvedValue({ groupMessages: [message('ancien'), preview] })
+    await state().load()
+    open('messages/g')
+    close.pop()!()
+    open('messages/g')
+    await settled()
+    expect(state().groupMessages).toEqual([message('ancien'), preview, elsewhere])
+    close.pop()!()
+    const messages = state().groupMessages
+    reject(new ApiError('Groupe introuvable', 404))
+    await settled()
+    expect(state().groups).toEqual([group('g'), group('h')])
+    expect(state().groupMessages).toEqual(messages)
+  })
+
+  it('écarte une lecture en cours dès le départ local', async () => {
+    const pending = later<Partial<HistoryData>>()
+    vi.spyOn(api.groups, 'removeMember').mockReturnValue(new Promise(() => {}))
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    vi.spyOn(api, 'history').mockReturnValue(pending.promise)
+    await state().load()
+    open('messages/g')
+    state().removeGroupMember('g', 'p')
+    expect(state().groupMessages).toEqual([elsewhere])
+    pending.answer({ groupMessages: [preview] })
+    await settled()
+    expect(state().groupMessages).toEqual([elsewhere])
+  })
+
+  it('le compteur admin suit la discussion complète si une actualisation a précédé la confirmation', async () => {
+    const pending = later<GroupMessage>()
+    const last = message('reçu')
+    const sent = message('envoyé')
+    vi.spyOn(api.groups, 'send').mockReturnValue(pending.promise)
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...snapshot(), messageCounts: [{ groupId: 'g', messages: 1 }] })
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ groupMessages: [preview] }).mockResolvedValue({ groupMessages: [preview, sent, last] })
+    await state().load()
+    open('groups/g')
+    await settled()
+    const sending = state().sendGroupMessage('g', sent.text, sent.id)
+    await state().load()
+    expect(state().messageCounts).toEqual([{ groupId: 'g', messages: 3 }])
+    pending.answer(sent)
+    await sending
+    expect(state().messageCounts).toEqual([{ groupId: 'g', messages: 3 }])
+  })
+
+  it('après fermeture, un aperçu plus récent ne fait pas compter deux fois le message confirmé', async () => {
+    const pending = later<GroupMessage>()
+    const sent = message('envoyé')
+    const last = message('reçu')
+    vi.spyOn(api.groups, 'send').mockReturnValue(pending.promise)
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    await state().load()
+    const sending = state().sendGroupMessage('g', sent.text, sent.id)
+    load.mockResolvedValue({ ...snapshot(), accounts: [{ id: 'a', personId: 'p', email: 'a@example.invalid', role: 'admin', status: 'active' }],
+      groupMessages: [last, elsewhere], messageCounts: [{ groupId: 'g', messages: 3 }] })
+    await state().load()
+    pending.answer(sent)
+    await sending
+    await settled()
+    expect(load).toHaveBeenCalledTimes(3)
+    expect(state().messageCounts).toEqual([{ groupId: 'g', messages: 3 }])
+    expect(state().groupMessages).toEqual([last, elsewhere])
+  })
+
+  it('signale une erreur initiale et relit la discussion sur demande', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())
+    const read = vi.spyOn(api, 'history').mockRejectedValueOnce(new Error('Discussion indisponible.'))
+    await state().load()
+    open('messages/g')
+    await settled()
+    expect(state().history['messages/g']).toEqual({ error: 'Discussion indisponible.' })
+    read.mockResolvedValue({ groupMessages: [message('ancien'), preview] })
+    await state().readHistory('messages/g')
+    expect(state().history['messages/g']).toBe('ready')
+    expect(state().groupMessages).toEqual([message('ancien'), preview, elsewhere])
+  })
+})
+
 describe('nombre de messages d’un groupe', () => {
   it('avance d’un par message envoyé, même le premier, et pas deux fois pour un renvoi', async () => {
     const message: GroupMessage = { id: 'm', groupId: 'g', personId: 'p', text: 'Bonjour', sentAt: '2026-01-04T10:00:00.000Z' }
+    useAppStore.setState({ groups: [{ id: 'g', name: 'G', category: 'maison', description: '', schedule: '', location: '', access: 'open', memberIds: [] }], history: { 'groups/g': 'ready' } })
     vi.spyOn(api.groups, 'send').mockResolvedValue(message)
     await state().sendGroupMessage('g', 'Bonjour', 'm')
     await state().sendGroupMessage('g', 'Bonjour', 'm')

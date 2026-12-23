@@ -209,7 +209,7 @@ describe('UpdatePublicPageDto', () => {
 })
 
 describe('GET /bootstrap : réglages de la page publique', () => {
-  const prisma = new Proxy({}, { get: (_, model) => ({ findMany: async () => (model === 'publicPage' ? [PAGE] : []), groupBy: async () => [] }) }) as unknown as PrismaService
+  const prisma = new Proxy({}, { get: (_, model) => model === '$queryRaw' ? async () => [] : ({ findMany: async () => (model === 'publicPage' ? [PAGE] : []), groupBy: async () => [] }) }) as unknown as PrismaService
   const load = (role: 'admin' | 'member') => new BootstrapService(prisma, { get: async () => ORGANIZATION } as unknown as OrganizationService).load({ id: 'u1', email: 'x@exemple.fr', role, personId: 'p1' })
 
   it('sont envoyés à un admin, jamais à un membre', async () => {

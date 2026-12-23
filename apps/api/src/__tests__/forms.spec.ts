@@ -177,7 +177,7 @@ describe('requête', () => {
 it('/bootstrap : un membre ne demande que les formulaires ouverts et ses réponses, jamais le nombre des autres', async () => {
   const asked: string[] = []
   const prisma = new Proxy({}, {
-    get: (_, table: string) => ({
+    get: (_, table: string) => table === '$queryRaw' ? async () => [] : ({
       findMany: async ({ where }: { where?: object } = {}) => {
         if (table.startsWith('form')) asked.push(`${table} ${JSON.stringify(where)}`)
         return []

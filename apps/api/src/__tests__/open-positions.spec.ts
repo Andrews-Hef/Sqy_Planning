@@ -94,7 +94,7 @@ describe('ce qu’un membre reçoit', () => {
       person: [{ id: 'sophie', status: 'membre', tags: ['Louange'], joinedAt: NOW, birthdate: null, notes: null }],
       openPosition: [open('mien', {}), open('autre équipe', { tag: 'Accueil' }), open('retiré', {}, 'Flûte')],
     }
-    const prisma = new Proxy({}, { get: (_, model: string) => ({ findMany: async () => lists[model] ?? [], groupBy: async () => [] }) }) as unknown as PrismaService
+    const prisma = new Proxy({}, { get: (_, model: string) => model === '$queryRaw' ? async () => [] : ({ findMany: async () => lists[model] ?? [], groupBy: async () => [] }) }) as unknown as PrismaService
     const service = new BootstrapService(prisma, { get: async () => ({}) } as unknown as OrganizationService)
     expect((await service.load(member)).openPositions).toEqual([{ id: 'mien', planId: 'plan', teamId: 'x', position: 'Chant', seats: 1 }])
     expect((await service.load(admin)).openPositions.map((o) => o.id)).toEqual(['mien', 'autre équipe'])

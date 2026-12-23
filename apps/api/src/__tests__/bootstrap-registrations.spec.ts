@@ -12,7 +12,7 @@ describe('GET /bootstrap : inscriptions', () => {
     const registration = { findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) }
     const prisma = new Proxy(
       { registration },
-      { get: (tables, table) => table === 'registration' ? tables.registration : { findMany: async () => [], groupBy: async () => [] } },
+      { get: (tables, table) => table === '$queryRaw' ? async () => [] : table === 'registration' ? tables.registration : { findMany: async () => [], groupBy: async () => [] } },
     ) as unknown as PrismaService
     const user: AuthUser = { id: 'u1', email: 'u1@exemple.fr', personId: 'p1', role }
     await new BootstrapService(prisma, organization).load(user)

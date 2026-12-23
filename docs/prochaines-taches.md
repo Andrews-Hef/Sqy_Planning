@@ -12,7 +12,7 @@ Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compress
 
 - **Inscriptions (70,7 Ko).** La page des inscrits a besoin de la liste complète pour les confirmations, la file d’attente et le CSV. Le portail a seulement besoin des inscriptions du compte. L’historique par événement convient, les totaux de places sont déjà calculés séparément.
 - **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. La mission 50 les charge à part et vérifie les avertissements de suppression et de changement de responsable.
-- **Messages des groupes (46,4 Ko).** L’administration lit déjà la discussion à l’ouverture du groupe. Pour limiter aussi les messages des groupes dont on fait partie, prévoir une lecture des anciens messages dans le portail, qui n’a pas accès à la route admin.
+- **Messages des groupes (46,4 Ko).** La mission 51 limite le démarrage au dernier message de chaque groupe rejoint. Le portail charge la discussion à l’ouverture du groupe.
 
 **Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. La mission 49 mesure le gain sur un nouveau jeu de cinq ans.
 
@@ -52,6 +52,21 @@ L’accueil admin reçoit les tâches ouvertes. La page Tâches, les fiches et l
 Le démarrage économise **63 292 octets après compression** sur cet échantillon. Une visite de la page Tâches, d’une fiche ou des Réglages entraîne ensuite un téléchargement supplémentaire, y compris les tâches ouvertes. La liste complète correspond à celle d’avant dans le même ordre. Les autres données de démarrage sont identiques. Même méthode de mesure que pour la mission 49.
 
 **À vérifier en cas de modification.** Supprimer une tâche depuis l’accueil et ouvrir aussitôt la liste. Rouvrir une tâche et revenir à l’accueil. Une réponse tardive ne doit pas annuler le changement. Sur une fiche dont seules des tâches terminées dépendent, vérifier les deux nombres dans la confirmation de suppression, puis annuler.
+
+### Mission 51 — Discussions des groupes à la demande
+
+« Mes groupes » conserve le dernier message de chaque groupe rejoint. À l’ouverture, le portail charge la discussion complète, avec un bouton « Réessayer » en cas d’échec. La lecture vérifie l’appartenance au groupe, y compris pour un administrateur qui utilise le portail. La page d’administration garde sa propre lecture des messages et des rencontres.
+
+**Mesure sur données fictives.** Au jeu de la mission 49, sans les tâches de l’essai précédent, nous avons ajouté cinq groupes confidentiels avec les deux mêmes participants. De janvier 2022 à décembre 2026, ils ont écrit 40 messages courts et numérotés par mois au total, soit 480 par groupe. Comparaison de `BootstrapService.load` sur `632d483` et après la modification, avec un profil administrateur et un profil membre. Même méthode de compression que pour la mission 49.
+
+| Réponse initiale | Avant, en octets gzip | Après, en octets gzip |
+|---|---:|---:|
+| Administrateur | 85 981 | 11 295 |
+| Membre | 85 574 | 10 888 |
+
+Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données sont identiques. Ouvrir les cinq discussions dans le portail ajoute 71 255 octets compressés au total. Chaque liste contient les mêmes messages dans le même ordre qu’avant. Ces mesures concernent les réponses de l’API. Le trafic réel dépend des groupes visités et des actualisations.
+
+**À vérifier en cas de modification.** Ouvrir deux groupes successivement, envoyer un message pendant une actualisation et vérifier l’aperçu au retour. Vérifier qu’un départ retire la discussion, y compris si la page se ferme pendant la lecture. Un ancien message ne doit ni réapparaître après suppression, ni être compté deux fois après confirmation d’envoi.
 
 ## Lot 1 : avant d'entrer de vrais membres
 

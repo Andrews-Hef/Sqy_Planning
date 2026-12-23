@@ -24,7 +24,7 @@ const person = (id: string, notes: string) => ({
 const prisma = new Proxy(
   {},
   {
-    get: (_, table) => ({
+    get: (_, table) => table === '$queryRaw' ? async () => [] : ({
       findMany: async () => (table === 'person' ? [person('p1', 'note de p1'), person('p2', 'note de p2')] : []),
       groupBy: async () => [],
       aggregate: async () => ({}),

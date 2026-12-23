@@ -316,7 +316,7 @@ describe('PreferencesService', () => {
       if (model === 'servicePreference') asked.push(args?.where)
       return []
     }
-    const db = new Proxy({}, { get: (_, model: string) => ({ findMany: findMany(model), groupBy: async () => [] }) }) as unknown as PrismaService
+    const db = new Proxy({}, { get: (_, model: string) => model === '$queryRaw' ? async () => [] : ({ findMany: findMany(model), groupBy: async () => [] }) }) as unknown as PrismaService
     const bootstrap = new BootstrapService(db, { get: async () => ({}) } as unknown as OrganizationService)
     await bootstrap.load(member)
     await bootstrap.load(admin)

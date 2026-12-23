@@ -22,6 +22,7 @@ class FakeDb {
   groups = (['open', 'confidential'] as GroupAccess[]).map((access, i) => ({ id: ['libre', 'secret'][i], name: `Nom-${access}`, access, leaderId: 'resp', members: [{ personId: 'resp' }, { personId: 'sophie' }] }))
   links: LinkRow[] = this.groups.map((g) => ({ id: `lien-${g.id}`, groupId: g.id, title: `Titre-${g.id}`, url: `https://exemple.fr/${g.id}`, note: '', createdAt: new Date() }))
   private queue = Promise.resolve()
+  $queryRaw = async () => []
 
   $transaction = async <T>(fn: (tx: object) => Promise<T>) => {
     let release = () => {}

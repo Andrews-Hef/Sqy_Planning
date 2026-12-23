@@ -206,7 +206,7 @@ describe('foyers : droits', () => {
     const prisma = new Proxy(
       {},
       {
-        get: (_, model) => ({
+        get: (_, model) => model === '$queryRaw' ? async () => [] : ({
           findMany: async () => {
             asked.push(String(model))
             return model === 'household' ? [{ id: 'f1', name: 'Foyer Test', createdAt: new Date(), members: [{ personId: 'moi', role: 'adulte' }] }] : []
