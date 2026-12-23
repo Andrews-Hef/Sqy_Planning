@@ -1,3 +1,5 @@
+import type { GroupLinkInput } from '../../lib/api'
+import { changesSince } from '../../lib/changes'
 import { useSave } from '../../lib/useSave'
 import type { GroupLink } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
@@ -36,7 +38,7 @@ function GroupLinkForm({ onClose, groupId, link }: Omit<Props, 'open'>) {
     e.preventDefault()
     const input = { title: title.trim(), url: url.trim(), note: note.trim() }
     if (!input.title || !input.url) return setError('Le titre et l’adresse sont requis.')
-    if (await save((id) => (link ? updateGroupLink(link, input) : addGroupLink(groupId, input, id)))) onClose()
+    if (await save((id) => (link ? updateGroupLink(link, changesSince<GroupLinkInput>(link, input)) : addGroupLink(groupId, input, id)))) onClose()
   }
 
   return (

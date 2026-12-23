@@ -1,5 +1,6 @@
 import type { CalendarEvent, EventRequest, Headcount, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
+import type { Changes } from '../lib/changes'
 import { nullify, put, uid, type Slice } from './slice'
 
 /** An event as the admin edits it: sign-up settings without the server's counts. */
@@ -25,7 +26,7 @@ export interface CalendarActions {
 
   // Rooms and equipment (admin)
   addResource: (input: Omit<Resource, 'id'>, id: string) => Promise<void>
-  updateResource: (id: string, patch: Partial<Omit<Resource, 'id'>>) => Promise<void>
+  updateResource: (id: string, patch: Changes<Omit<Resource, 'id'>>) => Promise<void>
   removeResource: (id: string) => void
 
   // Event sign-ups: members for themselves, admins for anyone

@@ -33,7 +33,7 @@ export const PERSONAL_DATA_SELECT = {
   joinedAt: true,
   notes: true,
   // The id only serves to find the lines of the journal; the address of the subscription is a secret.
-  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
+  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, accessRoles: { select: { name: true }, orderBy: { name: 'asc' } }, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -174,6 +174,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     compte: p.user && {
       email: p.user.email,
       role: ROLE[p.user.role],
+      rolesDelegues: p.user.accessRoles.map((r) => r.name),
       creeLe: instant(p.user.createdAt),
       derniereConnexion: instant(p.user.lastLoginAt),
       lienEnCoursValableJusquAu: instant(p.user.inviteExpiresAt),

@@ -103,6 +103,15 @@ describe('tâches', () => {
     expect(cleared).toMatchObject({ dueDate: undefined, assigneeId: undefined, personId: undefined })
   })
 
+  it('deux admins : le même champ est refusé, deux champs différents sont gardés, cocher passe toujours', async () => {
+    await service.create(ADMIN, { id: 't', title: 'Appeler', dueDate: '2026-12-24' })
+    await service.update('t', { dueDate: '2026-12-26', previous: { dueDate: '2026-12-24' } })
+    await expect(service.update('t', { title: 'Écrire', dueDate: null, previous: { title: 'Appeler', dueDate: '2026-12-24' } })).rejects.toThrow('Quelqu’un d’autre')
+    expect(fake.tasks[0].title).toBe('Appeler')
+    expect(await service.update('t', { done: true })).toMatchObject({ doneAt: expect.any(String) })
+    expect(await service.update('t', { details: 'Mot', previous: { details: '' } })).toMatchObject({ title: 'Appeler', details: 'Mot', dueDate: '2026-12-26', doneAt: expect.any(String) })
+  })
+
   it('404 pour une tâche inconnue', async () => {
     await expect(service.update('x', { done: true })).rejects.toThrow(NotFoundException)
     await expect(service.remove('x')).rejects.toThrow(NotFoundException)
