@@ -5,10 +5,10 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { MAX_PER_MONTH, samePreference, toPreference } from './proposalUtils'
+import { MAX_PER_MONTH, MOMENTS, samePreference, toPreference } from './proposalUtils'
 
 /**
- * How often and where a volunteer wishes to serve. Used by members in their portal (their
+ * How often, where and when a volunteer wishes to serve. Used by members in their portal (their
  * own) and by admins on a person's page. Mount with a `key` for another person.
  */
 export function ServicePreferences({ personId, intro }: { personId: string; intro?: string }) {
@@ -17,11 +17,12 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
   const saveServicePreference = useAppStore((s) => s.saveServicePreference)
   const [maxPerMonth, setMaxPerMonth] = useState(String(saved?.maxPerMonth ?? ''))
   const [typeIds, setTypeIds] = useState(saved?.serviceTypeIds ?? [])
+  const [moments, setMoments] = useState(saved?.moments ?? [])
   const [withHousehold, setWithHousehold] = useState(saved?.withHousehold ?? false)
   const [submitted, setSubmitted] = useState(false)
   const { error, saving, save } = useSave()
 
-  const preference = toPreference(personId, maxPerMonth, typeIds, withHousehold)
+  const preference = toPreference(personId, maxPerMonth, typeIds, moments, withHousehold)
   const unchanged = samePreference(saved, preference)
 
   const submit = async (e: FormEvent) => {
@@ -41,6 +42,10 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
           <CheckboxChips choices={serviceTypes} selected={typeIds} onChange={setTypeIds} />
         </fieldset>
       )}
+      <fieldset>
+        <legend className="mb-1.5 font-medium">Moments préférés (aucun coché : tous)</legend>
+        <CheckboxChips choices={MOMENTS} selected={moments} onChange={setMoments} />
+      </fieldset>
       <label className="flex cursor-pointer items-start gap-3">
         <input type="checkbox" checked={withHousehold} onChange={(e) => setWithHousehold(e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-(--accent)" />
         <span>

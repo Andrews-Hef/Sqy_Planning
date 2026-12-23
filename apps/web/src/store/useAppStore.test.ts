@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { EMPTY } from './state'
 import { useAppStore } from './useAppStore'
 
-const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', items: [], assignments: [] }
+const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', moment: 'morning', items: [], assignments: [] }
 const event = { id: 'e', title: 'Repas', category: 'communaute', start: '2027-01-10T11:30:00.000Z', durationMin: 60, location: '', description: 'Un plat', checkInEnabled: false, bookings: [] } as CalendarEvent
 
 /** JSON drops undefined: what the API would really receive. */
@@ -56,6 +56,9 @@ describe('écritures d’un formulaire', () => {
     ['updateTask', () => vi.spyOn(api.tasks, 'update'), () => store.updateTask('t', { title: 'T' })],
     ['addPlan', () => vi.spyOn(api.plans, 'create'), () => store.addPlan({ serviceTypeId: 't', title: 'P', ...day }, 'nouveau')],
     ['updatePlan', () => vi.spyOn(api.plans, 'update'), () => store.updatePlan('p', { title: 'P' })],
+    ['removePlan', () => vi.spyOn(api.plans, 'remove'), () => store.removePlan('p')],
+    ['removeEvent', () => vi.spyOn(api.events, 'remove'), () => store.removeEvent('e')],
+    ['removeTeam', () => vi.spyOn(api.teams, 'remove'), () => store.removeTeam('e')],
     ['addPlanItem', () => vi.spyOn(api.plans, 'addItem'), () => store.addPlanItem('p', { kind: 'item', title: 'I', durationMin: 5 }, 'nouveau')],
     ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
     ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', category: 'culte', template: [] }, [], 'nouveau')],
@@ -63,7 +66,7 @@ describe('écritures d’un formulaire', () => {
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team, 'nouveau')],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
     ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' }, 'nouveau')],
-    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [], withHousehold: false })],
+    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [], moments: [], withHousehold: false })],
     ['addGroup', () => vi.spyOn(api.groups, 'create'), () => store.addGroup(group, 'nouveau')],
     ['updateGroup', () => vi.spyOn(api.groups, 'update'), () => store.updateGroup('g', group)],
     ['sendGroupMessage', () => vi.spyOn(api.groups, 'send'), () => store.sendGroupMessage('g', 'Bonjour', 'nouveau')],

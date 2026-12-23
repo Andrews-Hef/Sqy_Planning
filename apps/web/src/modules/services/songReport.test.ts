@@ -8,7 +8,7 @@ const YEAR = { from: '2026-01-01', to: '2026-12-31' }
 const song = (id: string, ccli = '', extra: Partial<Song> = {}): Song => ({ id, title: id, author: 'Autrice', key: '', ccli, link: '', links: [], sections: [], arrangements: [], ...extra })
 let seq = 0
 const item = (songId?: string, title = songId ?? '', kind: PlanItem['kind'] = 'song'): PlanItem => ({ id: `i${++seq}`, kind, title, durationMin: 4, songId })
-const plan = (id: string, date: string, items: PlanItem[]): Plan => ({ id, serviceTypeId: 'culte', title: id, date, items, assignments: [] })
+const plan = (id: string, date: string, items: PlanItem[]): Plan => ({ id, serviceTypeId: 'culte', title: id, date, moment: 'morning', items, assignments: [] })
 
 beforeEach(() => {
   vi.useFakeTimers()

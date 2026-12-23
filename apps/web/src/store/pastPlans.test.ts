@@ -36,6 +36,7 @@ const ALL: Plan[] = Array.from({ length: 275 }, (_, w) => addDays('2021-10-03', 
     serviceTypeId: type,
     title: `Célébration ${n}`,
     date: zonedInstant(day, time, PARIS)!,
+    moment: time === '10:00' ? 'morning' : 'evening',
     items: [0, 1, 2].map((i) => ({ id: `${n}-${i}`, kind: 'song', title: `Titre ${(w + i) % 4}`, durationMin: 5 + i, ...((w + i) % 5 && { songId: `s${(w * 2 + i) % 9}` }) })),
     assignments: [0, 1, 2, 3].map((i) => ({ id: `${n}-a${i}`, personId: PEOPLE[(w + i * 5) % 12], teamId: teams[i % 2].id, position: i < 2 ? 'a' : 'b', status: (['confirmed', 'pending', 'declined'] as const)[(w + i) % 3] })),
   }))

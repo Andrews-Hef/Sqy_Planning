@@ -15,6 +15,10 @@ export const WORKSPACES: Record<Permission, { module: ModuleId; path: string }> 
   forms: { module: 'forms', path: '/forms' },
 }
 
+/** The menu entry of the open page: the closest one above it, as some pages have no entry of their own. */
+export const currentEntry = (paths: string[], pathname: string) =>
+  paths.filter((path) => path === pathname || (path !== '/' && pathname.startsWith(`${path}/`))).sort((a, b) => b.length - a.length)[0]
+
 export function delegatedModules(permissions: Permission[], labels: Record<Permission, string>): ModuleDef[] {
   return (Object.keys(WORKSPACES) as Permission[]).filter((key) => permissions.includes(key)).map((key) => {
     const { module, path } = WORKSPACES[key]
