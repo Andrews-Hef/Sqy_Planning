@@ -8,22 +8,35 @@ import { retryDelay } from './reconnect'
 
 const INVALIDATE: RealtimeEvent = 'invalidate'
 
+/** Between two reloads of a screen while changes keep coming. */
+const RELOAD_GAP_MS = 3_000
+
+/**
+ * Wait before a reload: short after a lone change, longer when the last reload has just left. `random`
+ * (0 to 1) spreads it over a second, so that every open client does not ask for its data at once.
+ */
+const reloadDelay = (sinceLastMs: number, random = Math.random()) => Math.max(300, RELOAD_GAP_MS - sinceLastMs) + random * 1_000
+
 type SocketLike = Pick<Socket, 'on' | 'connect' | 'disconnect' | 'active' | 'id'>
 
 /**
  * Reloads the data when someone else changes something, and after each reconnection, for what was
- * missed meanwhile. Debounced, so a burst of changes costs one request. Returns the function to stop.
+ * missed meanwhile. Changes that arrive while a reload is waiting join it, without delaying it. Returns the function to stop.
  */
 export function followChanges(socket: SocketLike, { reload, refresh }: { reload: () => void; refresh: () => Promise<string> }) {
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
+  let lastReload = -Infinity
   let connectedBefore = false
   let refusals = 0
   let stopped = false
 
   const reloadSoon = () => {
-    clearTimeout(reloadTimer)
-    reloadTimer = setTimeout(reload, 300)
+    reloadTimer ??= setTimeout(() => {
+      reloadTimer = undefined
+      lastReload = Date.now()
+      reload()
+    }, reloadDelay(Date.now() - lastReload))
   }
   const renew = async () => {
     const outcome = await refresh()
