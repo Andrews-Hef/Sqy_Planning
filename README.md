@@ -122,6 +122,8 @@ docker compose -f docker-compose.prod.yml exec -T db pg_dump -U rassemble -Fc ra
 
 Ce fichier contient les données des membres : le ranger hors du serveur, jamais dans le dépôt (`*.dump` est ignoré par git).
 
+Chaque jour, automatiquement : [deploy/sauvegarder.sh](deploy/sauvegarder.sh), à programmer selon [docs/mise-en-ligne.md](docs/mise-en-ligne.md#sauvegarde-automatique).
+
 **Restaurer** une sauvegarde. Les données actuelles sont **remplacées** : en faire d'abord une sauvegarde. Sur un serveur neuf, commencer par `up -d --build`.
 
 ```sh

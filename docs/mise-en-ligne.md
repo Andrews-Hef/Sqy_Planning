@@ -34,12 +34,41 @@ Corrigé pendant l'essai :
 
 Mémoire utilisée au repos : environ 170 Mo pour les trois conteneurs. La construction des images en demande bien plus (non mesuré).
 
+## Sauvegarde automatique
+
+À faire sur le serveur (Linux), une fois le site démarré :
+
+1. Créer le dossier, hors du dépôt et réservé à cette installation : `sudo install -d -m 700 /var/backups/rassemble`.
+2. Lancer une sauvegarde puis son essai, à la main :
+
+   ```sh
+   sudo deploy/sauvegarder.sh
+   sudo deploy/essayer-sauvegarde.sh
+   ```
+
+3. Programmer les deux : copier `deploy/cron.example` en `/etc/cron.d/rassemble` et adapter les chemins.
+4. Le lendemain, lire `/var/log/rassemble-sauvegarde.log`.
+
+`sauvegarder.sh` écrit `rassemble-<date>T<heure UTC>Z.dump` et relit le fichier en entier. Ensuite seulement, il supprime ses sauvegardes de plus de 14 jours. Pour changer le dossier ou la durée : `BACKUP_DIR` et `BACKUP_KEEP_DAYS`.
+
+`essayer-sauvegarde.sh` restaure la dernière sauvegarde dans une base temporaire, compte les tables et les lignes, puis supprime cette base. Il ne touche pas à la vraie base, mais demande autant de place qu'elle sur le disque.
+
+En cas d'échec, les scripts écrivent « ÉCHEC » dans le journal et rendent un code de sortie non nul, mais **personne n'est prévenu** : lire le journal chaque semaine tant qu'il n'y a pas d'alerte.
+
+**Copie hors du serveur : à la charge de l'équipe.** Sans elle, perdre le serveur, c'est aussi perdre les sauvegardes. Par exemple, chaque jour, depuis une autre machine qui a accès au serveur :
+
+```sh
+rsync -a --include='rassemble-*.dump' --exclude='*' utilisateur@serveur:/var/backups/rassemble/ /chemin/des/copies/
+```
+
+Le compte utilisé doit pouvoir lire ce dossier. Ces fichiers contiennent les données des membres : les garder sur un disque chiffré, avec un accès limité, et supprimer aussi les vieilles copies.
+
 ## Reste à essayer sur un vrai serveur
 
 - [ ] Nom de domaine, certificat HTTPS et son renouvellement.
 - [ ] Construction sur le serveur (processeur, mémoire, durée).
 - [ ] Redémarrage du serveur lui-même.
-- [ ] Sauvegarde automatique et copie hors du serveur : rien n'est encore en place.
+- [ ] Sauvegarde automatique : scripts prêts et essayés en local, à programmer sur le serveur. Copie hors du serveur : rien n'est encore en place.
 - [ ] Alerte si le site tombe : rien n'est encore en place.
 - [ ] Installation sur un vrai iPhone et un vrai Android.
 - [ ] Coût mensuel (serveur, domaine, stockage des sauvegardes) : à noter ici.
