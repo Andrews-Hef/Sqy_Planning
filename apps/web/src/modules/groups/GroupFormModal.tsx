@@ -3,6 +3,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
 import { byLastName, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
@@ -24,7 +25,9 @@ export function GroupFormModal({ open, onClose, group, onSaved }: Props) {
   )
 }
 
-function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
+function GroupForm({ group: current, onClose, onSaved }: Omit<Props, 'open'>) {
+  /** The group as it was when the form opened: `current` follows what others save meanwhile. */
+  const [group] = useState(current)
   const people = useAppStore((s) => s.people)
   const addGroup = useAppStore((s) => s.addGroup)
   const updateGroup = useAppStore((s) => s.updateGroup)
@@ -56,7 +59,7 @@ function GroupForm({ group, onClose, onSaved }: Omit<Props, 'open'>) {
       access,
     }
     const saved = await save(async (newId) => {
-      if (group) await updateGroup(group.id, input)
+      if (group) await updateGroup(group.id, changesSince<Omit<Group, 'id' | 'memberIds'>>(group, input))
       const id = group?.id ?? (await addGroup(input, newId))
       onSaved?.(id)
     })

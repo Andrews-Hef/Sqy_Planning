@@ -206,7 +206,7 @@ export const api = {
   organization: {
     /** Public: name and city, for the login page. */
     getPublic: () => get<PublicOrganization>('/organization'),
-    update: (o: Partial<Organization>) => patch<Organization>('/organization', o),
+    update: (o: Changes<Organization>) => patch<Organization>('/organization', o),
   },
 
   publicPage: {
@@ -318,7 +318,7 @@ export const api = {
 
   tasks: {
     create: (t: TaskInput & { id: string }) => post<Task>('/tasks', t),
-    update: (id: string, t: Partial<TaskInput> & { done?: boolean }) => patch<Task>(`/tasks/${id}`, t),
+    update: (id: string, t: Changes<TaskInput> & { done?: boolean }) => patch<Task>(`/tasks/${id}`, t),
     remove: (id: string) => del(`/tasks/${id}`),
   },
 
@@ -354,7 +354,7 @@ export const api = {
 
   households: {
     create: (h: New<Household>) => post<Household>('/households', h),
-    rename: (id: string, name: string) => patch<Household>(`/households/${id}`, { name }),
+    rename: (id: string, h: Changes<Pick<Household, 'name'>>) => patch<Household>(`/households/${id}`, h),
     remove: (id: string) => del(`/households/${id}`),
     addMembers: (id: string, members: HouseholdMember[]) => post<Household>(`/households/${id}/members`, { members }),
     setRole: (id: string, personId: string, role: HouseholdRole) => patch<Household>(`/households/${id}/members/${personId}`, { role }),
@@ -394,7 +394,7 @@ export const api = {
 
   groups: {
     create: (g: Omit<New<Group>, 'memberIds'>) => post<Group>('/groups', g),
-    update: (id: string, g: Partial<Omit<Group, 'id' | 'memberIds'>>) => patch<Group>(`/groups/${id}`, g),
+    update: (id: string, g: Changes<Omit<Group, 'id' | 'memberIds'>>) => patch<Group>(`/groups/${id}`, g),
     remove: (id: string) => del(`/groups/${id}`),
     addMembers: (id: string, personIds: string[]) => post<Group>(`/groups/${id}/members`, { personIds }),
     join: (id: string) => post<Group>(`/groups/${id}/join`),
@@ -409,7 +409,7 @@ export const api = {
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
     addLink: (id: string, l: GroupLinkInput & { id: string }) => post<GroupLink>(`/groups/${id}/links`, l),
-    updateLink: (id: string, linkId: string, l: GroupLinkInput) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
+    updateLink: (id: string, linkId: string, l: Changes<GroupLinkInput>) => patch<GroupLink>(`/groups/${id}/links/${linkId}`, l),
     removeLink: (id: string, linkId: string) => del(`/groups/${id}/links/${linkId}`),
   },
 
@@ -434,7 +434,7 @@ export const api = {
 
   resources: {
     create: (r: New<Resource>) => post<Resource>('/resources', r),
-    update: (id: string, r: Partial<Omit<Resource, 'id'>>) => patch<Resource>(`/resources/${id}`, r),
+    update: (id: string, r: Changes<Omit<Resource, 'id'>>) => patch<Resource>(`/resources/${id}`, r),
     remove: (id: string) => del(`/resources/${id}`),
   },
 

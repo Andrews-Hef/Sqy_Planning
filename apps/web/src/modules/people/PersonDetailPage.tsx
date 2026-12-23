@@ -1,4 +1,4 @@
-import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
+import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -8,7 +8,6 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
-import { EmptyState } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName } from '../../lib/format'
@@ -28,6 +27,7 @@ import { participation, participationSummary } from './participation'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
+import { PersonNotFound } from './PersonNotFound'
 
 export function PersonDetailPage() {
   const { personId } = useParams()
@@ -49,17 +49,7 @@ export function PersonDetailPage() {
 
   const history = useMemo(() => (personId ? participation(personId, plans, teams, checkIns) : []), [plans, teams, checkIns, personId])
 
-  if (!person) {
-    return (
-      <Card>
-        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable" page>
-          <Link to="/people" className="font-semibold text-(--accent) hover:underline">
-            Retour à l’annuaire
-          </Link>
-        </EmptyState>
-      </Card>
-    )
-  }
+  if (!person) return <PersonNotFound />
 
   const groups = allGroups.filter((g) => g.memberIds.includes(person.id))
   const { upcoming, past, servedCount, attendedCount } = participationSummary(history)

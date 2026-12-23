@@ -2,12 +2,14 @@ import { Body, Controller, Delete, HttpCode, Injectable, Module, NotFoundExcepti
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsDateString, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
+import { IsBoolean, IsDateString, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
+import { lockRow } from '../common/locks'
 import { toTask } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
 
@@ -24,6 +26,8 @@ export class CreateTaskDto {
 export class UpdateTaskDto extends PartialType(OmitType(CreateTaskDto, ['id'])) {
   /** true: done, false: to do again. */
   @IsOptional() @IsBoolean() done?: boolean
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 const NOT_FOUND = 'Tâche introuvable'
@@ -50,11 +54,14 @@ export class TasksService {
     )
   }
 
-  async update(id: string, { title, details, done, ...links }: UpdateTaskDto) {
+  async update(id: string, dto: UpdateTaskDto) {
+    const { title, details, done, ...links } = dto
     return this.prisma.$transaction(async (tx) => {
       await checkAssignee(tx, links.assigneeId, NOT_ADMIN)
-      const current = await tx.task.findUnique({ where: { id }, select: { doneAt: true } })
+      await lockRow(tx, 'tasks', id)
+      const current = await tx.task.findUnique({ where: { id } })
       if (!current) throw new NotFoundException(NOT_FOUND)
+      checkPrevious(dto, toTask(current))
       // Marked done twice: the first date stays.
       const doneAt = done === undefined ? undefined : done ? (current.doneAt ?? new Date()) : null
       return toTask(await tx.task.update({ where: { id }, data: { title, details, doneAt, ...this.links(links) } }))

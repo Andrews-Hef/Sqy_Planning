@@ -49,7 +49,8 @@ class FakeDb {
       this.links.push(row)
       return row
     },
-    updateManyAndReturn: async ({ where, data }: any) => this.at(where).map((l) => Object.assign(l, data)),
+    findFirst: async ({ where }: any) => this.at(where)[0] ?? null,
+    update: async ({ where, data }: any) => Object.assign(this.links.find((l) => l.id === where.id)!, data),
     deleteMany: async ({ where }: any) => {
       const gone = this.at(where)
       this.links = this.links.filter((l) => !gone.includes(l))

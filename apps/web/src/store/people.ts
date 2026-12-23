@@ -29,7 +29,7 @@ export interface PeopleActions {
 
   // Households (admin). A household without members disappears; fiches are never deleted.
   addHousehold: (input: Omit<Household, 'id'>, id: string) => Promise<void>
-  renameHousehold: (id: string, name: string) => Promise<void>
+  renameHousehold: (id: string, patch: Changes<Pick<Household, 'name'>>) => Promise<void>
   removeHousehold: (id: string) => void
   addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
   setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
@@ -128,8 +128,8 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       const household = await api.households.create({ ...input, id })
       set((s) => ({ households: put(s.households, household) }))
     },
-    renameHousehold: async (id, name) => {
-      replaceHousehold(await api.households.rename(id, name))
+    renameHousehold: async (id, patch) => {
+      replaceHousehold(await api.households.rename(id, patch))
     },
     removeHousehold: (id) => {
       set((s) => ({ households: s.households.filter((h) => h.id !== id) }))
