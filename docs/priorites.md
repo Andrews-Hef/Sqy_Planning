@@ -8,6 +8,8 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 - **Partiel** : une base existe, il manque quelque chose.
 - **À faire** : pas encore commencé.
 
+[Piste à discuter pour les demandes aux départements](demandes-departements.md) · Parcours conditionnels et agenda de la communication. Aucune priorité arrêtée.
+
 ## Ordre proposé
 
 | Lot | Contenu | Pourquoi dans cet ordre |
