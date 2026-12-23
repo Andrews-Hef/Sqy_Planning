@@ -8,7 +8,7 @@ import { ServicesSetupPage } from './ServicesSetupPage'
 
 const team = (id: string): Team => ({ id, name: id, tag: id, positions: ['Son'], serviceTypeIds: [] })
 const plan: Plan = {
-  id: 'p', serviceTypeId: 't', title: 'Culte', date: '2027-01-03T09:30:00.000Z', items: [],
+  id: 'p', serviceTypeId: 't', title: 'Culte', date: '2027-01-03T09:30:00.000Z', moment: 'morning', items: [],
   assignments: [{ id: 'a', personId: 'x', teamId: 'Technique', position: 'Son', status: 'confirmed' }],
 }
 // What React reads when it renders to a string.
