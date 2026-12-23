@@ -515,7 +515,10 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ]
     const pick = (path: string, row: { id: string }, next: Record<string, unknown>): Screen => ({ path: `${path}/${row.id}`, row, next })
     for (const [token, open] of screens) {
-      const { path, row, next, method = 'PATCH' } = open((await api.callAs<BootstrapData>(token, 'GET', '/bootstrap')).data)
+      const { data } = await api.callAs<BootstrapData>(token, 'GET', '/bootstrap')
+      // An old event is read with the history, by those who may.
+      const history = await api.callAs<Pick<BootstrapData, 'events'>>(token, 'GET', '/history/events')
+      const { path, row, next, method = 'PATCH' } = open(history.status === 200 ? { ...data, events: history.data.events } : data)
       const previous = Object.fromEntries(Object.keys(next).map((field) => [field, (row as Record<string, unknown>)[field] ?? null]))
       const saved = await api.callAs(token, method, path, { ...next, previous })
       expect(saved.status, `${path} ${saved.text}`).toBe(200)
