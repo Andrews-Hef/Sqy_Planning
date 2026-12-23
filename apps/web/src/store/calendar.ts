@@ -20,7 +20,8 @@ export interface CalendarActions {
   addEvent: (input: EventInput, id: string) => Promise<void>
   /** Pass `registration: undefined` explicitly to close sign-ups. */
   updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
-  removeEvent: (id: string) => void
+  /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
+  removeEvent: (id: string) => Promise<void>
 
   // Rooms and equipment (admin)
   addResource: (input: Omit<Resource, 'id'>, id: string) => Promise<void>
@@ -63,14 +64,14 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       // More seats may confirm people on the waiting list: reload to see it.
       void get().load()
     },
-    removeEvent: (id) => {
+    removeEvent: async (id) => {
+      await api.events.remove(id)
       set((s) => ({
         events: s.events.filter((e) => e.id !== id),
         registrations: s.registrations.filter((r) => r.eventId !== id),
         headcounts: s.headcounts.filter((h) => h.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
-      sync(api.events.remove(id))
     },
 
     // ── Rooms and equipment ──

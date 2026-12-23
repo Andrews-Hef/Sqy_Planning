@@ -69,11 +69,9 @@ export function PlanPage() {
     setTemplateSaved(await save(() => saveTemplate(serviceType.id, items)))
   }
 
-  const remove = () => {
-    if (confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${deletionNotice(headcounts, plan.id)}`)) {
-      removePlan(plan.id)
-      navigate('/services')
-    }
+  const remove = async () => {
+    if (!confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${deletionNotice(headcounts, plan.id)}`)) return
+    if (await save(() => removePlan(plan.id))) navigate('/services')
   }
 
   return (
@@ -107,7 +105,7 @@ export function PlanPage() {
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
             </Button>
-            <Button variant="danger" onClick={remove} aria-label="Supprimer le plan">
+            <Button variant="danger" onClick={remove} disabled={saving} aria-label="Supprimer le plan">
               <Trash2 className="size-4" />
             </Button>
           </div>

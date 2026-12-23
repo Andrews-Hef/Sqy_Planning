@@ -22,7 +22,7 @@ export function PersonPathwaysCard({ person }: { person: Person }) {
     <Card>
       <CardHeader
         title="Parcours"
-        subtitle="Visibles des administrateurs seulement"
+        subtitle="Visibles des administrateurs et des responsables des parcours seulement"
         action={
           canEnter && (
             <Button size="sm" variant="secondary" className="shrink-0" onClick={() => setPlacing(true)}>

@@ -14,7 +14,7 @@ describe('historique des tâches', () => {
       task(`historique-${i}`, { doneAt: new Date(Date.UTC(2021, 0, i * 5 + 1)).toISOString() }),
     )
     const { done } = groupTasks(old, today)
-    const html = renderToStaticMarkup(<TaskList tasks={open} doneTasks={done} today={today} />)
+    const html = renderToStaticMarkup(<TaskList tasks={open} doneTasks={done} today={today} onEdit={() => {}} />)
 
     expect(html.match(/<li\b/g)).toHaveLength(25)
     expect(html).toContain('10 sur 400 tâches faites')
@@ -28,15 +28,15 @@ describe('historique des tâches', () => {
 
   it('annonce exactement le nombre restant quand il y a moins d’un lot à ajouter', () => {
     const done = Array.from({ length: 11 }, (_, i) => task(`faite-${i}`, { doneAt: '2026-01-01T10:00:00.000Z' }))
-    const html = renderToStaticMarkup(<TaskList tasks={[]} doneTasks={done} today={today} />)
+    const html = renderToStaticMarkup(<TaskList tasks={[]} doneTasks={done} today={today} onEdit={() => {}} />)
     expect(html).toContain('10 sur 11 tâches faites')
     expect(html).toContain('Afficher 1 tâche de plus')
     expect(html.match(/<li\b/g)).toHaveLength(10)
   })
 
   it('sans historique ou avec une liste courte, aucune commande de pagination inutile', () => {
-    const open = renderToStaticMarkup(<TaskList tasks={[task('ouverte')]} today={today} />)
-    const done = renderToStaticMarkup(<TaskList tasks={[]} doneTasks={[task('faite', { doneAt: '2026-01-01T10:00:00.000Z' })]} today={today} />)
+    const open = renderToStaticMarkup(<TaskList tasks={[task('ouverte')]} today={today} onEdit={() => {}} />)
+    const done = renderToStaticMarkup(<TaskList tasks={[]} doneTasks={[task('faite', { doneAt: '2026-01-01T10:00:00.000Z' })]} today={today} onEdit={() => {}} />)
     expect(open).not.toContain('tâche faite')
     expect(done).toContain('1 sur 1 tâche faite')
     expect(done).not.toContain('Afficher')

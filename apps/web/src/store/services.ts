@@ -19,7 +19,8 @@ export interface ServicesActions {
   /** Returns its id. */
   addPlan: (input: PlanInput, id: string) => Promise<string>
   updatePlan: (id: string, patch: Partial<PlanInput>) => Promise<void>
-  removePlan: (id: string) => void
+  /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
+  removePlan: (id: string) => Promise<void>
 
   // Services: order of service
   addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>, id: string) => Promise<void>
@@ -50,7 +51,8 @@ export interface ServicesActions {
   saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => Promise<void>
   addTeam: (input: Omit<Team, 'id'>, id: string) => Promise<void>
   updateTeam: (id: string, patch: Changes<Omit<Team, 'id'>>) => Promise<void>
-  removeTeam: (id: string) => void
+  /** Not optimistic: refused while the team has volunteers, to someone who does not manage the planning. */
+  removeTeam: (id: string) => Promise<void>
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>, id: string) => Promise<void>
@@ -74,9 +76,9 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     updatePlan: async (id, patch) => {
       replacePlan(await api.plans.update(id, nullify(patch)))
     },
-    removePlan: (id) => {
+    removePlan: async (id) => {
+      await api.plans.remove(id)
       set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
-      sync(api.plans.remove(id))
     },
 
     addPlanItem: async (planId, input, id) => {
@@ -175,14 +177,14 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const team = await api.teams.update(id, nullify(patch))
       set((s) => ({ teams: put(s.teams, team) }))
     },
-    removeTeam: (id) => {
+    removeTeam: async (id) => {
+      await api.teams.remove(id)
       // Its assignments are deleted with it (server cascade).
       set((s) => ({
         teams: s.teams.filter((t) => t.id !== id),
         plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })),
         openPositions: s.openPositions.filter((o) => o.teamId !== id),
       }))
-      sync(api.teams.remove(id))
     },
 
     // ── Unavailabilities ──
