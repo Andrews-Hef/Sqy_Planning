@@ -175,8 +175,10 @@ export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'perso
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
-  /** Admins only: a part of what /bootstrap leaves out. */
-  history: (scope: HistoryScope) => get<Partial<HistoryData>>(`/history/${scope}`),
+  /** Portal discussions are read as a group member, separately from the admin history. */
+  history: (scope: HistoryScope) => get<Partial<HistoryData>>(
+    scope.startsWith('messages/') ? `/groups/${encodeURIComponent(scope.slice('messages/'.length))}/messages` : `/history/${scope}`,
+  ),
 
   auth: {
     changePassword: (currentPassword: string, password: string) => post<AuthResponse>('/auth/password', { currentPassword, password }),

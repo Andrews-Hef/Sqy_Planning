@@ -195,7 +195,7 @@ describe('droits', () => {
   })
 
   it('/bootstrap ne contient aucune statistique', async () => {
-    const empty = new Proxy({}, { get: () => ({ findMany: async () => [], groupBy: async () => [] }) }) as unknown as PrismaService
+    const empty = new Proxy({}, { get: (_, table) => table === '$queryRaw' ? async () => [] : ({ findMany: async () => [], groupBy: async () => [] }) }) as unknown as PrismaService
     const data = await new BootstrapService(empty, { get: async () => ({}) } as unknown as OrganizationService).load({ id: 'u', email: 'x@exemple.fr', role: 'member', personId: 'moi' })
     expect(Object.keys(data).filter((key) => /stat/i.test(key))).toEqual([])
   })

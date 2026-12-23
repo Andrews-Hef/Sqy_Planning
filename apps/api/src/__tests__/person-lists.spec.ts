@@ -362,7 +362,7 @@ describe('droits', () => {
     const prisma = new Proxy(
       {},
       {
-        get: (_, model) => ({
+        get: (_, model) => model === '$queryRaw' ? async () => [] : ({
           findMany: async () => {
             asked.push(String(model))
             return model === 'personList' ? [{ id: 'l', name: 'Liste Test', criteria: { status: 'membre' }, createdAt: new Date() }] : []

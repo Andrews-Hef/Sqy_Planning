@@ -78,7 +78,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
-| Groupes | Discussion de groupe | Fait |
+| Groupes | Discussion de groupe | Fait. Le portail affiche le dernier message et charge la [discussion complète](prochaines-taches.md#mission-51--discussions-des-groupes-à-la-demande) à l’ouverture du groupe. |
 | Groupes | Partage de fichiers et de liens | Partiel : liens (20 par groupe), pas de fichiers |
 | Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | Fait |

@@ -43,6 +43,7 @@ import { announcementsWhere } from '../announcements/rules'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toAnnouncementFor, toEventRequest, toForm, toFormResponse } from '../common/mappers'
 import { formsWhere } from '../forms/rules'
+import type { GroupMessage } from '../generated/prisma/client'
 import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
@@ -62,7 +63,7 @@ export class BootstrapService {
   /**
    * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
    * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
-   * Of the history, both get their own part: their check-ins, registrations, gifts and services, the messages and meetings of their groups.
+   * Of the history, both get their own part: their check-ins, registrations, gifts and services, the latest message of each of their groups, and their group meetings.
    * Admins get all open tasks.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
@@ -82,7 +83,20 @@ export class BootstrapService {
       this.prisma.song.findMany({ where: songsWhere(user), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
       this.prisma.unavailability.findMany({ where: mine, orderBy: { startDate: 'asc' } }),
       this.prisma.group.findMany({ include: GROUP_INCLUDE, orderBy: { name: 'asc' } }),
-      this.prisma.groupMessage.findMany({ where: ofMyGroups, orderBy: { sentAt: 'asc' } }),
+      // The index on (groupId, sentAt) lets PostgreSQL find the latest message of each membership.
+      // One query, without loading all the message bodies from the discussions.
+      this.prisma.$queryRaw<GroupMessage[]>`
+        SELECT message.*
+        FROM "group_members" AS membership
+        CROSS JOIN LATERAL (
+          SELECT * FROM "group_messages"
+          WHERE "groupId" = membership."groupId"
+          ORDER BY "sentAt" DESC, "id" DESC
+          LIMIT 1
+        ) AS message
+        WHERE membership."personId" = ${user.personId}
+        ORDER BY message."sentAt" ASC, message."id" ASC
+      `,
       this.prisma.calendarEvent.findMany({ include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
       this.prisma.registration.groupBy({ by: ['eventId', 'status'], _sum: { seats: true } }),
       this.prisma.resource.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),

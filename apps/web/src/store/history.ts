@@ -1,4 +1,5 @@
-import type { HistoryData, HistoryScope } from '@rassemble/shared'
+import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
+import { withMessageCount } from '../modules/groups/groupUtils'
 import { byDate } from './slice'
 
 /** The rows read, then those already there that were not read: a check-in still being sent stays on screen. */
@@ -13,7 +14,10 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
   [...parts].reduce<Required<HistoryData>>(
     (all, [scope, part]) => ({
       checkIns: merged(part.checkIns, all.checkIns),
-      groupMessages: merged(part.groupMessages, all.groupMessages),
+      // The discussion replaces this group's preview and removes messages no longer present.
+      groupMessages: part.groupMessages && (scope.startsWith('messages/') || scope.startsWith('groups/'))
+        ? [...part.groupMessages, ...all.groupMessages.filter((m) => m.groupId !== scope.slice(scope.indexOf('/') + 1))]
+        : all.groupMessages,
       groupMeetings: merged(part.groupMeetings, all.groupMeetings),
       donations: merged(part.donations, all.donations),
       plans: part.plans ? merged(part.plans, all.plans).sort(byDate) : all.plans,
@@ -26,3 +30,15 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
     }),
     { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, tasks: data.tasks ?? [] },
   )
+
+/** A full discussion can be newer than the count returned with the previews. */
+export function pageData(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<HistoryData>>) {
+  let messageCounts = data.messageCounts ?? []
+  for (const [scope, part] of parts) {
+    if (!part.groupMessages) continue
+    const id = scope.slice(scope.indexOf('/') + 1)
+    const adminPortal = scope.startsWith('messages/') && data.accounts?.length && data.groups.some((g) => g.id === id && g.memberIds.includes(data.currentUserId))
+    if (scope.startsWith('groups/') || adminPortal) messageCounts = withMessageCount(messageCounts, id, part.groupMessages.length)
+  }
+  return { ...withHistory(data, parts), messageCounts }
+}

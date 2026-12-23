@@ -1,6 +1,6 @@
 import type { Group, GroupJoinRequest, GroupLink, GroupMeeting, MeetingAnswer } from '@rassemble/shared'
 import { api, type GroupLinkInput, type MeetingInput, type NewMeetingInput } from '../lib/api'
-import { withOneMore, withoutSettledRequests } from '../modules/groups/groupUtils'
+import { withMessageCount, withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer } from '../modules/groups/meetingUtils'
 import { nullify, put, type Slice } from './slice'
 
@@ -72,11 +72,14 @@ export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
     joinGroup: (groupId) => {
       const me = get().currentUserId
       set((s) => ({ groups: s.groups.map((g) => (g.id === groupId ? { ...g, memberIds: [...new Set([...g.memberIds, me])] } : g)) }))
-      // Joining reveals the group's chat: reload to get its messages.
+      // Joining reveals the group's chat: reload to get its preview.
       sync(api.groups.join(groupId), () => void get().load())
     },
     removeGroupMember: (groupId, personId) => {
       set((s) => ({
+        ...(personId === s.currentUserId && s.history[`groups/${groupId}`] !== 'ready' && {
+          groupMessages: s.groupMessages.filter((m) => m.groupId !== groupId),
+        }),
         groups: s.groups.map((g) =>
           g.id === groupId ? { ...g, memberIds: g.memberIds.filter((m) => m !== personId), leaderId: g.leaderId === personId ? undefined : g.leaderId } : g,
         ),
@@ -85,12 +88,27 @@ export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
       sync(api.groups.removeMember(groupId, personId), () => void get().load())
     },
     sendGroupMessage: async (groupId, text, id) => {
+      const before = get()
       const message = await api.groups.send(groupId, { id, text })
-      set((s) => ({
-        // Already there: a realtime reload has counted it too.
-        messageCounts: s.groupMessages.some((m) => m.id === message.id) ? s.messageCounts : withOneMore(s.messageCounts, groupId),
-        groupMessages: put(s.groupMessages, message),
-      }))
+      const current = get()
+      const group = current.groups.find((g) => g.id === groupId)
+      // A late confirmation must not restore a discussion after leaving or switching accounts.
+      if (!group || current.currentUserId !== before.currentUserId) return
+      const adminChat = current.history[`groups/${groupId}`] === 'ready'
+      const member = group.memberIds.includes(current.currentUserId)
+      if (!member && !adminChat) {
+        if (current.accounts.length) void get().load()
+        return
+      }
+      const groupMessages = put(current.groupMessages, message)
+      // The full discussion is authoritative. A preview alone cannot say whether a refresh counted this send.
+      if (adminChat || (current.accounts.length && current.history[`messages/${groupId}`] === 'ready')) {
+        const messages = groupMessages.filter((m) => m.groupId === groupId).length
+        set({ groupMessages, messageCounts: withMessageCount(current.messageCounts, groupId, messages) })
+      } else {
+        set({ groupMessages })
+        if (current.accounts.length) void get().load()
+      }
     },
     requestToJoin: async (groupId, message, id) => {
       const request = await api.groups.requestJoin(groupId, { id, message })

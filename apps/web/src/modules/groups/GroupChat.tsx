@@ -6,6 +6,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { cn, formatRelative } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { bySentAt } from './groupUtils'
 
 /** Simple group chat; messages are posted as the current user. */
 export function GroupChat({ groupId, className }: { groupId: string; className?: string }) {
@@ -18,7 +19,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
   const listRef = useRef<HTMLOListElement>(null)
 
   const messages = useMemo(
-    () => allMessages.filter((m) => m.groupId === groupId).sort((a, b) => a.sentAt.localeCompare(b.sentAt)),
+    () => allMessages.filter((m) => m.groupId === groupId).sort(bySentAt),
     [allMessages, groupId],
   )
 

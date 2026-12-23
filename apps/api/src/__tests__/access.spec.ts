@@ -127,7 +127,7 @@ describe('GET /bootstrap : fiches des personnes', () => {
   const prisma = new Proxy(
     {},
     {
-      get: (_, model) => ({
+      get: (_, model) => model === '$queryRaw' ? async () => [] : ({
         findMany: async () => (model === 'person' ? people : []),
         groupBy: async () => [],
       }),

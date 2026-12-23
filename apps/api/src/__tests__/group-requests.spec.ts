@@ -39,7 +39,10 @@ class FakeDb {
   private full = (g: GroupRow) => ({ ...g, members: this.members.filter((m) => m.groupId === g.id), memberIds: this.members.filter((m) => m.groupId === g.id).map((m) => m.personId) })
   private related = (groupId: string) => this.full(this.groups.find((g) => g.id === groupId)!)
 
-  $queryRaw = async () => []
+  $queryRaw = async (query: TemplateStringsArray, personId: string) => {
+    if (!query.join('').includes('JOIN LATERAL')) return []
+    return this.groupMessage.findMany({ where: { group: { members: { some: { personId } } } } })
+  }
   $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
   group = {
     findUnique: async ({ where }: any) => this.groups.filter((g) => g.id === where.id).map(this.full)[0] ?? null,
@@ -249,6 +252,7 @@ describe('groupe confidentiel : invisible', () => {
     ['ajouter', (u, id) => service.addMembers(u, id, [u.personId])],
     ['partir', (u, id) => service.removeMember(u, id, u.personId)],
     ['retirer quelqu’un', (u, id) => service.removeMember(u, id, 'resp')],
+    ['lire les messages', (u, id) => service.messages(u, id)],
     ['écrire', (u, id) => service.send(u, id, { text: 'x' })],
     ['créer une rencontre', (u, id) => meetings.create(u, id, meeting)],
     ['modifier une rencontre', (u, id) => meetings.update(u, id, 'r-secret', {})],
@@ -294,6 +298,26 @@ describe('GET /bootstrap : demandes', () => {
     const data = await load(paul)
     expect(data.groups.find((g) => g.id === 'libre')).toMatchObject({ name: 'Nom-open', memberIds: ['resp', 'sophie'] })
     expect([data.groupMessages, data.groupMeetings]).toEqual([[], []])
+  })
+})
+
+describe('GET /groups/:id/messages : discussion du portail', () => {
+  it('un membre reçoit uniquement les messages du groupe demandé', async () => {
+    expect(await service.messages(sophie, 'secret')).toMatchObject({ groupMessages: [{ id: 'msg-secret', groupId: 'secret' }] })
+    expect(await service.messages(admin, 'secret')).toEqual({ groupMessages: [] })
+    fake.members.push({ groupId: 'secret', personId: admin.personId })
+    expect(await service.messages(admin, 'secret')).toMatchObject({ groupMessages: [{ id: 'msg-secret' }] })
+  })
+
+  it('relit l’appartenance pendant la requête des messages', async () => {
+    const findUnique = fake.group.findUnique
+    fake.group.findUnique = async (args) => {
+      const row = await findUnique(args)
+      fake.members = fake.members.filter((m) => m.personId !== sophie.personId)
+      return row
+    }
+    expect(await service.messages(sophie, 'libre')).toEqual({ groupMessages: [] })
+    expect(await service.messages(paul, 'libre')).toEqual({ groupMessages: [] })
   })
 })
 

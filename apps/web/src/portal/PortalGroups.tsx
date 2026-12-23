@@ -4,8 +4,10 @@ import { Avatar } from '../components/ui/Avatar'
 import { BackLink } from '../components/ui/BackLink'
 import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { HistoryPending } from '../components/ui/HistoryPending'
 import { EmptyState } from '../components/ui/PageHeader'
 import { cn, formatRelative } from '../lib/format'
+import { useHistory } from '../lib/useHistory'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
 import { GroupChat } from '../modules/groups/GroupChat'
@@ -13,7 +15,7 @@ import { GroupLinks } from '../modules/groups/GroupLinks'
 import { GroupMeetings } from '../modules/groups/GroupMeetings'
 import { GroupRequests } from '../modules/groups/GroupRequests'
 import { GROUP_CATEGORIES } from '../modules/groups/groupMeta'
-import { groupsToDiscover, leaveWarning } from '../modules/groups/groupUtils'
+import { bySentAt, groupsToDiscover, leaveWarning } from '../modules/groups/groupUtils'
 import { useCanManageGroup } from '../modules/groups/useCanManageGroup'
 import { useAppStore, usePeopleById } from '../store/useAppStore'
 import { JoinGroup } from './JoinGroup'
@@ -27,7 +29,7 @@ export function PortalGroups() {
   const others = groupsToDiscover(groups, requests, me)
 
   const lastMessage = (groupId: string) =>
-    messages.filter((m) => m.groupId === groupId).sort((a, b) => b.sentAt.localeCompare(a.sentAt))[0]
+    messages.filter((m) => m.groupId === groupId).sort(bySentAt).at(-1)
 
   return (
     <div className="space-y-8">
@@ -80,6 +82,8 @@ export function PortalGroup() {
   const removeGroupMember = useAppStore((s) => s.removeGroupMember)
   const peopleById = usePeopleById()
   const canManage = useCanManageGroup(group)
+  const isMember = group?.memberIds.includes(me)
+  const discussion = useHistory(group && isMember ? `messages/${group.id}` : undefined)
 
   if (!group) {
     return (
@@ -93,7 +97,6 @@ export function PortalGroup() {
     )
   }
 
-  const isMember = group.memberIds.includes(me)
   const leave = () => {
     if (!confirm(leaveWarning(group, me))) return
     removeGroupMember(group.id, me)
@@ -134,7 +137,11 @@ export function PortalGroup() {
       {isMember && <GroupLinks group={group} />}
       {isMember ? (
         <Card className="flex h-[60vh] min-h-96 flex-col">
-          <GroupChat groupId={group.id} className="flex-1" />
+          {discussion.ready ? (
+            <GroupChat key={group.id} groupId={group.id} className="flex-1" />
+          ) : (
+            <HistoryPending error={discussion.error} retry={discussion.retry} />
+          )}
         </Card>
       ) : (
         <EmptyCard>La discussion est réservée aux membres du groupe.</EmptyCard>

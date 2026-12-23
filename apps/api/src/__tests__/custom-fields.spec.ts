@@ -150,7 +150,7 @@ describe('droits', () => {
       customField: [{ id: 'c1', name: 'NOM-PRIVE', type: 'text', position: 0, options: [] }],
       customValue: [{ personId: 'p1', fieldId: 'c1', text: 'VALEUR-PRIVEE', date: null, flag: null, optionId: null }],
     }
-    const prisma = new Proxy({}, { get: (_, table: string) => ({ findMany: async () => (read.push(table), rows[table] ?? []), groupBy: async () => [] }) }) as unknown as PrismaService
+    const prisma = new Proxy({}, { get: (_, table: string) => table === '$queryRaw' ? async () => [] : ({ findMany: async () => (read.push(table), rows[table] ?? []), groupBy: async () => [] }) }) as unknown as PrismaService
     const load = (role: 'admin' | 'member') =>
       new BootstrapService(prisma, { get: async () => ({}) } as unknown as OrganizationService).load({ id: 'u1', personId: 'p1', email: 'x@exemple.fr', role })
 

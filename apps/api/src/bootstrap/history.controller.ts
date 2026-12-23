@@ -7,7 +7,7 @@ import { PLANS_ORDER } from '../services/rules'
 
 /**
  * What grows year after year, for the page of an admin that shows it: /bootstrap leaves it out.
- * Same rows, order and shape as /bootstrap. Nothing found is an empty list, never a 404: what the
+ * Same order and shape as /bootstrap, with the full history. Nothing found is an empty list, never a 404: what the
  * page shows may have just been deleted, and /bootstrap already says so.
  */
 @Roles('admin')
@@ -51,7 +51,7 @@ export class HistoryController {
   @Get('groups/:id')
   async group(@Param('id') groupId: string, @CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
     const [messages, meetings] = await Promise.all([
-      this.prisma.groupMessage.findMany({ where: { groupId }, orderBy: { sentAt: 'asc' } }),
+      this.prisma.groupMessage.findMany({ where: { groupId }, orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] }),
       this.prisma.groupMeeting.findMany({ where: { groupId }, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
     ])
     return { groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }

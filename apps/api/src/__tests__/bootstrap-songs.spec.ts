@@ -21,7 +21,7 @@ async function load(role: 'admin' | 'member') {
   const prisma = new Proxy(
     {},
     {
-      get: (_, table) => ({
+      get: (_, table) => table === '$queryRaw' ? async () => [] : ({
         findMany: async (args?: { where?: unknown }) => {
           if (table !== 'song') return []
           where = args?.where

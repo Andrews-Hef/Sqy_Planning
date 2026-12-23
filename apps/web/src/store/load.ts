@@ -1,8 +1,8 @@
-import type { HistoryData, HistoryScope } from '@rassemble/shared'
+import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { api } from '../lib/api'
 import { setDisplayZone } from '../lib/format'
-import { ConnectionError } from '../lib/http'
-import { withHistory } from './history'
+import { ApiError, ConnectionError } from '../lib/http'
+import { pageData } from './history'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
 import { useAuthStore } from './useAuthStore'
@@ -11,10 +11,34 @@ import { useConnectionStore } from './useConnectionStore'
 /** A member receives nothing of the others' fiches but their names. */
 const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
 
+const isDiscussion = (scope: HistoryScope) => scope.startsWith('groups/') || scope.startsWith('messages/')
+const missingGroup = (scope: HistoryScope, err: unknown) => scope.startsWith('messages/') && err instanceof ApiError && err.status === 404
+
+/** A refresh may have just removed the user from a group, or the group itself. */
+function readPart(scope: HistoryScope, data: Pick<BootstrapData, 'groups' | 'currentUserId'>): Promise<Partial<HistoryData>> {
+  if (scope.startsWith('messages/')) {
+    const groupId = scope.slice('messages/'.length)
+    if (!data.groups.some((g) => g.id === groupId && g.memberIds.includes(data.currentUserId))) return Promise.resolve({ groupMessages: [] })
+  }
+  return api.history(scope)
+}
+
+// A 404 for a portal discussion means the group itself is no longer visible.
+function withoutGroups(data: BootstrapData, hidden: Set<string>) {
+  const keep = (row: { groupId: string }) => !hidden.has(row.groupId)
+  return {
+    groups: data.groups.filter((g) => !hidden.has(g.id)),
+    groupMessages: data.groupMessages.filter(keep),
+    groupMeetings: data.groupMeetings.filter(keep),
+    groupLinks: data.groupLinks.filter(keep),
+    groupRequests: data.groupRequests.filter(keep),
+  }
+}
+
 export interface LoadActions {
   /** Load (or reload) everything the user may see. */
   load: () => Promise<void>
-  /** A page shows this part of the history (admin): reads it, now and with every `load`. Returns the function to close it. See `useHistory`. */
+  /** A page shows this part of the history: reads it, now and with every `load`. Returns the function to close it. See `useHistory`. */
   openHistory: (scope: HistoryScope) => () => void
   /** Reads it again after a failure. */
   readHistory: (scope: HistoryScope) => Promise<void>
@@ -28,7 +52,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
   /** Number of `load` started: each one reads the history of the open pages again. */
   let loads = 0
   // Opening the same history on two successive pages must not let the first reply replace the second.
-  const latestRead = new Map<HistoryScope, symbol>()
+  // A number identifies a refresh, a symbol an individual read still in flight.
+  const latestRead = new Map<HistoryScope, number | symbol>()
   const retryTogether = new Set<HistoryScope>()
 
   // Keep the last complete list visible, but do not use it to confirm a loss after a failed refresh.
@@ -42,31 +67,37 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     load: async () => {
       const userId = useAuthStore.getState().session?.user.id
       const loadId = ++loads
-      const tasks = get().tasks
+      const { tasks, groupMessages } = get()
       // Only the latest refresh for this session can replace the snapshot.
       const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
       try {
-        const data = await api.bootstrap()
+        let data = await api.bootstrap()
         if (outdated()) return
-        const taskRequest = Symbol()
         const read = new Map<HistoryScope, Partial<HistoryData>>()
         const failures = new Map<HistoryScope, Error>()
+        const hidden = new Set<string>()
         // Again for the pages opened meanwhile: nothing they show may be missing from what is set below.
         for (let left = opened; left.length > 0 && !outdated(); left = opened.filter((x) => !read.has(x) && !failures.has(x))) {
           await Promise.all([...new Set(left)].map(async (scope) => {
-            if (scope === 'tasks') latestRead.set(scope, taskRequest)
+            if (scope === 'tasks' || isDiscussion(scope)) latestRead.set(scope, loadId)
             try {
-              read.set(scope, await api.history(scope))
+              read.set(scope, await readPart(scope, data))
             } catch (err) {
-              failures.set(scope, err as Error)
+              if (missingGroup(scope, err)) {
+                hidden.add(scope.slice('messages/'.length))
+                read.set(scope, { groupMessages: [] })
+              } else failures.set(scope, err as Error)
             }
           }))
         }
         if (outdated()) return
-        // A task write or a newer page may have overtaken the request. Read a consistent snapshot again.
-        if (get().tasks !== tasks || (opened.includes('tasks') && latestRead.get('tasks') !== taskRequest)) return get().load()
+        // A confirmed write or a newer page may have overtaken a full-list read.
+        const superseded = opened.some((scope) => (scope === 'tasks' || isDiscussion(scope)) && latestRead.get(scope) !== loadId)
+        if (get().tasks !== tasks || get().groupMessages !== groupMessages || superseded) return get().load()
+        // The group may have disappeared while its page was closing.
+        if (hidden.size) data = { ...data, ...withoutGroups(data, hidden) }
         retryTogether.clear()
         const parts = [...read].filter(([scope]) => opened.includes(scope))
         const failed = [...failures].filter(([scope]) => opened.includes(scope))
@@ -81,15 +112,20 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
             return [scope, { error }]
           }))
           // Pages that already show their history keep it; only those need a toast if their read failed.
-          const toast = failed.find(([scope, err]) => scope !== 'tasks' && current.history[scope] === 'ready' && !(err instanceof ConnectionError))?.[1]
-          set({ history })
+          const toast = failed.find(([scope, err]) => scope !== 'tasks' && history[scope] === 'ready' && !(err instanceof ConnectionError))?.[1]
+          // An unrelated read failure must never preserve membership or private data after departure.
+          const lost = new Set(current.groups?.filter((g) => g.memberIds.includes(current.currentUserId) &&
+            !data.groups?.some((next) => next.id === g.id && next.memberIds.includes(data.currentUserId))).map((g) => g.id))
+          if (lost.size) {
+            set({ history, ...withoutGroups(current, lost), groups: data.groups, groupRequests: data.groupRequests, groupLinks: data.groupLinks })
+          } else set({ history })
           if (current.status !== 'ready') set({ status: 'error', error: failed[0][1].message })
           else if (toast) set({ error: toast.message })
           return
         }
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, ...withHistory(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, ...pageData(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         const message = (err as Error).message
@@ -107,7 +143,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       return () => {
         opened = opened.toSpliced(opened.indexOf(scope), 1)
         if (!opened.includes(scope)) {
-          latestRead.delete(scope)
+          // An in-flight 404 still invalidates the preview after the page closes.
+          if (typeof latestRead.get(scope) !== 'symbol') latestRead.delete(scope)
           retryTogether.delete(scope)
           set((s) => ({ history: { ...s.history, [scope]: undefined } }))
         }
@@ -116,22 +153,37 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     readHistory: async (scope) => {
       if (retryTogether.has(scope)) return get().load()
       const before = loads
-      const tasks = get().tasks
+      const { tasks, groupMessages } = get()
       const request = Symbol()
       latestRead.set(scope, request)
       // A `load` started since reads it too, and more recently; a closed page no longer needs it.
-      const outdated = () => loads !== before || latestRead.get(scope) !== request || !opened.includes(scope)
+      const superseded = () => loads !== before || latestRead.get(scope) !== request
       set((s) => ({ history: { ...s.history, [scope]: undefined } }))
       try {
-        const part = await api.history(scope)
-        if (outdated()) return
-        if (scope === 'tasks' && get().tasks !== tasks) return get().readHistory(scope)
-        set((s) => ({ ...withHistory(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
+        const part = await readPart(scope, get())
+        if (superseded() || !opened.includes(scope)) return
+        if ((scope === 'tasks' && get().tasks !== tasks) || (isDiscussion(scope) && get().groupMessages !== groupMessages)) {
+          return get().readHistory(scope)
+        }
+        set((s) => ({ ...pageData(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
       } catch (err) {
-        if (!outdated()) set((s) => ({ history: { ...s.history, [scope]: { error: (err as Error).message } } }))
+        if (superseded()) return
+        // A confidential group may have disappeared since the previews were fetched.
+        if (missingGroup(scope, err)) {
+          set(withoutGroups(get(), new Set([scope.slice('messages/'.length)])))
+          return get().load()
+        }
+        if (opened.includes(scope)) set((s) => ({ history: { ...s.history, [scope]: { error: (err as Error).message } } }))
+      } finally {
+        if (latestRead.get(scope) === request) latestRead.delete(scope)
       }
     },
-    clear: () => set({ ...EMPTY, status: 'idle', error: null, history: {} }),
+    clear: () => {
+      loads++
+      latestRead.clear()
+      retryTogether.clear()
+      set({ ...EMPTY, status: 'idle', error: null, history: {} })
+    },
     dismissError: () => set({ error: null }),
   }
 }

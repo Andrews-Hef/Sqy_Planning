@@ -167,7 +167,7 @@ describe('droits', () => {
     }
     const prisma = new Proxy(
       { task },
-      { get: (tables, table) => table === 'task' ? tables.task : { findMany: async () => [], groupBy: async () => [] } },
+      { get: (tables, table) => table === '$queryRaw' ? async () => [] : table === 'task' ? tables.task : { findMany: async () => [], groupBy: async () => [] } },
     ) as unknown as PrismaService
     const load = (role: 'admin' | 'member') =>
       new BootstrapService(prisma, { get: async () => ({}) } as unknown as OrganizationService).load({ id: 'u1', personId: 'p1', email: 'x@exemple.fr', role })

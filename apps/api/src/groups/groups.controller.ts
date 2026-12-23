@@ -1,6 +1,6 @@
-import { Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser, Group } from '@rassemble/shared'
+import type { AuthUser, Group, GroupMessage } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
@@ -176,6 +176,17 @@ export class GroupsService {
     })
   }
 
+  /** The portal discussion is only for members of the group, including admins. */
+  async messages(user: AuthUser, groupId: string): Promise<{ groupMessages: GroupMessage[] }> {
+    await findVisibleGroup(this.prisma, user, groupId)
+    // Check membership in the message query itself: it may have changed since the visibility check.
+    const messages = await this.prisma.groupMessage.findMany({
+      where: { groupId, group: { members: { some: { personId: user.personId } } } },
+      orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
+    })
+    return { groupMessages: messages.map(toGroupMessage) }
+  }
+
   async send(user: AuthUser, groupId: string, dto: MessageDto) {
     const group = await findVisibleGroup(this.prisma, user, groupId)
     if (!isAdmin(user) && !group.memberIds.includes(user.personId)) throw new ForbiddenException('Rejoignez le groupe pour écrire')
@@ -242,6 +253,11 @@ export class GroupsController {
   @Delete(':id/members/:personId') @HttpCode(204)
   removeMember(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('personId') personId: string) {
     return this.service.removeMember(user, id, personId)
+  }
+
+  @Get(':id/messages')
+  messages(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.messages(user, id)
   }
 
   @Post(':id/messages')

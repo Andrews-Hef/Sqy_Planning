@@ -220,7 +220,7 @@ describe('Droits', () => {
     const prisma = new Proxy(
       {},
       {
-        get: (_, table) => ({
+        get: (_, table) => table === '$queryRaw' ? async () => [] : ({
           findMany: async (args?: { where?: unknown }) => {
             if (table === 'eventRequest') asked.push(args?.where)
             return []

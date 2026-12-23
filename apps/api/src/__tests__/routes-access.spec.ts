@@ -45,6 +45,7 @@ const ROUTES = {
     'PUT groups/:groupId/meetings/:id/response',
     'POST groups/:id/join',
     'DELETE groups/:id/members/:personId',
+    'GET groups/:id/messages',
     'POST groups/:id/messages',
     'POST groups/:id/requests',
     'DELETE groups/:id/requests/:requestId',

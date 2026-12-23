@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AuthUser, BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
+import type { AuthUser, BootstrapData, GroupMessage, HistoryData, HistoryScope } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan, toRegistration } from '../common/mappers'
 import { zonedInstant } from '../groups/rules'
@@ -107,7 +107,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
 
   it('groupe : toute la discussion et toutes les rencontres, avec les noms', async () => {
     const user = { role: 'admin', personId: api.ids.admin } as AuthUser
-    const messages = (await api.prisma.groupMessage.findMany({ orderBy: { sentAt: 'asc' } })).filter((m) => m.groupId === groups.theirs)
+    const messages = (await api.prisma.groupMessage.findMany({ orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] })).filter((m) => m.groupId === groups.theirs)
     const meetings = (await api.prisma.groupMeeting.findMany({ include: MEETING_INCLUDE, orderBy: { start: 'asc' } })).filter((m) => m.groupId === groups.theirs)
     expect(messages).toHaveLength(3)
     expect(await read(`groups/${groups.theirs}`)).toEqual(sent({ groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }))
@@ -136,7 +136,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     for (const scope of ['donations', 'plans', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
   })
 
-  it('/bootstrap : chacun, admin compris, y reçoit sa part seulement, en entier', async () => {
+  it('/bootstrap : chacun, admin compris, reçoit sa part et le dernier message de ses groupes', async () => {
     for (const who of ['admin', 'member'] as const) {
       const data = await load(who)
       const me = api.ids[who]
@@ -145,8 +145,54 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
       expect(data.registrations).toEqual(sent(mine))
       expect(data.registrations.map((r) => r.personId)).toEqual([me, me])
       expect(data.donations.map((d) => d.personId)).toEqual([me, me, me])
-      expect(data.groupMessages.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+      const latest = await api.prisma.groupMessage.findFirstOrThrow({ where: { groupId: groups.ours }, orderBy: [{ sentAt: 'desc' }, { id: 'desc' }] })
+      expect(data.groupMessages).toEqual(sent([toGroupMessage(latest)]))
       expect(data.groupMeetings.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+    }
+  })
+
+  it('discussion du portail : ordre, égalités, isolement et départ du groupe', async () => {
+    const visible = randomUUID()
+    const secret = randomUUID()
+    const messageIds = [randomUUID(), randomUUID(), randomUUID()].sort()
+    const readMessages = (who: Who, id: string) => api.call<{ groupMessages: GroupMessage[] }>(who, 'GET', `/groups/${id}/messages`)
+    try {
+      await api.prisma.group.create({ data: { id: visible, name: RUN, category: 'maison', access: 'open', members: { create: [{ personId: api.ids.member }, { personId: other }] } } })
+      await api.prisma.group.create({ data: { id: secret, name: RUN, category: 'maison', access: 'confidential', members: { create: [{ personId: other }] } } })
+      const at = new Date('2024-01-02T10:00:00.000Z')
+      await api.prisma.groupMessage.createMany({ data: [
+        { id: messageIds[2], groupId: visible, personId: other, text: 'dernier', sentAt: at },
+        { id: messageIds[0], groupId: visible, personId: other, text: 'ancien', sentAt: new Date(at.getTime() - 1000) },
+        { id: messageIds[1], groupId: visible, personId: other, text: 'avant-dernier', sentAt: at },
+        { groupId: secret, personId: other, text: 'confidentiel', sentAt: at },
+      ] })
+      const expected = sent((await api.prisma.groupMessage.findMany({ where: { groupId: visible }, orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] })).map(toGroupMessage))
+      expect(expected.map((m) => m.id)).toEqual(messageIds)
+      const result = await readMessages('member', visible)
+      expect(result.status).toBe(200)
+      expect(result.data).toEqual({ groupMessages: expected })
+      const bootstrap = await load('member')
+      expect(bootstrap.groupMessages.filter((m) => m.groupId === visible)).toEqual([expected[2]])
+      // Even an admin must belong to the group to read its messages through the portal.
+      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: [] })
+      expect((await readMessages('member', secret)).status).toBe(404)
+      expect((await readMessages('member', randomUUID())).status).toBe(404)
+      await api.prisma.groupMember.create({ data: { groupId: secret, personId: api.ids.member } })
+      const previews = (await load('member')).groupMessages
+      expect(previews.map((m) => m.groupId).sort()).toEqual([groups.ours, visible, secret].sort())
+      expect((await readMessages('member', secret)).data.groupMessages).toMatchObject([{ groupId: secret, text: 'confidentiel' }])
+      expect((await api.call('member', 'DELETE', `/groups/${secret}/members/${api.ids.member}`)).status).toBe(204)
+      expect((await readMessages('member', secret)).status).toBe(404)
+      expect((await load('member')).groupMessages.some((m) => m.groupId === secret)).toBe(false)
+      await api.prisma.groupMember.create({ data: { groupId: visible, personId: api.ids.admin } })
+      expect((await load('admin')).groupMessages.filter((m) => m.groupId === visible)).toEqual([expected[2]])
+      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: expected })
+      const departure = await api.call('member', 'DELETE', `/groups/${visible}/members/${api.ids.member}`)
+      expect(departure.status).toBe(204)
+      expect((await readMessages('member', visible)).data).toEqual({ groupMessages: [] })
+      expect((await load('member')).groupMessages.some((m) => m.groupId === visible)).toBe(false)
+    } finally {
+      await api.prisma.group.deleteMany({ where: { id: { in: [visible, secret] } } })
     }
   })
 

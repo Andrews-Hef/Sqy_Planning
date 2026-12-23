@@ -205,7 +205,7 @@ describe('droits', () => {
     const prisma = new Proxy(
       {},
       {
-        get: (_, table: string) => ({
+        get: (_, table: string) => table === '$queryRaw' ? async () => [] : ({
           findMany: async () => {
             read.push(table)
             return table === 'headcount' ? [{ id: 'h1', eventId: 'e1', planId: null, total: 80, adults: null, children: null }] : []
