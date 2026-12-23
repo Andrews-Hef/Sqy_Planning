@@ -7,6 +7,8 @@ import { useAppStore } from './useAppStore'
 const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', moment: 'morning', items: [], assignments: [] }
 const event = { id: 'e', title: 'Repas', category: 'communaute', start: '2027-01-10T11:30:00.000Z', durationMin: 60, location: '', description: 'Un plat', checkInEnabled: false, bookings: [] } as CalendarEvent
 
+const announcement: Announcement = { id: 'a', title: 'Repas', body: 'Lu', startDate: '2027-01-01', endDate: '2027-01-05', contact: 'Accueil', location: '', audience: '', link: '', channels: ['portail'], status: 'pending', authorId: 'x', createdAt: '2026-12-01T10:00:00.000Z' }
+
 /** JSON drops undefined: what the API would really receive. */
 const sent = (body: unknown) => JSON.parse(JSON.stringify(body)) as unknown
 
@@ -33,6 +35,28 @@ describe('champ vidé à l’écran', () => {
     useAppStore.setState({ tasks: [task] })
     useAppStore.getState().updateTask('t', { dueDate: undefined, assigneeId: undefined, personId: undefined })
     expect(sent(update.mock.calls[0][1])).toEqual({ dueDate: null, assigneeId: null, personId: null })
+  })
+})
+
+describe('annonce acceptée ou refusée', () => {
+  const { id: _id, authorId: _author, createdAt: _date, ...shown } = announcement
+  /** The date and time it has not are sent too: one added since then is a change. */
+  const previous = { ...shown, eventDate: null, eventTime: null, rejectionReason: null }
+
+  it('part avec ce que l’écran montrait', async () => {
+    const review = vi.spyOn(api.announcements, 'review').mockResolvedValue({ ...announcement, status: 'accepted' })
+    useAppStore.setState({ announcements: [announcement] })
+    useAppStore.getState().acceptAnnouncement(announcement)
+    await useAppStore.getState().rejectAnnouncement(announcement, 'Motif')
+    expect(review.mock.calls.map(([, body]) => sent(body))).toEqual([{ status: 'accepted', previous }, { status: 'rejected', reason: 'Motif', previous }])
+  })
+
+  it('changée depuis : le refus s’affiche et le nouveau texte est chargé', async () => {
+    vi.spyOn(api.announcements, 'review').mockRejectedValue(new Error('Refus d’essai.'))
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, currentUserId: 'moi', announcements: [{ ...announcement, body: 'Nouveau' }] })
+    useAppStore.setState({ announcements: [announcement], error: null, status: 'ready' })
+    useAppStore.getState().acceptAnnouncement(announcement)
+    await vi.waitFor(() => expect(useAppStore.getState()).toMatchObject({ error: 'Refus d’essai.', announcements: [{ body: 'Nouveau', status: 'pending' }] }))
   })
 })
 
@@ -81,7 +105,7 @@ describe('écritures d’un formulaire', () => {
     ['addGroupLink', () => vi.spyOn(api.groups, 'addLink'), () => store.addGroupLink('g', { title: 'L', url: 'https://exemple.fr', note: '' }, 'nouveau')],
     ['updateResource', () => vi.spyOn(api.resources, 'update'), () => store.updateResource('s', room)],
     ['register', () => vi.spyOn(api.events, 'register'), () => store.register('e', { seats: 1, answer: 'Oui' }, 'nouveau')],
-    ['rejectAnnouncement', () => vi.spyOn(api.announcements, 'review'), () => store.rejectAnnouncement('a', 'Motif')],
+    ['rejectAnnouncement', () => vi.spyOn(api.announcements, 'review'), () => store.rejectAnnouncement(announcement, 'Motif')],
     ['rejectEventRequest', () => vi.spyOn(api.eventRequests, 'reject'), () => store.rejectEventRequest('r', 'Motif')],
   ])('%s : le refus remonte au formulaire et rien ne change à l’écran', async (name, spy, write) => {
     const call = spy()

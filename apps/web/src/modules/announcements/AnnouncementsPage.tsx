@@ -28,6 +28,9 @@ export function AnnouncementsPage() {
   const [creating, setCreating] = useState(false)
   /** Here and not in its card: when somebody accepts it meanwhile, the card changes tab but the form stays. */
   const [editing, setEditing] = useState<Announcement | null>(null)
+  /** Also here, with the announcement as it was read. Kept once closed: the reason typed is still there after reading it again. */
+  const [refusal, setRefusal] = useState<{ read: Announcement; open: boolean } | null>(null)
+  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const [preparingProjection, setPreparingProjection] = useState(false)
 
   const lists = useMemo(() => {
@@ -82,7 +85,7 @@ export function AnnouncementsPage() {
           <div className="space-y-3">
             <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
-              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} />
+              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} onRefuse={() => setRefusal({ read: a, open: true })} />
             ))}
           </div>
         )}
@@ -102,6 +105,15 @@ export function AnnouncementsPage() {
       <Modal open={editing !== null} onClose={() => setEditing(null)} title="Corriger l’annonce" size="lg">
         {editing && <EditAnnouncementForm announcement={editing} onDone={() => setEditing(null)} />}
       </Modal>
+      {refusal && (
+        <RefuseModal
+          key={refusal.read.id}
+          open={refusal.open}
+          title={refusal.read.title}
+          onClose={() => setRefusal({ ...refusal, open: false })}
+          onRefuse={(reason) => rejectAnnouncement(refusal.read, reason)}
+        />
+      )}
       {preparingProjection && (
         <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
       )}
@@ -146,11 +158,9 @@ function ProjectionModal({ announcements, timeZone, onClose }: { announcements: 
   )
 }
 
-function AdminAnnouncement({ announcement: a, onEdit }: { announcement: Announcement; onEdit: () => void }) {
+function AdminAnnouncement({ announcement: a, onEdit, onRefuse }: { announcement: Announcement; onEdit: () => void; onRefuse: () => void }) {
   const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
-  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
-  const [refusing, setRefusing] = useState(false)
 
   return (
     <AnnouncementCard
@@ -160,12 +170,12 @@ function AdminAnnouncement({ announcement: a, onEdit }: { announcement: Announce
       meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
-        <Button size="sm" onClick={() => acceptAnnouncement(a.id)}>
+        <Button size="sm" onClick={() => acceptAnnouncement(a)}>
           <Check className="size-4" /> Accepter
         </Button>
       )}
       {a.status !== 'rejected' && (
-        <Button size="sm" variant="secondary" onClick={() => setRefusing(true)}>
+        <Button size="sm" variant="secondary" onClick={onRefuse}>
           <X className="size-4" /> Refuser
         </Button>
       )}
@@ -183,8 +193,6 @@ function AdminAnnouncement({ announcement: a, onEdit }: { announcement: Announce
       >
         <Trash2 className="size-4" />
       </Button>
-
-      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
   )
 }

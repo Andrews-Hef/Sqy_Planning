@@ -467,6 +467,44 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       expect(await send('PATCH', path, { audience: 'Tous', previous: { audience: '' } })).toMatchObject({ status: 200, data: { status: 'accepted' } })
     })
 
+    /** What the manager's screen sends: everything it shows. */
+    const read = ({ id: _id, authorId: _author, createdAt: _date, ...shown }: Announcement) => ({ eventDate: null, eventTime: null, rejectionReason: null, ...shown })
+    const CHANGED = { status: 409, data: { message: expect.stringContaining('a changé depuis que vous l’avez lue') } }
+
+    it.each([{ body: 'Jamais lu' }, { eventDate: '2031-01-08', eventTime: '19:00' }, { link: 'https://exemple.fr/autre' }, { channels: ['site'] }])('changée par son auteur depuis sa lecture (%o) : ni acceptée, ni refusée', async (change) => {
+      const { path, opened } = await asMember()
+      expect((await edit(path, change)).status).toBe(200)
+      for (const decision of [{ status: 'accepted' }, { status: 'rejected', reason: 'Motif' }]) expect(await send('POST', `${path}/review`, { ...decision, previous: read(opened) })).toMatchObject(CHANGED)
+
+      const { data } = await api.call<BootstrapData>('admin', 'GET', '/bootstrap')
+      const now = data.announcements.find((a) => a.id === opened.id)!
+      expect(now).toMatchObject({ ...change, status: 'pending' })
+      // Twice: the first answer was lost.
+      for (let i = 0; i < 2; i++) expect(await send('POST', `${path}/review`, { status: 'accepted', previous: read(now) })).toMatchObject({ status: 201, data: { ...change, status: 'accepted' } })
+    })
+
+    it('déjà traitée par quelqu’un d’autre : la première décision reste', async () => {
+      const { path, opened } = await asMember()
+      const decide = (body: object, seen = opened) => send<Announcement>('POST', `${path}/review`, { ...body, previous: read(seen) })
+      const refused = await decide({ status: 'rejected', reason: 'Motif A' })
+      expect(refused.status).toBe(201)
+      expect(await decide({ status: 'accepted' })).toMatchObject(CHANGED)
+      expect(await decide({ status: 'rejected', reason: 'Motif B' })).toMatchObject(CHANGED)
+      expect((await decide({ status: 'rejected', reason: 'Motif A' })).status).toBe(201)
+      // Read again: the decision can change.
+      expect((await decide({ status: 'accepted' }, refused.data)).data).toMatchObject({ status: 'accepted' })
+    })
+
+    it('modifiée au moment même où elle est relue : acceptée seulement telle que lue', async () => {
+      for (let round = 0; round < 10; round++) {
+        const { path, opened } = await asMember()
+        const [changed, accepted] = await Promise.all([edit(path, { body: 'Dernière minute' }), send('POST', `${path}/review`, { status: 'accepted', previous: read(opened) })])
+        expect([[200, 409], [409, 201]]).toContainEqual([changed.status, accepted.status])
+        const { body, status } = await api.prisma.announcement.findUniqueOrThrow({ where: { id: opened.id } })
+        expect({ body, status }).toEqual(accepted.status === 201 ? { body: 'Texte', status: 'accepted' } : { body: 'Dernière minute', status: 'pending' })
+      }
+    })
+
     it('la demande d’un autre : refusée de la même façon, que `previous` soit juste ou non', async () => {
       const { path } = await announcement()
       const answers = await Promise.all(['Texte', 'autre'].map((body) => edit(path, { title: 'x', previous: { body } })))

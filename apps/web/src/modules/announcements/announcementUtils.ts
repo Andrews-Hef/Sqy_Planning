@@ -1,4 +1,5 @@
 import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
+import type { AnnouncementInput } from '../../lib/api'
 import { formatLongDate } from '../../lib/format'
 
 /** Same limits as the API (CreateAnnouncementDto). */
@@ -10,6 +11,21 @@ export const CHANNELS: { id: AnnouncementChannel; label: string }[] = [
   { id: 'site', label: 'Sur le site' },
 ]
 export const CHANNEL_LABEL: Record<AnnouncementChannel, string> = { culte: 'Culte', portail: 'Portail', site: 'Site' }
+
+/** What its author wrote, without the review. */
+export const announcementInput = (a: Announcement): AnnouncementInput => ({
+  title: a.title,
+  body: a.body,
+  startDate: a.startDate,
+  endDate: a.endDate,
+  contact: a.contact,
+  eventDate: a.eventDate,
+  eventTime: a.eventTime,
+  location: a.location,
+  audience: a.audience,
+  link: a.link,
+  channels: a.channels,
+})
 
 /** Shown on `day`: accepted, for the portal (or another channel), first and last day included (same rule as the API). */
 export const isShownOn = (a: Announcement, day: string, channel: AnnouncementChannel = 'portail') =>

@@ -1,6 +1,7 @@
 import type { Announcement } from '@rassemble/shared'
 import { api, type AnnouncementInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
+import { announcementInput } from '../modules/announcements/announcementUtils'
 import { nullify, type Slice } from './slice'
 
 export interface AnnouncementsActions {
@@ -10,10 +11,14 @@ export interface AnnouncementsActions {
   /** Admin: creates an announcement already accepted. */
   addAnnouncement: (input: AnnouncementInput, id: string) => Promise<void>
   updateAnnouncement: (id: string, patch: Changes<AnnouncementInput>) => Promise<void>
-  acceptAnnouncement: (id: string) => void
-  rejectAnnouncement: (id: string, reason: string) => Promise<void>
+  /** `read`: the announcement as the admin read it. The API refuses when it has changed since. */
+  acceptAnnouncement: (read: Announcement) => void
+  rejectAnnouncement: (read: Announcement, reason: string) => Promise<void>
   removeAnnouncement: (id: string) => void
 }
+
+/** `null` and not absent: a date added since then is a change too. */
+const asRead = (a: Announcement) => nullify({ ...announcementInput(a), status: a.status, rejectionReason: a.rejectionReason })
 
 export const announcementsActions: Slice<AnnouncementsActions> = ({ set, sync }) => {
   /** The store may have reloaded it already. */
@@ -31,12 +36,12 @@ export const announcementsActions: Slice<AnnouncementsActions> = ({ set, sync })
     updateAnnouncement: async (id, patch) => {
       replaceAnnouncement(await api.announcements.update(id, nullify(patch)))
     },
-    acceptAnnouncement: (id) => {
-      set((s) => ({ announcements: s.announcements.map((a) => (a.id === id ? { ...a, status: 'accepted', rejectionReason: undefined } : a)) }))
-      sync(api.announcements.review(id, { status: 'accepted' }), replaceAnnouncement)
+    acceptAnnouncement: (read) => {
+      set((s) => ({ announcements: s.announcements.map((a) => (a.id === read.id ? { ...a, status: 'accepted', rejectionReason: undefined } : a)) }))
+      sync(api.announcements.review(read.id, { status: 'accepted', previous: asRead(read) }), replaceAnnouncement)
     },
-    rejectAnnouncement: async (id, reason) => {
-      replaceAnnouncement(await api.announcements.review(id, { status: 'rejected', reason }))
+    rejectAnnouncement: async (read, reason) => {
+      replaceAnnouncement(await api.announcements.review(read.id, { status: 'rejected', reason, previous: asRead(read) }))
     },
     removeAnnouncement: (id) => {
       set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))

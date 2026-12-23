@@ -89,6 +89,8 @@ export class UpdateAnnouncementDto extends PartialType(OmitType(CreateAnnounceme
 
 export class ReviewAnnouncementDto extends RefusalDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected'
+  /** The announcement as it was read, its status included: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 type Fields = Omit<CreateAnnouncementDto, 'id' | 'accept'>
@@ -176,11 +178,20 @@ export class AnnouncementsService {
     })
   }
 
-  /** Admins accept, or refuse with a reason. */
-  async review(id: string, dto: ReviewAnnouncementDto) {
-    const { count } = await this.prisma.announcement.updateMany({ where: { id }, data: reviewColumns(dto.status, dto.reason) })
-    if (!count) throw new NotFoundException('Annonce introuvable')
-    return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
+  /** Admins accept, or refuse with a reason. Refused when it is no longer what they read. */
+  async review(id: string, { status, reason, previous }: ReviewAnnouncementDto) {
+    const data = reviewColumns(status, reason)
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'announcements', id)
+      const current = await tx.announcement.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Annonce introuvable')
+      checkPrevious(
+        { ...data, previous },
+        toAnnouncement(current),
+        'Cette annonce a changé depuis que vous l’avez lue. Rien n’a été enregistré : revenez à la liste, relisez-la, puis acceptez-la ou refusez-la.',
+      )
+      return toAnnouncement(await tx.announcement.update({ where: { id }, data }))
+    })
   }
 
   /** Admins remove any announcement. Members withdraw their own while it is still pending. */

@@ -9,7 +9,7 @@ import { cn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { CHANNELS, LIMITS } from './announcementUtils'
+import { announcementInput, CHANNELS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
   title: '',
@@ -24,20 +24,6 @@ const EMPTY: AnnouncementInput = {
   link: '',
   channels: [],
 }
-
-const pick = (a: Announcement): AnnouncementInput => ({
-  title: a.title,
-  body: a.body,
-  startDate: a.startDate,
-  endDate: a.endDate,
-  contact: a.contact,
-  eventDate: a.eventDate,
-  eventTime: a.eventTime,
-  location: a.location,
-  audience: a.audience,
-  link: a.link,
-  channels: a.channels,
-})
 
 /** What is wrong with the form, field by field (the API checks the same rules, and the link). */
 function problems(d: AnnouncementInput, member: boolean, today: string) {
@@ -66,7 +52,7 @@ interface Props {
 
 /** The announcement form, for members (proposal) and admins (direct creation or correction). */
 export function AnnouncementForm({ announcement, member = false, submitLabel, onSubmit, onCancel }: Props) {
-  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? pick(announcement) : EMPTY)
+  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? announcementInput(announcement) : EMPTY)
   const [tried, setTried] = useState(false)
   const { error, setError, saving, save } = useSave()
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -190,7 +176,7 @@ const LINKED: (keyof AnnouncementInput)[][] = [
 /** Corrects an announcement, by its author or by whoever manages them. */
 export function EditAnnouncementForm({ announcement, member, onDone }: { announcement: Announcement; member?: boolean; onDone: () => void }) {
   /** As it was when the form opened: `announcement` follows what others save meanwhile. */
-  const [opened] = useState(() => pick(announcement))
+  const [opened] = useState(() => announcementInput(announcement))
   const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
   return (
     <AnnouncementForm

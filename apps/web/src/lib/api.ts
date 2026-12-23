@@ -455,7 +455,7 @@ export const api = {
     /** `accept` (admins only) creates it already accepted. */
     create: (a: AnnouncementInput & { id: string; accept?: boolean }) => post<Announcement>('/announcements', a),
     update: (id: string, a: Changes<AnnouncementInput>) => patch<Announcement>(`/announcements/${id}`, a),
-    review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
+    review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string; previous?: Partial<Announcement> }) => post<Announcement>(`/announcements/${id}/review`, r),
     remove: (id: string) => del(`/announcements/${id}`),
   },
 
