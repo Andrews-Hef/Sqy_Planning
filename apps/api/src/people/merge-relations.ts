@@ -194,7 +194,7 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
       label,
       moved: 0,
       merged: 1,
-      warnings: ['Les deux fiches ont des préférences de service : la limite par mois la plus basse, tous les types préférés et le souhait de servir en famille sont gardés.'],
+      warnings: ['Les deux fiches ont des préférences de service : la limite par mois la plus basse, tous les types et moments préférés et le souhait de servir en famille sont gardés.'],
       apply: async () => {
         const { serviceTypes, ...rest } = combinePreferences(mine, theirs)
         await tx.servicePreference.update({ where: { personId: kept }, data: { ...rest, serviceTypes: { set: serviceTypes } } })

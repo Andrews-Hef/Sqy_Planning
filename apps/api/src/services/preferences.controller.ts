@@ -1,10 +1,11 @@
 import { Body, Controller, ForbiddenException, Injectable, NotFoundException, Param, Put } from '@nestjs/common'
-import type { AuthUser, ServicePreference } from '@rassemble/shared'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsInt, IsOptional, IsString, Max, Min } from 'class-validator'
+import type { AuthUser, DayMoment, ServicePreference } from '@rassemble/shared'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { PREFERENCE_INCLUDE, toServicePreference } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
+import { DAY_MOMENTS } from './rules'
 
 /** Replaces the whole preference. */
 export class ServicePreferenceDto {
@@ -12,6 +13,8 @@ export class ServicePreferenceDto {
   @Clearable() @IsInt() @Min(1) @Max(31) maxPerMonth?: number | null
   /** Empty: no preferred type. */
   @IsArray() @ArrayMaxSize(50) @ArrayUnique() @IsString({ each: true }) serviceTypeIds: string[]
+  /** Empty: no preferred part of the day. Absent: unchanged, so that a page opened before this field existed erases nothing. */
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(DAY_MOMENTS, { each: true }) moments?: DayMoment[]
   /** Prefers to serve on the same day as their household. Absent: no. Saved even without a household, and the answer never tells. */
   @IsOptional() @IsBoolean() withHousehold?: boolean
 }
@@ -28,17 +31,15 @@ export class PreferencesService {
     const maxPerMonth = dto.maxPerMonth ?? null
     const withHousehold = dto.withHousehold ?? false
     const types = dto.serviceTypeIds.map((id) => ({ id }))
-    // Nothing wished: nothing kept.
-    if (maxPerMonth === null && types.length === 0 && !withHousehold) {
-      await this.prisma.servicePreference.deleteMany({ where: { personId } })
-      return { personId, serviceTypeIds: [], withHousehold: false }
-    }
+    const moments = dto.moments && DAY_MOMENTS.filter((m) => dto.moments?.includes(m))
     const row = await this.prisma.servicePreference.upsert({
       where: { personId },
-      create: { personId, maxPerMonth, withHousehold, serviceTypes: { connect: types } },
-      update: { maxPerMonth, withHousehold, serviceTypes: { set: types } },
+      create: { personId, maxPerMonth, moments, withHousehold, serviceTypes: { connect: types } },
+      update: { maxPerMonth, moments, withHousehold, serviceTypes: { set: types } },
       include: PREFERENCE_INCLUDE,
     })
+    // Nothing wished: nothing kept.
+    await this.prisma.servicePreference.deleteMany({ where: { personId, maxPerMonth: null, serviceTypes: { none: {} }, moments: { isEmpty: true }, withHousehold: false } })
     return toServicePreference(row)
   }
 }
