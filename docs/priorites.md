@@ -22,7 +22,7 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 
 Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines-taches.md).
 
-## 1. Tout de suite (34)
+## 1. Tout de suite (35)
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Célébrations | Équipes, postes et responsables | Fait | |
 | Célébrations | Planning des bénévoles par date | Fait | |
 | Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
-| Célébrations | Dates d'indisponibilité | Fait | |
+| Célébrations | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
 | Célébrations | Réponse accepter ou refuser | Fait | |
 | Célébrations | Rappels automatiques aux bénévoles | À faire | L'application n'envoie aucun message pour l'instant |
 | Célébrations | Alerte sur les postes vides et les conflits | Fait | |
@@ -60,7 +60,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Général | Interface en français | Fait | |
 | Général | Rôles et droits d'accès | Fait | [Rôles cumulables configurables dans Réglages](roles-et-permissions.md), dix domaines. L’accès complet et les fonctions sensibles restent réservés aux super-administrateurs |
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre et date d'arrivée ne sont plus envoyés aux autres membres ; le statut l'est encore. L'export des données d'une personne est fait. Manque la durée de conservation, à décider |
-| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde et restauration essayées en local. Reste un vrai serveur ([étapes](mise-en-ligne.md)) |
+| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
 ## 2. Ensuite (27)
 
@@ -69,12 +69,12 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Personnes | Champs personnalisés sur les fiches | Fait (admin) : aussi dans l'import, l'export et les critères des listes |
 | Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer, champs personnalisés |
 | Personnes | Fusion des fiches en double | Fait |
-| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
+| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins et les responsables « Personnes » |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
-| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
+| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
 | Célébrations | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de célébration, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |

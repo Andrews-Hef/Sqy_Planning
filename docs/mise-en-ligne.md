@@ -16,7 +16,7 @@ Garder une copie du `.env` en lieu sûr, hors du dépôt.
 
 ## Essayé en local le 23/12/2026
 
-Sur un Mac (Docker, puce ARM), avec des données de démonstration. Version essayée : `dev` à `88ee698` (rôles délégués compris), installée d'abord dans sa version de la veille (`7d52a47`), puis mise à jour. Refaire l'essai si de nouvelles migrations arrivent avant la mise en ligne.
+Sur un Mac (Docker, puce ARM), avec des données de démonstration. Version essayée : `dev` à `88ee698` (rôles délégués compris), installée d'abord dans sa version de la veille (`7d52a47`), puis mise à jour. **À refaire** : la migration `preference_horaires` est arrivée depuis, et n'a pas été essayée avec Docker.
 
 - [x] Construction des images, démarrage sur une base vide, toutes les migrations appliquées.
 - [x] Premier administrateur créé, connexion réussie, mauvais mot de passe refusé.

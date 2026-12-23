@@ -76,6 +76,7 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 
 - [x] Configurer les responsabilités parmi dix domaines, puis afficher les droits cumulés avant validation.
 - [x] Limiter les données, écrans et opérations aux domaines autorisés. Contrôler les droits côté API et tester la révocation.
+- [x] Attendre l’accord de l’API avant de retirer un plan, un événement ou une équipe. Dire à l’écran qui lit les réponses, préférences et parcours.
 - [ ] En équipe, choisir les responsables réels et vérifier les accès aux notes et aux réponses de formulaires avant toute attribution.
 
 ### 1.5 Essayer la mise en ligne (sensible)
@@ -83,7 +84,9 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.md](mise-en-ligne.md).
 
 - [ ] Vrai serveur de test, avec les données de démonstration.
-- [ ] Sauvegarde faite, puis restaurée avec succès sur ce serveur.
+- [x] Scripts de sauvegarde automatique et d’essai de restauration, essayés en local.
+- [ ] Sauvegarde automatique programmée, puis restaurée avec succès sur ce serveur.
+- [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
 
 ## Lot 2 : chants et ProPresenter
@@ -108,6 +111,20 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 Le protocole d’essai proposé utilise une copie de la bibliothèque. La compatibilité avec la version de l’équipe reste à vérifier. Aucune connexion à ProPresenter n’a été ajoutée à Rassemble.
 
+## Plusieurs personnes en même temps
+
+- [x] Un pointage ou un message ne fait recharger que les comptes concernés, et les rechargements sont répartis dans le temps.
+- [x] Connexion : toute la salle peut se connecter derrière une même adresse IP. Dix essais par minute sur un même compte.
+- [x] Tâches, salles, groupes, liens, foyers et informations de l’église : une modification croisée est refusée au lieu d’être écrasée.
+- [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
+
+### Protéger les autres formulaires de modification
+
+Aujourd’hui, si deux personnes modifient en même temps le même élément, la seconde efface sans le savoir le travail de la première. Concerne : événements, plans, éléments du déroulé, rencontres, annonces, listes enregistrées, préférences des bénévoles, titre d’un formulaire et nom d’un parcours.
+
+- [ ] Envoyer `changesSince` et vérifier avec `checkPrevious`, comme pour les tâches.
+- [ ] Un cas par formulaire dans `edits.db.spec.ts`.
+
 ## Propositions en discussion
 
 - [Faire une demande à un département](demandes-departements.md). Point d’entrée commun, questions selon le besoin, circuits de validation et vue hebdomadaire pour la communication. Les destinataires et les règles de confidentialité restent à définir.
@@ -118,5 +135,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Dons : le module reste-t-il visible pour les admins ?
 - Annonces : une personne sans compte peut-elle en proposer une ?
 - Envoi des rappels : e-mail, notification ou les deux ? L'e-mail demande un service d'envoi.
-- Données : combien de temps les garder, et qui répond à une demande de suppression ?
+- Données : combien de temps les garder (journal et sauvegardes compris), et qui répond à une demande de suppression ?
+- Sauvegardes : qui garde la copie hors du serveur, et qui lit le journal des sauvegardes chaque semaine ?
+- Préférences : les limites « matin avant 12 h, soir à partir de 18 h » conviennent-elles ?
 - Droits : la licence de chants couvre-t-elle le stockage des paroles pour l'équipe ?
