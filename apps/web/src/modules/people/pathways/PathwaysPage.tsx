@@ -30,7 +30,7 @@ export function PathwaysPage() {
       {can('people') && <BackLink to="/people">Personnes</BackLink>}
       <PageHeader
         title="Parcours"
-        subtitle="Où en est chaque personne suivie. Visible des administrateurs seulement."
+        subtitle="Où en est chaque personne suivie. Visible des administrateurs et des responsables des parcours seulement."
         actions={
           <Button onClick={() => setDraft('new')}>
             <Plus className="size-4" /> Nouveau parcours
