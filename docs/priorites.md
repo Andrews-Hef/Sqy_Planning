@@ -75,7 +75,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
-| Célébrations | Préférences (fréquence, horaires, en famille) | Partiel : fréquence, types de célébration et « en famille », pris en compte dans la proposition d'affectations. Les horaires restent à faire |
+| Célébrations | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de célébration, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |

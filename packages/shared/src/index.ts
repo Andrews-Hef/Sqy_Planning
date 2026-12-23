@@ -374,7 +374,7 @@ export interface Unavailability {
 /** Part of the day a plan starts in, on the church's clock: before noon, from noon to 6 pm, from 6 pm. */
 export type DayMoment = 'morning' | 'afternoon' | 'evening'
 
-/** What a volunteer wishes, seen by them and the admins only. No entry: no preference. */
+/** What a volunteer wishes, seen by them, the admins and those in charge of the planning. No entry: no preference. */
 export interface ServicePreference {
   personId: string
   /** At most, per calendar month. Absent: no limit. */

@@ -936,7 +936,7 @@ enum DayMoment {
   evening
 }
 
-/// Ce qu'un bénévole souhaite, visible de lui et des admins seulement. Pas de ligne : aucune préférence.
+/// Ce qu'un bénévole souhaite, visible de lui, des admins et des responsables du planning. Pas de ligne : aucune préférence.
 model ServicePreference {
   personId     String        @id
   person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
