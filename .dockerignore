@@ -6,4 +6,4 @@ apps/api/src/generated
 .git
 .github
 .playwright-mcp
-*.dump
+**/*.dump
