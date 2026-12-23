@@ -63,6 +63,7 @@ export class BootstrapService {
    * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
    * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
    * Of the history, both get their own part: their check-ins, registrations, gifts and services, the messages and meetings of their groups.
+   * Admins get all open tasks.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
@@ -111,8 +112,8 @@ export class BootstrapService {
       where: admin ? {} : ofMyGroups,
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
-    // Members never receive tasks, not even those about them.
-    const tasks = admin ? await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } }) : null
+    // Admins get open tasks only. Members never receive tasks, not even those about them.
+    const tasks = admin ? await this.prisma.task.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } }) : null
     // Same for the pathways: a member finds their own in GET /me/data only.
     const pathways = admin ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
     const followUps = admin ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null

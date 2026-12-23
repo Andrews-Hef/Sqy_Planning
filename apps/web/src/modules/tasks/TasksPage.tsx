@@ -3,8 +3,10 @@ import { ListChecks, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { todayIn } from '../../lib/churchTime'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { TaskFormModal, type TaskDraft } from './TaskFormModal'
 import { TaskList } from './TaskList'
@@ -12,6 +14,7 @@ import { groupTasks } from './taskUtils'
 
 export function TasksPage() {
   const tasks = useAppStore((s) => s.tasks)
+  const history = useHistory('tasks')
   const today = todayIn(useAppStore((s) => s.timeZone))
   const [draft, setDraft] = useState<TaskDraft | null>(null)
   const { late, upcoming, undated, done } = groupTasks(tasks, today)
@@ -22,13 +25,13 @@ export function TasksPage() {
         title="Tâches"
         subtitle="Visibles des administrateurs seulement"
         actions={
-          <Button onClick={() => setDraft({})}>
+          <Button disabled={!history.ready} onClick={() => setDraft({})}>
             <Plus className="size-4" /> Nouvelle tâche
           </Button>
         }
       />
 
-      {tasks.length === 0 ? (
+      {history.ready && tasks.length === 0 ? (
         <Card>
           <EmptyState icon={<ListChecks className="size-6" />} title="Aucune tâche">
             Notez ici ce qu’il y a à faire, pour vous ou pour un autre administrateur.
@@ -39,7 +42,12 @@ export function TasksPage() {
           <Section title="En retard" tasks={late} today={today} />
           <Section title="À venir" tasks={upcoming} today={today} />
           <Section title="Sans date" tasks={undated} today={today} />
-          {done.length > 0 && (
+          {!history.ready && (
+            <Card>
+              <HistoryPending error={history.error} retry={history.retry} />
+            </Card>
+          )}
+          {(history.ready || history.stale) && done.length > 0 && (
             <Card>
               <CardHeader title={`Faites (${done.length})`} />
               <TaskList tasks={[]} doneTasks={done} today={today} />

@@ -1,4 +1,4 @@
-import type { BootstrapData, CheckIn, Donation, GroupMessage, HistoryData, Registration } from '@rassemble/shared'
+import type { BootstrapData, CheckIn, Donation, GroupMessage, HistoryData, Registration, Task } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { withHistory } from './history'
@@ -36,6 +36,7 @@ describe('withHistory', () => {
     const data = { ...nothing, donations: [gift('a', 1), gift('en-cours')] }
     expect(withHistory(data, new Map([['donations', { donations: [gift('b'), gift('a', 2)] }], ['events/e', { checkIns: [arrival('c')] }]]))).toEqual({
       ...nothing,
+      tasks: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
@@ -213,6 +214,157 @@ describe('historique d’une page', () => {
     expect(state().history).toEqual({})
     expect(state().donations).toEqual([gift('à moi')])
     expect(state().error).toBeNull()
+  })
+})
+
+describe('historique des tâches', () => {
+  const todo: Task = { id: 'a', title: 'Rappeler', details: '', createdAt: '2026-01-02T10:00:00Z' }
+  const done = { ...todo, id: 'b', doneAt: '2026-01-03T10:00:00Z' }
+
+  it('garde les tâches ouvertes au départ, puis remplace la liste entière à chaque lecture', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ tasks: [todo] }))
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ tasks: [todo, done] })
+    await state().load()
+    expect(state().tasks).toEqual([todo])
+    expect(read).not.toHaveBeenCalled()
+    open('tasks')
+    await settled()
+    expect(state().tasks).toEqual([todo, done])
+    read.mockResolvedValue({ tasks: [done] })
+    await state().load()
+    expect(state().tasks).toEqual([done])
+    read.mockResolvedValue({ tasks: [] })
+    await state().readHistory('tasks')
+    expect(state().tasks).toEqual([])
+    close.pop()!()
+    load.mockResolvedValue(bootstrap())
+    await state().load()
+    expect(state().tasks).toEqual([])
+    expect(read).toHaveBeenCalledTimes(3)
+  })
+
+  it('ne rétablit pas une tâche supprimée depuis l’accueil pendant la lecture de la liste', async () => {
+    useAppStore.setState({ tasks: [todo] })
+    const deletion = later<void>()
+    vi.spyOn(api.tasks, 'remove').mockReturnValue(deletion.promise)
+    vi.spyOn(api, 'history').mockResolvedValue({ tasks: [todo] })
+    state().removeTask(todo.id)
+    open('tasks')
+    await settled()
+    deletion.answer()
+    await settled()
+    expect(state().tasks).toEqual([])
+  })
+
+  it('relit les tâches si la réponse précède une modification déjà confirmée', async () => {
+    useAppStore.setState({ tasks: [todo] })
+    const latest = { ...todo, doneAt: done.doneAt }
+    vi.spyOn(api.tasks, 'update').mockResolvedValue(latest)
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ tasks: [latest] })
+    state().setTaskDone(todo.id, true)
+    open('tasks')
+    await settled()
+    old.answer({ tasks: [todo] })
+    await settled()
+    expect(state().tasks).toEqual([latest])
+    expect(state().history.tasks).toBe('ready')
+  })
+
+  it('retrouve sur l’accueil une tâche rouverte pendant le retour à la liste filtrée', async () => {
+    const reopened = { ...todo, id: done.id }
+    const patch = later<Task>()
+    vi.spyOn(api.tasks, 'update').mockReturnValue(patch.promise)
+    vi.spyOn(api, 'history').mockResolvedValue({ tasks: [done] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValueOnce(bootstrap({ tasks: [] })).mockResolvedValue(bootstrap({ tasks: [reopened] }))
+    open('tasks')
+    await settled()
+    state().setTaskDone(done.id, false)
+    close.pop()!()
+    await state().load()
+    expect(state().tasks).toEqual([])
+    patch.answer(reopened)
+    await settled()
+    expect(state().tasks).toEqual([reopened])
+  })
+
+  it('deux actualisations en parallèle : seule la dernière fait foi', async () => {
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap())
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ tasks: [done] }).mockReturnValueOnce(old.promise).mockResolvedValue({ tasks: [] })
+    open('tasks')
+    await settled()
+    const first = state().load()
+    await settled()
+    await state().load()
+    old.answer({ tasks: [done] })
+    await first
+    expect(state().tasks).toEqual([])
+    expect(state().history.tasks).toBe('ready')
+  })
+
+  it('une actualisation dépassée ne reprend pas la main sur une page ouverte entre-temps', async () => {
+    const slow = later<Partial<HistoryData>>()
+    const tasks = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap())
+    const read = vi.spyOn(api, 'history')
+      .mockResolvedValueOnce({ donations: [] })
+      .mockReturnValueOnce(slow.promise)
+      .mockResolvedValueOnce({ donations: [] })
+      .mockReturnValueOnce(tasks.promise)
+      .mockResolvedValue({ tasks: [] })
+    open('donations')
+    await settled()
+    const old = state().load()
+    await settled()
+    await state().load()
+    open('tasks')
+    slow.answer({ donations: [] })
+    await old
+    tasks.answer({ tasks: [done] })
+    await settled()
+    expect(read).toHaveBeenCalledTimes(4)
+    expect(state().history.tasks).toBe('ready')
+    expect(state().tasks).toEqual([done])
+  })
+
+  it('une panne garde la liste visible mais suspend les confirmations jusqu’à la relance', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap())
+    vi.spyOn(api, 'history').mockResolvedValueOnce({ tasks: [done] }).mockRejectedValueOnce(new Error('Panne.')).mockResolvedValue({ tasks: [] })
+    open('tasks')
+    await settled()
+    await state().load()
+    expect(state().tasks).toEqual([done])
+    expect(state().history.tasks).toEqual({ error: 'Panne.', stale: true })
+    expect(state().error).toBeNull()
+    await state().readHistory('tasks')
+    expect(state().history.tasks).toBe('ready')
+    expect(state().tasks).toEqual([])
+  })
+
+  it('signale une panne générale et suspend les avertissements de la fiche', async () => {
+    vi.spyOn(api, 'bootstrap').mockRejectedValue(new Error('Serveur indisponible.'))
+    vi.spyOn(api, 'history').mockImplementation(async (scope) => scope === 'tasks' ? { tasks: [done] } : { checkIns: [] })
+    open('people/p')
+    open('tasks')
+    await settled()
+    await state().load()
+    expect(state().history['people/p']).toBe('ready')
+    expect(state().history.tasks).toMatchObject({ stale: true })
+    expect(state().error).toBe('Serveur indisponible.')
+  })
+
+  it('ignore la réponse tardive de la page précédente avant de calculer les avertissements', async () => {
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ tasks: [done] })
+    open('tasks')
+    close.pop()!()
+    open('tasks')
+    await settled()
+    old.answer({ tasks: [] })
+    await settled()
+    expect(state().history.tasks).toBe('ready')
+    expect(state().tasks).toEqual([done])
   })
 })
 

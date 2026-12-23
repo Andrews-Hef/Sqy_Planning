@@ -12,7 +12,7 @@ export function useHistory(scope: HistoryScope | undefined) {
   const readHistory = useAppStore((s) => s.readHistory)
   const state = useAppStore((s) => (scope ? s.history[scope] : undefined))
   useEffect(() => (scope ? openHistory(scope) : undefined), [openHistory, scope])
-  return { ready: state === 'ready', error: state === 'ready' ? undefined : state?.error, retry: () => void (scope && readHistory(scope)) }
+  return { ready: state === 'ready', stale: state !== 'ready' && !!state?.stale, error: state === 'ready' ? undefined : state?.error, retry: () => void (scope && readHistory(scope)) }
 }
 
 /** `useHistory` for a page that shows plans from before `plansSince`. `needed`: whether it shows any right now. */

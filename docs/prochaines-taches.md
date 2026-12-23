@@ -11,12 +11,12 @@
 Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compressé suivant au démarrage d’un compte admin.
 
 - **Inscriptions (70,7 Ko).** La page des inscrits a besoin de la liste complète pour les confirmations, la file d’attente et le CSV. Le portail a seulement besoin des inscriptions du compte. L’historique par événement convient, les totaux de places sont déjà calculés séparément.
-- **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. Avant de les charger à part, vérifier les avertissements de suppression et de changement de responsable.
+- **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. La mission 50 les charge à part et vérifie les avertissements de suppression et de changement de responsable.
 - **Messages des groupes (46,4 Ko).** L’administration lit déjà la discussion à l’ouverture du groupe. Pour limiter aussi les messages des groupes dont on fait partie, prévoir une lecture des anciens messages dans le portail, qui n’a pas accès à la route admin.
 
 **Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. La mission 49 mesure le gain sur un nouveau jeu de cinq ans.
 
-**Mission 47.** La page Tâches et les fiches affichent les dix dernières tâches terminées, puis dix de plus par clic. Les tâches ouvertes restent toutes visibles sur ces deux écrans. Ce changement réduit le nombre de lignes affichées. Le volume de données transmis au démarrage reste inchangé.
+**Mission 47.** La page Tâches et les fiches affichent les dix dernières tâches terminées, puis dix de plus par clic. Les tâches ouvertes restent toutes visibles sur ces deux écrans. Ce changement réduit le nombre de lignes affichées. À ce stade, le volume transmis au démarrage restait inchangé.
 
 **Mission 48.** Les tests HTTP sur base réelle créent un administrateur de test actif avec un mot de passe aléatoire. Une base de test migrée suffit, sans comptes de démonstration. Voir [les commandes de test](../README.md#tests-sur-postgresql).
 
@@ -36,6 +36,22 @@ Dans cet essai, la réponse initiale de l’API pour un administrateur pèse **8
 **Vérification.** Comparaison du résultat de `BootstrapService.load` (route `GET /api/bootstrap`) avant la [PR #21](https://github.com/Andrews-Hef/Sqy_Planning/pull/21) (`e5ff814`) et sur `2b5b766`, avec la même base et le même compte. Mesure du JSON UTF-8 avec `JSON.stringify`, puis `gzipSync` par défaut sous Node 24. Tous les autres champs sont identiques. Pour chacun des 60 événements, la liste à la demande correspond à l’ancienne liste filtrée, dans le même ordre, avec les mêmes totaux de places.
 
 Ces chiffres concernent le chargement initial de ce scénario. Ils ne mesurent ni le temps d’affichage ni le trafic lors de la consultation des listes. Ils ne sont pas directement comparables aux 70,7 Ko de la mission 43.
+
+### Mission 50 — Tâches terminées à la demande
+
+L’accueil admin reçoit les tâches ouvertes. La page Tâches, les fiches et les Réglages demandent la liste entière à l’ouverture. Les avertissements avant suppression d’une fiche, retrait d’un accès ou du rôle administrateur incluent les tâches terminées. En cas de panne, les tâches déjà reçues restent visibles et les actions concernées attendent une actualisation réussie. Le bouton « Réessayer » relance la lecture.
+
+**Mesure sur données fictives.** Au jeu de la mission 49, nous avons ajouté 20 tâches par mois pendant cinq ans, toutes confiées au même compte et réparties entre les 300 fiches. Les 1 140 premières sont terminées. Les 60 autres restent ouvertes. Les titres sont numérotés et les descriptions vides.
+
+| Réponse de l’API | Tâches | JSON en octets | Gzip en octets |
+|---|---:|---:|---:|
+| Démarrage avant la mission 50 (`0194edb`) | 1 200 | 404 566 | 77 092 |
+| Démarrage après | 60 | 93 313 | 13 800 |
+| Liste complète à la demande | 1 200 | 325 544 | 66 273 |
+
+Le démarrage économise **63 292 octets après compression** sur cet échantillon. Une visite de la page Tâches, d’une fiche ou des Réglages entraîne ensuite un téléchargement supplémentaire, y compris les tâches ouvertes. La liste complète correspond à celle d’avant dans le même ordre. Les autres données de démarrage sont identiques. Même méthode de mesure que pour la mission 49.
+
+**À vérifier en cas de modification.** Supprimer une tâche depuis l’accueil et ouvrir aussitôt la liste. Rouvrir une tâche et revenir à l’accueil. Une réponse tardive ne doit pas annuler le changement. Sur une fiche dont seules des tâches terminées dépendent, vérifier les deux nombres dans la confirmation de suppression, puis annuler.
 
 ## Lot 1 : avant d'entrer de vrais membres
 

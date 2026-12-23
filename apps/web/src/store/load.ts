@@ -27,23 +27,36 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
   let opened: HistoryScope[] = []
   /** Number of `load` started: each one reads the history of the open pages again. */
   let loads = 0
+  // Opening the same history on two successive pages must not let the first reply replace the second.
+  const latestRead = new Map<HistoryScope, symbol>()
   const retryTogether = new Set<HistoryScope>()
+
+  // Keep the last complete list visible, but do not use it to confirm a loss after a failed refresh.
+  const failedTasks = (error: string) => {
+    const last = get().history.tasks
+    retryTogether.add('tasks')
+    return { error, stale: last === 'ready' || !!last?.stale }
+  }
 
   return {
     load: async () => {
       const userId = useAuthStore.getState().session?.user.id
-      // Signed out, or someone else signed in, since the request left.
-      const outdated = () => useAuthStore.getState().session?.user.id !== userId
+      const loadId = ++loads
+      const tasks = get().tasks
+      // Only the latest refresh for this session can replace the snapshot.
+      const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
-      loads++
       try {
         const data = await api.bootstrap()
+        if (outdated()) return
+        const taskRequest = Symbol()
         const read = new Map<HistoryScope, Partial<HistoryData>>()
         const failures = new Map<HistoryScope, Error>()
         // Again for the pages opened meanwhile: nothing they show may be missing from what is set below.
-        for (let left = opened; left.length > 0; left = opened.filter((x) => !read.has(x) && !failures.has(x))) {
+        for (let left = opened; left.length > 0 && !outdated(); left = opened.filter((x) => !read.has(x) && !failures.has(x))) {
           await Promise.all([...new Set(left)].map(async (scope) => {
+            if (scope === 'tasks') latestRead.set(scope, taskRequest)
             try {
               read.set(scope, await api.history(scope))
             } catch (err) {
@@ -52,6 +65,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
           }))
         }
         if (outdated()) return
+        // A task write or a newer page may have overtaken the request. Read a consistent snapshot again.
+        if (get().tasks !== tasks || (opened.includes('tasks') && latestRead.get('tasks') !== taskRequest)) return get().load()
         retryTogether.clear()
         const parts = [...read].filter(([scope]) => opened.includes(scope))
         const failed = [...failures].filter(([scope]) => opened.includes(scope))
@@ -59,12 +74,14 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
           const current = get()
           // Preserve the last complete snapshot. Mixing it with partial reads can restore deleted rows.
           const history = Object.fromEntries(opened.map((scope) => {
+            const error = failures.get(scope)?.message ?? 'Actualisation incomplète. Réessayez.'
+            if (scope === 'tasks') return [scope, failedTasks(error)]
             if (current.history[scope] === 'ready') return [scope, 'ready' as const]
             retryTogether.add(scope)
-            return [scope, { error: failures.get(scope)?.message ?? 'Actualisation incomplète. Réessayez.' }]
+            return [scope, { error }]
           }))
           // Pages that already show their history keep it; only those need a toast if their read failed.
-          const toast = failed.find(([scope, err]) => current.history[scope] === 'ready' && !(err instanceof ConnectionError))?.[1]
+          const toast = failed.find(([scope, err]) => scope !== 'tasks' && current.history[scope] === 'ready' && !(err instanceof ConnectionError))?.[1]
           set({ history })
           if (current.status !== 'ready') set({ status: 'error', error: failed[0][1].message })
           else if (toast) set({ error: toast.message })
@@ -72,12 +89,13 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         }
         setDisplayZone(data.timeZone)
         // The first load has just succeeded: forget why the previous attempts failed.
-        set({ ...data, ...withHistory(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], tasks: data.tasks ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
+        set({ ...data, ...withHistory(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), messageCounts: data.messageCounts ?? [], people: data.people.map((p) => ({ ...NO_CONTACT, ...p })), accounts: data.accounts ?? [], households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [], customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [], pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [], status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
         const message = (err as Error).message
         // The pages still waiting for their history say why; the others keep what they show.
-        set((s) => ({ history: Object.fromEntries(opened.map((x) => [x, s.history[x] ?? { error: message }])) }))
+        const current = get().history
+        set({ history: Object.fromEntries(opened.map((x) => [x, x === 'tasks' ? failedTasks('La liste des tâches doit être actualisée.') : current[x] ?? { error: message }])) })
         if (get().status !== 'ready') set({ status: 'error', error: message })
         // An interruption has its own notice (DataGate) and the reload is automatic.
         else if (!(err instanceof ConnectionError)) set({ error: message })
@@ -89,6 +107,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       return () => {
         opened = opened.toSpliced(opened.indexOf(scope), 1)
         if (!opened.includes(scope)) {
+          latestRead.delete(scope)
           retryTogether.delete(scope)
           set((s) => ({ history: { ...s.history, [scope]: undefined } }))
         }
@@ -97,12 +116,17 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     readHistory: async (scope) => {
       if (retryTogether.has(scope)) return get().load()
       const before = loads
+      const tasks = get().tasks
+      const request = Symbol()
+      latestRead.set(scope, request)
       // A `load` started since reads it too, and more recently; a closed page no longer needs it.
-      const outdated = () => loads !== before || !opened.includes(scope)
+      const outdated = () => loads !== before || latestRead.get(scope) !== request || !opened.includes(scope)
       set((s) => ({ history: { ...s.history, [scope]: undefined } }))
       try {
         const part = await api.history(scope)
-        if (!outdated()) set((s) => ({ ...withHistory(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
+        if (outdated()) return
+        if (scope === 'tasks' && get().tasks !== tasks) return get().readHistory(scope)
+        set((s) => ({ ...withHistory(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
       } catch (err) {
         if (!outdated()) set((s) => ({ history: { ...s.history, [scope]: { error: (err as Error).message } } }))
       }

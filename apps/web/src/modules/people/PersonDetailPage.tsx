@@ -42,6 +42,7 @@ export function PersonDetailPage() {
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
   const { ready, error, retry } = useHistory(person && `people/${person.id}`)
+  const tasksHistory = useHistory(person && 'tasks')
   /** The fiche as it was when the form opened. */
   const [editing, setEditing] = useState<Person | null>(null)
   const [merging, setMerging] = useState(false)
@@ -64,6 +65,7 @@ export function PersonDetailPage() {
   const { upcoming, past, servedCount, attendedCount } = participationSummary(history)
 
   const remove = () => {
+    if (!tasksHistory.ready) return
     if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
@@ -97,7 +99,7 @@ export function PersonDetailPage() {
             </Button>
             {/* Deleting their own fiche would remove their access: refused by the API. */}
             {!isMe && (
-              <Button variant="danger" onClick={remove} aria-label="Supprimer">
+              <Button variant="danger" disabled={!tasksHistory.ready} onClick={remove} aria-label="Supprimer">
                 <Trash2 className="size-4" />
               </Button>
             )}
@@ -146,7 +148,7 @@ export function PersonDetailPage() {
 
           <HouseholdCard key={`foyer-${person.id}`} person={person} />
 
-          <AccessCard key={person.id} person={person} />
+          <AccessCard key={person.id} person={person} tasksReady={tasksHistory.ready} />
 
           <Card>
             <CardHeader title="Indisponibilités" subtitle="Jours où cette personne ne peut pas servir." />
@@ -197,7 +199,7 @@ export function PersonDetailPage() {
             <Stat label="Fois au service" value={ready ? servedCount : '…'} />
           </div>
 
-          <PersonTasksCard key={`taches-${person.id}`} person={person} />
+          <PersonTasksCard key={`taches-${person.id}`} person={person} history={tasksHistory} />
 
           <PersonPathwaysCard key={`parcours-${person.id}`} person={person} />
 
