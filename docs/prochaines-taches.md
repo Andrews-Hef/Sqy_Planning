@@ -14,11 +14,28 @@ Sur cinq ans de données fictives, la mission 43 avait mesuré le poids compress
 - **Tâches (57,1 Ko).** L’accueil montre les tâches ouvertes. La page Tâches et la fiche utilisent aussi les tâches terminées. Avant de les charger à part, vérifier les avertissements de suppression et de changement de responsable.
 - **Messages des groupes (46,4 Ko).** L’administration lit déjà la discussion à l’ouverture du groupe. Pour limiter aussi les messages des groupes dont on fait partie, prévoir une lecture des anciens messages dans le portail, qui n’a pas accès à la route admin.
 
-**Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. Le gain de poids reste à mesurer sur le même jeu de cinq ans.
+**Mission 46.** Les inscriptions du compte et les nombres de places restent disponibles au démarrage. La page des inscrits attend la liste complète avant d’afficher les noms, la file d’attente, l’ajout et le bouton CSV. Une annulation sur un autre appareil doit aussi disparaître après actualisation. La mission 49 mesure le gain sur un nouveau jeu de cinq ans.
 
 **Mission 47.** La page Tâches et les fiches affichent les dix dernières tâches terminées, puis dix de plus par clic. Les tâches ouvertes restent toutes visibles sur ces deux écrans. Ce changement réduit le nombre de lignes affichées. Le volume de données transmis au démarrage reste inchangé.
 
 **Mission 48.** Les tests HTTP sur base réelle créent un administrateur de test actif avec un mot de passe aléatoire. Une base de test migrée suffit, sans comptes de démonstration. Voir [les commandes de test](../README.md#tests-sur-postgresql).
+
+### Mission 49 — Inscriptions au démarrage
+
+Dans cet essai, la réponse initiale de l’API pour un administrateur pèse **81 106 octets de moins après compression gzip** (79,2 Kio). Les listes complètes restent accessibles à l’ouverture des événements.
+
+| Mesure | Avant la mission 46 | Après |
+|---|---:|---:|
+| Inscriptions dans la réponse initiale | 2 400 | 8 |
+| Réponse complète en JSON, octets | 621 719 | 79 034 |
+| Réponse complète en gzip, octets | 91 891 | 10 785 |
+| Tableau des inscriptions seul en gzip, octets | 81 337 | 574 |
+
+**Conditions de l’essai.** Nous n’avons pas retrouvé le jeu de la mission 43. Le nouvel échantillon isole les inscriptions, sans célébrations ni autres historiques. Il comprend 300 fiches, un compte administrateur et un événement par mois de janvier 2022 à décembre 2026. Chaque événement compte 35 inscriptions confirmées et 5 en attente, avec une place par inscription et aucune réponse libre. L’admin est inscrit huit fois.
+
+**Vérification.** Comparaison du résultat de `BootstrapService.load` (route `GET /api/bootstrap`) avant la [PR #21](https://github.com/Andrews-Hef/Sqy_Planning/pull/21) (`e5ff814`) et sur `2b5b766`, avec la même base et le même compte. Mesure du JSON UTF-8 avec `JSON.stringify`, puis `gzipSync` par défaut sous Node 24. Tous les autres champs sont identiques. Pour chacun des 60 événements, la liste à la demande correspond à l’ancienne liste filtrée, dans le même ordre, avec les mêmes totaux de places.
+
+Ces chiffres concernent le chargement initial de ce scénario. Ils ne mesurent ni le temps d’affichage ni le trafic lors de la consultation des listes. Ils ne sont pas directement comparables aux 70,7 Ko de la mission 43.
 
 ## Lot 1 : avant d'entrer de vrais membres
 
