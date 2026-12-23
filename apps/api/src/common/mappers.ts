@@ -42,9 +42,11 @@ import type {
   TemplateItem,
   Unavailability,
 } from '@rassemble/shared'
+import { can } from '../auth/decorators'
 import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
 import { wallClock } from '../groups/rules'
+import { memberPlansSince } from '../services/rules'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
@@ -220,8 +222,8 @@ export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song =>
   arrangements: s.arrangements.map(toArrangement),
 })
 
-/** Members play from the chart and never see the separate lyrics: these stay with the admins. */
-export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song => (user.role === 'admin' ? toSong(s) : { ...toSong(s), sections: [] })
+/** Separate lyrics are available to library and planning managers only. */
+export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song => (can(user, 'songs') || can(user, 'planning') ? toSong(s) : { ...toSong(s), sections: [] })
 
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
@@ -270,9 +272,21 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   assignments: p.assignments.map(toAssignment),
 })
 
-/** Members do not learn who else declined; admins see every answer. */
+/** Members do not learn who else declined; planning managers see every answer. */
 export const toPlanFor = (user: AuthUser) => (p: Parameters<typeof toPlan>[0]): Plan =>
-  toPlan(user.role === 'admin' ? p : { ...p, assignments: p.assignments.filter((a) => a.status !== 'declined' || a.personId === user.personId) })
+  toPlan(can(user, 'planning') ? p : { ...p, assignments: p.assignments.filter((a) => a.status !== 'declined' || a.personId === user.personId) })
+
+/**
+ * Historical plan lists support song reports, team setup and attendance. For plans whose full
+ * details are outside the member's normal visibility, only the minimum needed is returned.
+ */
+export const toHistoricalPlanFor = (user: AuthUser, now = new Date()) => (p: Parameters<typeof toPlan>[0]): Plan => {
+  if (can(user, 'planning') || p.date >= memberPlansSince(now) || p.assignments.some((a) => a.personId === user.personId)) {
+    return toPlanFor(user)(p)
+  }
+  const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null })) : []
+  return { ...toPlan({ ...p, items, assignments: [] }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
+}
 
 export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })
 
@@ -468,4 +482,4 @@ export const toPublicAnnouncement = (a: db.Announcement): Announcement => ({
 
 /** Full view for admins and for the author; public view otherwise. */
 export const toAnnouncementFor = (user: AuthUser) => (a: db.Announcement) =>
-  user.role === 'admin' || a.authorId === user.personId ? toAnnouncement(a) : toPublicAnnouncement(a)
+  can(user, 'announcements') || a.authorId === user.personId ? toAnnouncement(a) : toPublicAnnouncement(a)

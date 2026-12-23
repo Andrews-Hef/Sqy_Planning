@@ -1,7 +1,7 @@
+import { ReferenceLink } from '../../app/ReferenceLink'
 import type { Song, SongInput } from '@rassemble/shared'
 import { AlertTriangle, ClipboardList, Download, ExternalLink, FileUp, Music, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
@@ -159,9 +159,9 @@ function History({ uses, history }: { uses: Usage[]; history: ReturnType<typeof 
         <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
           {uses.map(({ plan, count }) => (
             <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
-              <Link to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
+              <ReferenceLink permission="planning" to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
                 {plan.title}
-              </Link>
+              </ReferenceLink>
               <span className="shrink-0 text-ink-soft">
                 {formatDateYear(plan.date)}
                 {isUpcoming(plan.date) && ' (à venir)'}

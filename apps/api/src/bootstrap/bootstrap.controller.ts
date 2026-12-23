@@ -1,6 +1,7 @@
 import { Controller, Get, Injectable, Module } from '@nestjs/common'
 import type { AuthUser, BootstrapData } from '@rassemble/shared'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { toAccessRole } from '../access-roles/rules'
+import { can, CurrentUser, isAdmin } from '../auth/decorators'
 import {
   EVENT_INCLUDE,
   FOLLOW_UP_INCLUDE,
@@ -45,7 +46,7 @@ import { FORM_INCLUDE, RESPONSE_INCLUDE, toAnnouncementFor, toEventRequest, toFo
 import { formsWhere } from '../forms/rules'
 import type { GroupMessage } from '../generated/prisma/client'
 import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
-import { toAccount } from '../accounts/accounts.controller'
+import { ACCOUNT_INCLUDE, toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
@@ -70,7 +71,9 @@ export class BootstrapService {
     const admin = isAdmin(user)
     const now = new Date()
     const own = { personId: user.personId }
-    const mine = admin ? {} : own
+    const planning = can(user, 'planning')
+    const managePeople = can(user, 'people')
+    const mine = planning ? {} : own
     const ofMyGroups = { group: { members: { some: own } } }
 
     const [organization, people, teams, serviceTypes, plans, songs, unavailabilities, groups, groupMessages, events, seats, resources, registrations, checkIns, donations, accounts, announcements, households, groupMeetings, openPositions, eventRequests, joinRequests, personLists] = await Promise.all([
@@ -103,7 +106,7 @@ export class BootstrapService {
       this.prisma.registration.findMany({ where: own, orderBy: { createdAt: 'asc' } }),
       this.prisma.checkIn.findMany({ where: own }),
       this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
-      admin ? this.prisma.user.findMany() : Promise.resolve(null),
+      admin ? this.prisma.user.findMany({ include: ACCOUNT_INCLUDE }) : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
       // Members never receive households, not even their own.
@@ -111,7 +114,7 @@ export class BootstrapService {
       this.prisma.groupMeeting.findMany({ where: ofMyGroups, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
       this.prisma.openPosition.findMany({ where: { plan: { date: { gt: new Date() } } }, include: { plan: true, team: { include: TEAM_INCLUDE } } }),
       // Members: their own only. A request is never in `events` before it is accepted.
-      this.prisma.eventRequest.findMany({ where: admin ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.eventRequest.findMany({ where: can(user, 'events') ? {} : { authorId: user.personId }, orderBy: { createdAt: 'asc' } }),
       this.prisma.groupJoinRequest.findMany({ where: joinRequestsWhere(user), orderBy: { createdAt: 'asc' } }),
       admin ? this.prisma.personList.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
@@ -119,7 +122,7 @@ export class BootstrapService {
     // Members: their own only.
     const servicePreferences = await this.prisma.servicePreference.findMany({ where: mine, include: PREFERENCE_INCLUDE })
     // Members never receive headcounts.
-    const headcounts = admin ? await this.prisma.headcount.findMany() : null
+    const headcounts = can(user, 'attendance') ? await this.prisma.headcount.findMany() : null
     const messageCounts = admin ? await this.prisma.groupMessage.groupBy({ by: ['groupId'], _count: true }) : null
     // Members only see the links of the groups they belong to.
     const groupLinks = await this.prisma.groupLink.findMany({
@@ -129,34 +132,44 @@ export class BootstrapService {
     // Admins get open tasks only. Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } }) : null
     // Same for the pathways: a member finds their own in GET /me/data only.
-    const pathways = admin ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
-    const followUps = admin ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null
+    const pathways = can(user, 'pathways') ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
+    const followUps = can(user, 'pathways') ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null
     // Members receive neither the custom fields, not even their names, nor any value: only GET /me/data gives them their own.
     const custom = admin ? await loadCustomData(this.prisma) : null
     // Members: the forms open today, never a draft nor a closed one; their own responses to those. How many people answered is for the admins.
     const forms = await this.prisma.form.findMany({ where: formsWhere(user, today()), include: FORM_INCLUDE, orderBy: { createdAt: 'desc' } })
     const formResponses = await this.prisma.formResponse.findMany({ where: { personId: user.personId, formId: { in: forms.map((f) => f.id) } }, include: RESPONSE_INCLUDE })
-    const formCounts = admin ? await this.prisma.formResponse.groupBy({ by: ['formId'], _count: true }) : null
+    const formCounts = can(user, 'forms') ? await this.prisma.formResponse.groupBy({ by: ['formId'], _count: true }) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
+    const accessRoles = admin ? await this.prisma.accessRole.findMany({ orderBy: { name: 'asc' } }) : null
     const counts = seatCounts(seats)
     const visibleGroups = groups.map(toGroup).filter((g) => canSeeGroup(user, g))
     const me = people.find((p) => p.id === user.personId)
     return {
       currentUserId: user.personId,
+      ...(accessRoles && { accessRoles: accessRoles.map(toAccessRole) }),
+      ...(user.permissions?.length && { permissions: user.permissions }),
       timeZone: APP_TIME_ZONE,
       organization,
-      // The follow-up notes are written for the admins: members don't get them, not even their own.
-      people: people.map((p) => (admin ? toPerson(p) : p.id === user.personId ? { ...toPerson(p), notes: undefined } : toPublicPerson(p))),
+      people: people.map((p) => {
+        if (managePeople) return toPerson(p)
+        if (p.id === user.personId) return { ...toPerson(p), notes: undefined }
+        // Only team tags are needed to identify volunteers, never the rest of the fiche.
+        if (planning) return { ...toPublicPerson(p), tags: p.tags.filter((tag) => teams.some((t) => t.tag === tag)) }
+        return toPublicPerson(p)
+      }),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlanFor(user)),
-      ...(admin && { plansSince: plansSince(now) }),
-      openPositions: openPositions.filter((o) => isOffered(o) && (admin || (me && isInTeam(me, o.team)))).map(toOpenPosition),
+      ...(planning && { plansSince: plansSince(now) }),
+      openPositions: openPositions.filter((o) => isOffered(o) && (planning || (me && isInTeam(me, o.team)))).map(toOpenPosition),
       songs: songs.map(toSongFor(user)),
       unavailabilities: unavailabilities.map(toUnavailability),
-      servicePreferences: servicePreferences.map(toServicePreference),
+      servicePreferences: servicePreferences.map(toServicePreference).map((pref) =>
+        admin || pref.personId === user.personId ? pref : { ...pref, withHousehold: false },
+      ),
       groups: visibleGroups,
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),

@@ -211,3 +211,70 @@ describe('chants', () => {
     expect(useAppStore.getState().songs.map((s) => s.id)).toEqual(['b', 'a'])
   })
 })
+
+describe('rôles délégués', () => {
+  const role = { id: 'r', name: 'Chant', permissions: ['songs' as const] }
+  const account: Account = { id: 'u', personId: 'x', email: 'x@example.org', role: 'member', status: 'active', accessRoleIds: [] }
+
+  it('adopte le résultat confirmé sans doubler une création déjà reçue', async () => {
+    const { addAccessRole, updateAccessRole, removeAccessRole } = useAppStore.getState()
+    const { id, ...input } = role
+    const create = vi.spyOn(api.accessRoles, 'create').mockImplementation(async () => {
+      useAppStore.setState({ accessRoles: [role] })
+      return role
+    })
+    useAppStore.setState({ accessRoles: [] })
+    await addAccessRole(input, id)
+    expect(create).toHaveBeenCalledWith(role)
+    expect(useAppStore.getState().accessRoles).toEqual([role])
+    const patch = { name: 'Louange', previous: { name: role.name } }
+    const update = vi.spyOn(api.accessRoles, 'update').mockResolvedValue({ ...role, name: patch.name })
+    await updateAccessRole(id, patch)
+    expect(update).toHaveBeenCalledWith(id, patch)
+    expect(useAppStore.getState().accessRoles).toEqual([{ ...role, name: patch.name }])
+    vi.spyOn(api.accessRoles, 'remove').mockResolvedValue(undefined)
+    await removeAccessRole(id)
+    expect(useAppStore.getState().accessRoles).toEqual([])
+  })
+
+  it('préserve les rôles et les attributions en cas de refus, puis accepte le cumul confirmé', async () => {
+    const { removeAccessRole, updateAccessRole, setAccountAccessRoles } = useAppStore.getState()
+    useAppStore.setState({ accessRoles: [role], accounts: [account] })
+    vi.spyOn(api.accessRoles, 'remove').mockRejectedValue(new Error('Rôle attribué.'))
+    vi.spyOn(api.accessRoles, 'update').mockRejectedValue(new Error('Modification concurrente.'))
+    const assign = vi.spyOn(api.accounts, 'setAccessRoles').mockRejectedValue(new Error('Attribution concurrente.'))
+    await expect(removeAccessRole(role.id)).rejects.toThrow('Rôle attribué.')
+    await expect(updateAccessRole(role.id, { name: 'Test' })).rejects.toThrow('Modification concurrente.')
+    await expect(setAccountAccessRoles(account.id, ['r', 's'], [])).rejects.toThrow('Attribution concurrente.')
+    expect(useAppStore.getState()).toMatchObject({ accessRoles: [role], accounts: [account] })
+    const updated = { ...account, accessRoleIds: ['r', 's'] }
+    assign.mockResolvedValue(updated)
+    await setAccountAccessRoles(account.id, ['r', 's'], [])
+    expect(assign).toHaveBeenLastCalledWith(account.id, ['r', 's'], [])
+    expect(useAppStore.getState().accounts).toEqual([updated])
+  })
+
+  it('un chargement en cours ne rétablit pas un rôle supprimé depuis le début de la lecture', async () => {
+    const { load, removeAccessRole } = useAppStore.getState()
+    useAppStore.setState({ accessRoles: [role] })
+    let answer!: (data: BootstrapData) => void
+    const bootstrap = vi.spyOn(api, 'bootstrap').mockReturnValueOnce(new Promise((resolve) => (answer = resolve))).mockResolvedValue({ ...EMPTY })
+    vi.spyOn(api.accessRoles, 'remove').mockResolvedValue(undefined)
+    const reading = load()
+    await removeAccessRole(role.id)
+    answer({ ...EMPTY, accessRoles: [role] })
+    await reading
+    expect(bootstrap).toHaveBeenCalledTimes(2)
+    expect(useAppStore.getState().accessRoles).toEqual([])
+  })
+
+  it('charge les droits et efface les anciens rôles si le serveur ne les renvoie plus', async () => {
+    useAppStore.setState({ accessRoles: [role], permissions: ['songs'] })
+    const bootstrap = vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, permissions: ['teams'] })
+    await useAppStore.getState().load()
+    expect(useAppStore.getState()).toMatchObject({ accessRoles: [], permissions: ['teams'] })
+    bootstrap.mockResolvedValue({ ...EMPTY, permissions: undefined, accessRoles: undefined })
+    await useAppStore.getState().load()
+    expect(useAppStore.getState()).toMatchObject({ accessRoles: [], permissions: [] })
+  })
+})

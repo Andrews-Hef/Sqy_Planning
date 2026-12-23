@@ -1,7 +1,7 @@
 import { BadRequestException, Controller, Get, Header, Injectable, Module, Query } from '@nestjs/common'
 import type { CommunityStats } from '@rassemble/shared'
 import { IsDateString, Matches } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { wallClock, zonedInstant } from '../groups/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -61,6 +61,7 @@ export class StatsService {
 
 /** Totals only: no name and no id ever leaves this route. No figure on the gifts either, they have their own page. */
 @Roles('admin')
+@Delegate('stats')
 @Controller('stats')
 export class StatsController {
   constructor(private readonly service: StatsService) {}

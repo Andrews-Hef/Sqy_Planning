@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import type { CalendarEvent } from '@rassemble/shared'
 import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
@@ -19,6 +20,7 @@ import { deletionNotice } from './headcountUtils'
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
 export function CalendarPage() {
+  const { can } = useAccess()
   const entries = useCalendarEntries()
   const timeZone = useAppStore((s) => s.timeZone)
   const plansSince = useAppStore((s) => s.plansSince)
@@ -33,7 +35,7 @@ export function CalendarPage() {
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const past = usePastPlans(plansSince !== undefined && (days[0] < plansSince || selectedDay < plansSince))
+  const past = usePastPlans(plansSince === undefined ? can('attendance') : days[0] < plansSince || selectedDay < plansSince)
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []
@@ -43,11 +45,11 @@ export function CalendarPage() {
       <PageHeader
         title="Agenda & présences"
         subtitle="Événements à venir et pointage des arrivées"
-        actions={
+        actions={can('events') && (
           <Button onClick={() => setCreating(true)}>
             <CalendarPlus className="size-4" /> Nouvel événement
           </Button>
-        }
+        )}
       />
       <CalendarTabs />
 
@@ -183,9 +185,10 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
 }
 
 function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void }) {
+  const { can } = useAccess()
   const removeEvent = useAppStore((s) => s.removeEvent)
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
-  const history = useHistory(entry?.checkInEnabled ? `events/${entry.id}` : undefined)
+  const history = useHistory(can('attendance') && entry?.checkInEnabled ? `events/${entry.id}` : undefined)
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
   const headcounts = useAppStore((s) => s.headcounts)
@@ -205,7 +208,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
       title={entry.title}
       footer={
         <>
-          {entry.kind === 'event' && (
+          {can('events') && entry.kind === 'event' && (
             <Button
               variant="danger"
               className="mr-auto"
@@ -219,17 +222,17 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
               <Trash2 className="size-4" /> Supprimer
             </Button>
           )}
-          {event && (
+          {can('events') && event && (
             <Button variant="secondary" onClick={() => onEdit(event)}>
               <Pencil className="size-4" /> Modifier
             </Button>
           )}
-          {entry.kind === 'plan' && (
+          {can('planning') && entry.kind === 'plan' && (
             <ButtonLink to={`/services/plans/${entry.id}`} variant="secondary">
               <ExternalLink className="size-4" /> Voir le plan
             </ButtonLink>
           )}
-          {entry.checkInEnabled && (
+          {can('attendance') && entry.checkInEnabled && (
             <ButtonLink to={`/calendar/check-in?event=${entry.id}`}>
               <UserCheck className="size-4" /> Pointage
             </ButtonLink>
@@ -252,7 +255,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
             <DoorOpen className="size-4" /> {booked.join(', ')}
           </div>
         )}
-        {entry.checkInEnabled && (
+        {can('attendance') && entry.checkInEnabled && (
           <div className="flex items-center gap-2">
             <UserCheck className="size-4" /> {history.ready ? plural(attendance, 'présence enregistrée', 'présences enregistrées') : <HistoryPending inline error={history.error} retry={history.retry} />}
           </div>

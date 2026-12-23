@@ -1,7 +1,7 @@
+import { ReferenceLink } from '../../app/ReferenceLink'
 import type { Form, FormResponse } from '@rassemble/shared'
 import { Inbox } from 'lucide-react'
 import { useCallback } from 'react'
-import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -121,9 +121,9 @@ function Response({ form, response }: { form: Form; response: FormResponse }) {
             </div>
           ))}
           {person && (
-            <Link to={`/people/${person.id}`} className="inline-block font-semibold text-(--accent) hover:underline">
+            <ReferenceLink permission="people" to={`/people/${person.id}`} className="inline-block font-semibold text-(--accent) hover:underline">
               Voir la fiche
-            </Link>
+            </ReferenceLink>
           )}
         </dl>
       </details>

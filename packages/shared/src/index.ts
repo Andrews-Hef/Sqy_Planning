@@ -391,6 +391,8 @@ export interface Assignment {
 }
 
 export interface Plan {
+  /** Original duration when historical items are hidden for a delegated viewer. */
+  totalDurationMin?: number
   id: string
   serviceTypeId: string
   title: string
@@ -663,7 +665,18 @@ export interface Announcement extends ReviewedRequest {
 
 export type Role = 'admin' | 'member'
 
+/** Capabilities granted by custom roles. Full administration remains a separate account type. */
+export type Permission = 'songs' | 'teams' | 'planning' | 'announcements' | 'attendance' | 'people' | 'pathways' | 'stats' | 'forms' | 'events'
+
+export interface AccessRole {
+  id: string
+  name: string
+  permissions: Permission[]
+}
+
 export interface AuthUser {
+  /** Read from the database for each request, never taken from the token. */
+  permissions?: Permission[]
   id: string
   email: string
   role: Role
@@ -679,6 +692,7 @@ export interface AuthResponse {
 
 /** Access to the app for one person of the directory (admin view). */
 export interface Account {
+  accessRoleIds?: string[]
   id: string
   personId: string
   email: string
@@ -776,6 +790,9 @@ export type PublicPage =
 
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
+  /** All role definitions for full administrators only. Others only see their effective grants. */
+  accessRoles?: AccessRole[]
+  permissions?: Permission[]
   currentUserId: string
   /** The church's time zone (IANA name), e.g. "Europe/Paris". */
   timeZone: string
@@ -914,6 +931,7 @@ export type JournalAction = 'create' | 'update' | 'delete' | 'export'
 
 /** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
 export type JournalType =
+  | 'accessRole'
   | 'account'
   | 'announcement'
   | 'assignment'

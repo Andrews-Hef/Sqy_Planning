@@ -1,3 +1,5 @@
+import { ReferenceLink } from '../../app/ReferenceLink'
+import { useAccess } from '../../app/useAccess'
 import type { Registration } from '@rassemble/shared'
 import { CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -23,6 +25,7 @@ import { registrationsCsv } from './registrationsCsv'
 
 /** Admin view of an event's sign-ups: who is coming, who waits, add or remove people, export. */
 export function EventRegistrationsPage() {
+  const { can } = useAccess()
   const { eventId } = useParams()
   const event = useAppStore((s) => s.events.find((e) => e.id === eventId))
   const all = useAppStore((s) => s.registrations)
@@ -77,15 +80,15 @@ export function EventRegistrationsPage() {
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            {history.ready && registrations.length > 0 && (
+            {can('events') && history.ready && registrations.length > 0 && (
               <Button variant="secondary" onClick={exportCsv}>
                 <Download className="size-4" /> Exporter (CSV)
               </Button>
             )}
-            <Button variant="secondary" onClick={() => setEditing(true)}>
+            {can('events') && <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="size-4" /> Modifier
-            </Button>
-            {event.checkInEnabled && (
+            </Button>}
+            {can('attendance') && event.checkInEnabled && (
               <ButtonLink to={`/calendar/check-in?event=${event.id}`}>
                 <UserCheck className="size-4" /> Pointage
               </ButtonLink>
@@ -110,10 +113,10 @@ export function EventRegistrationsPage() {
       {!settings ? (
         <Card>
           <EmptyState icon={<Ticket className="size-6" />} title="Les inscriptions ne sont pas ouvertes">
-            <p>Ouvrez-les pour que les membres s’inscrivent depuis le portail (avec un nombre de places, une date limite et une question si besoin).</p>
+            {can('events') && <><p>Ouvrez-les pour que les membres s’inscrivent depuis le portail (avec un nombre de places, une date limite et une question si besoin).</p>
             <Button className="mt-4" onClick={() => setEditing(true)}>
               Ouvrir les inscriptions
-            </Button>
+            </Button></>}
           </EmptyState>
         </Card>
       ) : !history.ready ? (
@@ -135,7 +138,7 @@ export function EventRegistrationsPage() {
               />
             )}
           </div>
-          <AddRegistration eventId={event.id} maxPerSignup={settings.maxPerSignup} question={settings.question} taken={new Set(registrations.map((r) => r.personId))} />
+          {can('events') && <AddRegistration eventId={event.id} maxPerSignup={settings.maxPerSignup} question={settings.question} taken={new Set(registrations.map((r) => r.personId))} />}
         </div>
       )}
 
@@ -155,6 +158,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
 }
 
 function RegistrationTable(props: { title: string; subtitle: string; rows: Registration[]; question: string; present: Set<string>; ranked?: boolean; empty?: string }) {
+  const { can } = useAccess()
   const { title, subtitle, rows, question, present, ranked, empty } = props
   const peopleById = usePeopleById()
   const cancelRegistration = useAppStore((s) => s.cancelRegistration)
@@ -185,10 +189,10 @@ function RegistrationTable(props: { title: string; subtitle: string; rows: Regis
                     {ranked && <td className="py-2.5 pl-5 text-ink-soft tabular-nums">{i + 1}</td>}
                     <td className={cn('py-2.5', !ranked && 'pl-5')}>
                       {person ? (
-                        <Link to={`/people/${person.id}`} className="flex items-center gap-2.5 font-medium hover:underline">
+                        <ReferenceLink permission="people" to={`/people/${person.id}`} className="flex items-center gap-2.5 font-medium hover:underline">
                           <Avatar person={person} size="sm" /> {fullName(person)}
                           {present.has(person.id) && <Badge tone="green">Présent</Badge>}
-                        </Link>
+                        </ReferenceLink>
                       ) : (
                         <span className="text-ink-soft">Personne supprimée</span>
                       )}
@@ -197,13 +201,13 @@ function RegistrationTable(props: { title: string; subtitle: string; rows: Regis
                     {question && <td className="max-w-56 truncate px-3 py-2.5 text-ink-soft" title={r.answer}>{r.answer || '—'}</td>}
                     <td className="hidden px-3 py-2.5 text-ink-soft md:table-cell">{formatDateYear(r.createdAt)}</td>
                     <td className="pr-5 text-right">
-                      <IconButton
+                      {can('events') && <IconButton
                         aria-label={`Annuler l’inscription de ${person ? fullName(person) : 'cette personne'}`}
                         className="hover:text-red-600"
                         onClick={() => confirm(`Annuler l’inscription de ${person ? fullName(person) : 'cette personne'} ?`) && cancelRegistration(r.id)}
                       >
                         <X className="size-4" />
-                      </IconButton>
+                      </IconButton>}
                     </td>
                   </tr>
                 )

@@ -12,7 +12,7 @@ import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
 import * as argon2 from 'argon2'
 import { PrismaClient, type Prisma } from '../src/generated/prisma/client'
-import { insertServiceTypes, insertTeams } from '../src/common/defaults'
+import { DEFAULT_ACCESS_ROLES, insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -53,6 +53,7 @@ async function main() {
     prisma.pathway.deleteMany(),
     prisma.form.deleteMany(),
     prisma.user.deleteMany(),
+    prisma.accessRole.deleteMany(),
     prisma.household.deleteMany(),
     prisma.personList.deleteMany(),
     prisma.person.deleteMany(),
@@ -111,6 +112,8 @@ async function main() {
       .filter((p) => p.email)
       .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const) })),
   })
+
+  await prisma.accessRole.createMany({ data: DEFAULT_ACCESS_ROLES })
 
   const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } })
   await prisma.task.createMany({

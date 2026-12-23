@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { ReferenceLink } from '../../app/ReferenceLink'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { formatDateYear } from '../../lib/format'
 import type { ReportRow } from './songReport'
@@ -18,9 +18,9 @@ export function SongReportList({ title, subtitle, rows }: { title: string; subti
               <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-ink-soft">
                 {row.dates.map((d) => (
                   <li key={d.planId}>
-                    <Link to={`/services/plans/${d.planId}`} className="hover:underline">
+                    <ReferenceLink permission="planning" to={`/services/plans/${d.planId}`} className="hover:underline">
                       {formatDateYear(d.day)}
-                    </Link>
+                    </ReferenceLink>
                     {d.count > 1 && ` (${d.count}×)`}
                   </li>
                 ))}

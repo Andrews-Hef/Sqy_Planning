@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
 import { withHistory } from './history'
+import { EMPTY } from './state'
 import { useAppStore } from './useAppStore'
 
 const gift = (id: string, amount = 10): Donation => ({ id, amount, fund: 'offrandes', method: 'cheque', date: '2026-01-04T10:00:00.000Z', recurring: false })
@@ -674,5 +675,42 @@ describe('nombre de messages d’un groupe', () => {
     await state().sendGroupMessage('g', 'Bonjour', 'm')
     await state().sendGroupMessage('g', 'Bonjour', 'm')
     expect(state().messageCounts).toEqual([{ groupId: 'g', messages: 1 }])
+  })
+})
+
+
+describe('révocation des droits pendant un rechargement', () => {
+  it('remplace aussitôt les données privées et les historiques, même si la lecture suivante échoue par un 403', async () => {
+    const person = { id: 'p', firstName: 'Ana', lastName: 'Essai', status: 'membre' as const }
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, people: [person], permissions: ['teams'] })
+    const original = later<Partial<HistoryData>>()
+    const denied = new ApiError('Accès refusé', 403)
+    let reject!: (err: Error) => void
+    const pending = new Promise<Partial<HistoryData>>((_, r) => { reject = r })
+    const read = vi.spyOn(api, 'history').mockReturnValueOnce(original.promise).mockReturnValueOnce(pending)
+    useAppStore.setState({ people: [{ ...person, email: 'ana@example.invalid', phone: '', address: '', city: '', notes: 'Privé' }], permissions: ['events', 'people'], registrations: [signup('ancien')], plansSince: '2026-01-01' })
+    open('events/e')
+    const loading = state().load()
+    await settled()
+    expect(state()).toMatchObject({ status: 'ready', permissions: ['teams'], registrations: [], plansSince: undefined, people: [{ ...person, email: '' }], history: {} })
+    expect(state().people[0]).not.toHaveProperty('notes')
+    // The earlier authorised response must not restore the registration while the new history is denied.
+    original.answer({ registrations: [signup('ancien')] })
+    reject(denied)
+    await loading
+    expect(state()).toMatchObject({ status: 'ready', permissions: ['teams'], registrations: [], history: { 'events/e': { error: 'Accès refusé' } } })
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('un 403 après la fermeture d’une page ne garde pas les anciennes données privées', async () => {
+    const load = vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, permissions: ['teams'] })
+    vi.spyOn(api, 'history').mockRejectedValue(new ApiError('Accès refusé', 403))
+    useAppStore.setState({ registrations: [signup('ancien')], permissions: ['events'] })
+    open('events/e')
+    close.pop()!()
+    await settled()
+    expect(state()).toMatchObject({ status: 'ready', permissions: ['teams'], registrations: [] })
+    expect(load).toHaveBeenCalledTimes(1)
   })
 })

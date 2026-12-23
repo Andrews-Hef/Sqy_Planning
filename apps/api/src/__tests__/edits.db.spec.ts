@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CustomField, CustomValue, CustomValueInput, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
+import type { AccessRole, CustomField, CustomValue, CustomValueInput, Person, PublicPageSettings, ServiceType, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -27,6 +27,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     page = await api.prisma.publicPage.findUnique({ where: { id: 1 } })
   })
   afterAll(async () => {
+    await api.prisma.accessRole.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.song.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -38,6 +39,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
 
   /** Each case: what is edited, a list and what two admins make of it, and another field changed meanwhile. */
   const cases: [string, () => Promise<{ path: string; opened: object }>, string, unknown[], unknown[], object][] = [
+    ['droits d’un rôle', async () => accessRole(), 'permissions', ['songs', 'teams'], ['planning'], { name: `${RUN} renommé` }],
     ['paroles d’un chant', async () => song(), 'sections', [text('A'), text('B')], [text('A corrigé')], { author: 'Auteur inventé' }],
     ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
     ['modèle de déroulé', async () => type(), 'template', [step('Accueil'), step('Prière')], [step('Accueil')], { defaultTime: '18:00' }],
@@ -46,6 +48,10 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['postes d’une équipe', async () => team(), 'positions', ['Chant', 'Basse'], ['Batterie'], { tag: `${RUN} b` }],
     ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
   ]
+  const accessRole = async () => {
+    const { data } = await send<AccessRole>('POST', '/access-roles', { name: `${RUN} louange`, permissions: ['songs'] })
+    return { path: `/access-roles/${data.id}`, opened: data }
+  }
   const song = async () => {
     const { data } = await send<Song>('POST', '/songs', { title: `${RUN} chant`, sections: [text('A')] })
     return { path: `/songs/${data.id}`, opened: data }

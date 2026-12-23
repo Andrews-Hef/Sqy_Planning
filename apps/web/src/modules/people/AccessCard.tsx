@@ -13,11 +13,12 @@ import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrateur' }
+const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Super-administrateur' }
 
 /** Who can sign in to the app, from a person's page (admins only). */
 export function AccessCard({ person, tasksReady }: { person: Person; tasksReady: boolean }) {
   const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
+  const roles = useAppStore((s) => s.accessRoles)
   const me = useAuthStore((s) => s.session?.user.id)
   const givenNotice = useAppStore((s) => (account && tasksReady ? assigneeLossNotice(s, account.id) : ''))
   const createAccount = useAppStore((s) => s.createAccount)
@@ -46,10 +47,10 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
             <Field label="E-mail de connexion">
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
-            <Field label="Rôle">
+            <Field label="Accès de base">
               <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="member">Membre (portail)</option>
-                <option value="admin">Administrateur (tout le back-office)</option>
+                <option value="admin">Super-administrateur (accès complet)</option>
               </Select>
             </Field>
             <Button type="submit" className="w-full" disabled={busy}>
@@ -62,9 +63,10 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
               {account.status === 'active' ? <Badge tone="green">Actif</Badge> : <Badge tone="amber">Invitation en attente</Badge>}
               {account.role === 'admin' && (
                 <Badge tone="violet">
-                  <ShieldCheck className="size-3" /> Administrateur
+                  <ShieldCheck className="size-3" /> Super-administrateur
                 </Badge>
               )}
+              {roles.filter((r) => account.accessRoleIds?.includes(r.id)).map((r) => <Badge key={r.id}>{r.name}</Badge>)}
               {isMe && <Badge>Vous</Badge>}
             </div>
 
@@ -79,13 +81,14 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
               </div>
             </dl>
 
-            <Field label="Rôle">
+            <Field label="Accès de base">
               <Select
                 value={account.role}
                 disabled={isMe || busy || (account.role === 'admin' && !tasksReady)}
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
                 onChange={(e) => {
                   const next = e.target.value as Role
+                  if (next === 'admin' && !confirm('Donner un accès complet, y compris aux dons et aux réglages ? Les rôles délégués seront retirés et les sessions coupées.')) return
                   if (next === 'member' && !tasksReady) return
                   if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
                   void save(() => updateAccount(account.id, { role: next }))

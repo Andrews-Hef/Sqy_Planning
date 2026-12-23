@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import { ChartColumn, Download, FileUp, Route, SearchX, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -18,6 +19,7 @@ import { PeopleDirectory } from './PeopleDirectory'
 import { PersonForm } from './PersonForm'
 
 export function PeoplePage() {
+  const { can, full } = useAccess()
   const people = useAppStore((s) => s.people)
   const addPerson = useAppStore((s) => s.addPerson)
   const navigate = useNavigate()
@@ -40,18 +42,18 @@ export function PeoplePage() {
         subtitle={`${plural(people.length, 'personne')} dans l’annuaire`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
+            {can('stats') && <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
               <ChartColumn className="size-4" aria-hidden /> Statistiques
-            </ButtonLink>
-            <ButtonLink to="/people/pathways" variant="secondary" className="min-h-10 py-2">
+            </ButtonLink>}
+            {can('pathways') && <ButtonLink to="/people/pathways" variant="secondary" className="min-h-10 py-2">
               <Route className="size-4" aria-hidden /> Parcours
-            </ButtonLink>
-            <Button variant="secondary" onClick={exportCsv} disabled={exporting || (!!listId && !list)}>
+            </ButtonLink>}
+            {full && <><Button variant="secondary" onClick={exportCsv} disabled={exporting || (!!listId && !list)}>
               <Download className="size-4" /> {list ? 'Exporter la liste' : 'Exporter'}
             </Button>
             <Button variant="secondary" onClick={() => setImporting(true)}>
               <FileUp className="size-4" /> Importer
-            </Button>
+            </Button></>}
             <Button onClick={() => setAdding(true)}>
               <UserPlus className="size-4" /> Ajouter une personne
             </Button>
@@ -59,9 +61,9 @@ export function PeoplePage() {
         }
       />
 
-      <ListBar list={list} onOpen={openList} onCreate={() => setDraft({ criteria: {} })} onEdit={() => list && setDraft(list)} />
+      {full && <ListBar list={list} onOpen={openList} onCreate={() => setDraft({ criteria: {} })} onEdit={() => list && setDraft(list)} />}
 
-      {list ? (
+      {!full ? <PeopleDirectory people={people} /> : list ? (
         <ListPeople key={JSON.stringify([list.id, list.criteria])} list={list} onEdit={() => setDraft(list)} />
       ) : listId ? (
         <Card>

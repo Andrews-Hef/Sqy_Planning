@@ -72,11 +72,11 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 
 ### 1.3 Donner des droits par responsabilité (sensible)
 
-Il n'y a que `admin` et `member`. Pour ajouter un chant, un chantre doit donc être admin, et voit alors les notes et les dons.
+**Mission 53.** [Guide des rôles et permissions](roles-et-permissions.md). Les super-administrateurs créent des rôles et les cumulent sur les comptes membres depuis Réglages. Six modèles sont fournis, sans attribution automatique.
 
-- [ ] Décider d'abord en groupe qui fait quoi : chants, planning, annonces, accueil, fiches.
-- [ ] Un responsable modifie seulement son domaine.
-- [ ] Les droits sont vérifiés côté API et testés.
+- [x] Configurer les responsabilités parmi dix domaines, puis afficher les droits cumulés avant validation.
+- [x] Limiter les données, écrans et opérations aux domaines autorisés. Contrôler les droits côté API et tester la révocation.
+- [ ] En équipe, choisir les responsables réels et vérifier les accès aux notes et aux réponses de formulaires avant toute attribution.
 
 ### 1.5 Essayer la mise en ligne (sensible)
 

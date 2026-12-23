@@ -29,6 +29,11 @@ describe('toAccount', () => {
     expect(toAccount(user({ inviteExpiresAt: new Date(Date.now() - 1000) })).linkExpiresAt).toBeUndefined()
   })
 
+  it('renvoie les identifiants des rôles attribués, dans un ordre stable', () => {
+    expect(toAccount(user()).accessRoleIds).toEqual([])
+    expect(toAccount({ ...user(), accessRoles: [{ id: 'b' }, { id: 'a' }] }).accessRoleIds).toEqual(['a', 'b'])
+  })
+
   it('n’expose jamais le hash du mot de passe ni du jeton', () => {
     const a = toAccount(user({ passwordHash: 'secret' }))
     expect(a.status).toBe('active')

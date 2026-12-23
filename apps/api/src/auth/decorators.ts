@@ -1,5 +1,5 @@
 import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common'
-import type { AuthUser, Role } from '@rassemble/shared'
+import type { AuthUser, Permission, Role } from '@rassemble/shared'
 
 export const IS_PUBLIC = 'isPublic'
 /** Route reachable without a token. */
@@ -13,3 +13,8 @@ export const Roles = (...roles: Role[]) => SetMetadata(ROLES, roles)
 export const CurrentUser = createParamDecorator((_: unknown, ctx: ExecutionContext): AuthUser => ctx.switchToHttp().getRequest().user)
 
 export const isAdmin = (user: AuthUser) => user.role === 'admin'
+
+/** Only explicit exceptions to @Roles('admin') can be delegated. */
+export const DELEGATIONS = 'delegatedPermissions'
+export const Delegate = (...permissions: Permission[]) => SetMetadata(DELEGATIONS, permissions)
+export const can = (user: AuthUser, permission: Permission) => isAdmin(user) || !!user.permissions?.includes(permission)

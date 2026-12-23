@@ -1,7 +1,7 @@
-import { BadRequestException, Body, ConflictException, Controller, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import type { AuthUser, PathwayFollowUp, PathwayOutcome } from '@rassemble/shared'
 import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockFollowUp, lockPathway } from '../common/locks'
@@ -49,6 +49,7 @@ export class FollowUpsService {
 
   place(user: AuthUser, pathwayId: string, dto: CreateFollowUpDto): Promise<PathwayFollowUp> {
     const { id, personId, stepId, assigneeId } = dto
+    if (assigneeId && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut choisir le responsable du suivi.')
     return createOnce(
       this.prisma,
       { user, kind: 'pathwayEntry', request: { ...dto, pathwayId } },
@@ -142,6 +143,7 @@ export class FollowUpsService {
 }
 
 @Roles('admin')
+@Delegate('pathways')
 @Controller('pathways')
 export class PlacementsController {
   constructor(private readonly service: FollowUpsService) {}
@@ -162,18 +164,21 @@ export class FollowUpsController {
     return this.service.assign(id, dto)
   }
 
+  @Delegate('pathways')
   @Post(':id/move')
   @HttpCode(200)
   move(@Param('id') id: string, @Body() dto: MoveFollowUpDto) {
     return this.service.move(id, dto)
   }
 
+  @Delegate('pathways')
   @Post(':id/end')
   @HttpCode(200)
   end(@Param('id') id: string, @Body() dto: EndFollowUpDto) {
     return this.service.end(id, dto)
   }
 
+  @Delegate('pathways')
   @Post(':id/resume')
   @HttpCode(200)
   resume(@Param('id') id: string) {

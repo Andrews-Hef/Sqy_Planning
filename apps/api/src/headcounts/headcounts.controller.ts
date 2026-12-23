@@ -1,7 +1,7 @@
 import { Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Post, Put } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
 import { IsInt, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { toHeadcount } from '../common/mappers'
 import { createOnce } from '../common/once'
@@ -86,6 +86,7 @@ export class HeadcountsService {
 }
 
 @Roles('admin')
+@Delegate('attendance')
 @Controller('headcounts')
 export class HeadcountsController {
   constructor(private readonly service: HeadcountsService) {}

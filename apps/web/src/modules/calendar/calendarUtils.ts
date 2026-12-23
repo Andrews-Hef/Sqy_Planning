@@ -35,7 +35,7 @@ export function calendarEntries(events: CalendarEvent[], plans: Plan[], serviceT
     title: p.title,
     category: categories.get(p.serviceTypeId) ?? 'culte',
     start: p.date,
-    durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
+    durationMin: p.totalDurationMin ?? p.items.reduce((n, it) => n + it.durationMin, 0),
     location: '',
     description: p.series,
     checkInEnabled: true,

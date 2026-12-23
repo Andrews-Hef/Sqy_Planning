@@ -160,6 +160,13 @@ describe('événement ou plan déjà compté', () => {
     await plans().update('p-past', { date: FUTURE })
     expect(db.plans[0].date).toEqual(new Date(FUTURE))
   })
+
+  it('ne change pas l’identifiant d’un événement ou d’un plan lors d’une modification', async () => {
+    await events().updateEvent('e-past', { id: 'p-past', title: 'Concert renommé' })
+    await plans().update('p-past', { id: 'e-past', title: 'Culte renommé' })
+    expect(db.events[0]).toMatchObject({ id: 'e-past', title: 'Concert renommé' })
+    expect(db.plans[0]).toMatchObject({ id: 'p-past', title: 'Culte renommé' })
+  })
 })
 
 /** The rules above only hold if the database enforces them: the migration must keep them. */

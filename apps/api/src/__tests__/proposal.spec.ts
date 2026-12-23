@@ -249,7 +249,7 @@ describe('ProposalService', () => {
   })
 
   it('propose sans rien enregistrer', async () => {
-    expect((await service.preview('p')).lines).toMatchObject([{ personId: 'a' }])
+    expect((await service.preview(admin, 'p')).lines).toMatchObject([{ personId: 'a' }])
     expect(createMany).not.toHaveBeenCalled()
   })
 
@@ -266,9 +266,9 @@ describe('ProposalService', () => {
   })
 
   it('refuse une célébration commencée ou inconnue', async () => {
-    await expect(service.preview('inconnu')).rejects.toMatchObject({ status: 404 })
+    await expect(service.preview(admin, 'inconnu')).rejects.toMatchObject({ status: 404 })
     date = new Date(Date.now() - 1000)
-    await expect(service.preview('p')).rejects.toMatchObject({ status: 400 })
+    await expect(service.preview(admin, 'p')).rejects.toMatchObject({ status: 400 })
     await expect(service.accept('p', lines)).rejects.toMatchObject({ status: 400 })
   })
 
@@ -292,6 +292,7 @@ describe('PreferencesService', () => {
   it('un membre change les siennes, jamais celles d’un autre ; un admin, celles de tous', async () => {
     expect(await service.save(member, 'sophie', wish)).toEqual({ personId: 'sophie', ...wish, withHousehold: false })
     await expect(service.save(member, 'marc', wish)).rejects.toMatchObject({ status: 403 })
+    await expect(service.save({ ...member, permissions: ['planning'] }, 'marc', wish)).rejects.toMatchObject({ status: 403 })
     expect(upsert).toHaveBeenCalledTimes(1)
     expect(await service.save(admin, 'marc', wish)).toMatchObject({ personId: 'marc' })
     await expect(service.save(admin, 'inconnue', wish)).rejects.toMatchObject({ status: 404 })

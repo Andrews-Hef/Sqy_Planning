@@ -8,11 +8,13 @@ const { saved } = vi.hoisted(() => {
     setItem: (k: string, v: string) => void saved.set(k, v),
     removeItem: (k: string) => void saved.delete(k),
   }
-  vi.stubGlobal('window', { localStorage })
+  vi.stubGlobal('window', { localStorage, addEventListener: () => undefined })
+  vi.stubGlobal('document', { addEventListener: () => undefined })
   return { saved }
 })
 
 import { api } from '../lib/api'
+import { setupSession } from '../lib/session'
 import { useAppStore } from './useAppStore'
 import { adoptStoredSession, useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
@@ -36,6 +38,7 @@ function serve(refresh: () => Promise<Response>) {
 }
 const refreshCalls = (mock: ReturnType<typeof serve>) => mock.mock.calls.filter(([url]) => url === '/api/auth/refresh').length
 const session = () => useAuthStore.getState().session
+setupSession()
 
 beforeEach(() => {
   useAuthStore.getState().setSession(auth(1))
@@ -139,10 +142,37 @@ describe('données affichées', () => {
     vi.stubGlobal('fetch', () => new Promise((resolve) => (answer = resolve)))
     const pending = useAppStore.getState().load()
     useAuthStore.getState().setSession({ ...auth(3), user: { ...auth(3).user, id: 'u2' } })
-    useAppStore.getState().clear()
     answer(json(200, { people: [{ id: 'p1' }] }))
     await pending
     expect(useAppStore.getState()).toMatchObject({ status: 'idle', people: [] })
+  })
+})
+
+describe('changements de droits entre onglets', () => {
+  const otherTab = (next: AuthResponse) => {
+    saved.set('rassemble-auth', JSON.stringify({ state: { session: next }, version: 0 }))
+    adoptStoredSession()
+  }
+
+  it('purge les données du même compte après une perte de permission', () => {
+    useAuthStore.getState().setSession({ ...auth(1), user: { ...auth(1).user, permissions: ['people', 'songs'] } })
+    useAppStore.setState({ status: 'ready', permissions: ['people', 'songs'] })
+    otherTab({ ...auth(2), user: { ...auth(2).user, permissions: ['songs'] } })
+    expect(useAppStore.getState()).toMatchObject({ status: 'idle', permissions: [] })
+  })
+
+  it('purge les données privées de l’admin redevenu membre, même identifiant', () => {
+    useAuthStore.getState().setSession({ ...auth(1), user: { ...auth(1).user, role: 'admin' } })
+    useAppStore.setState({ status: 'ready', history: { donations: 'ready' } })
+    otherTab(auth(2))
+    expect(useAppStore.getState()).toMatchObject({ status: 'idle', history: {} })
+  })
+
+  it('ne vide pas les données lors d’un simple renouvellement, même si les droits changent d’ordre', () => {
+    useAuthStore.getState().setSession({ ...auth(1), user: { ...auth(1).user, permissions: ['people', 'songs'] } })
+    useAppStore.setState({ status: 'ready', permissions: ['people', 'songs'] })
+    otherTab({ ...auth(2), user: { ...auth(2).user, permissions: ['songs', 'people'] } })
+    expect(useAppStore.getState()).toMatchObject({ status: 'ready', permissions: ['people', 'songs'] })
   })
 })
 
@@ -169,5 +199,20 @@ describe('requêtes sans réponse de l’API', () => {
     vi.stubGlobal('fetch', async () => json(409, { message: ['Nom : 80 caractères au maximum.', 'Ville : texte attendu.'] }))
     await expect(api.bootstrap()).rejects.toMatchObject({ status: 409, message: 'Nom : 80 caractères au maximum. · Ville : texte attendu.' })
     expect(useConnectionStore.getState().interrupted).toBe(false)
+  })
+})
+
+describe('réponses tardives après un changement de droits', () => {
+  it.each([200, 401])('ne livre ni ne rejoue une écriture sous les nouveaux droits (%s)', async (status) => {
+    const start = auth(1)
+    useAuthStore.getState().setSession({ ...start, user: { ...start.user, permissions: ['songs'] } })
+    let answer!: (response: Response) => void
+    const fetch = vi.fn(() => new Promise<Response>((resolve) => (answer = resolve)))
+    vi.stubGlobal('fetch', fetch)
+    const result = api.accounts.update('u1', { email: 'test@exemple.fr' })
+    useAuthStore.getState().setSession(auth(2))
+    answer(json(status, { email: 'test@exemple.fr' }))
+    await expect(result).rejects.toMatchObject({ status: 401 })
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
 })

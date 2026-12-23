@@ -1,3 +1,4 @@
+import { sessionKey } from './sessionKey'
 import { useAppStore } from '../store/useAppStore'
 import { adoptStoredSession, SESSION_KEY, useAuthStore } from '../store/useAuthStore'
 
@@ -13,6 +14,6 @@ export function setupSession() {
   })
   // Never show one user's data to the next one, even when another tab switches directly from one to the other.
   useAuthStore.subscribe(({ session }, previous) => {
-    if (session?.user.id !== previous.session?.user.id) useAppStore.getState().clear()
+    if (sessionKey(session?.user) !== sessionKey(previous.session?.user)) useAppStore.getState().clear()
   })
 }

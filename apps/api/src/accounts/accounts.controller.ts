@@ -1,10 +1,14 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { isDeepStrictEqual } from 'node:util'
+import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common'
 import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
-import { IsEmail, IsIn, IsOptional, IsString } from 'class-validator'
+import { Type } from 'class-transformer'
+import { ArrayUnique, IsArray, IsDefined, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { INVITE_TTL_MS, newLinkToken, RESET_TTL_MS } from '../auth/tokens'
 import { releaseAssigned } from '../common/assignee'
-import { lockAdmins } from '../common/locks'
+import { lockAccessRoles, lockAccount, lockAdmins } from '../common/locks'
+import { checkPrevious } from '../common/previous'
+import { updated } from '../common/updated'
 import type * as db from '../generated/prisma/client'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -22,11 +26,22 @@ class UpdateAccountDto {
   @IsOptional() @IsIn(ROLES) role?: (typeof ROLES)[number]
 }
 
-export const toAccount = (u: db.User): Account => ({
+class AccessRoleIdsDto {
+  @IsArray() @ArrayUnique() @IsString({ each: true }) @Matches(/^[\w-]{1,64}$/, { each: true }) accessRoleIds: string[]
+}
+
+export class AssignAccessRolesDto extends AccessRoleIdsDto {
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => AccessRoleIdsDto) previous: AccessRoleIdsDto
+}
+
+export const ACCOUNT_INCLUDE = { accessRoles: { select: { id: true } } } as const
+
+export const toAccount = (u: db.User & { accessRoles?: { id: string }[] }): Account => ({
   id: u.id,
   personId: u.personId,
   email: u.email,
   role: u.role,
+  accessRoleIds: (u.accessRoles ?? []).map(({ id }) => id).sort(),
   status: u.passwordHash ? 'active' : 'invited',
   ...(u.lastLoginAt && { lastLoginAt: u.lastLoginAt.toISOString() }),
   ...(u.inviteExpiresAt && u.inviteExpiresAt > new Date() && { linkExpiresAt: u.inviteExpiresAt.toISOString() }),
@@ -54,8 +69,8 @@ export async function keepAnAdmin(tx: Prisma.TransactionClient, leavingPersonId:
 export class AccountsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async get(id: string) {
-    const user = await this.prisma.user.findUnique({ where: { id } })
+  private async get(id: string, tx: Prisma.TransactionClient = this.prisma) {
+    const user = await tx.user.findUnique({ where: { id }, include: ACCOUNT_INCLUDE })
     if (!user) throw new NotFoundException('Compte introuvable')
     return user
   }
@@ -75,26 +90,54 @@ export class AccountsService {
   }
 
   async update(actor: AuthUser, id: string, dto: UpdateAccountDto): Promise<Account> {
-    const user = await this.get(id)
-    const roleChanged = dto.role !== undefined && dto.role !== user.role
-    // Admins can't demote themselves: there is always at least one admin left.
-    if (roleChanged && user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer vos propres droits d’administrateur')
-    const updated = await this.prisma
+    const saved = await this.prisma
       .$transaction(async (tx) => {
+        await lockAdmins(tx)
+        await lockAccessRoles(tx)
+        await lockAccount(tx, id)
+        const user = await this.get(id, tx)
+        const roleChanged = dto.role !== undefined && dto.role !== user.role
+        // Admins can't demote themselves: there is always at least one admin left.
+        if (roleChanged && user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer vos propres droits d’administrateur')
         if (roleChanged && dto.role !== 'admin') await keepAnAdmin(tx, user.personId)
-        const saved = await tx.user.update({
+        const row = updated(await tx.user.update({
           where: { id },
           data: {
             ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
-            ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 } }),
+            // A change of base role clears delegated responsibilities and invalidates every session.
+            ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 }, accessRoles: { set: [] } }),
           },
-        })
+          include: ACCOUNT_INCLUDE,
+        }))
         // Tasks and pathways are for admins: a member keeps none, and they show up again without anyone in charge.
-        if (saved.role !== 'admin') await releaseAssigned(tx, id)
-        return saved
+        if (row.role !== 'admin') await releaseAssigned(tx, id)
+        return row
       })
       .catch(rethrowConflict)
-    return toAccount(updated)
+    return toAccount(saved)
+  }
+
+  /** Replace the delegated roles atomically, on a member account only. */
+  assignAccessRoles(actor: AuthUser, id: string, dto: AssignAccessRolesDto): Promise<Account> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccessRoles(tx)
+      await lockAccount(tx, id)
+      const user = await this.get(id, tx)
+      if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas modifier vos propres rôles délégués.')
+      if (user.role !== 'member') throw new BadRequestException('Les rôles délégués sont réservés aux comptes membres.')
+      const accessRoleIds = [...dto.accessRoleIds].sort()
+      const sent = { accessRoleIds, previous: { accessRoleIds: [...dto.previous.accessRoleIds].sort() } }
+      const current = toAccount(user)
+      checkPrevious(sent, current)
+      if (isDeepStrictEqual(accessRoleIds, current.accessRoleIds)) return current
+      const count = await tx.accessRole.count({ where: { id: { in: accessRoleIds } } })
+      if (count !== accessRoleIds.length) throw new ConflictException('Un rôle sélectionné n’existe plus. Rechargez la page et choisissez de nouveau les rôles.')
+      return toAccount(updated(await tx.user.update({
+        where: { id },
+        data: { accessRoles: { set: accessRoleIds.map((id) => ({ id })) }, tokenVersion: { increment: 1 } },
+        include: ACCOUNT_INCLUDE,
+      })))
+    })
   }
 
   /**
@@ -105,15 +148,18 @@ export class AccountsService {
     const user = await this.get(id)
     const { token, hash } = newLinkToken()
     const expiresAt = new Date(Date.now() + (user.passwordHash ? RESET_TTL_MS : INVITE_TTL_MS))
-    const updated = await this.prisma.user.update({ where: { id }, data: { inviteTokenHash: hash, inviteExpiresAt: expiresAt } })
-    return { account: toAccount(updated), link: { token, expiresAt: expiresAt.toISOString() } }
+    const saved = updated(await this.prisma.user.update({ where: { id }, data: { inviteTokenHash: hash, inviteExpiresAt: expiresAt }, include: ACCOUNT_INCLUDE }))
+    return { account: toAccount(saved), link: { token, expiresAt: expiresAt.toISOString() } }
   }
 
   /** Remove the access (the person stays in the directory, and their tasks and follow-ups stay without anyone in charge). */
   async remove(actor: AuthUser, id: string) {
-    const user = await this.get(id)
-    if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer votre propre accès')
     await this.prisma.$transaction(async (tx) => {
+      await lockAdmins(tx)
+      await lockAccessRoles(tx)
+      await lockAccount(tx, id)
+      const user = await this.get(id, tx)
+      if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer votre propre accès')
       await keepAnAdmin(tx, user.personId)
       await releaseAssigned(tx, id)
       await tx.user.delete({ where: { id } })
@@ -134,6 +180,11 @@ export class AccountsController {
   @Patch(':id')
   update(@CurrentUser() actor: AuthUser, @Param('id') id: string, @Body() dto: UpdateAccountDto) {
     return this.service.update(actor, id, dto)
+  }
+
+  @Put(':id/access-roles')
+  assignAccessRoles(@CurrentUser() actor: AuthUser, @Param('id') id: string, @Body() dto: AssignAccessRolesDto) {
+    return this.service.assignAccessRoles(actor, id, dto)
   }
 
   @Post(':id/link')

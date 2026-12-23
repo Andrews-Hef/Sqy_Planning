@@ -24,7 +24,9 @@ interface RouteRule {
  * fails until it has a readable type, or a reason in NOT_JOURNALED.
  */
 export const JOURNALED: Record<string, RouteRule> = {
+  'access-roles': { type: 'accessRole' },
   accounts: { type: 'account' },
+  'accounts/access-roles': { type: 'account', action: 'update' },
   'accounts/link': { type: 'account', action: 'update' },
   announcements: { type: 'announcement' },
   'announcements/review': { type: 'announcement', action: 'update' },
@@ -103,6 +105,7 @@ export const NOT_JOURNALED: Record<string, string> = {
 
 /** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */
 export const TYPE_LABEL: Record<JournalType, string> = {
+  accessRole: 'Rôle délégué',
   account: 'Compte',
   announcement: 'Annonce',
   assignment: 'Affectation d’un bénévole',

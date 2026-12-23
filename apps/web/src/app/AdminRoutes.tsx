@@ -1,4 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
+import { DelegatedPerson } from '../modules/people/DelegatedPerson'
+import { useAppStore } from '../store/useAppStore'
+import { WORKSPACES } from './delegations'
+import { useAccess } from './useAccess'
 import { AppLayout } from '../components/layout/AppLayout'
 import { AnnouncementsPage } from '../modules/announcements/AnnouncementsPage'
 import { CalendarPage } from '../modules/calendar/CalendarPage'
@@ -30,37 +34,40 @@ import { TasksPage } from '../modules/tasks/TasksPage'
 
 /** Every page of the back office. Loaded by AdminArea, for admins only. */
 export default function AdminRoutes() {
+  const { full, can } = useAccess()
+  const permissions = useAppStore((s) => s.permissions)
+  const first = permissions.map((permission) => WORKSPACES[permission]?.path).find(Boolean) ?? '/portal'
   return (
     <Routes>
       <Route element={<AppLayout />}>
-        <Route index element={<HomePage />} />
-        <Route path="people" element={<PeoplePage />} />
-        <Route path="people/stats" element={<StatsPage />} />
-        <Route path="people/pathways" element={<PathwaysPage />} />
-        <Route path="people/:personId" element={<PersonDetailPage />} />
-        <Route path="services" element={<ServicesPage />} />
-        <Route path="services/plans/:planId" element={<PlanPage />} />
-        <Route path="services/grid" element={<ServicesGridPage />} />
-        <Route path="services/songs" element={<SongsPage />} />
-        <Route path="services/songs/report" element={<SongReportPage />} />
-        <Route path="services/setup" element={<ServicesSetupPage />} />
-        <Route path="groups" element={<GroupsPage />} />
-        <Route path="groups/:groupId" element={<GroupDetailPage />} />
-        <Route path="calendar" element={<CalendarPage />} />
-        <Route path="calendar/check-in" element={<CheckInPage />} />
-        <Route path="calendar/headcounts" element={<HeadcountsPage />} />
-        <Route path="calendar/resources" element={<ResourcesPage />} />
-        <Route path="calendar/requests" element={<EventRequestsPage />} />
-        <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />
-        <Route path="giving" element={<GivingPage />} />
-        <Route path="announcements" element={<AnnouncementsPage />} />
-        <Route path="forms" element={<FormsPage />} />
-        <Route path="forms/new" element={<FormEditPage />} />
-        <Route path="forms/:formId" element={<FormDetailPage />} />
-        <Route path="forms/:formId/edit" element={<FormEditPage />} />
-        <Route path="tasks" element={<TasksPage />} />
-        <Route path="settings" element={<SettingsPage />} />
-        <Route path="settings/journal" element={<JournalPage />} />
+        <Route index element={full ? <HomePage /> : <Navigate to={first} replace />} />
+        {can('people') && <Route path="people" element={<PeoplePage />} />}
+        {can('stats') && <Route path="people/stats" element={<StatsPage />} />}
+        {can('pathways') && <Route path="people/pathways" element={<PathwaysPage />} />}
+        {can('people') && <Route path="people/:personId" element={full ? <PersonDetailPage /> : <DelegatedPerson />} />}
+        {can('planning') && <Route path="services" element={<ServicesPage />} />}
+        {can('planning') && <Route path="services/plans/:planId" element={<PlanPage />} />}
+        {can('planning') && <Route path="services/grid" element={<ServicesGridPage />} />}
+        {can('songs') && <Route path="services/songs" element={<SongsPage />} />}
+        {can('songs') && <Route path="services/songs/report" element={<SongReportPage />} />}
+        {can('teams') && <Route path="services/setup" element={<ServicesSetupPage />} />}
+        {full && <Route path="groups" element={<GroupsPage />} />}
+        {full && <Route path="groups/:groupId" element={<GroupDetailPage />} />}
+        {(can('events') || can('attendance')) && <Route path="calendar" element={<CalendarPage />} />}
+        {can('attendance') && <Route path="calendar/check-in" element={<CheckInPage />} />}
+        {can('attendance') && <Route path="calendar/headcounts" element={<HeadcountsPage />} />}
+        {can('events') && <Route path="calendar/resources" element={<ResourcesPage />} />}
+        {can('events') && <Route path="calendar/requests" element={<EventRequestsPage />} />}
+        {(can('events') || can('attendance')) && <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />}
+        {full && <Route path="giving" element={<GivingPage />} />}
+        {can('announcements') && <Route path="announcements" element={<AnnouncementsPage />} />}
+        {can('forms') && <Route path="forms" element={<FormsPage />} />}
+        {can('forms') && <Route path="forms/new" element={<FormEditPage />} />}
+        {can('forms') && <Route path="forms/:formId" element={<FormDetailPage />} />}
+        {can('forms') && <Route path="forms/:formId/edit" element={<FormEditPage />} />}
+        {full && <Route path="tasks" element={<TasksPage />} />}
+        {full && <Route path="settings" element={<SettingsPage />} />}
+        {full && <Route path="settings/journal" element={<JournalPage />} />}
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

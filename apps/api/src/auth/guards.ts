@@ -1,14 +1,35 @@
 import { CanActivate, ExecutionContext, ForbiddenException, Injectable, UnauthorizedException } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
-import type { AuthUser, Role } from '@rassemble/shared'
+import type { AuthUser, Permission, Role } from '@rassemble/shared'
+import { isPermission } from '../access-roles/rules'
+import type { User } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { IS_PUBLIC, ROLES } from './decorators'
+import { can, DELEGATIONS, IS_PUBLIC, ROLES } from './decorators'
 
 /** Content of access and refresh tokens. `ver` must match User.tokenVersion. */
 export interface TokenPayload {
   sub: string
   ver: number
+}
+
+/** Rights and token version must be read from the same database snapshot. */
+export const SESSION_SELECT = {
+  id: true, email: true, role: true, personId: true, tokenVersion: true,
+  accessRoles: { select: { permissions: true } },
+} as const
+
+export const findSessionUser = (prisma: PrismaService, id: string) => prisma.$transaction(
+  (tx) => tx.user.findUnique({ where: { id }, select: SESSION_SELECT }),
+  { isolationLevel: 'RepeatableRead' },
+)
+
+export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { accessRoles?: { permissions: string[] }[] }): AuthUser {
+  const permissions = [...new Set(user.accessRoles?.flatMap((role) => role.permissions))].filter(isPermission).sort()
+  return {
+    id: user.id, email: user.email, role: user.role, personId: user.personId,
+    ...(user.role === 'member' && permissions.length && { permissions }),
+  }
 }
 
 /**
@@ -38,12 +59,9 @@ export class JwtAuthGuard implements CanActivate {
     } catch {
       throw new UnauthorizedException('Session expirée')
     }
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      select: { id: true, email: true, role: true, personId: true, tokenVersion: true },
-    })
+    const user = await findSessionUser(this.prisma, payload.sub)
     if (!user || user.tokenVersion !== payload.ver) throw new UnauthorizedException('Session expirée')
-    req.user = { id: user.id, email: user.email, role: user.role, personId: user.personId } satisfies AuthUser
+    req.user = toAuthUser(user)
     return true
   }
 }
@@ -57,7 +75,9 @@ export class RolesGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, [ctx.getHandler(), ctx.getClass()])
     if (!roles?.length) return true
     const user: AuthUser | undefined = ctx.switchToHttp().getRequest().user
-    if (!user || !roles.includes(user.role)) throw new ForbiddenException('Accès réservé aux administrateurs')
-    return true
+    if (user && roles.includes(user.role)) return true
+    const grants = this.reflector.getAllAndOverride<Permission[]>(DELEGATIONS, [ctx.getHandler(), ctx.getClass()])
+    if (user && roles.includes('admin') && grants?.some((grant) => can(user, grant))) return true
+    throw new ForbiddenException('Accès réservé aux administrateurs')
   }
 }

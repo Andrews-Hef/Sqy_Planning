@@ -53,6 +53,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   const newTeam = async (serviceTypeId: string) => make('/teams', { name: RUN, positions: ['Chant'], serviceTypeIds: [serviceTypeId] })
   const newPlan = async (serviceTypeId?: string) => make<Plan>('/plans', { serviceTypeId: serviceTypeId ?? (await newType()).id, title: RUN, date: future })
 
+  paths.accessRole = async () => ({ path: '/access-roles', body: { name: RUN, permissions: ['songs'] } })
   paths.person = async () => ({ path: '/people', body: { firstName: 'Double', lastName: RUN, gender: 'F', status: 'membre', email: '', phone: '', address: '', city: '', tags: [], joinedAt: '2026-01-01' } })
   paths.household = async () => ({ path: '/households', body: { name: RUN, members: [{ personId: await api.newPerson(), role: 'adulte' }] } })
   paths.personList = async () => ({ path: '/person-lists', body: { name: RUN, criteria: { status: 'membre' } } })
@@ -111,6 +112,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   })
   afterAll(async () => {
     await prisma.creation.deleteMany({ where: { id: { in: sent } } })
+    await prisma.accessRole.deleteMany({ where: { name: RUN } })
     for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'task', 'song'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: RUN } })
     await prisma.headcount.deleteMany({ where: { id: { in: sent } } })
     await prisma.donation.deleteMany({ where: { id: { in: sent } } })

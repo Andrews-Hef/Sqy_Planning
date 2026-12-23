@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
-import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toTemplate } from '../common/mappers'
@@ -90,6 +90,10 @@ export class PlansService {
   }
 
   private async createIn(tx: Tx, dto: CreatePlanDto) {
+    // A check-in refers to either an event or a plan by id. createOnce serializes client-chosen ids.
+    if (dto.id && ((await tx.calendarEvent.count({ where: { id: dto.id } })) || (await tx.checkIn.count({ where: { eventId: dto.id } })))) {
+      throw new ConflictException('Cet élément existe déjà.')
+    }
     const type = await tx.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
     if (!type) throw new NotFoundException('Type de célébration introuvable')
     const fromType = toTemplate(type.template)
@@ -124,9 +128,18 @@ export class PlansService {
     return this.get(id)
   }
 
-  async remove(id: string) {
-    await this.get(id)
-    await this.prisma.plan.delete({ where: { id } })
+  async remove(user: AuthUser, id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockSchedule(tx, id, [])
+      const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR UPDATE`
+      if (!plans.length) throw new NotFoundException('Plan introuvable')
+      if (!can(user, 'attendance')) {
+        const headcount = await tx.headcount.count({ where: { planId: id } })
+        const checkIns = await tx.checkIn.count({ where: { eventId: id } })
+        if (headcount || checkIns) throw new ForbiddenException('Des présences ont été saisies pour ce plan. Le droit de gestion des présences est nécessaire pour le supprimer.')
+      }
+      await tx.plan.delete({ where: { id } })
+    })
   }
 
   // ── Order of service ──
@@ -250,8 +263,8 @@ export class PlansService {
   async setStatus(user: AuthUser, planId: string, assignmentId: string, status: (typeof STATUSES)[number]) {
     const plan = await this.prisma.$transaction(async (tx) => {
       const a = await this.lockAssignment(tx, planId, assignmentId)
-      if (!isAdmin(user) && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
-      if (!isAdmin(user) && status !== 'declined') await this.openPositions.checkReturn(tx, a)
+      if (!can(user, 'planning') && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
+      if (!can(user, 'planning') && status !== 'declined') await this.openPositions.checkReturn(tx, a)
       await tx.assignment.update({ where: { id: assignmentId }, data: { status } })
       return tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
     })
@@ -271,42 +284,42 @@ export class PlansService {
 export class PlansController {
   constructor(private readonly service: PlansService) {}
 
-  @Roles('admin') @Post()
+  @Roles('admin') @Delegate('planning') @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePlanDto) {
     return this.service.create(user, dto)
   }
 
-  @Roles('admin') @Patch(':id')
+  @Roles('admin') @Delegate('planning') @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdatePlanDto) {
     return this.service.update(id, dto)
   }
 
-  @Roles('admin') @Delete(':id') @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id)
+  @Roles('admin') @Delegate('planning') @Delete(':id') @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.remove(user, id)
   }
 
-  @Roles('admin') @Post(':id/items')
+  @Roles('admin') @Delegate('planning') @Post(':id/items')
   addItem(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateItemDto) {
     return this.service.addItem(user, id, dto)
   }
 
-  @Roles('admin') @Patch(':id/items/:itemId')
+  @Roles('admin') @Delegate('planning') @Patch(':id/items/:itemId')
   updateItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: UpdateItemDto) {
     return this.service.updateItem(id, itemId, dto)
   }
 
-  @Roles('admin') @Post(':id/items/:itemId/move') @HttpCode(200)
+  @Roles('admin') @Delegate('planning') @Post(':id/items/:itemId/move') @HttpCode(200)
   moveItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: MoveItemDto) {
     return this.service.moveItem(id, itemId, dto.direction)
   }
 
-  @Roles('admin') @Delete(':id/items/:itemId')
+  @Roles('admin') @Delegate('planning') @Delete(':id/items/:itemId')
   removeItem(@Param('id') id: string, @Param('itemId') itemId: string) {
     return this.service.removeItem(id, itemId)
   }
 
-  @Roles('admin') @Post(':id/assignments')
+  @Roles('admin') @Delegate('planning') @Post(':id/assignments')
   assign(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateAssignmentDto) {
     return this.service.assign(user, id, dto)
   }
@@ -317,7 +330,7 @@ export class PlansController {
     return this.service.setStatus(user, id, assignmentId, dto.status)
   }
 
-  @Roles('admin') @Delete(':id/assignments/:assignmentId')
+  @Roles('admin') @Delegate('planning') @Delete(':id/assignments/:assignmentId')
   unassign(@Param('id') id: string, @Param('assignmentId') assignmentId: string) {
     return this.service.unassign(id, assignmentId)
   }

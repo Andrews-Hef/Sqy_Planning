@@ -1,6 +1,9 @@
 import { KeyRound, LogOut } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
 import { NavLink } from 'react-router-dom'
+import { delegatedModules } from '../../app/delegations'
+import { PERMISSION_LABELS } from '../../lib/permissions'
+import { useIsAdmin } from '../../store/useAuthStore'
 import { MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
 import { churchLabel, cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
@@ -22,6 +25,9 @@ export function Logo() {
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
   const organization = useAppStore((s) => s.organization)
+  const full = useIsAdmin()
+  const permissions = useAppStore((s) => s.permissions)
+  const modules = full ? MODULES : delegatedModules(permissions, PERMISSION_LABELS)
   const email = useAuthStore((s) => s.session?.user.email)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -35,20 +41,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </p>
       </div>
 
-      <nav aria-label="Modules" className="flex-1 space-y-0.5 px-3">
-        {MODULES.map((m) => (
-          <ModuleLink key={m.id} m={m} onNavigate={onNavigate} />
+      <nav aria-label="Modules" className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        {modules.map((m) => (
+          <ModuleLink key={m.path} exact={!full} m={m} onNavigate={onNavigate} />
         ))}
-        <div className="mt-3 border-t border-line pt-3">
+        {full && <div className="mt-3 border-t border-line pt-3">
           <ModuleLink m={SETTINGS} onNavigate={onNavigate} />
-        </div>
+        </div>}
       </nav>
 
       <div className="flex items-center gap-2.5 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {me && <Avatar person={me} size="sm" />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{me ? `${me.firstName} ${me.lastName}` : email}</p>
-          <p className="text-xs text-ink-soft">Administrateur</p>
+          <p className="text-xs text-ink-soft">{full ? 'Super administrateur' : 'Responsable'}</p>
         </div>
         <button
           type="button"
@@ -74,16 +80,16 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }) {
+function ModuleLink({ m, onNavigate, exact }: { m: ModuleDef; exact?: boolean; onNavigate?: () => void }) {
   // Show how many requests wait for a review.
   const pending = useAppStore((s) => {
-    const requests = m.id === 'announcements' ? s.announcements : m.id === 'calendar' ? s.eventRequests : []
+    const requests = m.id === 'announcements' ? s.announcements : m.path === '/calendar' ? s.eventRequests : []
     return requests.filter((r) => r.status === 'pending').length
   })
   return (
     <NavLink
       to={m.path}
-      end={m.path === '/'}
+      end={exact || m.path === '/'}
       onClick={onNavigate}
       style={{ '--mod': m.color } as CSSProperties}
       className={({ isActive }) =>

@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
@@ -19,7 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { EVENT_CATEGORIES } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
@@ -143,9 +143,17 @@ export class SetupService {
 
   // ── Teams ──
 
+  /** A team label makes the fiches carrying it known to planning and team managers. */
+  private async checkTeamTag(tx: Prisma.TransactionClient, user: AuthUser, tag: string) {
+    if (!isAdmin(user) && !(await tx.team.count({ where: { tag } }))) {
+      throw new ForbiddenException('Seul un administrateur peut associer une équipe à une nouvelle étiquette.')
+    }
+  }
+
   createTeam(user: AuthUser, dto: CreateTeamDto) {
     const { serviceTypeIds, leaderId, tag, ...rest } = dto
     const create = async (tx: Prisma.TransactionClient) => {
+      await this.checkTeamTag(tx, user, tag || rest.name)
       const team = await tx.team.create({
         data: {
           ...rest,
@@ -164,18 +172,20 @@ export class SetupService {
     })
   }
 
-  async updateTeam(id: string, dto: UpdateTeamDto) {
+  async updateTeam(user: AuthUser, id: string, dto: UpdateTeamDto) {
     const { id: _id, previous: _previous, serviceTypeIds, leaderId, tag, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'teams', id)
       const current = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
       if (!current) throw new NotFoundException(TEAM_NOT_FOUND)
       checkPrevious(dto, toTeam(current))
+      const newTag = tag === undefined ? undefined : tag || rest.name || undefined
+      if (newTag !== undefined && newTag !== current.tag) await this.checkTeamTag(tx, user, newTag)
       const team = await tx.team.update({
         where: { id },
         data: {
           ...rest,
-          ...(tag !== undefined && { tag: tag || rest.name || undefined }),
+          ...(newTag !== undefined && { tag: newTag }),
           ...(leaderId !== undefined && { leaderId: leaderId || null }),
           ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
         },
@@ -185,18 +195,24 @@ export class SetupService {
     })
   }
 
-  /** Deleting a team also deletes its assignments (cascade): the UI warns first. */
-  async removeTeam(id: string) {
-    await this.ensureTeam(id)
-    await this.prisma.team.delete({ where: { id } })
-  }
-
-  private async ensureTeam(id: string) {
-    if (!(await this.prisma.team.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException(TEAM_NOT_FOUND)
+  /** Deleting a team also deletes its assignments and open positions (cascade). */
+  async removeTeam(user: AuthUser, id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      // Hold the foreign key so another plan cannot attach an assignment or position after the check.
+      const team = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "teams" WHERE "id" = ${id} FOR UPDATE`
+      if (!team.length) throw new NotFoundException(TEAM_NOT_FOUND)
+      if (!can(user, 'planning')) {
+        const assignments = await tx.assignment.count({ where: { teamId: id } })
+        const positions = await tx.openPosition.count({ where: { teamId: id } })
+        if (assignments || positions) throw new ForbiddenException('Cette équipe comporte des affectations ou des postes ouverts. Le droit de gestion du planning est nécessaire pour la supprimer.')
+      }
+      await tx.team.delete({ where: { id } })
+    })
   }
 }
 
 @Roles('admin')
+@Delegate('teams')
 @Controller('service-types')
 export class ServiceTypesController {
   constructor(private readonly service: SetupService) {}
@@ -218,6 +234,7 @@ export class ServiceTypesController {
 }
 
 @Roles('admin')
+@Delegate('teams')
 @Controller('teams')
 export class TeamsController {
   constructor(private readonly service: SetupService) {}
@@ -228,12 +245,12 @@ export class TeamsController {
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTeamDto) {
-    return this.service.updateTeam(id, dto)
+  update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateTeamDto) {
+    return this.service.updateTeam(user, id, dto)
   }
 
   @Delete(':id') @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.removeTeam(id)
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.removeTeam(user, id)
   }
 }

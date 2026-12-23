@@ -6,7 +6,6 @@ import { BadRequestException, ConflictException, ForbiddenException, NotFoundExc
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsOptional, IsString, MaxLength } from 'class-validator'
-import { isAdmin } from '../auth/decorators'
 
 export const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 /** Validation message for a text over its limit. */
@@ -30,8 +29,8 @@ export function checkOwnPending(user: AuthUser, request: { authorId: string | nu
   if (request.status !== 'pending') throw new ConflictException(`Cette demande a déjà été traitée : elle ne peut plus être ${verb}.`)
 }
 
-/** Condition of a write: any request for an admin; for a member, theirs and only if it is still pending. */
-export const writableWhere = (user: AuthUser, id: string) => ({ id, ...(!isAdmin(user) && { authorId: user.personId, status: 'pending' as const }) })
+/** Any request for its manager; for a member, theirs and only if it is still pending. */
+export const writableWhere = (user: AuthUser, id: string, managed: boolean) => ({ id, ...(!managed && { authorId: user.personId, status: 'pending' as const }) })
 
 /** The part of a Prisma table used to remove a request. */
 interface RequestTable {
@@ -39,11 +38,11 @@ interface RequestTable {
   deleteMany(args: { where: ReturnType<typeof writableWhere> }): PromiseLike<{ count: number }>
 }
 
-/** Admins remove any request. Members withdraw their own while it is still pending. */
-export async function removeRequest(table: RequestTable, user: AuthUser, id: string, notFound: string) {
+/** Managers remove any request. Members withdraw their own while it is still pending. */
+export async function removeRequest(table: RequestTable, user: AuthUser, id: string, notFound: string, managed: boolean) {
   const current = await table.findUnique({ where: { id } })
   if (!current) throw new NotFoundException(notFound)
-  if (!isAdmin(user)) checkOwnPending(user, current, 'retirée')
-  const { count } = await table.deleteMany({ where: writableWhere(user, id) })
+  if (!managed) checkOwnPending(user, current, 'retirée')
+  const { count } = await table.deleteMany({ where: writableWhere(user, id, managed) })
   if (!count) throw new ConflictException('Cette demande vient d’être traitée : elle ne peut plus être retirée.')
 }

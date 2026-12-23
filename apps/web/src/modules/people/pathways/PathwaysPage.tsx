@@ -1,3 +1,4 @@
+import { useAccess } from '../../../app/useAccess'
 import type { Pathway } from '@rassemble/shared'
 import { Pencil, Plus, Route, SearchX, Trash2, UserPlus } from 'lucide-react'
 import { useState } from 'react'
@@ -16,6 +17,7 @@ import { PathwaySteps } from './PathwaySteps'
 import { PlacementModal } from './PlacementModal'
 
 export function PathwaysPage() {
+  const { can } = useAccess()
   const pathways = useAppStore((s) => s.pathways)
   const [params, setParams] = useSearchParams()
   const asked = params.get('parcours')
@@ -25,7 +27,7 @@ export function PathwaysPage() {
 
   return (
     <>
-      <BackLink to="/people">Personnes</BackLink>
+      {can('people') && <BackLink to="/people">Personnes</BackLink>}
       <PageHeader
         title="Parcours"
         subtitle="Où en est chaque personne suivie. Visible des administrateurs seulement."

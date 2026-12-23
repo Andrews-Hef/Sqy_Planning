@@ -9,6 +9,7 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { Tabs } from '../../components/ui/Tabs'
 import { cn, formatDuration, formatLongDate, formatTime } from '../../lib/format'
+import { useAccess } from '../../app/useAccess'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
@@ -26,6 +27,7 @@ const TABS = [
 ] as const
 
 export function PlanPage() {
+  const { can } = useAccess()
   const { planId } = useParams()
   const navigate = useNavigate()
   const plan = useAppStore((s) => s.plans.find((p) => p.id === planId))
@@ -92,10 +94,10 @@ export function PlanPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0 || saving} title="Les prochains plans de ce type partiront de ce déroulé">
+            {can('teams') && <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0 || saving} title="Les prochains plans de ce type partiront de ce déroulé">
               {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
               {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
-            </Button>
+            </Button>}
             <Button variant="secondary" onClick={() => setLyrics(true)}>
               <Download className="size-4" /> Paroles des chants
             </Button>

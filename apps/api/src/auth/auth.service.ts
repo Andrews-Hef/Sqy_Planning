@@ -2,9 +2,8 @@ import { BadRequestException, Injectable, NotFoundException, UnauthorizedExcepti
 import { JwtService } from '@nestjs/jwt'
 import type { AuthResponse, InvitationInfo } from '@rassemble/shared'
 import * as argon2 from 'argon2'
-import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import type { TokenPayload } from './guards'
+import { findSessionUser, SESSION_SELECT, toAuthUser, type TokenPayload } from './guards'
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
@@ -21,7 +20,10 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string): Promise<AuthResponse> {
-    const user = await this.prisma.user.findUnique({ where: { email: email.trim().toLowerCase() } })
+    const user = await this.prisma.$transaction(
+      (tx) => tx.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { ...SESSION_SELECT, passwordHash: true } }),
+      { isolationLevel: 'RepeatableRead' },
+    )
     const ok = await argon2.verify(user?.passwordHash ?? (await this.dummyHash), password)
     // Same error whether the e-mail exists, the invitation is pending or the password is wrong.
     if (!user?.passwordHash || !ok) throw new UnauthorizedException(INVALID)
@@ -37,7 +39,7 @@ export class AuthService {
       throw new UnauthorizedException('Session expirée, reconnectez-vous')
     }
     // Reload the user so role changes, removals and password changes take effect.
-    const user = await this.prisma.user.findUnique({ where: { id: payload.sub } })
+    const user = await findSessionUser(this.prisma, payload.sub)
     if (!user || user.tokenVersion !== payload.ver) throw new UnauthorizedException('Session expirée, reconnectez-vous')
     return this.issue(user)
   }
@@ -47,7 +49,7 @@ export class AuthService {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
     if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, current))) throw new BadRequestException('Mot de passe actuel incorrect')
     if (current === next) throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel')
-    const updated = await this.prisma.user.update({ where: { id: userId }, data: await passwordColumns(next) })
+    const updated = await this.prisma.user.update({ where: { id: userId }, data: await passwordColumns(next), select: SESSION_SELECT })
     return this.issue(updated)
   }
 
@@ -67,16 +69,16 @@ export class AuthService {
   /** Set the password from a link; the link is consumed and other sessions are signed out. */
   async acceptLink(token: string, password: string): Promise<AuthResponse> {
     const user = await this.findByLink(token)
-    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { ...(await passwordColumns(password)), lastLoginAt: new Date() } })
+    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { ...(await passwordColumns(password)), lastLoginAt: new Date() }, select: SESSION_SELECT })
     return this.issue(updated)
   }
 
-  private async issue(user: db.User): Promise<AuthResponse> {
+  private async issue(user: NonNullable<Awaited<ReturnType<typeof findSessionUser>>>): Promise<AuthResponse> {
     const payload: TokenPayload = { sub: user.id, ver: user.tokenVersion }
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(payload, { secret: process.env.JWT_ACCESS_SECRET, expiresIn: (process.env.JWT_ACCESS_TTL ?? '15m') as never }),
       this.jwt.signAsync(payload, { secret: process.env.JWT_REFRESH_SECRET, expiresIn: (process.env.JWT_REFRESH_TTL ?? '30d') as never }),
     ])
-    return { accessToken, refreshToken, user: { id: user.id, email: user.email, role: user.role, personId: user.personId } }
+    return { accessToken, refreshToken, user: toAuthUser(user) }
   }
 }

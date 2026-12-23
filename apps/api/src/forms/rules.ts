@@ -3,6 +3,7 @@
  * (people/custom-fields.ts) ; l'écriture en base est dans forms.controller.ts.
  */
 import type { AuthUser, CustomFieldType, Form, FormAnswer, FormQuestion, FormQuestionType } from '@rassemble/shared'
+import { can } from '../auth/decorators'
 import { APP_TIME_ZONE } from '../calendar/rules'
 import type { FormAnswer as AnswerRow, Prisma } from '../generated/prisma/client'
 import { toCsv } from '../people/csv'
@@ -31,7 +32,7 @@ export const isOpenOn = (form: Pick<Form, 'status' | 'deadline'>, day: string) =
 
 /** The forms a user may load: every one for an admin, those of isOpenOn() for a member. */
 export const formsWhere = (user: AuthUser, day: string): Prisma.FormWhereInput =>
-  user.role === 'admin' ? {} : { status: 'open', OR: [{ deadline: null }, { deadline: { gte: new Date(day) } }] }
+  can(user, 'forms') ? {} : { status: 'open', OR: [{ deadline: null }, { deadline: { gte: new Date(day) } }] }
 
 /** Why nobody can answer today a form that has been opened, or null. */
 export function answerRefusal(form: Pick<Form, 'status' | 'deadline'>, day: string): string | null {

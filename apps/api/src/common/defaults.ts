@@ -1,4 +1,5 @@
-import type { ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import type { AccessRole, ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma, PrismaClient } from '../generated/prisma/client'
 
 /** Default order of service for Sunday plans (the Sunday type's template). */
@@ -57,3 +58,13 @@ export async function insertTeams(db: PrismaClient, teams: Team[]) {
     })
   }
 }
+
+/** Starter roles: the migration supplies them to existing and new installations; the demo seed resets them. */
+export const DEFAULT_ACCESS_ROLES: AccessRole[] = [
+  { id: 'role-louange', name: 'Responsable louange', permissions: ['songs', 'teams', 'planning'] },
+  { id: 'role-planning', name: 'Responsable planning', permissions: ['planning'] },
+  { id: 'role-communication', name: 'Responsable communication', permissions: ['announcements'] },
+  { id: 'role-accueil', name: 'Responsable accueil', permissions: ['attendance'] },
+  { id: 'role-pastoral', name: 'Responsable pastoral', permissions: ['people', 'pathways'] },
+  { id: 'role-delegue', name: 'Administrateur délégué', permissions: [...PERMISSIONS] },
+]

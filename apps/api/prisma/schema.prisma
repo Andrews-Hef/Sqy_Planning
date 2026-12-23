@@ -38,8 +38,19 @@ model User {
   calendarSubscription CalendarSubscription?
   tasks                Task[]
   pathwayFollowUps     PathwayFollowUp[]
+  accessRoles          AccessRole[]
 
   @@map("users")
+}
+
+/// Rôle personnalisable, attribué uniquement à des comptes membres.
+model AccessRole {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  permissions String[]
+  users       User[]
+
+  @@map("access_roles")
 }
 
 /// Adresse secrète d'abonnement à l'agenda (iCalendar), une par compte et supprimée avec lui.

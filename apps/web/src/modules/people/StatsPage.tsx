@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import { BackLink } from '../../components/ui/BackLink'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { PageHeader } from '../../components/ui/PageHeader'
@@ -11,13 +12,14 @@ import { lastTwelveMonths } from './statsUtils'
 
 /** Admin: the community in figures. Totals only, and nothing about the gifts. */
 export function StatsPage() {
+  const { can } = useAccess()
   const timeZone = useAppStore((s) => s.timeZone)
   const { period, setPeriod } = usePeriod(lastTwelveMonths(timeZone))
   const error = periodError(period)
 
   return (
     <>
-      <BackLink to="/people">Personnes</BackLink>
+      {can('people') && <BackLink to="/people">Personnes</BackLink>}
       <PageHeader title="Statistiques" subtitle="La communauté en chiffres : des totaux seulement, aucun nom" />
       <PeriodFields period={period} onChange={setPeriod} />
       {error ? (

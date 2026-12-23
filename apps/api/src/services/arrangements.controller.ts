@@ -3,7 +3,7 @@ import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { Equals, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { Clearable } from '../common/clearable'
@@ -109,6 +109,7 @@ export class ArrangementsService {
 }
 
 @Roles('admin')
+@Delegate('songs')
 @Controller('songs/:songId/arrangements')
 export class ArrangementsController {
   constructor(private readonly service: ArrangementsService) {}

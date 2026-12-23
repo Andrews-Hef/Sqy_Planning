@@ -77,6 +77,11 @@ describe('journalLine', () => {
     expect(line('POST', 'households/:id/members', { params })).toMatchObject({ action: 'update', type: 'household', objectId: 'g-1' })
   })
 
+  it('rôle créé ou affecté : seulement son identifiant ou celui du compte', () => {
+    expect(line('POST', 'access-roles', { result: { id: 'r-1', permissions: ['songs'] } })).toMatchObject({ action: 'create', type: 'accessRole', objectId: 'r-1' })
+    expect(line('PUT', 'accounts/:id/access-roles', { params: { id: 'u-2' }, body: { accessRoleIds: ['r-1'] } })).toMatchObject({ action: 'update', type: 'account', objectId: 'u-2' })
+  })
+
   it('compte créé : { account, link }, sans rien garder du lien', () => {
     const result = { account: { id: 'u-2', email: 'x@exemple.fr' }, link: { token: 'jeton-secret' } }
     expect(line('POST', 'accounts', { result })).toEqual({ authorId: 'u-admin', action: 'create', type: 'account', objectId: 'u-2' })

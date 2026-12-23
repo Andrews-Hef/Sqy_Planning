@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import { CalendarDays, Grid3x3, Music, Settings2 } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../../lib/format'
@@ -11,9 +12,10 @@ const LINKS = [
 
 /** Sub-navigation of the Services module, shown at the top of its pages. */
 export function ServicesNav() {
+  const { can } = useAccess()
   return (
     <nav aria-label="Célébrations" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
-      {LINKS.map(({ to, label, icon: Icon, end }) => (
+      {LINKS.filter(({ to }) => can(to === '/services/songs' ? 'songs' : to === '/services/setup' ? 'teams' : 'planning')).map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}

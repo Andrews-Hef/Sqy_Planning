@@ -14,13 +14,16 @@ import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
 import { PortalSchedule } from './portal/PortalSchedule'
 import { PublicPage } from './public/PublicPage'
+import { sessionKey } from './lib/sessionKey'
 import { useFocusKeeper } from './lib/useFocusKeeper'
+import { useAppStore } from './store/useAppStore'
 import { useAuthStore } from './store/useAuthStore'
 
 export default function App() {
   const session = useAuthStore((s) => s.session)
   const { pathname } = useLocation()
   const isAdmin = session?.user.role === 'admin'
+  const delegated = useAppStore((s) => s.permissions.length > 0)
   useFocusKeeper()
 
   // Fetched with the data, and at hand when an admin leaves the portal. AdminArea shows a failure.
@@ -49,7 +52,7 @@ export default function App() {
   }
 
   return (
-    <DataGate key={session.user.id}>
+    <DataGate key={sessionKey(session.user)}>
       <Routes>
         <Route path="portal" element={<PortalLayout />}>
           <Route index element={<PortalHome />} />
@@ -62,7 +65,7 @@ export default function App() {
           <Route path="announcements" element={<PortalAnnouncements />} />
         </Route>
         {/* Everything else is the back office: members are sent to their portal. */}
-        <Route path="*" element={isAdmin ? <AdminArea /> : <Navigate to="/portal" replace />} />
+        <Route path="*" element={isAdmin || delegated ? <AdminArea /> : <Navigate to="/portal" replace />} />
       </Routes>
     </DataGate>
   )

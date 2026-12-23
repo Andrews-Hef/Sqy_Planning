@@ -4,7 +4,7 @@ import { OmitType, PartialType, PickType } from '@nestjs/swagger'
 import type { AuthUser, SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockRow } from '../common/locks'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
@@ -207,6 +207,7 @@ export class SongsService {
 }
 
 @Roles('admin')
+@Delegate('songs')
 @Controller('songs')
 export class SongsController {
   constructor(private readonly service: SongsService) {}

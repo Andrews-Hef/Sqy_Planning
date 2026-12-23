@@ -1,10 +1,10 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
@@ -68,6 +68,7 @@ export class PeopleService {
 
   create(user: AuthUser, dto: CreatePersonDto) {
     const { id, birthdate, joinedAt, customValues = [], ...rest } = dto
+    if (customValues.length && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut modifier les champs personnalisés.')
     const create = async (tx: Prisma.TransactionClient) => {
       if (customValues.length) await holdFields(tx)
       const person = await tx.person.create({
@@ -82,8 +83,9 @@ export class PeopleService {
     })
   }
 
-  async update(id: string, dto: UpdatePersonDto) {
+  async update(user: AuthUser, id: string, dto: UpdatePersonDto) {
     const { customValues = [] } = dto
+    if (customValues.length && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut modifier les champs personnalisés.')
     return this.prisma.$transaction(async (tx) => {
       if (customValues.length) await holdFields(tx)
       // It cannot be changed, deleted or merged before everything is written.
@@ -125,14 +127,16 @@ export class PeopleService {
 export class PeopleController {
   constructor(private readonly service: PeopleService) {}
 
+  @Delegate('people')
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreatePersonDto) {
     return this.service.create(user, dto)
   }
 
+  @Delegate('people')
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdatePersonDto) {
-    return this.service.update(id, dto)
+  update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdatePersonDto) {
+    return this.service.update(user, id, dto)
   }
 
   @Delete(':id')

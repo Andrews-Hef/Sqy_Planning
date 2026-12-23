@@ -29,6 +29,7 @@ export function PortalLayout() {
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const isAdmin = useIsAdmin()
+  const delegated = useAppStore((s) => s.permissions.length > 0)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)
@@ -42,13 +43,13 @@ export function PortalLayout() {
       <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
           <Logo />
-          {isAdmin && (
+          {(isAdmin || delegated) && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
-              <ArrowLeft className="size-3.5" /> Admin
+              <ArrowLeft className="size-3.5" /> {isAdmin ? 'Admin' : 'Gestion'}
             </Link>
           )}
           {me && (
-            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
+            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && !delegated && 'ml-auto')}>
               <Avatar person={me} size="sm" />
               <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>
               <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
