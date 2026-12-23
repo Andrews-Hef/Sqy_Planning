@@ -2,10 +2,11 @@ import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotF
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
+import { IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { toGroupLink } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
@@ -20,7 +21,10 @@ export class CreateGroupLinkDto {
   @Transform(trim) @IsString() @MaxLength(500) @IsWebLink('http', 'https') url: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(300) note?: string
 }
-export class UpdateGroupLinkDto extends PartialType(OmitType(CreateGroupLinkDto, ['id'])) {}
+export class UpdateGroupLinkDto extends PartialType(OmitType(CreateGroupLinkDto, ['id'])) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 type Tx = Prisma.TransactionClient
 
@@ -55,9 +59,11 @@ export class GroupLinksService {
 
   update(user: AuthUser, groupId: string, id: string, dto: UpdateGroupLinkDto) {
     return this.managed(user, groupId, async (tx) => {
-      const [row] = await tx.groupLink.updateManyAndReturn({ where: { id, groupId }, data: dto })
-      if (!row) throw new NotFoundException('Lien introuvable')
-      return toGroupLink(row)
+      const { previous: _previous, ...data } = dto
+      const current = await tx.groupLink.findFirst({ where: { id, groupId } })
+      if (!current) throw new NotFoundException('Lien introuvable')
+      checkPrevious(dto, toGroupLink(current))
+      return toGroupLink(await tx.groupLink.update({ where: { id }, data }))
     })
   }
 

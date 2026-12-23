@@ -51,7 +51,7 @@ describe('écritures d’un formulaire', () => {
     ['addPerson', () => vi.spyOn(api.people, 'create'), () => store.addPerson(person, 'nouveau')],
     ['updatePerson', () => vi.spyOn(api.people, 'update'), () => store.updatePerson('x', { notes: 'N' })],
     ['addHousehold', () => vi.spyOn(api.households, 'create'), () => store.addHousehold({ name: 'F', members: [] }, 'nouveau')],
-    ['renameHousehold', () => vi.spyOn(api.households, 'rename'), () => store.renameHousehold('h', 'F')],
+    ['renameHousehold', () => vi.spyOn(api.households, 'rename'), () => store.renameHousehold('h', { name: 'F' })],
     ['addTask', () => vi.spyOn(api.tasks, 'create'), () => store.addTask({ title: 'T', details: '' }, 'nouveau')],
     ['updateTask', () => vi.spyOn(api.tasks, 'update'), () => store.updateTask('t', { title: 'T' })],
     ['addPlan', () => vi.spyOn(api.plans, 'create'), () => store.addPlan({ serviceTypeId: 't', title: 'P', ...day }, 'nouveau')],
