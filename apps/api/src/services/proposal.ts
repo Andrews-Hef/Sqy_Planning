@@ -2,9 +2,9 @@
  * Proposition d'affectations pour les places vides d'une célébration.
  * Règles pures, sans hasard : la lecture et l'écriture en base sont dans proposal.controller.ts.
  */
-import type { Assignment, PlanProposal, ProposedAssignment } from '@rassemble/shared'
+import type { Assignment, DayMoment, PlanProposal, ProposedAssignment } from '@rassemble/shared'
 import { today } from '../calendar/rules'
-import { isInTeam, isOffered } from './rules'
+import { dayMoment, isInTeam, isOffered } from './rules'
 
 export interface Volunteer {
   id: string
@@ -20,6 +20,8 @@ export interface Volunteer {
   maxPerMonth: number | null
   /** Empty: no preferred type. */
   preferredTypeIds: string[]
+  /** Empty: no preferred part of the day. */
+  preferredMoments: DayMoment[]
   householdId: string | null
   /** Prefers to serve on the same day as their household. */
   prefersHousehold: boolean
@@ -95,12 +97,13 @@ export function obstacle(person: Volunteer, plan: Situation['plan']): Obstacle |
 
 const YEAR_MS = 365 * 24 * 3_600_000
 
-function history({ services, preferredTypeIds }: Volunteer, { date, serviceTypeId }: Situation['plan']) {
+function history({ services, preferredTypeIds, preferredMoments }: Volunteer, { date, serviceTypeId }: Situation['plan']) {
   const before = services.filter((d) => d < date)
   return {
     lastServedOn: before.map((d) => today(d)).sort().at(-1),
     servedCount: before.filter((d) => date.getTime() - d.getTime() <= YEAR_MS).length,
     prefersOtherTypes: preferredTypeIds.length > 0 && !preferredTypeIds.includes(serviceTypeId),
+    prefersOtherMoments: preferredMoments.length > 0 && !preferredMoments.includes(dayMoment(date)),
   }
 }
 
@@ -111,8 +114,8 @@ const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 const joinsHousehold = ({ prefersHousehold, householdId }: Volunteer, serving: ReadonlySet<string>) => prefersHousehold && householdId !== null && serving.has(householdId)
 
 /**
- * Who is asked first: those who do not prefer other types, then those who prefer to serve with their
- * household when it serves that day, then the least recent service (never first), then the fewest
+ * Who is asked first: those who do not prefer other types, then those who do not prefer other parts of
+ * the day, then those who prefer to serve with their household when it serves that day, then the least recent service (never first), then the fewest
  * services. Ties: last name, first name, then id, so the order never changes.
  */
 export function ranked(people: Volunteer[], plan: Situation['plan'], serving: ReadonlySet<string> = new Set()) {
@@ -121,6 +124,7 @@ export function ranked(people: Volunteer[], plan: Situation['plan'], serving: Re
     .sort(
       (a, b) =>
         Number(a.prefersOtherTypes) - Number(b.prefersOtherTypes) ||
+        Number(a.prefersOtherMoments) - Number(b.prefersOtherMoments) ||
         Number(joinsHousehold(b.person, serving)) - Number(joinsHousehold(a.person, serving)) ||
         compare(a.lastServedOn ?? '', b.lastServedOn ?? '') ||
         a.servedCount - b.servedCount ||
@@ -191,8 +195,8 @@ export function propose(situation: Situation): PlanProposal {
     lines: seats.flatMap(({ team, position }, i): ProposedAssignment[] => {
       const who = taken.get(i)
       if (!who) return []
-      const { person, lastServedOn, servedCount, prefersOtherTypes } = who
-      return [{ personId: person.id, teamId: team.id, position, ...(lastServedOn && { lastServedOn }), servedCount, prefersOtherTypes, ...household(who) }]
+      const { person, lastServedOn, servedCount, prefersOtherTypes, prefersOtherMoments } = who
+      return [{ personId: person.id, teamId: team.id, position, ...(lastServedOn && { lastServedOn }), servedCount, prefersOtherTypes, prefersOtherMoments, ...household(who) }]
     }),
     empty: groups.flatMap((group) => {
       const left = seats.filter((s, i) => s === group && !taken.has(i)).length

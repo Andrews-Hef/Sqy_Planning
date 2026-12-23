@@ -1,4 +1,4 @@
-import type { Plan, ProposedAssignment, ServicePreference } from '@rassemble/shared'
+import type { DayMoment, Plan, ProposedAssignment, ServicePreference } from '@rassemble/shared'
 import { dayFormatter } from '../../lib/churchTime'
 import { formatDateYear } from '../../lib/format'
 import { countsAsService } from './planUtils'
@@ -6,15 +6,22 @@ import { countsAsService } from './planUtils'
 /** Same limit as the API. */
 export const MAX_PER_MONTH = 31
 
+/** Same limits as the API, which works out the moment of each plan (dayMoment). */
+export const MOMENTS: { id: DayMoment; name: string }[] = [
+  { id: 'morning', name: 'Matin (avant 12 h)' },
+  { id: 'afternoon', name: 'Après-midi (de 12 h à 18 h)' },
+  { id: 'evening', name: 'Soir (à partir de 18 h)' },
+]
+
 /** What the form holds; an empty number means no limit. */
-export function toPreference(personId: string, maxPerMonth: string, serviceTypeIds: string[], withHousehold = false): ServicePreference {
-  return { personId, ...(maxPerMonth && { maxPerMonth: Number(maxPerMonth) }), serviceTypeIds, withHousehold }
+export function toPreference(personId: string, maxPerMonth: string, serviceTypeIds: string[], moments: DayMoment[] = [], withHousehold = false): ServicePreference {
+  return { personId, ...(maxPerMonth && { maxPerMonth: Number(maxPerMonth) }), serviceTypeIds, moments, withHousehold }
 }
 
-/** Whatever the order of the types. No saved preference is the same as an empty one. */
+/** Whatever the order of the types and moments. No saved preference is the same as an empty one. */
 export function samePreference(a: ServicePreference | undefined, b: ServicePreference) {
-  const types = (p?: ServicePreference) => [...(p?.serviceTypeIds ?? [])].sort().join()
-  return a?.maxPerMonth === b.maxPerMonth && types(a) === types(b) && (a?.withHousehold ?? false) === b.withHousehold
+  const same = (x: string[] = [], y: string[]) => [...x].sort().join() === [...y].sort().join()
+  return a?.maxPerMonth === b.maxPerMonth && same(a?.serviceTypeIds, b.serviceTypeIds) && same(a?.moments, b.moments) && (a?.withHousehold ?? false) === b.withHousehold
 }
 
 /** Why this person is suggested: their last service, and how often they serve. */
@@ -25,6 +32,7 @@ export function historyLabel({ lastServedOn, servedCount }: Pick<ProposedAssignm
 }
 
 export const PREFERS_OTHERS = 'Préfère servir à d’autres célébrations'
+export const PREFERS_OTHER_MOMENTS = 'Préfère servir à un autre moment de la journée'
 
 /** Why someone who prefers to serve with their household is suggested before others. */
 export const WITH_HOUSEHOLD: Record<NonNullable<ProposedAssignment['withHousehold']>, string> = {
@@ -50,9 +58,10 @@ export function servicesThatMonth(plan: Plan, plans: Plan[], timeZone: string): 
 /** What goes against someone's wishes if they serve on this plan; an admin may still schedule them. */
 export function unmetWishes(preference: ServicePreference | undefined, plan: Plan, servicesInMonth: number): string[] {
   if (!preference) return []
-  const { maxPerMonth, serviceTypeIds } = preference
+  const { maxPerMonth, serviceTypeIds, moments } = preference
   return [
     ...(maxPerMonth !== undefined && servicesInMonth >= maxPerMonth ? [`A atteint son nombre de services souhaité pour ce mois (${maxPerMonth})`] : []),
     ...(serviceTypeIds.length > 0 && !serviceTypeIds.includes(plan.serviceTypeId) ? [PREFERS_OTHERS] : []),
+    ...(moments.length > 0 && !moments.includes(plan.moment) ? [PREFERS_OTHER_MOMENTS] : []),
   ]
 }

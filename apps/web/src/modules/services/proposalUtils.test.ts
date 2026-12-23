@@ -1,18 +1,20 @@
 import type { Assignment, Plan } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { historyLabel, PREFERS_OTHERS, samePreference, servicesThatMonth, toPreference, unmetWishes } from './proposalUtils'
+import { historyLabel, PREFERS_OTHER_MOMENTS, PREFERS_OTHERS, samePreference, servicesThatMonth, toPreference, unmetWishes } from './proposalUtils'
 
 describe('préférences', () => {
   it('un nombre vide veut dire sans limite', () => {
-    expect(toPreference('p', '', ['a'])).toEqual({ personId: 'p', serviceTypeIds: ['a'], withHousehold: false })
-    expect(toPreference('p', '2', [])).toEqual({ personId: 'p', maxPerMonth: 2, serviceTypeIds: [], withHousehold: false })
+    expect(toPreference('p', '', ['a'])).toEqual({ personId: 'p', serviceTypeIds: ['a'], moments: [], withHousehold: false })
+    expect(toPreference('p', '2', [])).toEqual({ personId: 'p', maxPerMonth: 2, serviceTypeIds: [], moments: [], withHousehold: false })
   })
 
   it('compare sans tenir compte de l’ordre ; rien d’enregistré vaut une préférence vide', () => {
     expect(samePreference(undefined, toPreference('p', '', []))).toBe(true)
     expect(samePreference(undefined, toPreference('p', '1', []))).toBe(false)
-    expect(samePreference(undefined, toPreference('p', '', [], true))).toBe(false)
-    expect(samePreference(toPreference('p', '', [], true), toPreference('p', '', [], true))).toBe(true)
+    expect(samePreference(undefined, toPreference('p', '', [], [], true))).toBe(false)
+    expect(samePreference(undefined, toPreference('p', '', [], ['morning']))).toBe(false)
+    expect(samePreference(toPreference('p', '', [], ['morning', 'evening']), toPreference('p', '', [], ['evening', 'morning']))).toBe(true)
+    expect(samePreference(toPreference('p', '', [], [], true), toPreference('p', '', [], [], true))).toBe(true)
     expect(samePreference(toPreference('p', '1', ['a', 'b']), toPreference('p', '1', ['b', 'a']))).toBe(true)
     expect(samePreference(toPreference('p', '1', ['a']), toPreference('p', '1', ['b']))).toBe(false)
   })
@@ -31,6 +33,7 @@ const plan = (id: string, date: string, status: Assignment['status'] = 'confirme
   serviceTypeId,
   title: id,
   date,
+  moment: 'morning',
   items: [],
   assignments: [{ id: `a-${id}`, personId: 'moi', teamId: 't', position: 'Chant', status }],
 })
@@ -64,6 +67,13 @@ describe('unmetWishes', () => {
     expect(unmetWishes(toPreference('moi', '', ['jeunes']), target, 9)).toEqual([PREFERS_OTHERS])
     expect(unmetWishes(toPreference('moi', '', ['jeunes', 'culte']), target, 9)).toEqual([])
     expect(unmetWishes(toPreference('moi', '1', ['jeunes']), target, 1)).toHaveLength(2)
+  })
+
+  it('signale une préférence pour un autre moment, selon le moment donné par l’API', () => {
+    const evening = toPreference('moi', '', [], ['evening'])
+    expect(unmetWishes(evening, target, 0)).toEqual([PREFERS_OTHER_MOMENTS])
+    expect(unmetWishes(evening, { ...target, moment: 'evening' }, 0)).toEqual([])
+    expect(unmetWishes(toPreference('moi', '1', ['jeunes'], ['afternoon']), target, 1)).toHaveLength(3)
   })
 
   it('ne dit rien sans préférence', () => {

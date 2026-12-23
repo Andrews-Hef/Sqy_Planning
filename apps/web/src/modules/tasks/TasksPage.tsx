@@ -39,9 +39,9 @@ export function TasksPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          <Section title="En retard" tasks={late} today={today} />
-          <Section title="À venir" tasks={upcoming} today={today} />
-          <Section title="Sans date" tasks={undated} today={today} />
+          <Section title="En retard" tasks={late} today={today} onEdit={setDraft} />
+          <Section title="À venir" tasks={upcoming} today={today} onEdit={setDraft} />
+          <Section title="Sans date" tasks={undated} today={today} onEdit={setDraft} />
           {!history.ready && (
             <Card>
               <HistoryPending error={history.error} retry={history.retry} />
@@ -50,7 +50,7 @@ export function TasksPage() {
           {(history.ready || history.stale) && done.length > 0 && (
             <Card>
               <CardHeader title={`Faites (${done.length})`} />
-              <TaskList tasks={[]} doneTasks={done} today={today} />
+              <TaskList tasks={[]} doneTasks={done} today={today} onEdit={setDraft} />
             </Card>
           )}
         </div>
@@ -62,12 +62,12 @@ export function TasksPage() {
 }
 
 /** Nothing at all when there is no task in it. */
-function Section({ title, tasks, today }: { title: string; tasks: Task[]; today: string }) {
+function Section({ title, tasks, today, onEdit }: { title: string; tasks: Task[]; today: string; onEdit: (task: Task) => void }) {
   if (!tasks.length) return null
   return (
     <Card>
       <CardHeader title={`${title} (${tasks.length})`} />
-      <TaskList tasks={tasks} today={today} />
+      <TaskList tasks={tasks} today={today} onEdit={onEdit} />
     </Card>
   )
 }

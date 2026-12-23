@@ -1,5 +1,5 @@
 /** Several choices among named things, one framed checkbox each. Wrap in a fieldset with a legend. */
-export function CheckboxChips({ choices, selected, onChange }: { choices: { id: string; name: string }[]; selected: string[]; onChange: (ids: string[]) => void }) {
+export function CheckboxChips<Id extends string>({ choices, selected, onChange }: { choices: { id: Id; name: string }[]; selected: Id[]; onChange: (ids: Id[]) => void }) {
   return (
     <div className="flex flex-wrap gap-2">
       {choices.map(({ id, name }) => (

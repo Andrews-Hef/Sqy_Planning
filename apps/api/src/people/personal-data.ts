@@ -42,7 +42,7 @@ export const PERSONAL_DATA_SELECT = {
   planItems: { select: { title: true, plan: { select: { title: true, date: true } } }, orderBy: { plan: { date: 'asc' } } },
   teamsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   unavailabilities: { select: { startDate: true, endDate: true, reason: true }, orderBy: { startDate: 'asc' } },
-  servicePreference: { select: { maxPerMonth: true, withHousehold: true, serviceTypes: { select: { name: true }, orderBy: { name: 'asc' } } } },
+  servicePreference: { select: { maxPerMonth: true, moments: true, withHousehold: true, serviceTypes: { select: { name: true }, orderBy: { name: 'asc' } } } },
   groupsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   memberships: { select: { joinedAt: true, groupId: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
   joinRequests: { select: { message: true, status: true, createdAt: true, reviewedAt: true, group: { select: GROUP } }, orderBy: { createdAt: 'asc' } },
@@ -130,6 +130,7 @@ const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'r
 const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
 const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const MOMENT = { morning: 'matin', afternoon: 'après-midi', evening: 'soir' } as const
 const PATHWAY = { completed: 'terminé', stopped: 'arrêté' } as const
 const ACTION = { create: 'création', update: 'modification', delete: 'suppression', export: 'export' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
@@ -192,7 +193,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     elementsDeDeroule: p.planItems.map((it) => ({ celebration: it.plan.title, date: instant(it.plan.date), element: it.title })),
     equipesDirigees: p.teamsLed.map((t) => t.name),
     indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
-    preferencesDeService: p.servicePreference && { foisParMoisAuPlus: p.servicePreference.maxPerMonth, typesPreferes: p.servicePreference.serviceTypes.map((t) => t.name), servirEnFamille: p.servicePreference.withHousehold },
+    preferencesDeService: p.servicePreference && { foisParMoisAuPlus: p.servicePreference.maxPerMonth, typesPreferes: p.servicePreference.serviceTypes.map((t) => t.name), momentsPreferes: p.servicePreference.moments.map((m) => MOMENT[m]), servirEnFamille: p.servicePreference.withHousehold },
     parcours: p.pathwayFollowUps.map((f) => ({
       nom: f.pathway.name,
       etat: f.outcome ? PATHWAY[f.outcome] : 'en cours',

@@ -1,6 +1,7 @@
 /** Fusion de deux fiches : règles pures. La lecture et l'écriture en base sont dans merge-relations.ts. */
-import type { AssignmentStatus, GroupJoinRequest, MeetingAnswer, MergeChoices, MergeSource, RegistrationStatus } from '@rassemble/shared'
+import type { AssignmentStatus, DayMoment, GroupJoinRequest, MeetingAnswer, MergeChoices, MergeSource, RegistrationStatus } from '@rassemble/shared'
 import type { Person } from '../generated/prisma/client'
+import { DAY_MOMENTS } from '../services/rules'
 
 /** Longest follow-up notes accepted on a fiche. */
 export const NOTES_MAX = 2000
@@ -78,14 +79,20 @@ export function pendingOrLatest<T extends { status: GroupJoinRequest['status']; 
 interface Preference {
   maxPerMonth: number | null
   serviceTypes: { id: string }[]
+  moments: DayMoment[]
   withHousehold: boolean
 }
 
-/** Preferences of both fiches: the lower limit, so neither wish is exceeded, every preferred type, and serving with the household if either wished it. */
+/** Preferences of both fiches: the lower limit, so neither wish is exceeded, every preferred type and part of the day, and serving with the household if either wished it. */
 export function combinePreferences(a: Preference, b: Preference): Preference {
   const limits = [a.maxPerMonth, b.maxPerMonth].filter((n) => n !== null)
   const typeIds = new Set([...a.serviceTypes, ...b.serviceTypes].map((t) => t.id))
-  return { maxPerMonth: limits.length ? Math.min(...limits) : null, serviceTypes: [...typeIds].map((id) => ({ id })), withHousehold: a.withHousehold || b.withHousehold }
+  return {
+    maxPerMonth: limits.length ? Math.min(...limits) : null,
+    serviceTypes: [...typeIds].map((id) => ({ id })),
+    moments: DAY_MOMENTS.filter((m) => a.moments.includes(m) || b.moments.includes(m)),
+    withHousehold: a.withHousehold || b.withHousehold,
+  }
 }
 
 /**

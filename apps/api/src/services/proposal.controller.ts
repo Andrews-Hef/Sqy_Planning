@@ -54,7 +54,7 @@ export class ProposalService {
         tags: true,
         unavailabilities: { where: { startDate: { lte: day }, endDate: { gte: day } }, select: { id: true } },
         assignments: { where: { planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true } } } },
-        servicePreference: { select: { maxPerMonth: true, withHousehold: withHouseholds, serviceTypes: { select: { id: true } } } },
+        servicePreference: { select: { maxPerMonth: true, moments: true, withHousehold: withHouseholds, serviceTypes: { select: { id: true } } } },
         household: withHouseholds && { select: { householdId: true } },
       },
     })
@@ -76,6 +76,7 @@ export class ProposalService {
         services: assignments.map((a) => a.plan.date),
         maxPerMonth: servicePreference?.maxPerMonth ?? null,
         preferredTypeIds: servicePreference?.serviceTypes.map((t) => t.id) ?? [],
+        preferredMoments: servicePreference?.moments ?? [],
         householdId: withHouseholds ? household?.householdId ?? null : null,
         prefersHousehold: withHouseholds && (servicePreference?.withHousehold ?? false),
       })),

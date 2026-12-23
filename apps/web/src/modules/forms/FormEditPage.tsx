@@ -71,7 +71,7 @@ function FormEditor({ current }: { current?: Form }) {
 
       <section className="space-y-4">
         <h2 className="font-semibold">Questions</h2>
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Ne demandez pas d’information sensible, comme la santé ou la situation familiale, sans que ce soit nécessaire. Tous les administrateurs lisent les réponses.</p>
+        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Ne demandez pas d’information sensible, comme la santé ou la situation familiale, sans que ce soit nécessaire. Tous les administrateurs et les responsables des formulaires lisent les réponses.</p>
         {answered && <p className="text-sm text-ink-soft">Des membres ont déjà répondu : le type des questions ne change plus. Renommer une question ou un choix garde les réponses.</p>}
         {draft.questions.length === 0 && <p className="text-sm text-ink-soft">Aucune question pour l’instant. Il en faut au moins une pour ouvrir le formulaire.</p>}
         <ol className="space-y-4">
