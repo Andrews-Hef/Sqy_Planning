@@ -5,6 +5,8 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
+import type { MeetingInput } from '../../lib/api'
 import { useAppStore } from '../../store/useAppStore'
 import { formatMeetingDay, lastDate, MAX_OCCURRENCES } from './meetingUtils'
 
@@ -24,7 +26,12 @@ export function MeetingFormModal({ open, onClose, group, meeting }: Props) {
   )
 }
 
-function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
+/** Nobody chose the day of one with the times of another, and a new day clears the answers. */
+const LINKED: (keyof MeetingInput)[][] = [['date', 'startTime', 'endTime']]
+
+function MeetingForm({ onClose, group, meeting: current }: Omit<Props, 'open'>) {
+  /** The meeting as it was when the form opened. */
+  const [meeting] = useState(current)
   const addGroupMeetings = useAppStore((s) => s.addGroupMeetings)
   const updateGroupMeeting = useAppStore((s) => s.updateGroupMeeting)
 
@@ -38,7 +45,7 @@ function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
   const { error, setError, saving, save } = useSave()
 
   const validCount = Number.isInteger(occurrences) && occurrences >= 2 && occurrences <= MAX_OCCURRENCES
-  const answered = meeting ? meeting.counts.yes + meeting.counts.no + meeting.counts.maybe : 0
+  const answered = current ? current.counts.yes + current.counts.no + current.counts.maybe : 0
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -46,7 +53,7 @@ function MeetingForm({ onClose, group, meeting }: Omit<Props, 'open'>) {
     if (endTime <= startTime) return setError('L’heure de fin doit être après l’heure de début.')
     if (everyWeeks && !validCount) return setError(`Choisissez entre 2 et ${MAX_OCCURRENCES} rencontres.`)
     const input = { date, startTime, endTime, location: location.trim(), note: note.trim() }
-    if (await save((id) => (meeting ? updateGroupMeeting(meeting, input) : addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) }, id)))) onClose()
+    if (await save((id) => (meeting ? updateGroupMeeting(meeting, changesSince<MeetingInput>(meeting, input, LINKED)) : addGroupMeetings(group.id, { ...input, ...(everyWeeks && { everyWeeks, occurrences }) }, id)))) onClose()
   }
 
   return (

@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byDate, nullify, put, uid, type Slice } from './slice'
 
-type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
+export type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
 type AssignmentInput = Pick<Assignment, 'personId' | 'teamId' | 'position'>
 
 /** The teams once exactly `teamIds` serve on this type. */
@@ -18,13 +18,13 @@ export interface ServicesActions {
   // Services: plans
   /** Returns its id. */
   addPlan: (input: PlanInput, id: string) => Promise<string>
-  updatePlan: (id: string, patch: Partial<PlanInput>) => Promise<void>
+  updatePlan: (id: string, patch: Changes<PlanInput>) => Promise<void>
   /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
   removePlan: (id: string) => Promise<void>
 
   // Services: order of service
   addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>, id: string) => Promise<void>
-  updatePlanItem: (planId: string, itemId: string, patch: Partial<Omit<PlanItem, 'id'>>) => Promise<void>
+  updatePlanItem: (planId: string, itemId: string, patch: Changes<Omit<PlanItem, 'id'>>) => Promise<void>
   removePlanItem: (planId: string, itemId: string) => void
   movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
 

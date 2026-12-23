@@ -811,8 +811,8 @@ export interface BootstrapData {
   teams: Team[]
   serviceTypes: ServiceType[]
   /**
-   * By date. Admins: those from `plansSince` on and those where they are scheduled. Members: those to come, those of the
-   * last day and those where they are scheduled; other people's refusals are left out of the assignments.
+   * By date. Admins: those from `plansSince` on. Members: those to come and those of the last day; other people's
+   * refusals are left out of the assignments. Everyone: also the latest ones where they were scheduled.
    */
   plans: Plan[]
   /** Admins only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
@@ -820,26 +820,29 @@ export interface BootstrapData {
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
   songs: Song[]
-  /** Admins: everyone's. Members: their own only. */
+  /** Admins: everyone's. Members: their own only. Without those that ended before last month: GET /history/plans has them. */
   unavailabilities: Unavailability[]
   /** Admins: everyone's. Members: their own only. */
   servicePreferences: ServicePreference[]
-  /** The user's own. */
+  /** Always empty: only pages that read GET /history show check-ins. Kept so that a tab opened before an update still works. */
   checkIns: CheckIn[]
   groups: Group[]
   /** Only the latest message of each group the user belongs to. */
   groupMessages: GroupMessage[]
   /** Admins only: every group's. */
   messageCounts?: MessageCount[]
-  /** Of the groups the user belongs to. */
+  /** Of the groups the user belongs to, without those over for more than a day: the page of the group reads them. */
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
   groupLinks: GroupLink[]
   /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
   groupRequests: GroupJoinRequest[]
+  /** By start, from the first of last month on, plus the older ones that came from one of `eventRequests`. */
   events: CalendarEvent[]
+  /** Those who manage events or attendance only: first day (YYYY-MM-DD) from which `events` holds every event. */
+  eventsSince?: string
   resources: Resource[]
-  /** The user's own only (events carry the counts). */
+  /** The user's own only, for the events above (which carry the counts). */
   registrations: Registration[]
   /** The user's own. */
   donations: Donation[]
@@ -875,13 +878,13 @@ export interface BootstrapData {
 }
 
 /**
- * What grows year after year. /bootstrap gives everyone their own part and admins all open tasks;
+ * What grows year after year. /bootstrap gives everyone what is recent, their own part and admins all open tasks;
  * admin pages read more with GET /history/<HistoryScope>. The portal uses GET /groups/:id/messages.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities'>
 
-/** Every donation, every plan, every task, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group, or its messages alone in the portal. */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
+/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group (`messages/` in the portal). */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'

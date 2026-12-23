@@ -31,7 +31,9 @@ export function HeadcountFormModal({ open, onClose, entries, headcount }: Props)
   )
 }
 
-function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
+function HeadcountForm({ onClose, entries, headcount: current }: Omit<Props, 'open'>) {
+  /** As it was when the form opened. */
+  const [headcount] = useState(current)
   const addHeadcount = useAppStore((s) => s.addHeadcount)
   const updateHeadcount = useAppStore((s) => s.updateHeadcount)
   const [entryId, setEntryId] = useState(entries[0]?.id ?? '')
@@ -44,7 +46,7 @@ function HeadcountForm({ onClose, entries, headcount }: Omit<Props, 'open'>) {
     const result = readDraft(draft)
     if (!entry) return setError('Choisissez un événement ou une célébration.')
     if ('problem' in result) return setError(result.problem)
-    if (await save((id) => (headcount ? updateHeadcount(headcount.id, result.values) : addHeadcount({ ...targetOf(entry), ...result.values }, id)))) onClose()
+    if (await save((id) => (headcount ? updateHeadcount(headcount.id, result.values, headcount) : addHeadcount({ ...targetOf(entry), ...result.values }, id)))) onClose()
   }
 
   const numberInput = (field: keyof typeof draft) => (

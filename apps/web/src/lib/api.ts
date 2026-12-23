@@ -148,7 +148,6 @@ export type AnnouncementInput = Pick<
   Announcement,
   'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
 >
-type AnnouncementPatch = Partial<Omit<AnnouncementInput, 'eventDate' | 'eventTime'>> & { eventDate?: string | null; eventTime?: string | null }
 
 /** What the group's leader types: date and times on the church's clock. */
 export type MeetingInput = Pick<GroupMeeting, 'date' | 'startTime' | 'endTime' | 'location' | 'note'>
@@ -184,7 +183,7 @@ export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number 
 
 /** A pathway as an admin edits it: the whole list of steps, and where the people in a removed one go. A step with an unknown id is a new one. */
 export type PathwayInput = Pick<Pathway, 'name' | 'steps'>
-export type PathwayUpdate = PathwayInput & { removedSteps: { stepId: string; toStepId?: string }[] }
+export type PathwayUpdate = Changes<PathwayInput> & { removedSteps?: { stepId: string; toStepId?: string }[] }
 
 /** Someone placed in a pathway. */
 export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'personId'>> & { stepId: PathwayStep['id']; assigneeId?: string }
@@ -309,8 +308,8 @@ export const api = {
 
   personLists: {
     create: (l: PersonList) => post<PersonList>('/person-lists', l),
-    /** Replaces the name and all the criteria. */
-    update: ({ id, ...l }: PersonList) => patch<PersonList>(`/person-lists/${id}`, l),
+    /** The criteria are replaced all together. */
+    update: (id: string, l: Changes<Omit<PersonList, 'id'>>) => patch<PersonList>(`/person-lists/${id}`, l),
     remove: (id: string) => del(`/person-lists/${id}`),
     /** Who is in the list right now. */
     people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
@@ -363,10 +362,10 @@ export const api = {
 
   plans: {
     create: (p: Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'> & { id?: string }) => post<Plan>('/plans', p),
-    update: (id: string, p: Partial<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
+    update: (id: string, p: Changes<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
     remove: (id: string) => del(`/plans/${id}`),
     addItem: (planId: string, it: New<PlanItem>) => post<Plan>(`/plans/${planId}/items`, it),
-    updateItem: (planId: string, itemId: string, it: Partial<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
+    updateItem: (planId: string, itemId: string, it: Changes<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
     moveItem: (planId: string, itemId: string, direction: -1 | 1) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction }),
     removeItem: (planId: string, itemId: string) => del<Plan>(`/plans/${planId}/items/${itemId}`),
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
@@ -405,7 +404,7 @@ export const api = {
     send: (id: string, m: { id: string; text: string }) => post<GroupMessage>(`/groups/${id}/messages`, m),
     /** `m.id`: of the first meeting. */
     addMeetings: (id: string, m: NewMeetingInput & { id: string }) => post<GroupMeeting[]>(`/groups/${id}/meetings`, m),
-    updateMeeting: (id: string, meetingId: string, m: Partial<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
+    updateMeeting: (id: string, meetingId: string, m: Changes<MeetingInput> & { cancelled?: boolean }) => patch<GroupMeeting>(`/groups/${id}/meetings/${meetingId}`, m),
     removeMeeting: (id: string, meetingId: string) => del(`/groups/${id}/meetings/${meetingId}`),
     answerMeeting: (id: string, meetingId: string, answer: MeetingAnswer) => request<GroupMeeting>('PUT', `/groups/${id}/meetings/${meetingId}/response`, { answer }),
     addLink: (id: string, l: GroupLinkInput & { id: string }) => post<GroupLink>(`/groups/${id}/links`, l),
@@ -416,7 +415,7 @@ export const api = {
   events: {
     create: (e: EventPayload & { id: string }) => post<CalendarEvent>('/events', e),
     /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
-    update: (id: string, e: Partial<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
+    update: (id: string, e: Changes<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
   },
@@ -446,8 +445,8 @@ export const api = {
   /** Admins only. */
   headcounts: {
     create: (h: New<Headcount>) => post<Headcount>('/headcounts', h),
-    /** Replaces the three numbers: a detail left out is cleared. */
-    update: (id: string, h: HeadcountValues) => request<Headcount>('PUT', `/headcounts/${id}`, h),
+    /** Replaces the three numbers: a detail left out is cleared. `previous`: the three as the form showed them. */
+    update: (id: string, h: HeadcountValues & { previous?: HeadcountValues }) => request<Headcount>('PUT', `/headcounts/${id}`, h),
     remove: (id: string) => del(`/headcounts/${id}`),
     exportCsv: () => get<string>('/headcounts/export'),
   },
@@ -455,7 +454,7 @@ export const api = {
   announcements: {
     /** `accept` (admins only) creates it already accepted. */
     create: (a: AnnouncementInput & { id: string; accept?: boolean }) => post<Announcement>('/announcements', a),
-    update: (id: string, a: AnnouncementPatch) => patch<Announcement>(`/announcements/${id}`, a),
+    update: (id: string, a: Changes<AnnouncementInput>) => patch<Announcement>(`/announcements/${id}`, a),
     review: (id: string, r: { status: 'accepted' | 'rejected'; reason?: string }) => post<Announcement>(`/announcements/${id}/review`, r),
     remove: (id: string) => del(`/announcements/${id}`),
   },

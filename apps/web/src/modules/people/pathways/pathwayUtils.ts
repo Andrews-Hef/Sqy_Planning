@@ -1,6 +1,6 @@
 /** Pathways: what the screens show and send. The API checks every rule again. */
 import type { Pathway, PathwayFollowUp, PathwayStep } from '@rassemble/shared'
-import type { PathwayUpdate } from '../../../lib/api'
+import type { PathwayInput, PathwayUpdate } from '../../../lib/api'
 import { addDays, dayFormatter } from '../../../lib/churchTime'
 import { normalize, plural } from '../../../lib/format'
 
@@ -73,8 +73,11 @@ export function draftError(name: string, steps: StepDraft[], removed: ReturnType
   return stuck ? `Choisissez dans quelle étape déplacer ${plural(stuck.people, 'personne')} de « ${stuck.step.name} ».` : ''
 }
 
-export const toInput = (name: string, steps: StepDraft[], removed: ReturnType<typeof removedSteps>, targets: Targets): PathwayUpdate => ({
+export const toInput = (name: string, steps: StepDraft[]): PathwayInput => ({
   name: name.trim(),
   steps: steps.map((s) => ({ id: s.id, name: s.name.trim(), ...(s.days && { days: Number(s.days) }) })),
-  removedSteps: removed.map(({ step }) => ({ stepId: step.id, toStepId: targetOf(targets, step.id, steps) })),
 })
+
+/** Every step taken away, and where the people in it go. Sent with the steps that stay. */
+export const toRemoved = (removed: ReturnType<typeof removedSteps>, targets: Targets, steps: StepDraft[]): PathwayUpdate['removedSteps'] =>
+  removed.map(({ step }) => ({ stepId: step.id, toStepId: targetOf(targets, step.id, steps) }))

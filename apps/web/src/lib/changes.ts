@@ -1,4 +1,7 @@
-const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null)
+/** The database does not keep the order of the keys of an object. */
+const sorted = (_key: string, value: unknown) =>
+  value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null, sorted) === JSON.stringify(b ?? null, sorted)
 
 /** What a form changed, and what these fields held when it opened: the API refuses to overwrite somebody else's change. */
 export type Changes<T> = Partial<T> & { previous?: Partial<T> }
@@ -8,9 +11,15 @@ export function changedFields<T extends object>(opened: T, next: Partial<T>): Pa
   return Object.fromEntries(Object.entries(next).filter(([field, value]) => !same(value, opened[field as keyof T]))) as Partial<T>
 }
 
-/** To send instead of the whole form: two admins changing different fields both keep their work. */
-export function changesSince<T extends object>(opened: T, next: Partial<T>): Changes<T> {
-  const changes = changedFields(opened, next)
+/**
+ * To send instead of the whole form: two admins changing different fields both keep their work.
+ * `linked`: groups of fields that only make sense together (a day and its times). As soon as one of them is
+ * changed, the whole group is sent, so that what is saved is what one person saw, never a mix of two.
+ */
+export function changesSince<T extends object>(opened: T, next: Partial<T>, linked: (keyof T)[][] = []): Changes<T> {
+  const changed = changedFields(opened, next)
+  const together = linked.filter((fields) => fields.some((field) => field in changed)).flat()
+  const changes = { ...changed, ...(Object.fromEntries(together.map((field) => [field, next[field]])) as Partial<T>) }
   const previous = Object.fromEntries(Object.keys(changes).map((field) => [field, opened[field as keyof T] ?? null])) as Partial<T>
   return { ...changes, previous }
 }

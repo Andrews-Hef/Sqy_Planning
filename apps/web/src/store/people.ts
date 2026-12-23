@@ -38,7 +38,7 @@ export interface PeopleActions {
   // Saved lists of fiches (admin): criteria only, the server finds the people
   /** Not optimistic: refused if its group or team was deleted. Both return its id. */
   addPersonList: (input: Omit<PersonList, 'id'>, id: string) => Promise<string>
-  updatePersonList: (id: string, input: Omit<PersonList, 'id'>) => Promise<string>
+  updatePersonList: (id: string, patch: Changes<Omit<PersonList, 'id'>>) => Promise<string>
   removePersonList: (id: string) => void
 }
 
@@ -117,7 +117,7 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
 
     // ── Saved lists ──
     addPersonList: async (input, id) => putPersonList(await api.personLists.create({ ...input, id })),
-    updatePersonList: async (id, input) => putPersonList(await api.personLists.update({ ...input, id })),
+    updatePersonList: async (id, patch) => putPersonList(await api.personLists.update(id, patch)),
     removePersonList: (id) => {
       set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
       sync(api.personLists.remove(id))

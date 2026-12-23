@@ -57,4 +57,5 @@ export const EMPTY: Data = {
   pathwayFollowUps: [],
   publicPage: undefined,
   plansSince: undefined,
+  eventsSince: undefined,
 }

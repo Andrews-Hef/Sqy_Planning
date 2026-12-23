@@ -3,6 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
+import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { cn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
@@ -177,5 +178,30 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
         <Button type="submit" disabled={saving}>{submitLabel}</Button>
       </div>
     </form>
+  )
+}
+
+/** The first and last day, then the event's day and time: each pair only makes sense together. */
+const LINKED: (keyof AnnouncementInput)[][] = [
+  ['startDate', 'endDate'],
+  ['eventDate', 'eventTime'],
+]
+
+/** Corrects an announcement, by its author or by whoever manages them. */
+export function EditAnnouncementForm({ announcement, member, onDone }: { announcement: Announcement; member?: boolean; onDone: () => void }) {
+  /** As it was when the form opened: `announcement` follows what others save meanwhile. */
+  const [opened] = useState(() => pick(announcement))
+  const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
+  return (
+    <AnnouncementForm
+      announcement={announcement}
+      member={member}
+      submitLabel="Enregistrer"
+      onCancel={onDone}
+      onSubmit={async (input) => {
+        await updateAnnouncement(announcement.id, changesSince(opened, input, LINKED))
+        onDone()
+      }}
+    />
   )
 }

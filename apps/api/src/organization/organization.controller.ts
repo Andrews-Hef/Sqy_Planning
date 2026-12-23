@@ -45,9 +45,10 @@ export const toOrganization = (o: db.Organization): Organization => ({
 export class OrganizationService {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** The single row is created by the migration; upsert only guards against a manual delete. */
+  /** The single row is created by the migration; upsert only guards against a manual delete. Read first: this runs with every /bootstrap. */
   async get(): Promise<Organization> {
-    return toOrganization(await this.prisma.organization.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} }))
+    const where = { id: 1 }
+    return toOrganization((await this.prisma.organization.findUnique({ where })) ?? (await this.prisma.organization.upsert({ where, create: where, update: {} })))
   }
 
   async update(dto: UpdateOrganizationDto): Promise<Organization> {

@@ -1,26 +1,24 @@
 import type { CalendarEvent, EventRequest, Headcount, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
-import { nullify, put, uid, type Slice } from './slice'
+import { byStart, nullify, put, uid, type Slice } from './slice'
 
 /** An event as the admin edits it: sign-up settings without the server's counts. */
 export type EventInput = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationInput }
 
 /** API body for an event: null clears the settings or their optional fields. */
-function eventPayload(input: Partial<EventInput>): Partial<EventPayload> {
+function eventPayload(input: Changes<EventInput>): Changes<EventPayload> {
   const { registration, ...rest } = input
   if (!('registration' in input)) return rest
   return { ...rest, registration: registration ? { ...registration, capacity: registration.capacity ?? null, deadline: registration.deadline ?? null } : null }
 }
-
-const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
 
 /** Events, rooms, sign-ups, check-ins, headcounts and the events proposed by members. */
 export interface CalendarActions {
   // Calendar & check-ins
   addEvent: (input: EventInput, id: string) => Promise<void>
   /** Pass `registration: undefined` explicitly to close sign-ups. */
-  updateEvent: (id: string, patch: Partial<EventInput>) => Promise<void>
+  updateEvent: (id: string, patch: Changes<EventInput>) => Promise<void>
   /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
   removeEvent: (id: string) => Promise<void>
 
@@ -38,7 +36,8 @@ export interface CalendarActions {
   // Headcounts, without names (admin)
   /** Not optimistic: refused when someone else has just counted the same event. */
   addHeadcount: (input: Omit<Headcount, 'id'>, id: string) => Promise<void>
-  updateHeadcount: (id: string, values: HeadcountValues) => Promise<void>
+  /** `opened`: the three numbers as the form showed them. */
+  updateHeadcount: (id: string, values: HeadcountValues, opened: HeadcountValues) => Promise<void>
   removeHeadcount: (id: string) => void
 
   // Events proposed by members
@@ -147,8 +146,8 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       // The realtime reload may have brought it already.
       set((s) => ({ headcounts: [...s.headcounts.filter((h) => h.id !== created.id), created] }))
     },
-    updateHeadcount: async (id, values) => {
-      const updated = await api.headcounts.update(id, values)
+    updateHeadcount: async (id, values, { total, adults, children }) => {
+      const updated = await api.headcounts.update(id, { ...nullify(values), previous: nullify({ total, adults, children }) })
       set((s) => ({ headcounts: s.headcounts.map((h) => (h.id === id ? updated : h)) }))
     },
     removeHeadcount: (id) => {

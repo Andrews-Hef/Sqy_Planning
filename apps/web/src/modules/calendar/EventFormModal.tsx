@@ -5,13 +5,16 @@ import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
 import { editedInstant, todayIn, wallClock } from '../../lib/churchTime'
 import { addMinutes, cn, formatTime, plural } from '../../lib/format'
 import type { RegistrationInput } from '../../lib/api'
+import { usePastEvents } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
-import { availability, EVENT_CATEGORIES } from './calendarUtils'
+import { availability, EVENT_CATEGORIES, toEventInput } from './calendarUtils'
 
 interface Props {
   open: boolean
@@ -22,23 +25,34 @@ interface Props {
   event?: CalendarEvent
 }
 
-export function EventFormModal({ open, onClose, defaultDate, event }: Props) {
+export function EventFormModal({ open, ...props }: Props) {
+  return (
+    <Modal open={open} onClose={props.onClose} title={props.event ? 'Modifier l’événement' : 'Nouvel événement'} size="lg">
+      <EventEditor {...props} />
+    </Modal>
+  )
+}
+
+/** The slot is one thing: a new time with somebody else's duration is a slot nobody chose. */
+const LINKED: (keyof EventInput)[][] = [['start', 'durationMin']]
+
+function EventEditor({ onClose, defaultDate, event }: Omit<Props, 'open'>) {
+  /** The event as it was when the form opened: `event` follows what others save meanwhile. */
+  const [opened] = useState(() => event && toEventInput(event))
   const addEvent = useAppStore((s) => s.addEvent)
   const updateEvent = useAppStore((s) => s.updateEvent)
   return (
-    <Modal open={open} onClose={onClose} title={event ? 'Modifier l’événement' : 'Nouvel événement'} size="lg">
-      <EventForm
-        defaultDate={defaultDate}
-        initial={event}
-        event={event}
-        submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
-        onClose={onClose}
-        onSubmit={async (input, id) => {
-          await (event ? updateEvent(event.id, input) : addEvent(input, id))
-          onClose()
-        }}
-      />
-    </Modal>
+    <EventForm
+      defaultDate={defaultDate}
+      initial={opened}
+      event={event}
+      submitLabel={event ? 'Enregistrer' : 'Créer l’événement'}
+      onClose={onClose}
+      onSubmit={async (input, id) => {
+        await (event && opened ? updateEvent(event.id, changesSince(opened, input, LINKED)) : addEvent(input, id))
+        onClose()
+      }}
+    />
   )
 }
 
@@ -85,8 +99,9 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
   const setBooked = (id: string, quantity: number) =>
     setBookings((list) => [...list.filter((b) => b.resourceId !== id), ...(quantity > 0 ? [{ resourceId: id, quantity }] : [])])
 
+  const past = usePastEvents(useAppStore((s) => !!startIso && s.eventsSince !== undefined && date < s.eventsSince))
   // Availability of every resource on the chosen slot, ignoring this event.
-  const free = new Map(startIso ? resources.map((r) => [r.id, availability(r, slot, events, event?.id)]) : [])
+  const free = new Map(startIso && past.ready ? resources.map((r) => [r.id, availability(r, slot, events, event?.id)]) : [])
   const conflicts = bookings.filter((b) => {
     const a = free.get(b.resourceId)
     return a && b.quantity > a.free
@@ -166,6 +181,8 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
               Ajouter les salles et le matériel
             </Link>
           </p>
+        ) : !past.ready ? (
+          <HistoryPending error={past.error} retry={past.retry} />
         ) : (
           <div className="space-y-4">
             {rooms.length > 0 && (

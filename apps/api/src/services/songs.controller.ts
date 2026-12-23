@@ -5,7 +5,7 @@ import type { AuthUser, SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { lockRow } from '../common/locks'
+import { lockPlansOf, lockRow } from '../common/locks'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
@@ -198,7 +198,10 @@ export class SongsService {
   /** Plan items keep their title; only the link to the library is removed. */
   async remove(id: string) {
     await this.ensure(id)
-    await this.prisma.song.delete({ where: { id } })
+    await this.prisma.$transaction(async (tx) => {
+      await lockPlansOf(tx, id)
+      await tx.song.delete({ where: { id } })
+    })
   }
 
   private async ensure(id: string) {

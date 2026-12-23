@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common'
-import type { CheckIn, GroupMessage, Permission } from '@rassemble/shared'
+import type { GroupMessage, Permission } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
 
 export const AUDIENCE = 'realtimeAudience'
@@ -17,8 +17,8 @@ export const Concerns = <T>(audience: Audience<T>) => SetMetadata(AUDIENCE, audi
 /** Same accounts as `can(user, permission)`. */
 const holds = (permission: Permission): Prisma.UserWhereInput[] => [{ role: 'admin' }, { accessRoles: { some: { permissions: { has: permission } } } }]
 
-/** Those who manage attendance, and the person who arrived. */
-export const checkInAudience: Audience<Pick<CheckIn, 'personId'>> = ({ personId }) => ({ OR: [...holds('attendance'), { personId }] })
+/** Those who manage attendance. Nobody receives their own check-ins: they are only read with GET /history. */
+export const checkInAudience: Audience = () => ({ OR: holds('attendance') })
 
 /** The members of the group, and the admins, who see every discussion and its number of messages. */
 export const messageAudience: Audience<Pick<GroupMessage, 'groupId'>> = ({ groupId }) => ({ OR: [{ role: 'admin' }, { person: { memberships: { some: { groupId } } } }] })

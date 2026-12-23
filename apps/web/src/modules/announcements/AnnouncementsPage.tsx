@@ -14,7 +14,7 @@ import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
-import { AnnouncementForm } from './AnnouncementForm'
+import { AnnouncementForm, EditAnnouncementForm } from './AnnouncementForm'
 import { announcementText, projectionText } from './announcementUtils'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
@@ -26,6 +26,8 @@ export function AnnouncementsPage() {
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
   const [creating, setCreating] = useState(false)
+  /** Here and not in its card: when somebody accepts it meanwhile, the card changes tab but the form stays. */
+  const [editing, setEditing] = useState<Announcement | null>(null)
   const [preparingProjection, setPreparingProjection] = useState(false)
 
   const lists = useMemo(() => {
@@ -80,7 +82,7 @@ export function AnnouncementsPage() {
           <div className="space-y-3">
             <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
-              <AdminAnnouncement key={a.id} announcement={a} />
+              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} />
             ))}
           </div>
         )}
@@ -96,6 +98,9 @@ export function AnnouncementsPage() {
             setTab('current')
           }}
         />
+      </Modal>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Corriger l’annonce" size="lg">
+        {editing && <EditAnnouncementForm announcement={editing} onDone={() => setEditing(null)} />}
       </Modal>
       {preparingProjection && (
         <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
@@ -141,12 +146,10 @@ function ProjectionModal({ announcements, timeZone, onClose }: { announcements: 
   )
 }
 
-function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) {
-  const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
+function AdminAnnouncement({ announcement: a, onEdit }: { announcement: Announcement; onEdit: () => void }) {
   const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
   const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
-  const [editing, setEditing] = useState(false)
   const [refusing, setRefusing] = useState(false)
 
   return (
@@ -166,7 +169,7 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
           <X className="size-4" /> Refuser
         </Button>
       )}
-      <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+      <Button size="sm" variant="secondary" onClick={onEdit}>
         <Pencil className="size-4" /> Corriger
       </Button>
       <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" />
@@ -181,17 +184,6 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
         <Trash2 className="size-4" />
       </Button>
 
-      <Modal open={editing} onClose={() => setEditing(false)} title="Corriger l’annonce" size="lg">
-        <AnnouncementForm
-          announcement={a}
-          submitLabel="Enregistrer"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (input) => {
-            await updateAnnouncement(a.id, input)
-            setEditing(false)
-          }}
-        />
-      </Modal>
       <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
   )

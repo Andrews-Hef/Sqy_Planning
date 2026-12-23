@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { addDays, addMonths, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
 import { plural } from '../../lib/format'
+import type { EventInput } from '../../store/calendar'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
@@ -10,6 +11,13 @@ export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: strin
   priere: { label: 'Prière', dot: 'bg-indigo-500', chip: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   formation: { label: 'Formation', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-800 border-amber-200' },
   communaute: { label: 'Vie communautaire', dot: 'bg-cyan-500', chip: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+}
+
+/** What the form of an event edits: the seats taken change with every sign-up, and are nobody's input. */
+export function toEventInput({ id: _id, registration, ...event }: CalendarEvent): EventInput {
+  if (!registration) return { ...event, registration: undefined }
+  const { capacity, deadline, maxPerSignup, question } = registration
+  return { ...event, registration: { capacity, deadline, maxPerSignup, question } }
 }
 
 /** A calendar event or a service plan, shown the same way in the calendar. */

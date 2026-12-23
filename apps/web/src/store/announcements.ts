@@ -1,5 +1,6 @@
 import type { Announcement } from '@rassemble/shared'
 import { api, type AnnouncementInput } from '../lib/api'
+import type { Changes } from '../lib/changes'
 import { nullify, type Slice } from './slice'
 
 export interface AnnouncementsActions {
@@ -8,7 +9,7 @@ export interface AnnouncementsActions {
   proposeAnnouncement: (input: AnnouncementInput, id: string) => Promise<void>
   /** Admin: creates an announcement already accepted. */
   addAnnouncement: (input: AnnouncementInput, id: string) => Promise<void>
-  updateAnnouncement: (id: string, patch: Partial<AnnouncementInput>) => Promise<void>
+  updateAnnouncement: (id: string, patch: Changes<AnnouncementInput>) => Promise<void>
   acceptAnnouncement: (id: string) => void
   rejectAnnouncement: (id: string, reason: string) => Promise<void>
   removeAnnouncement: (id: string) => void

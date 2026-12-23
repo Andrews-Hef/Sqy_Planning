@@ -20,9 +20,13 @@
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
  *
- * Taken alone, hence outside this order: one song (arrangements.controller.ts, songs.controller.ts), one type of
- * service (setup.controller.ts), one room or equipment (resources.controller.ts), the church's information, the public
- * page, the proposals of one person (event-requests.controller.ts), the import of songs.
+ * One song (arrangements.controller.ts, songs.controller.ts) comes after the plans that play it when a deletion rewrites
+ * them (lockPlansOf), and before their items.
+ *
+ * Taken alone, hence outside this order: one type of
+ * service (setup.controller.ts), one room or equipment (resources.controller.ts), one announcement, one headcount, one
+ * list of fiches, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
+ * the import of songs.
  */
 import { Prisma } from '../generated/prisma/client'
 
@@ -85,6 +89,10 @@ export async function lockPlan(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
 }
 
+/** Before a song or one of its arrangements is deleted: the database then rewrites every item that plays it. */
+export const lockPlansOf = (tx: Tx, songId: string) =>
+  tx.$queryRaw`SELECT "id" FROM "plans" WHERE "id" IN (SELECT "planId" FROM "plan_items" WHERE "songId" = ${songId}) ORDER BY "id" FOR NO KEY UPDATE`
+
 /** Taken by every write that relies on the steps of a pathway, or changes them. False when it does not exist. */
 export async function lockPathway(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "pathways" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
@@ -119,7 +127,7 @@ export async function lockForm(tx: Tx, id: string) {
 }
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */

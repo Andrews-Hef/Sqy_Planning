@@ -115,15 +115,12 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 - [x] Un pointage ou un message ne fait recharger que les comptes concernés, et les rechargements sont répartis dans le temps.
 - [x] Connexion : toute la salle peut se connecter derrière une même adresse IP. Dix essais par minute sur un même compte.
-- [x] Tâches, salles, groupes, liens, foyers et informations de l’église : une modification croisée est refusée au lieu d’être écrasée.
+- [x] Une modification croisée est refusée au lieu d’être écrasée : tâches, salles, groupes, liens, foyers, informations de l’église, annonces, événements, célébrations et leur déroulé, rencontres, comptages, listes et parcours.
+- [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
+- [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
+- [ ] À vérifier : préférences des bénévoles et titre d’un formulaire, si deux personnes les modifient en même temps.
+- [ ] Accepter une annonce porte sur son texte actuel, même si l’auteur l’a changé depuis que le responsable l’a lue. À corriger.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
-
-### Protéger les autres formulaires de modification
-
-Aujourd’hui, si deux personnes modifient en même temps le même élément, la seconde efface sans le savoir le travail de la première. Concerne : événements, plans, éléments du déroulé, rencontres, annonces, listes enregistrées, préférences des bénévoles, titre d’un formulaire et nom d’un parcours.
-
-- [ ] Envoyer `changesSince` et vérifier avec `checkPrevious`, comme pour les tâches.
-- [ ] Un cas par formulaire dans `edits.db.spec.ts`.
 
 ## Propositions en discussion
 

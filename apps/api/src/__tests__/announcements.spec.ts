@@ -154,6 +154,7 @@ function fakePrisma() {
   const matches = (r: db.Announcement, where: Record<string, unknown>) => Object.entries(where).every(([k, v]) => r[k as keyof db.Announcement] === v)
   const prisma = {
     $transaction: (fn: (tx: unknown) => Promise<unknown>) => fn(prisma),
+    $queryRaw: async () => [],
     creation: creationTable(),
     announcement: {
       create: async ({ data }: { data: Partial<db.Announcement> }) => {
@@ -163,6 +164,10 @@ function fakePrisma() {
       },
       findUnique: async ({ where }: { where: { id: string } }) => rows.get(where.id) ?? null,
       findUniqueOrThrow: async ({ where }: { where: { id: string } }) => rows.get(where.id)!,
+      update: async ({ where, data }: { where: { id: string }; data: Partial<db.Announcement> }) => {
+        await prisma.announcement.updateMany({ where, data })
+        return rows.get(where.id)!
+      },
       updateMany: async ({ where, data }: { where: Record<string, unknown>; data: Partial<db.Announcement> }) => {
         const list = [...rows.values()].filter((r) => matches(r, where))
         // Like Prisma, undefined leaves the column as it is.
