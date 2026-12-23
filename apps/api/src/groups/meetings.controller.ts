@@ -17,11 +17,12 @@ import {
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator'
+import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -54,6 +55,8 @@ export class CreateMeetingDto {
 
 export class UpdateMeetingDto extends PartialType(OmitType(CreateMeetingDto, ['id', 'everyWeeks', 'occurrences'] as const)) {
   @IsOptional() @IsBoolean() cancelled?: boolean
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 export class MeetingResponseDto {
@@ -113,30 +116,34 @@ export class GroupMeetingsService {
     })
   }
 
-  /** Changes this meeting only. A new day clears the answers: they were given for another date. */
-  async update(user: AuthUser, groupId: string, id: string, dto: UpdateMeetingDto) {
-    await this.checkManager(user, groupId)
-    const current = await this.get(this.prisma, groupId, id)
-    const now = new Date()
-    const from = wallClock(current.start)
-    const date = dto.date ?? from.date
-    const startTime = dto.startTime ?? from.time
-    const endTime = dto.endTime ?? wallClock(current.end).time
-    const moved = date !== from.date || startTime !== from.time || endTime !== wallClock(current.end).time
-    const times = moved ? slot(date, startTime, endTime) : undefined
-    if (times && (current.end <= now || times.end <= now)) throw new BadRequestException('Une rencontre passée ne peut pas être déplacée, ni une rencontre mise dans le passé.')
-    const cancelled = dto.cancelled ?? current.cancelled
-    if (cancelled !== current.cancelled && current.end <= now) throw new ConflictException('Cette rencontre est passée.')
+  /**
+   * Changes this meeting only. A new day clears the answers: they were given for another date. The group is
+   * held, as for an answer: none can be given for the old day once they are cleared.
+   */
+  update(user: AuthUser, groupId: string, id: string, dto: UpdateMeetingDto) {
+    return this.prisma.$transaction(async (tx) => {
+      checkGroupManager(user, await lockVisibleGroup(tx, user, groupId))
+      const current = await this.get(tx, groupId, id)
+      checkPrevious(dto, toGroupMeetingFor(user)(current))
+      const now = new Date()
+      const from = wallClock(current.start)
+      const date = dto.date ?? from.date
+      const startTime = dto.startTime ?? from.time
+      const endTime = dto.endTime ?? wallClock(current.end).time
+      const moved = date !== from.date || startTime !== from.time || endTime !== wallClock(current.end).time
+      const times = moved ? slot(date, startTime, endTime) : undefined
+      if (times && (current.end <= now || times.end <= now)) throw new BadRequestException('Une rencontre passée ne peut pas être déplacée, ni une rencontre mise dans le passé.')
+      const cancelled = dto.cancelled ?? current.cancelled
+      if (cancelled !== current.cancelled && current.end <= now) throw new ConflictException('Cette rencontre est passée.')
 
-    await this.prisma.$transaction([
       // The meeting before its answers: see common/locks.ts.
-      this.prisma.groupMeeting.update({
+      await tx.groupMeeting.update({
         where: { id },
         data: { ...times, location: dto.location ?? undefined, note: dto.note ?? undefined, cancelled },
-      }),
-      ...(date !== from.date ? [this.prisma.groupMeetingResponse.deleteMany({ where: { meetingId: id } })] : []),
-    ])
-    return toGroupMeetingFor(user)(await this.get(this.prisma, groupId, id))
+      })
+      if (date !== from.date) await tx.groupMeetingResponse.deleteMany({ where: { meetingId: id } })
+      return toGroupMeetingFor(user)(await this.get(tx, groupId, id))
+    })
   }
 
   async remove(user: AuthUser, groupId: string, id: string) {

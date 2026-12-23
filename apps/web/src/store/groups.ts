@@ -28,7 +28,7 @@ export interface GroupsActions {
   /** Not optimistic: the server computes the dates of the series. */
   addGroupMeetings: (groupId: string, input: NewMeetingInput, id: string) => Promise<void>
   /** Not optimistic: the server checks the new time. */
-  updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
+  updateGroupMeeting: (meeting: GroupMeeting, patch: Changes<MeetingInput>) => Promise<void>
   cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
   removeGroupMeeting: (meeting: GroupMeeting) => void
   answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
