@@ -1,6 +1,7 @@
 /** Forms: what the screens show and send. The API checks every rule again. */
 import type { Form, FormAnswer, FormCount, FormQuestion, FormQuestionType, FormResponse, FormStatus, FormValue } from '@rassemble/shared'
-import type { FormInput, FormQuestionInput } from '../../lib/api'
+import type { FormInput, FormQuestionInput, FormUpdate } from '../../lib/api'
+import { changedFields, changesSince } from '../../lib/changes'
 import { ApiError } from '../../lib/http'
 import { plural } from '../../lib/format'
 import { customErrors, customText } from '../people/customFields'
@@ -87,6 +88,13 @@ const toQuestion = ({ id, title, help, type, required, options }: QuestionDraft)
 
 /** What to send. An empty deadline is sent as null, to remove it. */
 export const draftInput = ({ title, intro, deadline, questions }: FormDraft): FormInput => ({ title: title.trim(), intro: intro.trim(), deadline: deadline || null, questions: questions.map(toQuestion) })
+
+/** What was changed since `form` was opened. The questions go as a whole, compared by the API with their version. */
+export function formChanges(form: Form, input: FormInput): FormUpdate {
+  const { questions, ...opened } = draftInput(toDraft(form))
+  const { questions: next, ...fields } = input
+  return { ...changesSince(opened, fields), ...changedFields({ questions }, { questions: next }), revision: form.revision }
+}
 
 /**
  * Runs a change that may erase answers. The API refuses it with the number of answers lost: it is

@@ -182,7 +182,7 @@ export type FormInput = Pick<Form, 'title' | 'intro'> & { deadline: string | nul
 export type ServicePreferenceInput = Omit<ServicePreference, 'personId'>
 
 /** `revision`: the version of the questions that was changed. `confirmedLoss`: number of answers the admin agrees to lose. */
-export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number }
+export type FormUpdate = Changes<FormInput> & { revision: number; confirmedLoss?: number }
 
 /** A pathway as an admin edits it: the whole list of steps, and where the people in a removed one go. A step with an unknown id is a new one. */
 export type PathwayInput = Pick<Pathway, 'name' | 'steps'>

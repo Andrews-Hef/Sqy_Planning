@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Form, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -39,6 +39,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.prisma.plan.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.personList.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.pathway.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.form.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -77,6 +78,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['note d’une rencontre', async () => meeting(), 'note', 'Mot A', 'Mot B', { location: 'Salle' }],
     ['critères d’une liste', async () => personList(), 'criteria', { status: 'membre', city: 'Lyon' }, { status: 'visiteur' }, { name: `${RUN} renommée` }],
     ['nom d’un parcours', async () => pathway(), 'name', `${RUN} A`, `${RUN} B`, {}],
+    ['titre d’un formulaire', async () => form(), 'title', `${RUN} A`, `${RUN} B`, { intro: 'Bonjour' }],
+    ['date limite d’un formulaire', async () => form(), 'deadline', '2031-01-05', '2031-01-06', { title: `${RUN} renommé` }],
   ]
   const announcement = async () => {
     const { data } = await send<Announcement>('POST', '/announcements', { title: `${RUN} annonce`, body: 'Texte', contact: 'Contact', startDate: '2031-01-01', endDate: '2031-01-10', channels: ['portail'] })
@@ -102,6 +105,10 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   const pathway = async () => {
     const { data } = await send<Pathway>('POST', '/pathways', { name: `${RUN} ${randomUUID().slice(0, 8)}`, steps: [{ name: 'Un' }, { name: 'Deux' }] })
     return { path: `/pathways/${data.id}`, opened: data }
+  }
+  const form = async () => {
+    const { data } = await send<Form>('POST', '/forms', { title: `${RUN} formulaire`, questions: [{ title: 'Prénom', type: 'text', required: false }] })
+    return { path: `/forms/${data.id}`, opened: data }
   }
   const task = async () => {
     const { data } = await send<Task>('POST', '/tasks', { title: `${RUN} tâche` })
@@ -317,7 +324,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       return { path: `${path}/items/${item.id}`, opened: item }
     }
     const cases: [() => Promise<{ path: string; opened: object }>, string][] = [
-      [announcement, 'body'], [event, 'description'], [plan, 'series'], [itemOf, 'title'], [meeting, 'note'], [personList, 'name'], [pathway, 'name'],
+      [announcement, 'body'], [event, 'description'], [plan, 'series'], [itemOf, 'title'], [meeting, 'note'], [personList, 'name'], [pathway, 'name'], [form, 'title'],
     ]
     for (const [make, field] of cases) {
       for (let round = 0; round < 3; round++) {
@@ -446,6 +453,17 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect(await from(path, opened, { steps: renamed('Bienvenue') })).toMatchObject(REFUSED)
     // Without `previous`: as before.
     expect(await send('PATCH', path, { name, steps: renamed('Bienvenue') })).toMatchObject({ status: 200, data: { name, steps: [{ name: 'Bienvenue' }, { name: 'Deux' }] } })
+  })
+
+  it('formulaire : le titre de l’un et les questions de l’autre sont gardés', async () => {
+    const { path, opened } = await form()
+    const { questions, revision } = opened as Form
+    expect((await from(path, opened, { title: `${RUN} autre` })).status).toBe(200)
+    const asked = await send<Form>('PATCH', path, { questions: [{ ...questions[0], title: 'Nom' }], revision, previous: {} })
+    expect(asked).toMatchObject({ status: 200, data: { title: `${RUN} autre`, questions: [{ title: 'Nom' }] } })
+    expect(await from(path, opened, { intro: 'Bonjour' })).toMatchObject({ status: 200, data: { intro: 'Bonjour', questions: [{ title: 'Nom' }] } })
+    // An older page sends everything, and replaces the title as before.
+    expect(await send('PATCH', path, { title: `${RUN} ancien`, intro: '', deadline: null })).toMatchObject({ status: 200, data: { title: `${RUN} ancien`, intro: '' } })
   })
 
   describe('préférences d’un bénévole', () => {

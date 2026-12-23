@@ -11,7 +11,7 @@ import { PageHeader } from '../../components/ui/PageHeader'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { FormNotFound } from './FormNotFound'
-import { countOf, draftError, draftInput, LIMITS, moved, newQuestion, toDraft, withLossConfirmed, type FormDraft, type QuestionDraft } from './formUtils'
+import { countOf, draftError, draftInput, formChanges, LIMITS, moved, newQuestion, toDraft, withLossConfirmed, type FormDraft, type QuestionDraft } from './formUtils'
 import { QuestionEditor } from './QuestionEditor'
 
 /** Admin: writes a new form, or changes an existing one. */
@@ -50,7 +50,7 @@ function FormEditor({ current }: { current?: Form }) {
     await save(async (id) => {
       if (!form) await addForm(input, id)
       // Giving up when told what would be erased: stay here, with everything typed.
-      else if (!(await withLossConfirmed((confirmedLoss) => updateForm(form.id, { ...input, revision: form.revision, confirmedLoss }), confirm))) return
+      else if (!(await withLossConfirmed((confirmedLoss) => updateForm(form.id, { ...formChanges(form, input), confirmedLoss }), confirm))) return
       navigate(`/forms/${form?.id ?? id}`, { replace: true })
     })
   }

@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Get, 
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
@@ -10,6 +10,7 @@ import { holdForm, holdPeople, lockForm } from '../common/locks'
 import { checkLoss } from '../common/loss'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toForm, toFormResponse } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { ONE_LINE, OPTIONS_MAX } from '../people/custom-fields'
@@ -41,6 +42,8 @@ export class CreateFormDto {
 export class UpdateFormDto extends PartialType(OmitType(CreateFormDto, ['id'])) {
   /** Required with `questions`: the version the admin has changed. */
   @IsOptional() @IsInt() revision?: number
+  /** What the other changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
   /** Number of answers the admin has agreed to lose. */
   @IsOptional() @IsInt() @Min(0) confirmedLoss?: number
 }
@@ -110,8 +113,10 @@ export class FormsService {
     return { ...q, position, options: { create: options.map((o, i) => ({ id: o.id, name: o.name, position: i })) } }
   }
 
-  update(id: string, { title, intro, deadline, questions, revision, confirmedLoss }: UpdateFormDto): Promise<Form> {
+  update(id: string, { questions, revision, confirmedLoss, ...dto }: UpdateFormDto): Promise<Form> {
     return this.change(id, async (tx, form) => {
+      checkPrevious(dto, form)
+      const { title, intro, deadline } = dto
       const changed = questions !== undefined && !sameQuestions(form.questions, questions)
       if (changed) {
         if (revision !== form.revision) throw new ConflictException('Les questions viennent d’être modifiées par quelqu’un d’autre. Rien n’a été enregistré : rouvrez le formulaire.')
