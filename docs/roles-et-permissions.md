@@ -24,16 +24,16 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 |---|---|
 | Chants | Gérer la bibliothèque, les paroles, les arrangements et les imports. Consulter le rapport d’utilisation. |
 | Équipes | Gérer les équipes et les types de célébrations. Choisir une étiquette déjà utilisée par une équipe. La première étiquette et les nouvelles étiquettes d’équipe nécessitent un super-administrateur. |
-| Planning des célébrations | Préparer les plans, gérer postes et affectations, consulter les chants, les indisponibilités et les préférences utiles au planning. Les propositions déléguées ne tiennent pas compte des foyers. |
+| Planning des célébrations | Préparer les plans, gérer postes et affectations, consulter les chants, les indisponibilités et les préférences utiles au planning. Les propositions déléguées ne tiennent pas compte des foyers. **Le motif d’une indisponibilité est lisible tel que la personne l’a écrit : il peut être personnel.** |
 | Annonces | Lire les demandes, les corriger, les accepter ou les refuser, gérer leur diffusion et préparer la projection. |
 | Présences | Consulter les inscriptions, pointer les arrivées et gérer les comptages. |
-| Personnes | Créer et modifier les fiches courantes, **y compris les coordonnées, les étiquettes et les notes de suivi**. Les étiquettes peuvent influer sur les propositions de bénévoles. |
+| Personnes | Créer et modifier les fiches courantes, **y compris les coordonnées, les étiquettes et les notes de suivi**. Les étiquettes peuvent influer sur les propositions de bénévoles. **Donner l’étiquette d’une équipe à une personne la fait entrer dans cette équipe : elle peut alors s’inscrire à ses postes ouverts.** |
 | Parcours de suivi | Gérer les parcours et faire avancer les personnes. L’attribution du suivi à un compte administrateur reste réservée aux super-administrateurs. |
 | Statistiques | Consulter les chiffres agrégés de la communauté. |
 | Formulaires | Gérer les formulaires, lire et exporter toutes les réponses. |
 | Événements | Gérer les événements, les demandes, les inscriptions, les salles et le matériel. Le pointage nécessite aussi le droit Présences. |
 
-**Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les notes ou réponses concernées. Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
+**Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les notes ou réponses concernées. Avant d’attribuer Planning, vérifier la même chose pour les motifs d’indisponibilité (santé, famille…). Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
 
 ## Accès complet et protections
 
