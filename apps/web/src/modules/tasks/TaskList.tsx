@@ -6,15 +6,16 @@ import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { cn, formatDateYear, fullName, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { TaskFormModal } from './TaskFormModal'
 import { isLate } from './taskUtils'
 import { useAdmins } from './useAdmins'
 
 const DONE_BATCH = 10
 
-/** Rows of tasks, to tick, edit or delete. An optional history (latest first) is revealed in batches. */
-export function TaskList({ tasks, doneTasks = [], today }: { tasks: Task[]; doneTasks?: Task[]; today: string }) {
-  const [editing, setEditing] = useState<Task | null>(null)
+/**
+ * Rows of tasks, to tick, edit or delete. An optional history (latest first) is revealed in batches.
+ * The page holds the window that edits: this list may disappear meanwhile, when somebody else ticks its last task.
+ */
+export function TaskList({ tasks, doneTasks = [], today, onEdit }: { tasks: Task[]; doneTasks?: Task[]; today: string; onEdit: (task: Task) => void }) {
   const [shown, setShown] = useState(DONE_BATCH)
   const listId = useId()
   const list = useRef<HTMLUListElement>(null)
@@ -43,7 +44,7 @@ export function TaskList({ tasks, doneTasks = [], today }: { tasks: Task[]; done
             today={today}
             person={t.personId ? peopleById.get(t.personId) : undefined}
             assigneeName={admins.find((a) => a.id === t.assigneeId)?.name}
-            onEdit={() => setEditing(t)}
+            onEdit={() => onEdit(t)}
           />
         ))}
       </ul>
@@ -83,7 +84,6 @@ export function TaskList({ tasks, doneTasks = [], today }: { tasks: Task[]; done
           </div>
         </div>
       )}
-      <TaskFormModal draft={editing} onClose={() => setEditing(null)} />
     </>
   )
 }
