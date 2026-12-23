@@ -57,7 +57,7 @@ export const followUpActions: Slice<FollowUpActions> = ({ set, get, sync, answer
     updatePathway: async (id, input) => {
       putPathway(await answering(api.pathways.update(id, input)))
       // The people of a removed step are now in another one.
-      if (input.removedSteps.length) await get().load()
+      if (input.removedSteps?.length) await get().load()
     },
     removePathway: async (id, confirmedLoss) => {
       await answering(api.pathways.remove(id, confirmedLoss))

@@ -183,7 +183,7 @@ export type FormUpdate = FormInput & { revision: number; confirmedLoss?: number 
 
 /** A pathway as an admin edits it: the whole list of steps, and where the people in a removed one go. A step with an unknown id is a new one. */
 export type PathwayInput = Pick<Pathway, 'name' | 'steps'>
-export type PathwayUpdate = PathwayInput & { removedSteps: { stepId: string; toStepId?: string }[] }
+export type PathwayUpdate = Changes<PathwayInput> & { removedSteps?: { stepId: string; toStepId?: string }[] }
 
 /** Someone placed in a pathway. */
 export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'personId'>> & { stepId: PathwayStep['id']; assigneeId?: string }

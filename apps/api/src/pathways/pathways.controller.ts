@@ -2,12 +2,13 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, HttpC
 import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, Pathway } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
 import { checkLoss } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
@@ -42,6 +43,8 @@ export class CreatePathwayDto {
 export class UpdatePathwayDto extends PartialType(OmitType(CreatePathwayDto, ['id'])) {
   /** Every step left out of `steps`. */
   @IsOptional() @IsArray() @ArrayMaxSize(STEPS_MAX) @ArrayUnique((r?: RemovedStepDto) => r?.stepId) @ValidateNested({ each: true }) @Type(() => RemovedStepDto) removedSteps?: RemovedStepDto[]
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 export class RemovePathwayDto {
@@ -74,11 +77,13 @@ export class PathwaysService {
     )
   }
 
-  async update(id: string, { name, steps, removedSteps = [] }: UpdatePathwayDto): Promise<Pathway> {
+  async update(id: string, dto: UpdatePathwayDto): Promise<Pathway> {
+    const { name, steps, removedSteps = [] } = dto
     if (steps) this.checkSteps(steps)
     else if (removedSteps.length) throw new BadRequestException('Envoyez aussi les étapes qui restent.')
     return this.prisma.$transaction(async (tx) => {
       if (!(await lockPathway(tx, id))) throw new NotFoundException(NOT_FOUND)
+      checkPrevious(dto, toPathway(await tx.pathway.findUniqueOrThrow({ where: { id }, include: PATHWAY_INCLUDE })))
       if (name !== undefined) await this.checkName(tx, name, id)
       if (steps) await this.replaceSteps(tx, id, steps, removedSteps)
       return toPathway(updated(await tx.pathway.update({ where: { id }, data: { name }, include: PATHWAY_INCLUDE })))
