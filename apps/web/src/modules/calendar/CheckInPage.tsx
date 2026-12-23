@@ -13,7 +13,7 @@ import { SearchInput } from '../../components/ui/SearchInput'
 import { todayIn } from '../../lib/churchTime'
 import { formatShortDate, formatTime, fullName, normalize } from '../../lib/format'
 import { useAccess } from '../../app/useAccess'
-import { useHistory, usePastPlans } from '../../lib/useHistory'
+import { bothHistories, useHistory, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
@@ -53,9 +53,13 @@ export function CheckInPage() {
   const asked = params.get('event')
   const found = entries.find((e) => e.id === asked)
   // Asked for an old service, or one not received: never show another one in its place meanwhile.
-  const past = usePastPlans(useAppStore((s) => !s.plansSince || (asked !== null && (!found || (found.kind === 'plan' && isBeforePlans(found.start, s.plansSince, s.timeZone))))))
+  const plans = usePastPlans(useAppStore((s) => !s.plansSince || (asked !== null && (!found || (found.kind === 'plan' && isBeforePlans(found.start, s.plansSince, s.timeZone))))))
+  // It brings the event itself when it is an old one.
+  const askedHistory = useHistory(asked ? `events/${asked}` : undefined)
+  const past = asked && !found ? bothHistories(plans, askedHistory) : plans
   const event = past.ready ? (found ?? fallback) : undefined
-  const history = useHistory(event && `events/${event.id}`)
+  const otherHistory = useHistory(event && event.id !== asked ? `events/${event.id}` : undefined)
+  const history = event?.id === asked ? askedHistory : otherHistory
 
   const checkIns = useMemo(
     () => (event ? allCheckIns.filter((c) => c.eventId === event.id).sort((a, b) => (b.checkedInAt ?? b.date).localeCompare(a.checkedInAt ?? a.date)) : []),

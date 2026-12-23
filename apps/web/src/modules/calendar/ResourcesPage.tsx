@@ -5,10 +5,12 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { addDays, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday, plural } from '../../lib/format'
+import { usePastEvents } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
@@ -75,6 +77,8 @@ function WeekPlanning() {
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const shift = (weeks: number) => setMonday((m) => addDays(m, weeks * 7))
 
+  const past = usePastEvents(useAppStore((s) => s.eventsSince === undefined || monday < s.eventsSince))
+
   /** Those that touch the week: one that started on Sunday evening may clash with Monday's. */
   const weekEvents = useMemo(() => {
     const day = dayFormatter(timeZone)
@@ -108,7 +112,8 @@ function WeekPlanning() {
           <ChevronRight className="size-4" />
         </IconButton>
       </div>
-      <div className="overflow-x-auto">
+      {!past.ready && <HistoryPending error={past.error} retry={past.retry} />}
+      <div className="overflow-x-auto" hidden={!past.ready}>
         <table className="w-full min-w-[760px] table-fixed text-sm">
           <thead>
             <tr className="border-b border-line text-xs text-ink-soft">

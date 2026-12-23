@@ -1,9 +1,9 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask } from '../common/mappers'
+import { EVENT_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toCheckIn, toDonation, toEvent, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask, toUnavailability } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
-import { PLANS_ORDER } from '../services/rules'
+import { PLANS_ORDER, pastPlansWhere } from '../services/rules'
 
 /**
  * What grows year after year, for the page of an admin that shows it: /bootstrap leaves it out.
@@ -20,10 +20,21 @@ export class HistoryController {
     return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }
   }
 
-  @Delegate('planning', 'songs', 'teams', 'attendance')
+  /** With everyone's unavailabilities for those who schedule: an old plan warns of them too. */
+  @Delegate('planning', 'songs', 'teams', 'attendance', 'events')
   @Get('plans')
   async plans(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
-    return { plans: (await this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: PLANS_ORDER })).map(toHistoricalPlanFor(user)) }
+    const [plans, unavailabilities] = await Promise.all([
+      this.prisma.plan.findMany({ where: pastPlansWhere(user), include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
+      can(user, 'planning') ? this.prisma.unavailability.findMany({ orderBy: { startDate: 'asc' } }) : undefined,
+    ])
+    return { plans: plans.map(toHistoricalPlanFor(user)), ...(unavailabilities && { unavailabilities: unavailabilities.map(toUnavailability) }) }
+  }
+
+  @Delegate('events', 'attendance')
+  @Get('events')
+  async events(): Promise<Partial<HistoryData>> {
+    return { events: await this.readEvents() }
   }
 
   @Get('tasks')
@@ -34,11 +45,22 @@ export class HistoryController {
   @Delegate('events', 'attendance')
   @Get('events/:id')
   async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
-    const [checkIns, registrations] = await Promise.all([
+    const [events, checkIns, registrations] = await Promise.all([
+      this.readEvents(eventId),
       can(user, 'attendance') ? this.prisma.checkIn.findMany({ where: { eventId } }) : undefined,
       this.prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } }),
     ])
-    return { ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration) }
+    return { events, ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration) }
+  }
+
+  /** With their seats, as in /bootstrap. */
+  private async readEvents(id?: string) {
+    const [events, seats] = await Promise.all([
+      this.prisma.calendarEvent.findMany({ where: { id }, include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
+      this.prisma.registration.groupBy({ by: ['eventId', 'status'], where: { eventId: id }, _sum: { seats: true } }),
+    ])
+    const counts = seatCounts(seats)
+    return events.map((e) => toEvent(e, counts))
   }
 
   @Get('people/:id')

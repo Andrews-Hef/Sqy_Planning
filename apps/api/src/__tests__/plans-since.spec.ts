@@ -11,8 +11,8 @@ describe('célébrations de /bootstrap pour un admin', () => {
     expect(plansSince(new Date('2026-12-31T23:30:00Z'))).toBe('2026-12-01')
   })
 
-  it('celles où il est affecté s’y ajoutent', () => {
+  it('ses derniers services s’y ajoutent', () => {
     const admin = { role: 'admin', personId: 'moi' } as AuthUser
-    expect(plansWhere(admin, new Date('2026-08-10T10:00:00Z'))).toEqual({ OR: [{ date: { gte: new Date('2026-06-30T22:00:00Z') } }, { assignments: { some: { personId: 'moi' } } }] })
+    expect(plansWhere(admin, ['servi'], new Date('2026-08-10T10:00:00Z'))).toEqual({ OR: [{ date: { gte: new Date('2026-06-30T22:00:00Z') } }, { id: { in: ['servi'] } }] })
   })
 })

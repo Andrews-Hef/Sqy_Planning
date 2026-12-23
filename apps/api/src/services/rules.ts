@@ -4,10 +4,6 @@ import { overlaps, today, type Slot } from '../calendar/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { zonedInstant } from '../groups/rules'
 
-/** Songs a user may load: the library for songs and planning managers, otherwise songs of their assigned plans. */
-export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
-  can(user, 'songs') || can(user, 'planning') ? {} : { planItems: { some: { plan: { assignments: { some: { personId: user.personId } } } } } }
-
 const DAY_MS = 24 * 3_600_000
 /** Earliest plan visible to a member who is not scheduled on it. */
 export const memberPlansSince = (now = new Date()) => new Date(now.getTime() - DAY_MS)
@@ -23,13 +19,28 @@ export function plansSince(now = new Date()): string {
 
 /**
  * Plans /bootstrap gives. Admins get those from `plansSince` on, and read the older ones with GET /history/plans.
- * Members get those to come and those of the last day, which the portal still shows once started. Both get every
- * one where they are scheduled, even if they declined.
+ * Members get those to come and those of the last day, which the portal still shows once started. Both get the
+ * latest ones where they were scheduled (`served`, see `lastServed`), even if they declined.
  */
-export const plansWhere = (user: AuthUser, now = new Date()): Prisma.PlanWhereInput => {
+export const plansWhere = (user: AuthUser, served: string[], now = new Date()): Prisma.PlanWhereInput => {
   const since = can(user, 'planning') ? zonedInstant(plansSince(now), '00:00') : memberPlansSince(now)
-  return { OR: [{ date: { gte: since } }, { assignments: { some: { personId: user.personId } } }] }
+  return { OR: [{ date: { gte: since } }, { id: { in: served } }] }
 }
+
+/** The past services the portal shows (« Déjà servis », PortalSchedule): the plans of the user's latest assignments. */
+export const lastServed = (user: AuthUser, now = new Date()) =>
+  ({ where: { personId: user.personId, plan: { date: { lt: now } } }, orderBy: [{ plan: { date: 'desc' } }, { planId: 'desc' }], take: 6, select: { planId: true } }) satisfies Prisma.AssignmentFindManyArgs
+
+/** Songs a user may load: the library for songs and planning managers, otherwise those of the plans they receive and are assigned to. */
+export const songsWhere = (user: AuthUser, served: string[], now = new Date()): Prisma.SongWhereInput =>
+  can(user, 'songs') || can(user, 'planning') ? {} : { planItems: { some: { plan: { ...plansWhere(user, served, now), assignments: { some: { personId: user.personId } } } } } }
+
+/**
+ * Plans GET /history/plans gives: every one, reduced by `toHistoricalPlanFor` to what each responsibility needs. For
+ * someone who only manages events, the calendar shows their own services only, as /bootstrap does.
+ */
+export const pastPlansWhere = (user: AuthUser): Prisma.PlanWhereInput =>
+  (['planning', 'songs', 'teams', 'attendance'] as const).some((p) => can(user, p)) ? {} : { assignments: { some: { personId: user.personId } } }
 
 /** Two plans at the same time always come in the same order. */
 export const PLANS_ORDER = [{ date: 'asc' }, { id: 'asc' }] satisfies Prisma.PlanOrderByWithRelationInput[]

@@ -89,14 +89,16 @@ describe('ce qu’un membre reçoit', () => {
   })
 
   it('ne charge que les postes ouverts de ses équipes', async () => {
-    const open = (id: string, team: object, position = 'Chant') => ({ id, planId: 'plan', teamId: 'x', position, seats: 1, plan: planRow(), team: { ...teamRow, ...team } })
+    const open = (id: string, teamId: string, position = 'Chant') => ({ id, planId: 'plan', teamId, position, seats: 1 })
     const lists: Record<string, unknown[]> = {
       person: [{ id: 'sophie', status: 'membre', tags: ['Louange'], joinedAt: NOW, birthdate: null, notes: null }],
-      openPosition: [open('mien', {}), open('autre équipe', { tag: 'Accueil' }), open('retiré', {}, 'Flûte')],
+      openPosition: [open('mien', 'louange'), open('autre équipe', 'accueil'), open('retiré', 'louange', 'Flûte'), open('équipe supprimée', 'inconnue')],
+      plan: [{ ...planRow(), assignments: [] }],
+      team: [teamRow, { ...teamRow, id: 'accueil', tag: 'Accueil' }],
     }
     const prisma = new Proxy({}, { get: (_, model: string) => model === '$queryRaw' ? async () => [] : ({ findMany: async () => lists[model] ?? [], groupBy: async () => [] }) }) as unknown as PrismaService
     const service = new BootstrapService(prisma, { get: async () => ({}) } as unknown as OrganizationService)
-    expect((await service.load(member)).openPositions).toEqual([{ id: 'mien', planId: 'plan', teamId: 'x', position: 'Chant', seats: 1 }])
+    expect((await service.load(member)).openPositions).toEqual([{ id: 'mien', planId: 'plan', teamId: 'louange', position: 'Chant', seats: 1 }])
     expect((await service.load(admin)).openPositions.map((o) => o.id)).toEqual(['mien', 'autre équipe'])
   })
 })

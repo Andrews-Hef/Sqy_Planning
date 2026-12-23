@@ -32,8 +32,20 @@ export function EventRegistrationsPage() {
   const checkIns = useAppStore((s) => s.checkIns)
   const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
-  const history = useHistory(event && `events/${event.id}`)
+  // It brings the event itself when it is an old one.
+  const history = useHistory(eventId ? `events/${eventId}` : undefined)
   const [editing, setEditing] = useState(false)
+
+  if (!event && !history.ready) {
+    return (
+      <>
+        <BackLink to="/calendar">Agenda</BackLink>
+        <Card>
+          <HistoryPending error={history.error} retry={history.retry} />
+        </Card>
+      </>
+    )
+  }
 
   if (!event) {
     return (

@@ -7,7 +7,7 @@ import type { PrismaService } from '../prisma/prisma.service'
 import type { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
 import { SetupService } from '../services/setup.controller'
-import { plansWhere, songsWhere } from '../services/rules'
+import { pastPlansWhere, plansWhere, songsWhere } from '../services/rules'
 
 const member = (...permissions: Permission[]): AuthUser => ({ id: 'm', email: 'm@example.fr', role: 'member', personId: 'p', permissions })
 const now = new Date('2027-01-15T10:00:00Z')
@@ -50,11 +50,13 @@ describe('lecture des célébrations par délégation', () => {
   })
 
   it('n’étend la lecture de la bibliothèque et des plans qu’aux permissions concernées', () => {
-    expect(songsWhere(member('songs'))).toEqual({})
-    expect(songsWhere(member('planning'))).toEqual({})
-    expect(songsWhere(member('teams'))).not.toEqual({})
-    expect(plansWhere(member('songs'), now)).toEqual(plansWhere(member(), now))
-    expect(plansWhere(member('planning'), now)).not.toEqual(plansWhere(member(), now))
+    expect(songsWhere(member('songs'), [])).toEqual({})
+    expect(songsWhere(member('planning'), [])).toEqual({})
+    expect(songsWhere(member('teams'), [])).not.toEqual({})
+    expect(plansWhere(member('songs'), [], now)).toEqual(plansWhere(member(), [], now))
+    expect(plansWhere(member('planning'), [], now)).not.toEqual(plansWhere(member(), [], now))
+    for (const permission of ['planning', 'songs', 'teams', 'attendance'] as const) expect(pastPlansWhere(member(permission, 'events'))).toEqual({})
+    expect(pastPlansWhere(member('events'))).toEqual({ assignments: { some: { personId: 'p' } } })
   })
 })
 

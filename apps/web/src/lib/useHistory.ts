@@ -17,8 +17,23 @@ export function useHistory(scope: HistoryScope | undefined) {
 
 export type History = Pick<ReturnType<typeof useHistory>, 'ready' | 'error' | 'retry'>
 
-/** `useHistory` for a page that shows plans from before `plansSince`. `needed`: whether it shows any right now. */
-export function usePastPlans(needed = true) {
-  const history = useHistory(needed ? 'plans' : undefined)
+/** Two parts of the history that one page needs together. */
+export const bothHistories = (a: History, b: History): History => ({
+  ready: a.ready && b.ready,
+  error: a.error ?? b.error,
+  retry: () => {
+    if (a.error) a.retry()
+    if (b.error) b.retry()
+  },
+})
+
+function usePast(scope: HistoryScope, needed: boolean) {
+  const history = useHistory(needed ? scope : undefined)
   return { ...history, ready: !needed || history.ready }
 }
+
+/** `useHistory` for a page that shows plans from before `plansSince`. `needed`: whether it shows any right now. */
+export const usePastPlans = (needed = true) => usePast('plans', needed)
+
+/** Same for events from before `eventsSince`. */
+export const usePastEvents = (needed = true) => usePast('events', needed)

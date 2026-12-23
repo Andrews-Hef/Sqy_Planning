@@ -8,7 +8,7 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { useCsvExport } from '../../lib/useCsvExport'
-import { usePastPlans } from '../../lib/useHistory'
+import { bothHistories, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { EVENT_CATEGORIES, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -30,7 +30,7 @@ export function HeadcountsPage() {
   /** The open form: a new headcount, or the one being edited. */
   const [form, setForm] = useState<{ entries: CalendarEntry[]; headcount?: Headcount } | null>(null)
 
-  const past = usePastPlans()
+  const past = bothHistories(usePastPlans(), usePastEvents())
   const all = useMemo(() => headcountRows(headcounts, entries), [headcounts, entries])
   const rows = all.filter((r) => !category || r.entry.category === category)
 

@@ -10,7 +10,7 @@ import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
-import { useHistory, usePastPlans } from '../../lib/useHistory'
+import { bothHistories, useHistory, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -24,6 +24,7 @@ export function CalendarPage() {
   const entries = useCalendarEntries()
   const timeZone = useAppStore((s) => s.timeZone)
   const plansSince = useAppStore((s) => s.plansSince)
+  const eventsSince = useAppStore((s) => s.eventsSince)
   const today = todayIn(timeZone)
   /** Any day of the month shown. */
   const [month, setMonth] = useState(today)
@@ -35,7 +36,8 @@ export function CalendarPage() {
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const past = usePastPlans(plansSince === undefined ? can('attendance') : days[0] < plansSince || selectedDay < plansSince)
+  const showsBefore = (since: string | undefined) => since === undefined || days[0] < since || selectedDay < since
+  const past = bothHistories(usePastPlans(showsBefore(plansSince)), usePastEvents(showsBefore(eventsSince)))
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []
