@@ -7,13 +7,13 @@ import type * as db from '../generated/prisma/client'
 import type { PrismaService } from '../prisma/prisma.service'
 
 /** One account, with a reset link not used yet. */
-let user: db.User
+let user: db.User & { accessRoles: { permissions: string[] }[] }
 const LINK = 'jeton-de-test'
 
 const prisma = {
   user: {
-    findUnique: async ({ where }: { where: { id?: string; inviteTokenHash?: string } }) =>
-      where.id === user.id || (where.inviteTokenHash && where.inviteTokenHash === user.inviteTokenHash) ? { ...user, person: { firstName: 'Léa' } } : null,
+    findUnique: async ({ where }: { where: { id?: string; email?: string; inviteTokenHash?: string } }) =>
+      where.id === user.id || where.email === user.email || (where.inviteTokenHash && where.inviteTokenHash === user.inviteTokenHash) ? { ...user, person: { firstName: 'Léa' } } : null,
     update: async ({ data }: { data: Omit<Partial<db.User>, 'tokenVersion'> & { tokenVersion?: { increment: number } } }) => {
       const { tokenVersion, ...rest } = data
       user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) }
@@ -21,7 +21,9 @@ const prisma = {
     },
   },
 }
-const auth = new AuthService(prisma as unknown as PrismaService, new JwtService())
+const database = { ...prisma, $transaction: (read: (tx: typeof prisma) => unknown) => read(prisma) }
+const jwt = new JwtService()
+const auth = new AuthService(database as unknown as PrismaService, jwt)
 
 beforeEach(async () => {
   vi.stubEnv('JWT_ACCESS_SECRET', 'acces')
@@ -37,6 +39,7 @@ beforeEach(async () => {
     inviteExpiresAt: new Date(Date.now() + 3600_000),
     lastLoginAt: null,
     createdAt: new Date(),
+    accessRoles: [],
   }
 })
 
@@ -58,5 +61,32 @@ describe('lien en attente', () => {
     await auth.acceptLink(LINK, 'nouveau-passe')
     expect(user.tokenVersion).toBe(1)
     await expect(auth.acceptLink(LINK, 'encore-un-passe')).rejects.toThrow('Ce lien n’est plus valide')
+  })
+})
+
+
+describe('droits de la session', () => {
+  it('renvoie les droits effectifs à la connexion, au changement de mot de passe, au rafraîchissement et par lien', async () => {
+    user.accessRoles = [{ permissions: ['teams', 'songs', 'unknown'] }, { permissions: ['songs', 'planning'] }]
+    const expected = ['planning', 'songs', 'teams']
+    const login = await auth.login(user.email, 'ancien-passe')
+    expect(login.user.permissions).toEqual(expected)
+    expect(jwt.decode(login.accessToken)).not.toHaveProperty('permissions')
+    expect((await auth.refresh(login.refreshToken)).user.permissions).toEqual(expected)
+    expect((await auth.acceptLink(LINK, 'nouveau-passe')).user.permissions).toEqual(expected)
+    expect((await auth.changePassword(user.id, 'nouveau-passe', 'autre-passe')).user.permissions).toEqual(expected)
+  })
+
+  it('relit les droits et la version du compte, et ne lit aucun droit dans le jeton', async () => {
+    const forgedPermissions = jwt.sign({ sub: user.id, ver: 0, permissions: ['giving', 'songs'] }, { secret: 'rafraichissement' })
+    expect((await auth.refresh(forgedPermissions)).user.permissions).toBeUndefined()
+    user.accessRoles = [{ permissions: ['forms'] }]
+    user.tokenVersion++
+    await expect(auth.refresh(forgedPermissions)).rejects.toThrow('Session expirée')
+    const login = await auth.login(user.email, 'ancien-passe')
+    expect(login.user.permissions).toEqual(['forms'])
+    user.role = 'admin'
+    user.tokenVersion++
+    expect((await auth.login(user.email, 'ancien-passe')).user.permissions).toBeUndefined()
   })
 })

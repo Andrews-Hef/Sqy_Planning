@@ -1,8 +1,8 @@
 import type { AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
-import { api } from '../lib/api'
+import { api, type AccessRoleInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
-import { put, type Slice } from './slice'
+import { put, uid, type Slice } from './slice'
 
 /** Church information, public page and accounts. */
 export interface SettingsActions {
@@ -16,6 +16,12 @@ export interface SettingsActions {
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
   newAccountLink: (id: string) => Promise<AccountLink>
   removeAccount: (id: string) => Promise<void>
+
+  // Delegated access (super-admin only).
+  addAccessRole: (input: AccessRoleInput, id?: string) => Promise<void>
+  updateAccessRole: (id: string, patch: Changes<AccessRoleInput>) => Promise<void>
+  removeAccessRole: (id: string) => Promise<void>
+  setAccountAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) => Promise<void>
 }
 
 export const settingsActions: Slice<SettingsActions> = ({ set }) => ({
@@ -47,5 +53,21 @@ export const settingsActions: Slice<SettingsActions> = ({ set }) => ({
   removeAccount: async (id) => {
     await api.accounts.remove(id)
     set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
+  },
+  addAccessRole: async (input, id = uid()) => {
+    const role = await api.accessRoles.create({ ...input, id })
+    set((s) => ({ accessRoles: put(s.accessRoles, role) }))
+  },
+  updateAccessRole: async (id, patch) => {
+    const role = await api.accessRoles.update(id, patch)
+    set((s) => ({ accessRoles: put(s.accessRoles, role) }))
+  },
+  removeAccessRole: async (id) => {
+    await api.accessRoles.remove(id)
+    set((s) => ({ accessRoles: s.accessRoles.filter((role) => role.id !== id) }))
+  },
+  setAccountAccessRoles: async (id, accessRoleIds, previous) => {
+    const account = await api.accounts.setAccessRoles(id, accessRoleIds, previous)
+    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
   },
 })

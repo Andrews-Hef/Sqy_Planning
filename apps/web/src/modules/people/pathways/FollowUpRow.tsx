@@ -1,3 +1,4 @@
+import { useAccess } from '../../../app/useAccess'
 import type { Pathway, PathwayFollowUp } from '@rassemble/shared'
 import { ArrowLeft, ArrowRight, Check, CircleStop, RotateCcw } from 'lucide-react'
 import type { MouseEvent, ReactNode } from 'react'
@@ -25,6 +26,7 @@ interface Props {
 
 /** Someone in a pathway: where they are, since when, and what to do next. */
 export function FollowUpRow({ followUp: f, pathway, title, label, showStep }: Props) {
+  const { full } = useAccess()
   const { moveFollowUp, endFollowUp, resumeFollowUp, assignFollowUp } = useAppStore.getState()
   const { error, saving, save } = useSave()
   const { previous, next } = around(f, pathway)
@@ -80,14 +82,14 @@ export function FollowUpRow({ followUp: f, pathway, title, label, showStep }: Pr
           )}
         </div>
       </div>
-      {f.outcome ? (
+      {full && (f.outcome ? (
         <LastAssignee accountId={f.assigneeId} />
       ) : (
         <label className="flex max-w-xs items-center gap-2 text-xs text-ink-soft">
           Responsable
           <AssigneeSelect className="min-w-0 flex-1 py-1 text-xs" value={f.assigneeId ?? ''} disabled={saving} onChange={(id) => void save(() => assignFollowUp(f.id, id || null))} />
         </label>
-      )}
+      ))}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <History followUp={f} pathway={pathway} />
     </li>

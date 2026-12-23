@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import { useState, type FormEvent } from 'react'
 import { Button, ButtonLink } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
@@ -29,6 +30,7 @@ export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
 }
 
 function PlanForm(props: Omit<Props, 'open'>) {
+  const { can } = useAccess()
   const hasTypes = useAppStore((s) => s.serviceTypes.length > 0)
   if (!hasTypes) {
     return (
@@ -38,7 +40,7 @@ function PlanForm(props: Omit<Props, 'open'>) {
           <Button variant="secondary" onClick={props.onClose}>
             Fermer
           </Button>
-          <ButtonLink to="/services/setup">Configurer</ButtonLink>
+          {can('teams') && <ButtonLink to="/services/setup">Configurer</ButtonLink>}
         </div>
       </div>
     )

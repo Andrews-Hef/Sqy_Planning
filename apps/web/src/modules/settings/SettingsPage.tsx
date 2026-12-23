@@ -16,17 +16,19 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
+import { AccessRolesCard } from './AccessRolesCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
 import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et administrateurs" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et droits d’accès" />
       <ChurchCard />
       <PublicPageCard />
       <CustomFieldsCard />
       <AdminsCard />
+      <AccessRolesCard />
       <JournalCard />
     </div>
   )
@@ -139,7 +141,7 @@ function AdminsCard() {
     e.preventDefault()
     const account = accounts.find((a) => a.id === candidate)
     if (!account) return
-    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages.`)) return
+    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages. Ses rôles délégués seront retirés et ses sessions coupées.`)) return
     void run(async () => {
       await updateAccount(account.id, { role: 'admin' })
       setCandidate('')
@@ -148,15 +150,15 @@ function AdminsCard() {
 
   const demote = (id: string, personId: string) => {
     if (!tasksHistory.ready) return
-    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.${assigneeLossNotice(useAppStore.getState(), id)}`)) return
+    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre et devra se reconnecter.${assigneeLossNotice(useAppStore.getState(), id)}`)) return
     void run(() => updateAccount(id, { role: 'member' }))
   }
 
   return (
     <Card>
       <CardHeader
-        title="Administrateurs"
-        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les autres comptes n’ont accès qu’au portail membre."
+        title="Super-administrateurs"
+        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les comptes membres peuvent obtenir des droits limités grâce aux rôles délégués ci-dessous."
       />
       <div className="space-y-4 p-5">
         {admins.length < 2 && (

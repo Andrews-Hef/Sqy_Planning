@@ -1,4 +1,4 @@
-import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
@@ -19,7 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockBookings, lockEvent } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
@@ -149,6 +149,10 @@ export class CalendarService {
 
   /** Creates the event inside the caller's transaction, after checking its bookings. */
   async createEventIn(tx: Tx, dto: CreateEventDto) {
+    // A check-in refers to either an event or a plan by id. createOnce serializes client-chosen ids.
+    if (dto.id && ((await tx.plan.count({ where: { id: dto.id } })) || (await tx.checkIn.count({ where: { eventId: dto.id } })))) {
+      throw new ConflictException('Cet élément existe déjà.')
+    }
     const { bookings = [], registration, start, ...rest } = dto
     const startDate = new Date(start)
     const checked = await this.checkBookings(tx, null, startDate, dto.durationMin, bookings)
@@ -159,7 +163,7 @@ export class CalendarService {
   }
 
   async updateEvent(id: string, dto: UpdateEventDto) {
-    const { bookings, registration, start, ...rest } = dto
+    const { id: _id, bookings, registration, start, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
       const current = await tx.calendarEvent.findUnique({ where: { id }, include: EVENT_INCLUDE })
       if (!current) throw new NotFoundException('Événement introuvable')
@@ -187,11 +191,17 @@ export class CalendarService {
     })
   }
 
-  async removeEvent(id: string) {
+  async removeEvent(user: AuthUser, id: string) {
     await this.prisma.$transaction(async (tx) => {
       await lockEvent(tx, id)
-      const { count } = await tx.calendarEvent.deleteMany({ where: { id } })
-      if (!count) throw new NotFoundException('Événement introuvable')
+      const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${id} FOR UPDATE`
+      if (!events.length) throw new NotFoundException('Événement introuvable')
+      if (!can(user, 'attendance')) {
+        const headcount = await tx.headcount.count({ where: { eventId: id } })
+        const checkIns = await tx.checkIn.count({ where: { eventId: id } })
+        if (headcount || checkIns) throw new ForbiddenException('Des présences ont été saisies pour cet événement. Le droit de gestion des présences est nécessaire pour le supprimer.')
+      }
+      await tx.calendarEvent.delete({ where: { id } })
     })
   }
 
@@ -199,6 +209,12 @@ export class CalendarService {
   checkIn(user: AuthUser, dto: CheckInDto) {
     const find = (tx: Tx) => tx.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
     const create = async (tx: Tx) => {
+      // Hold the target so it cannot be deleted while recording attendance on it.
+      const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${dto.eventId} FOR SHARE`
+      if (!events.length) {
+        const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${dto.eventId} FOR SHARE`
+        if (!plans.length && !isAdmin(user)) throw new NotFoundException('Événement introuvable')
+      }
       // Two tablets may send the same person at the same time.
       await holdPeople(tx, [dto.personId])
       return toCheckIn((await find(tx)) ?? (await tx.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })))
@@ -220,26 +236,31 @@ export class CalendarService {
 export class CalendarController {
   constructor(private readonly service: CalendarService) {}
 
+  @Delegate('events')
   @Post('events')
   createEvent(@CurrentUser() user: AuthUser, @Body() dto: CreateEventDto) {
     return this.service.createEvent(user, dto)
   }
 
+  @Delegate('events')
   @Patch('events/:id')
   updateEvent(@Param('id') id: string, @Body() dto: UpdateEventDto) {
     return this.service.updateEvent(id, dto)
   }
 
+  @Delegate('events')
   @Delete('events/:id') @HttpCode(204)
-  removeEvent(@Param('id') id: string) {
-    return this.service.removeEvent(id)
+  removeEvent(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.removeEvent(user, id)
   }
 
+  @Delegate('attendance')
   @Post('check-ins')
   checkIn(@CurrentUser() user: AuthUser, @Body() dto: CheckInDto) {
     return this.service.checkIn(user, dto)
   }
 
+  @Delegate('attendance')
   @Delete('check-ins/:id') @HttpCode(204)
   undoCheckIn(@Param('id') id: string) {
     return this.service.undoCheckIn(id)

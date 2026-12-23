@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, HttpC
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsDateString, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { CalendarModule, CalendarService, CreateEventDto, MAX_DURATION_MIN } from '../calendar/calendar.controller'
 import { Clearable } from '../common/clearable'
 import { lockBookings } from '../common/locks'
@@ -80,7 +80,7 @@ export class EventRequestsService {
 
   /** Removing a request never removes the event it created. */
   remove(user: AuthUser, id: string) {
-    return removeRequest(this.prisma.eventRequest, user, id, 'Demande introuvable')
+    return removeRequest(this.prisma.eventRequest, user, id, 'Demande introuvable', can(user, 'events'))
   }
 
   /** Only a pending request can be reviewed, once. */
@@ -103,13 +103,13 @@ export class EventRequestsController {
   }
 
   /** The body is the event to create: the request, corrected if needed. */
-  @Roles('admin')
+  @Roles('admin') @Delegate('events')
   @Post(':id/accept')
   accept(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateEventDto) {
     return this.service.accept(user, id, dto)
   }
 
-  @Roles('admin')
+  @Roles('admin') @Delegate('events')
   @Post(':id/reject')
   reject(@Param('id') id: string, @Body() dto: RefusalDto) {
     return this.service.reject(id, dto)

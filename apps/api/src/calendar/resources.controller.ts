@@ -3,7 +3,7 @@ import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockBookings } from '../common/locks'
 import { toResource } from '../common/mappers'
@@ -76,6 +76,7 @@ export class ResourcesService {
 }
 
 @Roles('admin')
+@Delegate('events')
 @Controller('resources')
 export class ResourcesController {
   constructor(private readonly service: ResourcesService) {}

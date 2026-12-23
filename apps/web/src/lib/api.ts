@@ -2,6 +2,7 @@ import type {
   Announcement,
   Arrangement,
   Account,
+  AccessRole,
   AccountLink,
   AuthResponse,
   CalendarSubscription,
@@ -70,6 +71,7 @@ import type {
   PathwayOutcome,
   PathwayStep,
 } from '@rassemble/shared'
+import { sessionKey } from './sessionKey'
 import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
 import type { Changes } from './changes'
@@ -90,7 +92,14 @@ export const setSocketId = (id: string | undefined) => {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const token = useAuthStore.getState().session?.accessToken
+  const session = useAuthStore.getState().session
+  const token = session?.accessToken
+  // A response (or a retry after a 401) cannot cross a change of account or effective rights.
+  const checkSession = () => {
+    if (session && sessionKey(useAuthStore.getState().session?.user) !== sessionKey(session.user)) {
+      throw new ApiError('Session expirée, reconnectez-vous', 401)
+    }
+  }
   const { setInterrupted } = useConnectionStore.getState()
   const res = await send(path, {
     method,
@@ -105,10 +114,14 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     throw err
   })
 
+  checkSession()
   // Expired access token: refresh once, then replay.
   if (res.status === 401 && retry) {
     const outcome = await useAuthStore.getState().refresh()
-    if (outcome === 'refreshed') return request<T>(method, path, body, false)
+    if (outcome === 'refreshed') {
+      checkSession()
+      return request<T>(method, path, body, false)
+    }
     if (outcome === 'interrupted') throw new ConnectionError()
   } else {
     setInterrupted(false)
@@ -116,7 +129,9 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
 
   if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
-  return readBody<T>(res)
+  const data = await readBody<T>(res)
+  checkSession()
+  return data
 }
 
 const get = <T>(path: string) => request<T>('GET', path)
@@ -125,6 +140,8 @@ const patch = <T>(path: string, body: unknown) => request<T>('PATCH', path, body
 const del = <T = void>(path: string) => request<T>('DELETE', path)
 
 type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string }
+
+export type AccessRoleInput = Omit<AccessRole, 'id'>
 
 /** What a member types in the announcement form (status and author are set by the server). */
 export type AnnouncementInput = Pick<
@@ -208,8 +225,16 @@ export const api = {
   accounts: {
     create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),
     update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
+    setAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) =>
+      request<Account>('PUT', `/accounts/${id}/access-roles`, { accessRoleIds, previous: { accessRoleIds: previous } }),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
+  },
+
+  accessRoles: {
+    create: (r: AccessRoleInput & { id: string }) => post<AccessRole>('/access-roles', r),
+    update: (id: string, r: Changes<AccessRoleInput>) => patch<AccessRole>(`/access-roles/${id}`, r),
+    remove: (id: string) => del(`/access-roles/${id}`),
   },
 
   serviceTypes: {

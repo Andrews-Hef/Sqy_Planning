@@ -3,7 +3,7 @@ import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
@@ -247,6 +247,7 @@ export class FormResponsesService {
 }
 
 @Roles('admin')
+@Delegate('forms')
 @Controller('forms')
 export class FormsController {
   constructor(private readonly service: FormsService) {}

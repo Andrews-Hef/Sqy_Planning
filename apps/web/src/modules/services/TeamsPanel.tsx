@@ -1,3 +1,5 @@
+import { ReferenceLink } from '../../app/ReferenceLink'
+import { useAccess } from '../../app/useAccess'
 import { Settings2, TriangleAlert, UserPlus, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -23,6 +25,7 @@ const STATUS_STYLE: Record<AssignmentStatus, string> = {
 
 /** Volunteer scheduling: one card per team, one row per position. */
 export function TeamsPanel({ plan }: { plan: Plan }) {
+  const { can } = useAccess()
   const allTeams = useAppStore((s) => s.teams)
   const [picker, setPicker] = useState<{ team: Team; position: string } | null>(null)
   const teams = teamsForPlan(plan, allTeams)
@@ -33,9 +36,9 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
       {teams.length === 0 && (
         <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">
           Aucune équipe ne sert sur ce type de célébration.{' '}
-          <Link to="/services/setup" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">
+          {can('teams') && <Link to="/services/setup" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">
             <Settings2 className="size-4" /> Configurer les équipes
-          </Link>
+          </Link>}
         </Card>
       )}
       {teams.map((team) => (
@@ -103,9 +106,9 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                       <li key={a.id} className="flex items-center gap-2.5">
                         <Avatar person={person} size="sm" />
                         <div className="min-w-0 flex-1">
-                          <Link to={`/people/${person.id}`} className="block truncate text-sm font-medium hover:underline">
+                          <ReferenceLink permission="people" to={`/people/${person.id}`} className="block truncate text-sm font-medium hover:underline">
                             {fullName(person)}
-                          </Link>
+                          </ReferenceLink>
                           {warning && (
                             <p className="flex items-center gap-1 truncate text-xs text-amber-700">
                               <TriangleAlert className="size-3 shrink-0" /> {warning}

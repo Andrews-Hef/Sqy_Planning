@@ -23,11 +23,24 @@ describe('GET /bootstrap : inscriptions', () => {
 
 describe('GET /history/events/:id : inscriptions', () => {
   it('limite les lignes à l’événement demandé et garde les listes vides', async () => {
+    const user: AuthUser = { id: 'u1', email: 'u1@exemple.fr', personId: 'p1', role: 'admin' }
     const registration = { findMany: vi.fn(async () => []) }
     const checkIn = { findMany: vi.fn(async () => []) }
     const prisma = { registration, checkIn } as unknown as PrismaService
-    expect(await new HistoryController(prisma).event('e1')).toEqual({ checkIns: [], registrations: [] })
+    expect(await new HistoryController(prisma).event(user, 'e1')).toEqual({ checkIns: [], registrations: [] })
     expect(checkIn.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' } })
     expect(registration.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' }, orderBy: { createdAt: 'asc' } })
+  })
+
+  it('un responsable des événements ne lit que les inscriptions ; le responsable des présences peut lire les deux', async () => {
+    const user: AuthUser = { id: 'u1', email: 'u1@exemple.fr', personId: 'p1', role: 'member', permissions: ['events'] }
+    const registration = { findMany: vi.fn(async () => []) }
+    const checkIn = { findMany: vi.fn(async () => []) }
+    const controller = new HistoryController({ registration, checkIn } as unknown as PrismaService)
+    expect(await controller.event(user, 'e1')).toEqual({ registrations: [] })
+    expect(checkIn.findMany).not.toHaveBeenCalled()
+    expect(registration.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' }, orderBy: { createdAt: 'asc' } })
+    expect(await controller.event({ ...user, permissions: ['attendance'] }, 'e1')).toEqual({ checkIns: [], registrations: [] })
+    expect(checkIn.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' } })
   })
 })

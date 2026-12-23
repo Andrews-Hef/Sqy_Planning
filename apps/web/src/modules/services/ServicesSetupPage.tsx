@@ -12,6 +12,7 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { useIsAdmin } from '../../store/useAuthStore'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -213,6 +214,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
 // ─── Teams ────────────────────────────────────────────────────────────────
 
 function TeamsCard() {
+  const full = useIsAdmin()
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const plans = useAppStore((s) => s.plans)
@@ -232,15 +234,15 @@ function TeamsCard() {
       <CardHeader
         title="Équipes"
         subtitle="Une équipe par rôle (louange, technique, accueil…), avec ses postes. Elle apparaît sur les plans des types où elle sert."
-        action={
+        action={(full || teams.length > 0) && (
           <Button size="sm" onClick={() => setEditing('new')}>
             <Plus className="size-4" /> Nouvelle équipe
           </Button>
-        }
+        )}
       />
       {teams.length === 0 ? (
         <EmptyState icon={<Users className="size-6" />} title="Aucune équipe">
-          Créez vos équipes de bénévoles et leurs postes.
+          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super administrateur doit créer la première équipe et son étiquette.'}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
@@ -293,6 +295,8 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const addTeam = useAppStore((s) => s.addTeam)
   const updateTeam = useAppStore((s) => s.updateTeam)
   const [name, setName] = useState(team?.name ?? '')
+  const full = useIsAdmin()
+  const teams = useAppStore((s) => s.teams)
   const [tag, setTag] = useState(team?.tag ?? '')
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
@@ -329,7 +333,14 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
         </Field>
       </div>
       <Field label="Étiquette des membres de l’équipe">
-        <Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={80} placeholder={name || 'Louange'} />
+        {full ? (
+          <Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={80} placeholder={name || 'Louange'} />
+        ) : (
+          <Select value={tag} onChange={(e) => setTag(e.target.value)} required>
+            <option value="">Choisir une étiquette d’équipe existante</option>
+            {[...new Set(teams.map((t) => t.tag))].sort().map((t) => <option key={t} value={t}>{t}</option>)}
+          </Select>
+        )}
         <span className="mt-1 block text-xs text-ink-soft">Les personnes qui ont cette étiquette sur leur fiche sont proposées en premier pour les postes de l’équipe.</span>
       </Field>
 

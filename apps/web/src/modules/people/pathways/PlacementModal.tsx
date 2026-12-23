@@ -1,3 +1,4 @@
+import { useAccess } from '../../../app/useAccess'
 import type { Pathway, Person } from '@rassemble/shared'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../../components/ui/Button'
@@ -27,6 +28,7 @@ export function PlacementModal({ open, onClose, ...known }: Props) {
 }
 
 function PlacementForm({ onClose, pathway: knownPathway, person }: Omit<Props, 'open'>) {
+  const { full } = useAccess()
   const people = useAppStore((s) => s.people)
   const pathways = useAppStore((s) => s.pathways)
   const followUps = useAppStore((s) => s.pathwayFollowUps)
@@ -88,9 +90,9 @@ function PlacementForm({ onClose, pathway: knownPathway, person }: Omit<Props, '
           </Select>
         </Field>
       )}
-      <Field label="Responsable du suivi">
+      {full && <Field label="Responsable du suivi">
         <AssigneeSelect value={assigneeId} onChange={setAssigneeId} />
-      </Field>
+      </Field>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>

@@ -9,8 +9,9 @@ interface Status {
 }
 
 /** What the API only sends to admins: empty lists for a member. */
-type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps'
-export type Data = Omit<BootstrapData, AdminLists | 'people'> & Required<Pick<BootstrapData, AdminLists>> & { people: Person[] }
+type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
+type OptionalLists = AdminLists | 'permissions'
+export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & { people: Person[] }
 
 /** What every action may read and change, whatever its domain. */
 export type State = Data & Status
@@ -41,6 +42,8 @@ export const EMPTY: Data = {
   announcements: [],
   eventRequests: [],
   accounts: [],
+  accessRoles: [],
+  permissions: [],
   households: [],
   headcounts: [],
   personLists: [],

@@ -4,7 +4,7 @@ import { JwtService } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../app.module'
-import { IS_PUBLIC, ROLES } from '../auth/decorators'
+import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
 import { routeOf } from '../journal/routes'
 import { PrismaService } from '../prisma/prisma.service'
 import { controllersOf } from './controllers'
@@ -68,6 +68,10 @@ const ROUTES = {
     'POST groups/:id/requests/:requestId/review',
   ],
   admin: [
+    'POST access-roles',
+    'PATCH access-roles/:id',
+    'DELETE access-roles/:id',
+    'PUT accounts/:id/access-roles',
     'POST accounts',
     'DELETE accounts/:id',
     'PATCH accounts/:id',
@@ -176,6 +180,7 @@ const ROUTES = {
 const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined) => (isPublic ? 'public' : roles?.length ? roles.join() : 'member')
 
 /** `METHOD path` → what the decorators of the real controllers say. */
+const delegations: Record<string, string[]> = {}
 const declared = new Map(
   controllersOf(AppModule).flatMap((controller) =>
     Object.getOwnPropertyNames(controller.prototype).flatMap((name) => {
@@ -183,6 +188,8 @@ const declared = new Map(
       const route = routeOf(controller, handler)
       if (!route) return []
       const read = (key: string) => Reflect.getMetadata(key, handler) ?? Reflect.getMetadata(key, controller)
+      const grants: string[] | undefined = read(DELEGATIONS)
+      if (grants?.length) delegations[`${route.method} ${route.path}`] = [...grants].sort()
       return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC))] as const]
     }),
   ),
@@ -199,7 +206,10 @@ describe('droits de chaque route', () => {
     const member = { id: 'u1', email: 'membre@exemple.fr', role: 'member', personId: 'p1', tokenVersion: 0 }
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
-      .useValue({ user: { findUnique: async () => member } })
+      .useValue({
+        user: { findUnique: async () => member },
+        $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
+      })
       .compile()
     app = module.createNestApplication({ logger: false })
     await app.listen(0, '127.0.0.1')
@@ -224,6 +234,30 @@ describe('droits de chaque route', () => {
   it('toute route de l’API est dans la liste, avec le droit de ses décorateurs', () => {
     const expected = Object.entries(ROUTES).flatMap(([right, routes]) => routes.map((route) => [route, right === 'leader' ? 'member' : right]))
     expect(Object.fromEntries(declared)).toEqual(Object.fromEntries(expected))
+  })
+
+  it('chaque exception aux droits admin correspond strictement aux responsabilités prévues', () => {
+    const expected: Record<string, string[]> = {}
+    const allow = (permission: string, ...routes: string[]) => {
+      for (const route of routes) expected[route] = [...(expected[route] ?? []), permission].sort()
+    }
+    allow('announcements', 'POST announcements/:id/review')
+    allow('people', 'POST people', 'PATCH people/:id')
+    allow('stats', 'GET stats')
+    allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
+      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume')
+    allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
+    allow('attendance', 'POST check-ins', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
+      'GET headcounts/export', 'GET history/plans', 'GET history/events/:id')
+    allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
+      'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/events/:id')
+    allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
+    allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/arrangements',
+      'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans')
+    allow('planning', 'POST plans', 'PATCH plans/:id', 'DELETE plans/:id', 'POST plans/:id/assignments', 'DELETE plans/:id/assignments/:assignmentId',
+      'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move',
+      'GET plans/:id/proposal', 'POST plans/:id/proposal', 'POST plans/:planId/open-positions', 'PATCH open-positions/:id', 'DELETE open-positions/:id', 'GET history/plans')
+    expect(delegations).toEqual(expected)
   })
 
   it('sans compte, seules les routes publiques répondent', async () => {

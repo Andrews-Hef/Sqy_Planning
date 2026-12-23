@@ -10,6 +10,7 @@ export const ACTION_LABEL: Record<JournalAction, string> = {
 
 const TYPE_LABEL: Record<JournalType, string> = {
   account: 'Compte',
+  accessRole: 'Rôle délégué',
   announcement: 'Annonce',
   assignment: 'Affectation d’un bénévole',
   calendarSubscription: 'Abonnement à l’agenda',

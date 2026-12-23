@@ -6,14 +6,14 @@
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
  *  Before all of them, the id of what is being created: createOnce (once.ts).
- *  0. who is an admin: lockAdmins
+ *  0. who is an admin: lockAdmins, then delegated roles: lockAccessRoles
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
  *  5. rows, a parent before its children:
- *     households, groups, accounts, teams, events, plans, meetings, tasks, forms, pathways,
+ *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
  *     follow-ups of a pathway, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *
@@ -34,6 +34,15 @@ const hold = (tx: Tx, key: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advi
 
 /** Before an admin loses their access: two admins removing each other would otherwise leave none. */
 export const lockAdmins = (tx: Tx) => hold(tx, 'admins')
+
+/** Taken before defining, assigning or removing delegated roles, including a change of base role. */
+export const lockAccessRoles = (tx: Tx) => hold(tx, 'access-roles')
+
+/** Before reading an account's current rights and changing them. */
+export const lockAccount = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" = ${id} FOR UPDATE`
+
+/** Before invalidating the sessions of everyone holding a changed role, in the same order as lockPeople. */
+export const lockRoleAccounts = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" IN (SELECT "B" FROM "_AccessRoleToUser" WHERE "A" = ${id}) ORDER BY "id" FOR UPDATE`
 
 const FIELDS = 'custom-fields'
 

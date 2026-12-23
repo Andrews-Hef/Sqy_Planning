@@ -1,13 +1,16 @@
 import type { AuthUser } from '@rassemble/shared'
+import { can } from '../auth/decorators'
 import { overlaps, today, type Slot } from '../calendar/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { zonedInstant } from '../groups/rules'
 
-/** Songs a user may load: all of them for admins, those of the plans they are scheduled on for a member. */
+/** Songs a user may load: the library for songs and planning managers, otherwise songs of their assigned plans. */
 export const songsWhere = (user: AuthUser): Prisma.SongWhereInput =>
-  user.role === 'admin' ? {} : { planItems: { some: { plan: { assignments: { some: { personId: user.personId } } } } } }
+  can(user, 'songs') || can(user, 'planning') ? {} : { planItems: { some: { plan: { assignments: { some: { personId: user.personId } } } } } }
 
 const DAY_MS = 24 * 3_600_000
+/** Earliest plan visible to a member who is not scheduled on it. */
+export const memberPlansSince = (now = new Date()) => new Date(now.getTime() - DAY_MS)
 
 /**
  * First day from which an admin's /bootstrap holds every plan: the first of last month, at the church. Whole
@@ -24,7 +27,7 @@ export function plansSince(now = new Date()): string {
  * one where they are scheduled, even if they declined.
  */
 export const plansWhere = (user: AuthUser, now = new Date()): Prisma.PlanWhereInput => {
-  const since = user.role === 'admin' ? zonedInstant(plansSince(now), '00:00') : new Date(now.getTime() - DAY_MS)
+  const since = can(user, 'planning') ? zonedInstant(plansSince(now), '00:00') : memberPlansSince(now)
   return { OR: [{ date: { gte: since } }, { assignments: { some: { personId: user.personId } } }] }
 }
 

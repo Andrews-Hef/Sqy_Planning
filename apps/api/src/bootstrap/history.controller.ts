@@ -1,7 +1,7 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
-import { CurrentUser, Roles } from '../auth/decorators'
-import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toPlan, toRegistration, toTask } from '../common/mappers'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { MEETING_INCLUDE, PLAN_INCLUDE, toCheckIn, toDonation, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask } from '../common/mappers'
 import { PrismaService } from '../prisma/prisma.service'
 import { PLANS_ORDER } from '../services/rules'
 
@@ -20,9 +20,10 @@ export class HistoryController {
     return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }
   }
 
+  @Delegate('planning', 'songs', 'teams', 'attendance')
   @Get('plans')
-  async plans(): Promise<Partial<HistoryData>> {
-    return { plans: (await this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: PLANS_ORDER })).map(toPlan) }
+  async plans(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
+    return { plans: (await this.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: PLANS_ORDER })).map(toHistoricalPlanFor(user)) }
   }
 
   @Get('tasks')
@@ -30,13 +31,14 @@ export class HistoryController {
     return { tasks: (await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } })).map(toTask) }
   }
 
+  @Delegate('events', 'attendance')
   @Get('events/:id')
-  async event(@Param('id') eventId: string): Promise<Partial<HistoryData>> {
+  async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
     const [checkIns, registrations] = await Promise.all([
-      this.prisma.checkIn.findMany({ where: { eventId } }),
+      can(user, 'attendance') ? this.prisma.checkIn.findMany({ where: { eventId } }) : undefined,
       this.prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } }),
     ])
-    return { checkIns: checkIns.map(toCheckIn), registrations: registrations.map(toRegistration) }
+    return { ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration) }
   }
 
   @Get('people/:id')

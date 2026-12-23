@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
 import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
@@ -123,17 +123,17 @@ export class OpenPositionsService {
 export class OpenPositionsController {
   constructor(private readonly service: OpenPositionsService) {}
 
-  @Roles('admin') @Post('plans/:planId/open-positions')
+  @Roles('admin') @Delegate('planning') @Post('plans/:planId/open-positions')
   open(@CurrentUser() user: AuthUser, @Param('planId') planId: string, @Body() dto: CreateOpenPositionDto) {
     return this.service.open(user, planId, dto)
   }
 
-  @Roles('admin') @Patch('open-positions/:id')
+  @Roles('admin') @Delegate('planning') @Patch('open-positions/:id')
   setSeats(@Param('id') id: string, @Body() dto: SeatsDto) {
     return this.service.setSeats(id, dto.seats)
   }
 
-  @Roles('admin') @Delete('open-positions/:id') @HttpCode(204)
+  @Roles('admin') @Delegate('planning') @Delete('open-positions/:id') @HttpCode(204)
   close(@Param('id') id: string) {
     return this.service.close(id)
   }

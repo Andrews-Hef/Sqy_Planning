@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Http
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsOptional, IsString, IsUUID, Matches, MaxLength } from 'class-validator'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { can, CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { toUnavailability } from '../common/mappers'
 import { createOnce } from '../common/once'
@@ -27,7 +27,7 @@ export class UnavailabilitiesService {
   async create(user: AuthUser, dto: CreateUnavailabilityDto) {
     if (!isRealDay(dto.startDate) || !isRealDay(dto.endDate)) throw new BadRequestException('Date invalide.')
     if (dto.endDate < dto.startDate) throw new BadRequestException('La date de fin doit être après la date de début.')
-    const personId = isAdmin(user) && dto.personId ? dto.personId : user.personId
+    const personId = can(user, 'planning') && dto.personId ? dto.personId : user.personId
     const data = { id: dto.id, personId, startDate: new Date(dto.startDate), endDate: new Date(dto.endDate), reason: dto.reason ?? '' }
     return createOnce(
       this.prisma,
@@ -35,7 +35,7 @@ export class UnavailabilitiesService {
       async (tx) => toUnavailability(await tx.unavailability.create({ data })),
       async (tx, id) => {
         const row = await tx.unavailability.findUnique({ where: { id } })
-        return row && toUnavailability(row)
+        return row && (can(user, 'planning') || row.personId === user.personId) ? toUnavailability(row) : null
       },
     )
   }
@@ -44,7 +44,7 @@ export class UnavailabilitiesService {
   async remove(user: AuthUser, id: string) {
     const row = await this.prisma.unavailability.findUnique({ where: { id } })
     if (!row) throw new NotFoundException('Indisponibilité introuvable')
-    if (!isAdmin(user) && row.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez supprimer que vos propres indisponibilités')
+    if (!can(user, 'planning') && row.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez supprimer que vos propres indisponibilités')
     await this.prisma.unavailability.delete({ where: { id } })
   }
 }

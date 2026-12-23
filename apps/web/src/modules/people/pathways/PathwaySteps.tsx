@@ -1,6 +1,6 @@
+import { ReferenceLink } from '../../../app/ReferenceLink'
 import type { Pathway, PathwayFollowUp } from '@rassemble/shared'
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Button } from '../../../components/ui/Button'
 import { Card, CardHeader } from '../../../components/ui/Card'
 import { todayIn } from '../../../lib/churchTime'
@@ -75,9 +75,9 @@ function Rows({ followUps, pathway }: { followUps: PathwayFollowUp[]; pathway: P
         const person = peopleById.get(f.personId)
         const name = person ? fullName(person) : 'Fiche supprimée'
         const title = (
-          <Link to={`/people/${f.personId}`} className="hover:underline">
+          <ReferenceLink permission="people" to={`/people/${f.personId}`} className="hover:underline">
             {name}
-          </Link>
+          </ReferenceLink>
         )
         return <FollowUpRow key={f.id} followUp={f} pathway={pathway} title={title} label={name} />
       })}

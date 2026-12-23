@@ -31,7 +31,7 @@ import {
   MaxLength,
   ValidateIf,
 } from 'class-validator'
-import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { isRealDay } from '../common/days'
@@ -119,10 +119,10 @@ export class AnnouncementsService {
   /** Anyone signed in may propose; the author is always the session's person. Only admins create it accepted. */
   async create(user: AuthUser, dto: CreateAnnouncementDto) {
     const { id, accept, ...fields } = dto
-    const admin = isAdmin(user)
-    if (accept && !admin) throw new ForbiddenException('Seul un administrateur peut accepter une annonce.')
-    if (!admin && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
-    const accepted = admin && accept === true
+    const managed = can(user, 'announcements')
+    if (accept && !managed) throw new ForbiddenException('Vous n’avez pas le droit d’accepter une annonce.')
+    if (!managed && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
+    const accepted = managed && accept === true
     const data: Prisma.AnnouncementUncheckedCreateInput = {
       ...columns(fields),
       id,
@@ -153,8 +153,8 @@ export class AnnouncementsService {
     if (accept !== undefined) throw new BadRequestException('Utilisez l’acceptation ou le refus pour changer l’état.')
     const current = await this.prisma.announcement.findUnique({ where: { id } })
     if (!current) throw new NotFoundException('Annonce introuvable')
-    const admin = isAdmin(user)
-    if (!admin) {
+    const managed = can(user, 'announcements')
+    if (!managed) {
       checkOwnPending(user, current, 'modifiée')
       if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
     }
@@ -166,7 +166,7 @@ export class AnnouncementsService {
       eventTime: current.eventTime,
     })
     // Conditional write: if an admin reviews it meanwhile, the member's change is refused.
-    const { count } = await this.prisma.announcement.updateMany({ where: writableWhere(user, id), data })
+    const { count } = await this.prisma.announcement.updateMany({ where: writableWhere(user, id, managed), data })
     if (!count) throw new ConflictException('Cette demande vient d’être traitée : elle ne peut plus être modifiée.')
     return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
   }
@@ -180,7 +180,7 @@ export class AnnouncementsService {
 
   /** Admins remove any announcement. Members withdraw their own while it is still pending. */
   remove(user: AuthUser, id: string) {
-    return removeRequest(this.prisma.announcement, user, id, 'Annonce introuvable')
+    return removeRequest(this.prisma.announcement, user, id, 'Annonce introuvable', can(user, 'announcements'))
   }
 }
 
@@ -199,7 +199,7 @@ export class AnnouncementsController {
     return this.service.update(user, id, dto)
   }
 
-  @Roles('admin')
+  @Roles('admin') @Delegate('announcements')
   @Post(':id/review')
   review(@Param('id') id: string, @Body() dto: ReviewAnnouncementDto) {
     return this.service.review(id, dto)

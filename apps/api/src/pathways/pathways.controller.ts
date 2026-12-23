@@ -3,7 +3,7 @@ import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, Pathway } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
 import { checkLoss } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
@@ -133,6 +133,7 @@ export class PathwaysService {
 }
 
 @Roles('admin')
+@Delegate('pathways')
 @Controller('pathways')
 export class PathwaysController {
   constructor(private readonly service: PathwaysService) {}

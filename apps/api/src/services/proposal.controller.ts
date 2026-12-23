@@ -1,8 +1,8 @@
 import { BadRequestException, Body, ConflictException, Controller, Get, Injectable, NotFoundException, Param, Post } from '@nestjs/common'
-import type { Plan, PlanProposal } from '@rassemble/shared'
+import type { AuthUser, Plan, PlanProposal } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString, MaxLength, ValidateNested } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toPlan } from '../common/mappers'
@@ -37,7 +37,7 @@ export class ProposalService {
   constructor(private readonly prisma: PrismaService) {}
 
   /** Everything the rules need, read now. */
-  private async situation(tx: Tx, planId: string): Promise<Situation> {
+  private async situation(tx: Tx, planId: string, withHouseholds: boolean): Promise<Situation> {
     const plan = await tx.plan.findUnique({ where: { id: planId }, include: { assignments: true, openPositions: true } })
     if (!plan) throw new NotFoundException('Plan introuvable')
     if (plan.date <= new Date()) throw new BadRequestException('Cette célébration a déjà commencé.')
@@ -54,19 +54,19 @@ export class ProposalService {
         tags: true,
         unavailabilities: { where: { startDate: { lte: day }, endDate: { gte: day } }, select: { id: true } },
         assignments: { where: { planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true } } } },
-        servicePreference: { select: { maxPerMonth: true, withHousehold: true, serviceTypes: { select: { id: true } } } },
-        household: { select: { householdId: true } },
+        servicePreference: { select: { maxPerMonth: true, withHousehold: withHouseholds, serviceTypes: { select: { id: true } } } },
+        household: withHouseholds && { select: { householdId: true } },
       },
     })
     // Anyone's, not only the volunteers': a relative may serve in a team this plan does not have.
-    const relatives = await tx.assignment.findMany({
+    const relatives = withHouseholds ? await tx.assignment.findMany({
       where: {
         status: { not: 'declined' },
         person: { household: { isNot: null } },
         plan: { date: { gte: new Date(plan.date.getTime() - DAY_MARGIN_MS), lte: new Date(plan.date.getTime() + DAY_MARGIN_MS) } },
       },
       select: { plan: { select: { date: true } }, person: { select: { household: { select: { householdId: true } } } } },
-    })
+    }) : []
     return {
       plan,
       teams,
@@ -76,23 +76,23 @@ export class ProposalService {
         services: assignments.map((a) => a.plan.date),
         maxPerMonth: servicePreference?.maxPerMonth ?? null,
         preferredTypeIds: servicePreference?.serviceTypes.map((t) => t.id) ?? [],
-        householdId: household?.householdId ?? null,
-        prefersHousehold: servicePreference?.withHousehold ?? false,
+        householdId: withHouseholds ? household?.householdId ?? null : null,
+        prefersHousehold: withHouseholds && (servicePreference?.withHousehold ?? false),
       })),
       servingHouseholds: relatives.filter((a) => today(a.plan.date) === today(plan.date)).flatMap((a) => a.person.household?.householdId ?? []),
     }
   }
 
   /** Read-only. */
-  async preview(planId: string): Promise<PlanProposal> {
-    return propose(await this.situation(this.prisma, planId))
+  async preview(user: AuthUser, planId: string): Promise<PlanProposal> {
+    return propose(await this.situation(this.prisma, planId, isAdmin(user)))
   }
 
   /** All or nothing: the lines are checked again under the lock, with the same rules as the proposal. */
   async accept(planId: string, { assignments }: ProposalDto): Promise<Plan> {
     return this.prisma.$transaction(async (tx) => {
       await lockSchedule(tx, planId, assignments.map((a) => a.personId))
-      const problems = lineProblems(assignments, await this.situation(tx, planId))
+      const problems = lineProblems(assignments, await this.situation(tx, planId, false))
       if (problems.length) throw new ConflictException(`Rien n’a été enregistré, la situation a changé. ${problems.join(' ')}`)
       await tx.assignment.createMany({ data: assignments.map(({ personId, teamId, position }) => ({ planId, personId, teamId, position, status: 'pending' as const })) })
       return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
@@ -101,13 +101,14 @@ export class ProposalService {
 }
 
 @Roles('admin')
+@Delegate('planning')
 @Controller('plans/:id/proposal')
 export class ProposalController {
   constructor(private readonly service: ProposalService) {}
 
   @Get()
-  preview(@Param('id') id: string) {
-    return this.service.preview(id)
+  preview(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.preview(user, id)
   }
 
   @Post()
