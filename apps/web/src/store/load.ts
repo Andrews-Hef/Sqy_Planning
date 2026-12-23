@@ -11,6 +11,8 @@ import { useConnectionStore } from './useConnectionStore'
 /** A member receives nothing of the others' fiches but their names. */
 const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
 
+const DATA = Object.keys(EMPTY) as (keyof typeof EMPTY)[]
+
 const isDiscussion = (scope: HistoryScope) => scope.startsWith('groups/') || scope.startsWith('messages/')
 const forbidden = (err: unknown) => err instanceof ApiError && err.status === 403
 const missingGroup = (scope: HistoryScope, err: unknown) => scope.startsWith('messages/') && err instanceof ApiError && err.status === 404
@@ -81,7 +83,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       const userId = useAuthStore.getState().session?.user.id
       let loadId = ++loads
       let baseline = get()
-      const writesOvertook = () => get().tasks !== baseline.tasks || get().groupMessages !== baseline.groupMessages || get().accounts !== baseline.accounts || get().accessRoles !== baseline.accessRoles
+      // Whatever was saved here meanwhile: the answer may have been read before it, and this screen is not told of its own changes.
+      const writesOvertook = () => DATA.some((key) => get()[key] !== baseline[key])
       // Only the latest refresh for this session can replace the snapshot.
       const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
