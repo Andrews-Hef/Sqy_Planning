@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CheckIn, GroupMessage } from '@rassemble/shared'
+import type { GroupMessage } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma } from '../generated/prisma/client'
@@ -68,16 +68,13 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
     return [...accounts.keys()].filter((name) => before.get(name) !== after.get(name))
   }
 
-  it('pointage : la personne arrivée et ceux qui gèrent les présences', async () => {
+  it('pointage : ceux qui gèrent les présences, pas la personne arrivée', async () => {
     const { personId } = accounts.get('arrivé')!
-    let made!: CheckIn
     const changed = await changedBy(['/bootstrap', '/history/plans', '/stats?from=2026-01-01&to=2026-12-31', `/history/events/${ids.event}`, `/history/people/${personId}`], async () => {
-      const res = await api.call<CheckIn>('admin', 'POST', '/check-ins', { id: randomUUID(), personId, eventId: ids.event, eventName: run, date: new Date().toISOString() })
-      made = res.data
-      return res
+      return api.call('admin', 'POST', '/check-ins', { id: randomUUID(), personId, eventId: ids.event, eventName: run, date: new Date().toISOString() })
     })
-    expect(changed).toEqual(['admin', 'arrivé', 'attendance'])
-    expect(await told(checkInAudience(made))).toEqual(changed)
+    expect(changed).toEqual(['admin', 'attendance'])
+    expect(await told(checkInAudience(undefined))).toEqual(changed)
   })
 
   it('message : les membres du groupe et les admins', async () => {
