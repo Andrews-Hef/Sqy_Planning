@@ -15,11 +15,15 @@ Un super-administrateur ouvre **Réglages → Demandes aux départements**. Si l
 | Ajouter une nouvelle équipe | Dans **Départements**, choisir **Ajouter un département**, le nommer et chercher les comptes actifs à désigner. Créer ensuite un circuit ou ajouter une étape à un circuit existant. |
 | Réunir plusieurs équipes autour d’un projet | Créer un circuit avec un volet par équipe. Choisir les questions, les volets facultatifs et les accords nécessaires avant chaque validation. |
 | Suspendre les nouveaux envois | Désactiver le circuit. Les destinataires encore habilités peuvent terminer les dossiers déjà reçus. |
-| Retirer un département | Retirer d’abord ses étapes des circuits. Vérifier les demandes en cours avant de confirmer la suppression des accès. |
+| Retirer un département | Retirer d’abord ses étapes des circuits. Si des volets en cours perdent leur dernier destinataire, l’écran en donne le nombre et demande de confirmer. |
 
 Les modèles proposent l’Anciennat, le Secrétariat, la Trésorerie, la Communication, EDS Adultes, l’Évangélisation, Musique et Liturgie, Technique et son/vidéo, le Diaconat, EDS Enfants, MBS, JA, MAE, MIFEM, Santé, le Secours Adventiste, le Ministère des Hommes, le Ministère des Séniors, l’Éducation Chrétienne, Prière et Famille. Le Comité et le Pasteur sont également proposés. Chaque intitulé reste modifiable.
 
 **Un changement de responsable ne transfère aucun ancien dossier.** Une personne retirée perd l’accès aux volets du département, même si elle est ensuite ajoutée de nouveau. Son remplaçant reçoit les nouvelles demandes. Si aucun destinataire d’origine ne peut encore traiter un volet, le membre voit **Sans destinataire** et peut refaire une demande après avoir vérifié les nouveaux destinataires.
+
+**Avant de couper un dossier en cours, l’écran prévient.** Si un retrait laisse des volets ouverts sans aucun destinataire, il indique combien, et combien d’autres volets attendaient leur accord et ne pourront plus être acceptés. Rien n’est enregistré sans confirmation.
+
+**Plusieurs administrateurs peuvent régler en même temps.** Chacun n’enregistre que les départements et les circuits qu’il a changés. Si deux personnes changent le même, la seconde est prévenue et garde sa saisie à l’écran.
 
 ## Essayer avec une rencontre
 
@@ -34,8 +38,10 @@ Cet ordre est un exemple modifiable. Déplacer une étape change son ordre d’a
 
 ## Suivre ou corriger une demande
 
-- **Mes demandes** permet de consulter les échanges, répondre à une demande de précision et retirer l’ensemble de la demande. Le retrait reste visible dans l’historique.
-- **Boîte de réception** permet de chercher par titre, auteur ou type de demande, de filtrer par département et de distinguer les volets à traiter, en attente ou terminés. L’agenda présente les volets acceptés et datés.
+- **Mes demandes** permet de consulter les échanges, répondre à une demande de précision et retirer l’ensemble de la demande. Le retrait reste visible dans l’historique. La page montre les demandes en cours et les accords pour aujourd’hui ou une date à venir. Le bouton **Voir mes demandes terminées** affiche les autres, 30 à la fois.
+- **Boîte de réception** permet de chercher par titre, auteur ou type de demande, de filtrer par département et de distinguer les volets à traiter, en attente ou terminés. L’agenda présente les volets acceptés et datés. Les volets terminés et les semaines passées se chargent quand on les ouvre. La recherche porte sur ce qui est affiché : **Afficher la suite** permet de remonter plus loin.
+- **Qui a répondu ?** Les destinataires d’un volet voient dans ses échanges le nom de la personne qui a répondu. Le demandeur voit seulement le département. Les réponses enregistrées avant cette nouveauté restent sans nom. Si le compte a été supprimé, l’historique indique « compte supprimé ».
+- **Connexion coupée pendant un envoi.** Corriger le texte puis renvoyer ne crée pas de seconde demande. Si la première est déjà arrivée, l’écran le signale : vérifier **Mes demandes** avant de recommencer.
 - Si la date change, prévenir les équipes, retirer la demande et en refaire une. Vérifier séparément les réservations et annonces déjà créées. L’accord sur un volet ne réserve aucune salle et ne publie aucun texte.
 
 ## Préparer les annonces de la semaine
@@ -48,8 +54,8 @@ Dans **Annonces → Préparer la semaine**, choisir une semaine du lundi au dima
 
 - Désigner les destinataires autorisés et vérifier avec des comptes fictifs les décisions qui doivent se faire en parallèle ou dans l’ordre. Le demandeur ne peut pas traiter sa propre demande. Un volet sans autre destinataire actif empêche l’envoi.
 - Garder les circuits sensibles en brouillon jusqu’à accord sur les personnes habilitées, la durée de conservation et le traitement des suppressions. Pour un entretien, demander uniquement un moyen de rappel et des disponibilités. Tous les messages d’un volet sont visibles de l’auteur.
-- Le rôle administrateur seul ne donne pas accès aux échanges. L’export personnel de l’auteur inclut ses demandes. L’export administratif d’une fiche les exclut. Supprimer le compte de l’auteur efface les demandes associées.
-- Les limites actuelles sont de 64 départements, 100 circuits, 32 étapes par circuit, 20 destinataires par département et 20 questions par étape. La configuration complète et chaque envoi sont limités séparément à 100 Kio.
+- Le rôle administrateur seul ne donne pas accès aux échanges. L’export personnel de l’auteur inclut ses demandes. L’export administratif d’une fiche indique seulement leur nombre, jamais leur contenu. Supprimer le compte de l’auteur efface les demandes associées.
+- Les limites actuelles sont de 64 départements, 100 circuits, 32 étapes par circuit, 20 destinataires par département et 20 questions par étape. Une personne peut avoir 20 demandes en cours à la fois. La configuration complète et chaque envoi sont limités séparément à 100 Kio.
 
 ## Pistes pour la suite
 
