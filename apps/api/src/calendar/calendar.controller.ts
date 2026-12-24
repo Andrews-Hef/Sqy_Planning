@@ -138,7 +138,10 @@ export class CalendarService {
       { start, durationMin },
       normalized,
       resources,
-      others.map((o) => ({ resourceId: o.resourceId, quantity: o.quantity, title: o.event.title, start: o.event.start, durationMin: o.event.durationMin })),
+      // No event: just deleted, it holds nothing any more (common/snapshot.ts).
+      others
+        .filter((o) => (o.event as unknown) !== null)
+        .map((o) => ({ resourceId: o.resourceId, quantity: o.quantity, title: o.event.title, start: o.event.start, durationMin: o.event.durationMin })),
     )
     if (problems.length) throw new ConflictException(problems.join(' '))
     return normalized

@@ -5,6 +5,7 @@ import { Type } from 'class-transformer'
 import { IsDateString, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator'
 import { Roles } from '../auth/decorators'
 import type { Prisma } from '../generated/prisma/client'
+import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { JournalInterceptor } from './journal.interceptor'
 
@@ -55,10 +56,12 @@ export class JournalService {
 
   /** Read when the journal is shown, never stored in it. A deleted account has no name. */
   private async authorNames(ids: string[]) {
-    const users = await this.prisma.user.findMany({
-      where: { id: { in: [...new Set(ids)] } },
-      select: { id: true, person: { select: { firstName: true, lastName: true } } },
-    })
+    const users = await snapshot(this.prisma, (tx) =>
+      tx.user.findMany({
+        where: { id: { in: [...new Set(ids)] } },
+        select: { id: true, person: { select: { firstName: true, lastName: true } } },
+      }),
+    )
     return new Map(users.map((u) => [u.id, `${u.person.firstName} ${u.person.lastName}`]))
   }
 }

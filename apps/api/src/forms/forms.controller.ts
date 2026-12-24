@@ -15,6 +15,7 @@ import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { ONE_LINE, OPTIONS_MAX } from '../people/custom-fields'
 import { CustomFieldOptionDto } from '../people/custom-fields.controller'
+import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { answerRefusal, lossesOf, lossText, openingRefusal, QUESTION_TYPES, QUESTIONS_MAX, questionsRefusal, readResponse, responsesCsv, responsesText, sameQuestions, typeRefusal, type QuestionInput } from './rules'
 
@@ -199,11 +200,13 @@ export class FormsService {
 
   async exportCsv(id: string): Promise<string> {
     const { questions } = await this.read(this.prisma, id)
-    const rows = await this.prisma.formResponse.findMany({
-      where: { formId: id },
-      include: { ...RESPONSE_INCLUDE, person: { select: { firstName: true, lastName: true } } },
-      orderBy: [{ person: { lastName: 'asc' } }, { person: { firstName: 'asc' } }],
-    })
+    const rows = await snapshot(this.prisma, (tx) =>
+      tx.formResponse.findMany({
+        where: { formId: id },
+        include: { ...RESPONSE_INCLUDE, person: { select: { firstName: true, lastName: true } } },
+        orderBy: [{ person: { lastName: 'asc' } }, { person: { firstName: 'asc' } }],
+      }),
+    )
     return responsesCsv(questions, rows.map((r) => ({ ...toFormResponse(r), ...r.person })))
   }
 }

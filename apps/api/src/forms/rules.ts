@@ -133,8 +133,9 @@ export function readResponse(questions: FormQuestion[], answers: { questionId: s
   return lines.length ? { lines } : { errors: ['Répondez à au moins une question.'] }
 }
 
-/** The answers held by the lines of a response. */
-export function toFormAnswers(lines: (AnswerRow & { question: { type: FormQuestionType } })[]): FormAnswer[] {
+/** The answers held by the lines of a response. No question: just deleted, its answers with it (common/snapshot.ts). */
+export function toFormAnswers(rows: (AnswerRow & { question: { type: FormQuestionType } | null })[]): FormAnswer[] {
+  const lines = rows.flatMap(({ question, ...line }) => (question ? [{ ...line, question }] : []))
   return [...new Set(lines.map((l) => l.questionId))].map((questionId) => {
     const own = lines.filter((l) => l.questionId === questionId)
     return { questionId, value: own[0].question.type === 'choices' ? own.flatMap((l) => l.optionId ?? []) : toCustomValue(own[0]) }

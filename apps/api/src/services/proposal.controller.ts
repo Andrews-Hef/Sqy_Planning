@@ -73,14 +73,15 @@ export class ProposalService {
       people: people.map(({ unavailabilities, assignments, servicePreference, household, ...person }) => ({
         ...person,
         unavailable: unavailabilities.length > 0,
-        services: assignments.map((a) => a.plan.date),
+        // No plan: just deleted (common/snapshot.ts).
+        services: assignments.flatMap((a) => a.plan?.date ?? []),
         maxPerMonth: servicePreference?.maxPerMonth ?? null,
         preferredTypeIds: servicePreference?.serviceTypes.map((t) => t.id) ?? [],
         preferredMoments: servicePreference?.moments ?? [],
         householdId: withHouseholds ? household?.householdId ?? null : null,
         prefersHousehold: withHouseholds && (servicePreference?.withHousehold ?? false),
       })),
-      servingHouseholds: relatives.filter((a) => today(a.plan.date) === today(plan.date)).flatMap((a) => a.person.household?.householdId ?? []),
+      servingHouseholds: relatives.filter((a) => a.plan && today(a.plan.date) === today(plan.date)).flatMap((a) => a.person?.household?.householdId ?? []),
     }
   }
 

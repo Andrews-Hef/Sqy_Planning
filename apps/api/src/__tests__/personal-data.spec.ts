@@ -181,7 +181,7 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
 describe('données d’une personne : droits', () => {
   const asked: string[] = []
   let journalAsked: unknown
-  const prisma = {
+  const db = {
     person: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         asked.push(where.id)
@@ -194,7 +194,8 @@ describe('données d’une personne : droits', () => {
         return [{ createdAt: d, action: 'update', type: 'song' }]
       },
     },
-  } as unknown as PrismaService
+  }
+  const prisma = { ...db, $transaction: (fn: (tx: typeof db) => unknown) => fn(db) } as unknown as PrismaService
   const controller = new PersonalDataController(new PersonalDataService(prisma))
   const can = (handler: 'forPerson' | 'mine', role: string) =>
     new RolesGuard(new Reflector()).canActivate({

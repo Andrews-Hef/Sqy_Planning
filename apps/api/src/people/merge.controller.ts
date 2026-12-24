@@ -6,6 +6,7 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { holdFields, holdTypes, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
+import { snapshot } from '../common/snapshot'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
@@ -68,8 +69,10 @@ export class MergeService {
 
   /** Read-only. */
   async preview(actor: AuthUser, ids: MergeIds): Promise<MergePreview> {
-    await this.load(this.prisma, ids)
-    const plans = await planRelations(this.context(this.prisma, actor, ids))
+    const plans = await snapshot(this.prisma, async (tx) => {
+      await this.load(tx, ids)
+      return planRelations(this.context(tx, actor, ids))
+    })
     return {
       relations: plans.flatMap(({ key, label, moved, merged = 0, detail }) => (moved + merged > 0 ? [{ key, label, moved, merged, ...(detail && { detail }) }] : [])),
       warnings: plans.flatMap((p) => p.warnings ?? []),

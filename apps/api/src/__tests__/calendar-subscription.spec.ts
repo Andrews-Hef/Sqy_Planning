@@ -106,6 +106,7 @@ class FakeDb {
       this.subscriptions = this.subscriptions.filter((s) => s.userId !== where.userId)
     },
   }
+  $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
   assignment = {
     findMany: async ({ where, select }: { where: { personId: string; status: { not: string }; plan: { date: { gte: Date } } }; select: unknown }) => {
       this.selects.push(select)

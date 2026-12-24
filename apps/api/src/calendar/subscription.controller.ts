@@ -3,6 +3,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler'
 import type { AuthUser, CalendarSubscription, CalendarSubscriptionLink } from '@rassemble/shared'
 import { CurrentUser, Public } from '../auth/decorators'
 import { hashToken, newLinkToken } from '../auth/tokens'
+import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { type IcalEvent, toIcal } from './ical'
 
@@ -53,22 +54,24 @@ export class SubscriptionService {
     const subscription = token
       ? await this.prisma.calendarSubscription.findUnique({ where: { tokenHash: hashToken(token) }, select: { user: { select: { personId: true } } } })
       : null
-    if (!subscription) throw new NotFoundException(NOT_FOUND)
+    if (!subscription?.user) throw new NotFoundException(NOT_FOUND)
 
     const since = new Date(now.getTime() - PAST_DAYS * 24 * 3600_000)
     const [organization, assignments, events] = await Promise.all([
       this.prisma.organization.findUnique({ where: { id: 1 }, select: { name: true } }),
-      this.prisma.assignment.findMany({
-        where: { personId: subscription.user.personId, status: { not: 'declined' }, plan: { date: { gte: since } } },
-        select: {
-          id: true,
-          position: true,
-          status: true,
-          team: { select: { name: true } },
-          plan: { select: { title: true, date: true, items: { select: { durationMin: true } } } },
-        },
-        orderBy: { plan: { date: 'asc' } },
-      }),
+      snapshot(this.prisma, (tx) =>
+        tx.assignment.findMany({
+          where: { personId: subscription.user.personId, status: { not: 'declined' }, plan: { date: { gte: since } } },
+          select: {
+            id: true,
+            position: true,
+            status: true,
+            team: { select: { name: true } },
+            plan: { select: { title: true, date: true, items: { select: { durationMin: true } } } },
+          },
+          orderBy: { plan: { date: 'asc' } },
+        }),
+      ),
       this.prisma.calendarEvent.findMany({
         where: { start: { gte: since } },
         select: { id: true, title: true, start: true, durationMin: true, location: true },
