@@ -1,13 +1,14 @@
 /**
- * Ce qu'un membre lit et peut écrire quand toutes les fonctions contiennent des données d'un autre, par les vraies routes.
+ * Ce qu'un membre, puis chaque droit délégué seul, lit et peut écrire quand toutes les fonctions contiennent des données d'un autre, par les vraies routes.
  * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run membre.db
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CalendarEvent, Form, Group, GroupLink, GroupMeeting, Plan } from '@rassemble/shared'
+import type { CalendarEvent, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { PERMISSIONS } from '../access-roles/rules'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -21,6 +22,8 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   let api: Awaited<ReturnType<typeof startApi>>
   let other: string
   let asOther: string
+  /** Every address that gives data to someone in charge, with the ids of what the other person did. */
+  let reads: string[]
   let writes: [method: string, path: string, body: object | undefined, status: number][]
 
   const make = async <T = { id: string }>(token: string | null, method: string, path: string, body?: object) => {
@@ -32,6 +35,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   beforeAll(async () => {
     api = await startApi(url!, RUN)
     other = await api.newPerson('Autre')
+    reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['donations', 'events', 'plans', 'tasks'].map((what) => `/history/${what}`)]
     asOther = await api.signIn(other, 'member')
     const field = await make(null, 'POST', '/custom-fields', { name: hidden('champ'), type: 'text' })
     await make(null, 'PATCH', `/people/${other}`, { email: `cache_mail_${RUN}@exemple.fr`, phone: hidden('tel'), address: hidden('adresse'), city: hidden('ville'), notes: hidden('note'), tags: [hidden('etiquette')], customValues: [{ fieldId: field.id, value: hidden('valeur') }] })
@@ -51,6 +55,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
       await make(asOther, 'POST', `/groups/${id}/messages`, { text: hidden('message') })
       const [meeting] = await make<GroupMeeting[]>(asOther, 'POST', `/groups/${id}/meetings`, { date: DAY, startTime: '10:00', endTime: '11:00', note: hidden('rencontre') })
       const link = await make<GroupLink>(asOther, 'POST', `/groups/${id}/links`, { title: hidden('lien'), url: 'https://exemple.fr' })
+      reads.push(`/groups/${id}/messages`, `/history/groups/${id}`)
       const refused = access === 'confidential' ? 404 : 403
       const path = `/groups/${id}`
       return [
@@ -79,6 +84,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await make(null, 'POST', `/forms/${form.id}/open`)
     await make(asOther, 'PUT', `/forms/${form.id}/response`, { revision: form.revision, answers: [{ questionId: form.questions[0].id, value: hidden('formulaire') }] })
 
+    reads.push(`/history/events/${event.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
     writes = [
       ...groups,
       ['PATCH', `/plans/${plan.id}/assignments/${assignments[0].id}`, { status: 'declined' }, 403],
@@ -99,6 +105,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await prisma.plan.deleteMany({ where: { title: mine } })
     for (const table of ['song', 'calendarEvent', 'announcement', 'eventRequest', 'task', 'form'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: mine } })
     for (const table of ['team', 'serviceType', 'group', 'household', 'pathway', 'personList', 'customField'] as const) await (prisma[table] as typeof prisma.group).deleteMany({ where: { name: mine } })
+    await prisma.accessRole.deleteMany({ where: { name: mine } })
     await api.stop()
   })
 
@@ -116,5 +123,33 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     // A body naming someone else is ignored: it is always for the signed-in person.
     const { data } = await api.call<{ personId: string }>('member', 'POST', '/unavailabilities', { personId: other, startDate: DAY, endDate: DAY })
     expect(data.personId).toBe(api.ids.member)
+  })
+
+  /** Marks given by all the addresses this account may read. */
+  const marks = async (token: string) => {
+    const answers = await Promise.all(reads.map((path) => api.callAs(token, 'GET', path)))
+    const text = answers.filter((a) => a.status === 200).map((a) => a.text).join()
+    return [...new Set([...text.matchAll(new RegExp(`cache_([a-z]+)_${RUN}`, 'g'))].map((m) => m[1]))].sort()
+  }
+
+  /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
+  const READS: Record<Permission, string[]> = {
+    songs: ['chant'],
+    teams: [],
+    planning: ['chant', 'motif'],
+    announcements: ['annonce'],
+    attendance: ['reponse'],
+    people: ['adresse', 'etiquette', 'mail', 'note', 'suivi', 'tel', 'ville'],
+    pathways: ['parcours'],
+    stats: [],
+    forms: ['brouillon', 'formulaire'],
+    events: ['demande', 'reponse'],
+  }
+
+  it.each(PERMISSIONS)('le droit « %s » seul ne lit que ce qu’il gère', async (permission) => {
+    const personId = await api.newPerson(permission)
+    const token = await api.signIn(personId, 'member')
+    await api.prisma.user.update({ where: { personId }, data: { accessRoles: { create: { name: `${RUN} ${permission}`, permissions: [permission] } } } })
+    expect(await marks(token)).toEqual(READS[permission])
   })
 })

@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PERMISSIONS } from '../access-roles/rules'
 import { AppModule } from '../app.module'
 import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
 import { routeOf } from '../journal/routes'
@@ -200,6 +201,8 @@ describe('droits de chaque route', () => {
   let app: INestApplication
   let url: string
   let token: string
+  /** Rights of the only account, a member. */
+  let permissions: string[] = []
 
   beforeAll(async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
@@ -208,7 +211,7 @@ describe('droits de chaque route', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
-        user: { findUnique: async () => member },
+        user: { findUnique: async () => ({ ...member, accessRoles: [{ permissions }] }) },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -267,5 +270,12 @@ describe('droits de chaque route', () => {
 
   it('un membre est refusé sur toutes les routes admin', async () => {
     expect(await others(ROUTES.admin, 403, { authorization: `Bearer ${token}` })).toEqual([])
+  })
+
+  it.each(PERMISSIONS)('le droit « %s » seul n’ouvre que ses routes admin', async (permission) => {
+    permissions = [permission]
+    const closed = ROUTES.admin.filter((route) => !delegations[route]?.includes(permission))
+    expect(await others(closed, 403, { authorization: `Bearer ${token}` })).toEqual([])
+    permissions = []
   })
 })
