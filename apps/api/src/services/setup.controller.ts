@@ -138,6 +138,7 @@ export class SetupService {
   /** Refused while it has plans. The volunteers who prefer it lose that choice, once agreed. */
   async removeType(id: string, { confirmedLoss }: ConfirmedLossDto) {
     await this.prisma.$transaction(async (tx) => {
+      await lockServing(tx)
       // Hold the foreign key: no plan or preference can name it after the check.
       const type = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "service_types" WHERE "id" = ${id} FOR UPDATE`
       if (!type.length) throw new NotFoundException(TYPE_NOT_FOUND)
@@ -208,6 +209,7 @@ export class SetupService {
   /** Deleting a team also deletes its assignments and open positions (cascade), once agreed. */
   async removeTeam(user: AuthUser, id: string, { confirmedLoss }: ConfirmedLossDto) {
     await this.prisma.$transaction(async (tx) => {
+      await lockServing(tx)
       // Hold the foreign key so another plan cannot attach an assignment or position after the check.
       const team = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "teams" WHERE "id" = ${id} FOR UPDATE`
       if (!team.length) throw new NotFoundException(TEAM_NOT_FOUND)
