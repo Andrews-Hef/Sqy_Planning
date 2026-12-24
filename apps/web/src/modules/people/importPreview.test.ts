@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { ApiError, ConnectionError } from '../../lib/http'
 import { NO_PREVIEW, previewFailed, previewReceived } from './importPreview'
 
-const preview: ImportPreview = { encoding: 'utf-8', delimiter: ';', headers: ['Prénom', 'Nom', 'Notes'], mapping: { firstName: 0, lastName: 1, notes: 2 }, rows: [], counts: { ready: 1, error: 0, duplicate: 0, doubtful: 0 } }
+const preview: ImportPreview = { encoding: 'utf-8', delimiter: ';', headers: ['Prénom', 'Nom', 'Notes'], mapping: { firstName: 0, lastName: 1, notes: 2 }, notices: [], rows: [], counts: { ready: 1, error: 0, duplicate: 0, doubtful: 0, cutPhones: 0 } }
 
 describe('aperçu d’un import de fiches', () => {
   it('une panne ou un refus garde les colonnes choisies, sans laisser importer', () => {

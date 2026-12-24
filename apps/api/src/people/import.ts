@@ -9,6 +9,10 @@ import type { ValueColumns } from './custom-fields'
 
 export const MAX_ROWS = 1000
 export const MAX_BYTES = 1024 * 1024
+export const TOO_BIG = 'Le fichier dépasse 1 Mo. Découpez-le en plusieurs fichiers, en recopiant la ligne de titres en haut de chacun.'
+
+/** "1 000", without breaking the line. */
+const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0')
 
 export const FIELDS: ImportField[] = ['firstName', 'lastName', 'gender', 'email', 'phone', 'address', 'city', 'birthdate', 'status', 'tags', 'joinedAt', 'notes']
 
@@ -45,20 +49,23 @@ export const fold = (s: string) =>
     .replace(/[^\p{L}\p{N}]+/gu, ' ')
     .trim()
 
-/** Header names recognised for each field (already folded). */
+/** Header names recognised for each field (already folded). Only names with a single possible meaning. */
 const SYNONYMS: Record<ImportField, string[]> = {
-  firstName: ['prenom', 'prenoms', 'first name', 'firstname', 'given name'],
-  lastName: ['nom', 'nom de famille', 'last name', 'lastname', 'surname', 'family name'],
-  gender: ['genre', 'sexe', 'gender', 'sex', 'civilite'],
-  email: ['e mail', 'email', 'mail', 'courriel', 'adresse e mail', 'adresse mail', 'adresse email'],
-  phone: ['telephone', 'tel', 'portable', 'mobile', 'phone', 'numero de telephone', 'telephone portable'],
-  address: ['adresse', 'adresse postale', 'address', 'rue'],
+  firstName: ['prenom', 'prenoms', 'prenom s', 'first name', 'firstname', 'given name'],
+  lastName: ['nom', 'nom de famille', 'nom d usage', 'last name', 'lastname', 'surname', 'family name'],
+  gender: ['genre', 'sexe', 'gender', 'sex', 'civilite', 'h f', 'f h', 'm f', 'f m'],
+  email: ['e mail', 'email', 'mail', 'courriel', 'adresse e mail', 'adresse mail', 'adresse email', 'adresse courriel', 'adresse electronique', 'courrier electronique', 'mel'],
+  phone: [
+    ...['telephone', 'tel'].flatMap((t) => [t, `${t} portable`, `${t} mobile`, `${t} fixe`, `${t} domicile`, `numero de ${t}`, `n de ${t}`]),
+    ...['portable', 'mobile', 'fixe', 'gsm', 'phone', 'numero de portable'],
+  ],
+  address: ['adresse', 'adresse postale', 'adresse complete', 'adresse 1', 'address', 'rue'],
   city: ['ville', 'commune', 'city', 'localite'],
-  birthdate: ['date de naissance', 'naissance', 'ne le', 'ne e le', 'nee le', 'birthdate', 'birthday', 'date of birth', 'anniversaire'],
+  birthdate: ['date de naissance', 'naissance', 'date naissance', 'date de naissance jj mm aaaa', 'ne le', 'ne e le', 'nee le', 'ne nee le', 'ne ou nee le', 'birthdate', 'birthday', 'date of birth', 'anniversaire'],
   status: ['statut', 'status'],
   tags: ['tags', 'tag', 'etiquettes', 'etiquette', 'roles', 'tags roles'],
-  joinedAt: ['arrive e le', 'arrive le', 'arrivee le', 'date d arrivee', 'arrivee', 'membre depuis', 'joined', 'date d inscription'],
-  notes: ['notes', 'note', 'remarques', 'remarque', 'commentaire', 'commentaires'],
+  joinedAt: ['arrive e le', 'arrive le', 'arrivee le', 'date d arrivee', 'date arrivee', 'arrivee', 'membre depuis', 'joined', 'date d inscription'],
+  notes: ['notes', 'note', 'remarques', 'remarque', 'commentaire', 'commentaires', 'observation', 'observations'],
 }
 
 /** A custom field a column can be mapped to. Built by importTargets() in custom-fields.ts, with the rules of the form. */
@@ -71,9 +78,14 @@ export interface CustomTarget {
   read: (cell: string) => { columns: ValueColumns | null } | { error: string }
 }
 
+/** Columns whose title may mean this field. */
+const candidates = (folded: string[], field: ImportField) => folded.flatMap((h, i) => (SYNONYMS[field].includes(h) ? [i] : []))
+
 /**
  * Proposed column for each field, from the header names. Each column is used once.
  * The custom fields come first: their exact name says more than a synonym ("Commentaires" for the notes).
+ * Of several possible columns ("Tél. fixe" and "Portable"), only one with the very name of the field is
+ * proposed; otherwise none is, and columnNotices() says so.
  */
 export function suggestMapping(headers: string[], custom: CustomTarget[] = []): ImportMapping {
   const mapping: ImportMapping = {}
@@ -87,14 +99,47 @@ export function suggestMapping(headers: string[], custom: CustomTarget[] = []): 
   }
   const folded = headers.map(fold)
   for (const field of FIELDS) {
-    const index = folded.findIndex((h, i) => !used.has(i) && SYNONYMS[field].includes(h))
-    if (index >= 0) {
+    const possible = candidates(folded, field).filter((i) => !used.has(i))
+    const named = possible.filter((i) => folded[i] === fold(FIELD_LABEL[field]))
+    const [index, other] = named.length ? named : possible
+    if (index !== undefined && other === undefined) {
       mapping[field] = index
       used.add(index)
     }
   }
   return mapping
 }
+
+const quoteAll = (names: string[]) => names.map((n) => `« ${n} »`).join(', ')
+
+/** What the admin should know about the columns: fields with several possible ones, and those left out although they hold something. */
+export function columnNotices({ headers, rows }: Pick<ReadFile, 'headers' | 'rows'>, mapping: ImportMapping): string[] {
+  const notices: string[] = []
+  const folded = headers.map(fold)
+  const title = (i: number) => headers[i] || `Colonne ${i + 1}`
+  const left = new Set(Array.from({ length: columnCount({ headers, rows }) }, (_, i) => i))
+  for (const index of Object.values(mapping)) if (index != null) left.delete(index)
+
+  for (const field of FIELDS) {
+    const others = candidates(folded, field).filter((i) => left.has(i))
+    const chosen = mapping[field]
+    if (!others.length || (chosen == null && others.length === 1)) continue
+    const names = quoteAll(others.map(title))
+    notices.push(
+      chosen == null
+        ? `${FIELD_LABEL[field]} : plusieurs colonnes possibles (${names}). Choisissez celle à importer.`
+        : `${FIELD_LABEL[field]} : une seule colonne est importée, « ${title(chosen)} ». Autre possibilité : ${names}.`,
+    )
+    for (const i of others) left.delete(i)
+  }
+
+  const lost = [...left].filter((i) => rows.some((r) => r[i]?.trim()))
+  if (lost.length) notices.push(`Non importé : ${quoteAll(lost.map(title))}. Pour garder une colonne, créez d’abord dans les Réglages un champ personnalisé du même nom.`)
+  return notices
+}
+
+/** Some rows may be longer than the titles. */
+export const columnCount = ({ headers, rows }: Pick<ReadFile, 'headers' | 'rows'>) => rows.reduce((max, r) => Math.max(max, r.length), headers.length)
 
 /** Errors in the mapping itself (unknown field, column used twice, names missing). */
 export function mappingErrors(mapping: ImportMapping, columns: number, custom: CustomTarget[] = []): string[] {
@@ -145,6 +190,11 @@ export function parseDate(value: string): string | { error: string } {
     y = Number(match[1])
     m = Number(match[2])
     d = Number(match[3])
+  } else if (/^\d{5}([.,]\d+)?$/.test(v)) {
+    // Not converted: the same number is another day in a file made by an old Excel for Mac.
+    return { error: `« ${v} » est le numéro d’une date dans le tableur. Mettez la colonne au format Date (JJ/MM/AAAA), puis enregistrez de nouveau le fichier` }
+  } else if (/^(19|20)\d{2}$/.test(v)) {
+    return { error: 'année seule, il manque le jour et le mois' }
   } else {
     return { error: `format non reconnu (JJ/MM/AAAA ou AAAA-MM-JJ attendu)` }
   }
@@ -154,7 +204,7 @@ export function parseDate(value: string): string | { error: string } {
 
 export function parseGender(value: string): 'F' | 'M' | null {
   const v = fold(value)
-  if (['f', 'femme', 'feminin', 'mme', 'madame', 'mlle', 'w', 'woman', 'female'].includes(v)) return 'F'
+  if (['f', 'femme', 'feminin', 'mme', 'madame', 'mlle', 'melle', 'w', 'woman', 'female'].includes(v)) return 'F'
   if (['m', 'h', 'homme', 'masculin', 'mr', 'monsieur', 'man', 'male'].includes(v)) return 'M'
   return null
 }
@@ -168,6 +218,19 @@ export function parseStatus(value: string): MembershipStatus | null {
   if (v === 'visiteuse') return 'visiteur'
   if (v === 'inactive') return 'inactif'
   return null
+}
+
+/** A number shortened by a spreadsheet ("6,12E+08"): its digits are lost. */
+const SCIENTIFIC = /^\d([.,]\d+)?E\+?\d+$/i
+
+/**
+ * A spreadsheet that takes a phone for a number drops its first zero, or its "+": "612345678", "33612345678".
+ * Returns the whole number when `value` looks like that. Not certain (a foreign number may have 9 digits), so
+ * it is only applied when the admin asks for it.
+ */
+export function completePhone(value: string): string | null {
+  if (/^[1-9](?:[\s.-]?\d){8}$/.test(value)) return `0${value}`
+  return /^33(?:[\s.-]?\d){9}$/.test(value) && !/^33[\s.-]?0/.test(value) ? `+${value}` : null
 }
 
 /** One tag of a list: between quotes (doubled inside, as in a CSV file), or up to the next separator. */
@@ -198,6 +261,8 @@ export interface AnalyzedRow extends ImportRow {
   custom?: { fieldId: string; columns: ValueColumns }[]
   /** Holds a value a file should not, but a fiche may: refused, unless `keepDoubtful`. */
   doubtful: boolean
+  /** The phone looks cut by a spreadsheet, see completePhone(). */
+  cutPhone: boolean
 }
 
 export interface ReadFile {
@@ -212,7 +277,7 @@ export interface ReadFile {
 export function readFile(base64: string): ReadFile {
   const bytes = Buffer.from(base64, 'base64')
   if (bytes.length === 0) throw new CsvError('Le fichier est vide.')
-  if (bytes.length > MAX_BYTES) throw new CsvError('Le fichier dépasse 1 Mo.')
+  if (bytes.length > MAX_BYTES) throw new CsvError(TOO_BIG)
   const { text, encoding } = decodeCsv(bytes)
   // Not a text file, or a damaged one. The database refuses this character.
   if (text.includes('\0')) throw new CsvError('Le fichier contient des caractères illisibles. Enregistrez-le de nouveau en CSV (UTF-8).')
@@ -220,7 +285,12 @@ export function readFile(base64: string): ReadFile {
   if (rows.length === 0) throw new CsvError('Le fichier est vide.')
   const [headers, ...data] = rows
   if (data.length === 0) throw new CsvError('Le fichier ne contient que la ligne de titres.')
-  if (data.length > MAX_ROWS) throw new CsvError(`Le fichier contient ${data.length} lignes : ${MAX_ROWS} au maximum par import.`)
+  if (data.length > MAX_ROWS) {
+    const files = Math.ceil(data.length / MAX_ROWS)
+    throw new CsvError(
+      `Le fichier contient ${thousands(data.length)} lignes : ${thousands(MAX_ROWS)} au maximum par import. Découpez-le en ${files} fichiers de ${thousands(MAX_ROWS)} lignes au plus, en recopiant la ligne de titres en haut de chacun, puis importez-les l’un après l’autre.`,
+    )
+  }
   return { encoding, delimiter, headers: headers.map((h) => unneutralize(h.trim()).trim()), rows: data, lines: lines.slice(1) }
 }
 
@@ -231,12 +301,13 @@ const nameKey = (p: { firstName: string; lastName: string }) => `${fold(p.firstN
  * and last name ignoring accents and case, against existing fiches and earlier
  * rows of the file. `today` is YYYY-MM-DD (default arrival date, birthdate limit).
  * `keepDoubtful`: for an export of the app, whose fiches must all come back as they were.
+ * `completePhones`: write the phones cut by a spreadsheet in full. Otherwise they are only pointed out.
  */
 export function analyzeImport(
   file: Pick<ReadFile, 'rows' | 'lines'>,
   mapping: ImportMapping,
   existing: ExistingPerson[],
-  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[]; keepDoubtful?: boolean },
+  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[]; keepDoubtful?: boolean; completePhones?: boolean },
 ): AnalyzedRow[] {
   const byEmail = new Map<string, { name: string; line?: number }>()
   const byName = new Map<string, { name: string; line?: number }>()
@@ -253,6 +324,7 @@ export function analyzeImport(
       return i == null ? '' : unneutralize(cells[i] ?? '').trim()
     }
     const errors: string[] = []
+    const warnings: string[] = []
     let doubtful = false
     const doubt = (reason: string) => {
       doubtful = true
@@ -271,6 +343,12 @@ export function analyzeImport(
 
     const email = cell('email')
     if (email && !isFicheEmail(email)) doubt(EMAIL_REFUSED)
+
+    const rawPhone = cell('phone')
+    if (SCIENTIFIC.test(rawPhone)) doubt(`Téléphone : « ${rawPhone} » a été abrégé par le tableur. Mettez la colonne au format Texte et saisissez de nouveau le numéro.`)
+    const completed = completePhone(rawPhone)
+    const phone = (options.completePhones && completed) || rawPhone
+    if (completed) warnings.push(options.completePhones ? `Téléphone complété : ${rawPhone} devient ${completed}.` : `Téléphone : ${rawPhone} semble incomplet (${completed} ?).`)
 
     let gender: 'F' | 'M' | undefined = options.defaultGender
     const rawGender = cell('gender')
@@ -317,8 +395,9 @@ export function analyzeImport(
       return 'error' in value || !value.columns ? [] : [{ fieldId, columns: value.columns }]
     })
 
-    const person = { firstName, lastName, email, phone: cell('phone'), city: cell('city'), birthdate }
-    if (errors.length) return { line, status: 'error' as const, errors, person, doubtful }
+    const person = { firstName, lastName, email, phone, city: cell('city'), birthdate }
+    const common = { line, errors, warnings, person, doubtful, cutPhone: completed !== null }
+    if (errors.length) return { ...common, status: 'error' as const }
 
     const data: PersonData = {
       ...person,
@@ -338,9 +417,9 @@ export function analyzeImport(
     if (email && !sameEmail) byEmail.set(emailKey, { name: `${firstName} ${lastName}`, line })
     if (!sameName) byName.set(key, { name: `${firstName} ${lastName}`, line })
 
-    if (sameEmail) return { line, status: 'duplicate' as const, errors, person, data, custom, doubtful, duplicateOf: { ...sameEmail, reason: 'email' as const } }
-    if (sameName) return { line, status: 'duplicate' as const, errors, person, data, custom, doubtful, duplicateOf: { ...sameName, reason: 'name' as const } }
-    return { line, status: 'ready' as const, errors, person, data, custom, doubtful }
+    if (sameEmail) return { ...common, status: 'duplicate' as const, data, custom, duplicateOf: { ...sameEmail, reason: 'email' as const } }
+    if (sameName) return { ...common, status: 'duplicate' as const, data, custom, duplicateOf: { ...sameName, reason: 'name' as const } }
+    return { ...common, status: 'ready' as const, data, custom }
   })
 }
 

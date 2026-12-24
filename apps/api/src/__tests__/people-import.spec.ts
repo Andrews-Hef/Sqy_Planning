@@ -7,7 +7,7 @@ import { RolesGuard } from '../auth/guards'
 import { decodeCsv, neutralize, parseCsv, toCsv, unneutralize } from '../people/csv'
 import { customColumns, importTargets, toCustomValue } from '../people/custom-fields'
 import { PeopleImportController, PeopleImportService } from '../people/import.controller'
-import { analyzeImport, mappingErrors, MAX_ROWS, parseDate, parseTags, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
+import { analyzeImport, columnNotices, completePhone, mappingErrors, MAX_ROWS, parseDate, parseTags, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
 import type { PrismaService } from '../prisma/prisma.service'
 import { ADMIN } from './users'
 
@@ -22,6 +22,40 @@ describe('lecteur CSV', () => {
     expect(parseCsv('\r\n \nPrénom;Nom\nAnne;Leroy\n')).toEqual({ delimiter: ';', rows: [['Prénom', 'Nom'], ['Anne', 'Leroy']], lines: [3, 4] })
     expect(parseCsv('Prénom,Nom\nAnne,Leroy\n')).toEqual({ delimiter: ',', rows: [['Prénom', 'Nom'], ['Anne', 'Leroy']], lines: [1, 2] })
     expect(parseCsv('Prénom;Nom\r\nAnne;Leroy, fils\r\n').rows).toEqual([['Prénom', 'Nom'], ['Anne', 'Leroy, fils']])
+  })
+
+  it('détecte la tabulation d’un copier-coller depuis un tableur', () => {
+    expect(parseCsv('Prénom\tNom\tTags (a, b)\n\tLeroy\t"x\ty"\n')).toEqual({ delimiter: '\t', rows: [['Prénom', 'Nom', 'Tags (a, b)'], ['', 'Leroy', 'x\ty']], lines: [1, 2] })
+    // Between quotes, a tab is text.
+    expect(parseCsv('"Pré\t\tnom";Nom\nAnne;Leroy\n').delimiter).toBe(';')
+  })
+
+  it.each([
+    ['sep=;\r\nNom;Tags, a, b\r\nLeroy;x\r\n', ';'],
+    ['"sep=,"\nNom,"Tags; a; b"\nLeroy,x\n', ','],
+    ['SEP=\t\nNom\tTags; a; b\nLeroy\tx\n', '\t'],
+    ['sep=;;;\nNom;Tags\nLeroy;x\n', ';'],
+  ])('suit la ligne « sep= » d’Excel sans la prendre pour les titres : %j', (text, delimiter) => {
+    const file = parseCsv(text)
+    expect(file.delimiter).toBe(delimiter)
+    expect(file.rows.map((r) => r[0])).toEqual(['Nom', 'Leroy'])
+    expect(file.rows.every((r) => r.length === 2)).toBe(true)
+    // The numbers are still those of the file.
+    expect(file.lines).toEqual([2, 3])
+  })
+
+  it('refuse un séparateur annoncé mais non géré ; plus bas, « sep=; » est une ligne comme une autre', () => {
+    expect(() => parseCsv('sep=|\nNom|Prénom\n')).toThrow('Séparateur « | » non reconnu')
+    expect(parseCsv('Nom,Notes\nsep=;,x\n').rows[1]).toEqual(['sep=;', 'x'])
+  })
+
+  it('lit l’UTF-16 dans les deux sens, avec ou sans BOM', () => {
+    const text = 'Prénom\tNom\r\nHélène\tLefèvre-Bœuf\r\n'
+    for (const start of ['\uFEFF', '']) {
+      const le = Buffer.from(start + text, 'utf16le')
+      expect(decodeCsv(new Uint8Array(le))).toEqual({ text, encoding: 'utf-16' })
+      expect(decodeCsv(new Uint8Array(Buffer.from(le).swap16()))).toEqual({ text, encoding: 'utf-16' })
+    }
   })
 
   it('gère les guillemets, les guillemets doublés et les retours à la ligne dans une cellule', () => {
@@ -61,6 +95,11 @@ describe('dates', () => {
     expect(parseDate('1990-13-01')).toEqual({ error: 'cette date n’existe pas' })
     expect(parseDate('12.03.1990')).toHaveProperty('error')
     expect(parseDate('1990/03/12')).toHaveProperty('error')
+    // The number of a day in a spreadsheet, or a year alone: said clearly, never converted.
+    expect(parseDate('30746')).toEqual({ error: expect.stringContaining('« 30746 » est le numéro d’une date dans le tableur') })
+    expect(parseDate('30746,5')).toEqual({ error: expect.stringContaining('numéro d’une date') })
+    expect(parseDate('1984')).toEqual({ error: 'année seule, il manque le jour et le mois' })
+    expect(parseDate('0')).toEqual({ error: expect.stringContaining('format non reconnu') })
     // 04/05 is always 4 May, never 5 April.
     expect(parseDate('04/05/1990')).toBe('1990-05-04')
   })
@@ -77,6 +116,21 @@ describe('étiquettes', () => {
   })
 })
 
+describe('téléphones coupés par un tableur', () => {
+  it.each([
+    ['612345678', '0612345678'],
+    ['6 12 34 56 78', '06 12 34 56 78'],
+    ['33612345678', '+33612345678'],
+    ['33 6 12 34 56 78', '+33 6 12 34 56 78'],
+  ])('%s : probablement %s', (value, whole) => {
+    expect(completePhone(value)).toBe(whole)
+  })
+
+  it.each(['0612345678', '06 12 34 56 78', '+33612345678', '0033612345678', '61234567', '6123456789', '012345678', '330612345678', '33012345678', '', '-12', 'poste 123456789', '612345678 / 698765432'])('%s : rien à proposer', (value) => {
+    expect(completePhone(value)).toBeNull()
+  })
+})
+
 const read = (csv: string) => readFile(b64(csv))
 const analyze = (csv: string, existing: ExistingPerson[] = [], defaultGender?: 'F' | 'M') => {
   const file = read(csv)
@@ -90,6 +144,51 @@ describe('analyse des lignes', () => {
 
   it('propose les colonnes d’après les titres, accents et casse ignorés', () => {
     expect(suggestMapping(['NOM', 'prenom', 'Courriel', 'Tél', 'Date de naissance', 'Inconnue'])).toEqual({ lastName: 0, firstName: 1, email: 2, phone: 3, birthdate: 4 })
+  })
+
+  it.each([
+    ['lastName', ['Nom de famille', 'NOM']],
+    ['firstName', ['Prénom(s)', 'Prénoms']],
+    ['gender', ['Civilité', 'Sexe', 'H/F']],
+    ['email', ['Mail', 'Courriel', 'Adresse e-mail', 'Mél.']],
+    ['phone', ['Tél.', 'Portable', 'N° de téléphone', 'Tél. portable', 'Téléphone fixe']],
+    ['birthdate', ['Né(e) le', 'Né/née le', 'Date de naissance (JJ/MM/AAAA)']],
+    ['notes', ['Observations', 'Remarques']],
+  ])('%s : reconnaît les titres courants', (field, titles) => {
+    for (const title of titles) expect(suggestMapping([title]), title).toEqual({ [field]: 0 })
+  })
+
+  it('ne choisit pas entre deux colonnes possibles, et le dit', () => {
+    const file = read('Prénom;Nom;Tél. fixe;Portable;Code postal;Vide\nAnne;Leroy;0100000000;0600000000;69003;\n')
+    const mapping = suggestMapping(file.headers)
+    expect(mapping).toEqual({ firstName: 0, lastName: 1 })
+    expect(columnNotices(file, mapping)).toEqual([
+      'Téléphone : plusieurs colonnes possibles (« Tél. fixe », « Portable »). Choisissez celle à importer.',
+      'Non importé : « Code postal ». Pour garder une colonne, créez d’abord dans les Réglages un champ personnalisé du même nom.',
+    ])
+    expect(columnNotices(file, { ...mapping, phone: 3 })[0]).toBe('Téléphone : une seule colonne est importée, « Portable ». Autre possibilité : « Tél. fixe ».')
+  })
+
+  it('le nom exact du champ l’emporte, sauf s’il figure deux fois ; un code postal n’est jamais une adresse ni une ville', () => {
+    expect(suggestMapping(['Portable', 'Téléphone'])).toEqual({ phone: 1 })
+    expect(suggestMapping(['Nom', 'Nom'])).toEqual({})
+    expect(suggestMapping(['Code postal', 'CP', 'Nom complet', 'Nom et prénom'])).toEqual({})
+  })
+
+  it('ne signale rien quand tout est importé, et signale une colonne remplie sans titre', () => {
+    const file = read('Prénom;Nom;\nAnne;Leroy;\nMarc;Durand;;perdu\n')
+    expect(columnNotices({ ...file, rows: file.rows.slice(0, 1) }, { firstName: 0, lastName: 1 })).toEqual([])
+    expect(columnNotices(file, { firstName: 0, lastName: 1 })).toEqual([expect.stringContaining('Non importé : « Colonne 4 ».')])
+  })
+
+  it('signale un téléphone coupé, et ne le complète que si l’admin le demande', () => {
+    const file = read('Prénom;Nom;Tél.\nAnne;Leroy;612345678\nMarc;Durand;06 00 00 00 00\nLéa;Roux;6,12E+08\n')
+    const rows = (completePhones?: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, defaultGender: 'F', completePhones })
+    expect(rows().map((r) => [r.status, r.data?.phone, r.cutPhone])).toEqual([['ready', '612345678', true], ['ready', '06 00 00 00 00', false], ['error', undefined, false]])
+    expect(rows()[0].warnings).toEqual(['Téléphone : 612345678 semble incomplet (0612345678 ?).'])
+    expect(rows()[2].errors).toEqual([expect.stringContaining('« 6,12E+08 » a été abrégé par le tableur')])
+    expect(rows(true)[0]).toMatchObject({ data: { phone: '0612345678' }, person: { phone: '0612345678' }, warnings: ['Téléphone complété : 612345678 devient 0612345678.'], cutPhone: true })
+    expect(rows(true)[1]).toMatchObject({ data: { phone: '06 00 00 00 00' }, warnings: [] })
   })
 
   it('donne la raison de chaque erreur', () => {
@@ -142,10 +241,11 @@ describe('analyse des lignes', () => {
     expect(rows[4].duplicateOf).toEqual({ name: 'Marc Durand', reason: 'email', line: 4 })
   })
 
-  it('limite un import à 1 000 lignes', () => {
+  it('limite un import à 1 000 lignes, et dit comment découper le fichier', () => {
     const csv = (n: number) => 'Prénom;Nom\n' + 'Anne;Leroy\n'.repeat(n)
     expect(read(csv(MAX_ROWS)).rows).toHaveLength(MAX_ROWS)
-    expect(() => read(csv(MAX_ROWS + 1))).toThrow('1000 au maximum')
+    expect(() => read(csv(MAX_ROWS + 1))).toThrow('1\u00a0001 lignes : 1\u00a0000 au maximum par import. Découpez-le en 2 fichiers')
+    expect(() => read(csv(2 * MAX_ROWS + 1))).toThrow('en 3 fichiers de 1\u00a0000 lignes au plus, en recopiant la ligne de titres')
   })
 })
 

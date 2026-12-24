@@ -12,18 +12,19 @@ import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { customColumns, importTargets } from './custom-fields'
 import { listFields, loadCustomData } from './custom-values'
-import { FIELDS, FIELD_LABEL, MAX_BYTES, analyzeImport, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
+import { FIELDS, FIELD_LABEL, MAX_BYTES, TOO_BIG, analyzeImport, columnCount, columnNotices, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
 import { PersonListsService } from './lists.controller'
 
 export class ImportDto {
   /** Id of this import: sent again after a lost answer, it creates nothing more. Unused by the preview. */
   @IsOptional() @IsUUID() id?: string
   /** The CSV file, base64-encoded (1 MB at most once decoded). */
-  @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: 'Le fichier dépasse 1 Mo.' }) file: string
+  @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: TOO_BIG }) file: string
   @IsOptional() @IsObject() mapping?: ImportMapping
   @IsOptional() @IsIn(['F', 'M']) defaultGender?: 'F' | 'M'
   @IsOptional() @IsArray() @IsInt({ each: true }) includeDuplicates?: number[]
   @IsOptional() @IsBoolean() keepDoubtful?: boolean
+  @IsOptional() @IsBoolean() completePhones?: boolean
 }
 
 export class ExportQueryDto {
@@ -62,7 +63,7 @@ export class PeopleImportService {
   private mappingErrors(file: ReadFile, mapping: ImportMapping, custom: CustomTarget[]): string[] {
     const known = new Set<string>(custom.map((c) => c.key))
     if (Object.entries(mapping).some(([key, index]) => key.startsWith('custom:') && index !== null && !known.has(key))) throw new ConflictException(FIELD_DELETED)
-    return mappingErrors(mapping, Math.max(file.headers.length, ...file.rows.map((r) => r.length)), custom)
+    return mappingErrors(mapping, columnCount(file), custom)
   }
 
   async preview(dto: ImportDto): Promise<ImportPreview> {
@@ -72,18 +73,20 @@ export class PeopleImportService {
     const problems = this.mappingErrors(file, mapping, custom).filter((e) => !e.startsWith('Associez'))
     if (problems.length) throw new BadRequestException(problems.join(' '))
     const ready = mapping.firstName != null && mapping.lastName != null
-    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful }) : []
+    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones }) : []
     return {
       encoding: file.encoding,
       delimiter: file.delimiter,
       headers: file.headers,
       mapping,
-      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, ...row }) => row),
+      notices: columnNotices(file, mapping),
+      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, cutPhone: _cutPhone, ...row }) => row),
       counts: {
         ready: rows.filter((r) => r.status === 'ready').length,
         error: rows.filter((r) => r.status === 'error').length,
         duplicate: rows.filter((r) => r.status === 'duplicate').length,
         doubtful: rows.filter((r) => r.doubtful).length,
+        cutPhones: rows.filter((r) => r.cutPhone).length,
       },
     }
   }
@@ -109,7 +112,7 @@ export class PeopleImportService {
         const problems = this.mappingErrors(file, mapping, custom)
         if (problems.length) throw new BadRequestException(problems.join(' '))
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
-        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful })
+        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones })
         const errors = rows.filter((r) => r.status === 'error')
         if (errors.length) {
           const lines = errors.slice(0, 10).map((r) => r.line).join(', ')

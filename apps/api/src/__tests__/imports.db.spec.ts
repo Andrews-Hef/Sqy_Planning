@@ -54,6 +54,26 @@ describe.skipIf(!url)('imports en volume, vraie base', () => {
     expect(one).toMatchObject({ address: '7 rue du Bœuf;\nbât. "B"', birthdate: new Date('1984-03-05'), customValues: [{ text: '=1+7' }] })
   })
 
+  it('tableau copié d’un tableur (tabulations, UTF-16 sans BOM, ligne « sep= ») : l’aperçu n’écrit rien, le même envoi répété ne crée qu’une fois', async () => {
+    const text = `sep=\t\r\nPrénom(s)\tNom de famille\tCivilité\tTél.\tMail\tNé(e) le\tCode postal\r\nImportée Zoé\t${RUN}\tMme\t612345678\tzoe.${RUN}@exemple.fr\t05/03/1984\t69003\r\n`
+    const file = Buffer.from(text, 'utf16le').toString('base64')
+    const { data: preview } = await send<ImportPreview>('POST', '/people/import/preview', { file })
+    expect(preview).toMatchObject({ encoding: 'utf-16', delimiter: '\t', mapping: { firstName: 0, lastName: 1, gender: 2, phone: 3, email: 4, birthdate: 5 }, counts: { ready: 1, error: 0, cutPhones: 1 } })
+    expect(preview.notices).toEqual([expect.stringContaining('Non importé : « Code postal ».')])
+    expect(preview.rows[0].line).toBe(3)
+    expect(await api.prisma.person.count({ where: imported })).toBe(0)
+
+    const request = { id: randomUUID(), file, mapping: preview.mapping, completePhones: true }
+    for (let i = 0; i < 2; i++) expect(await send('POST', '/people/import', request)).toMatchObject({ status: 201, data: { created: 1 } })
+    expect(await api.prisma.person.findMany({ where: imported })).toMatchObject([{ firstName: 'Importée Zoé', gender: 'F', phone: '0612345678', birthdate: new Date('1984-03-05') }])
+  })
+
+  it('1 001 lignes : refusées à l’aperçu et à l’envoi, en disant comment découper', async () => {
+    const file = csv(0, 1001)
+    for (const path of ['/people/import/preview', '/people/import']) expect(await send('POST', path, { file, mapping: { firstName: 0, lastName: 1 } })).toMatchObject({ status: 400, data: { message: expect.stringContaining('Découpez-le en 2 fichiers') } })
+    expect(await api.prisma.person.count({ where: imported })).toBe(0)
+  })
+
   it('connexion à la base coupée au milieu : aucune fiche ne reste, et le même envoi passe ensuite', async () => {
     const file = csv(0, 50)
     const request = { id: randomUUID(), file, mapping: await mappingOf(file) }

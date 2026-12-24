@@ -935,6 +935,8 @@ export interface ImportRequest {
   includeDuplicates?: number[]
   /** The file is an export of the app: keep its dates in the future, badly written e-mails, long lists of tags… */
   keepDoubtful?: boolean
+  /** Give back the first 0, or the +, to phones cut by a spreadsheet: 612345678, 33612345678. */
+  completePhones?: boolean
 }
 
 export interface ImportRow {
@@ -942,6 +944,8 @@ export interface ImportRow {
   line: number
   status: 'ready' | 'error' | 'duplicate'
   errors: string[]
+  /** To check, without preventing the import. */
+  warnings: string[]
   /** For duplicates: who it looks like, and why. */
   duplicateOf?: { name: string; reason: 'email' | 'name'; line?: number }
   person: Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone' | 'city' | 'birthdate'>
@@ -949,12 +953,14 @@ export interface ImportRow {
 
 export interface ImportPreview {
   encoding: 'utf-8' | 'windows-1252' | 'utf-16'
-  delimiter: ',' | ';'
+  delimiter: ',' | ';' | '\t'
   headers: string[]
   mapping: ImportMapping
+  /** About the columns: several possible ones for a field, or left out although they are filled. */
+  notices: string[]
   rows: ImportRow[]
-  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. */
-  counts: { ready: number; error: number; duplicate: number; doubtful: number }
+  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. `cutPhones`: see `completePhones`. */
+  counts: { ready: number; error: number; duplicate: number; doubtful: number; cutPhones: number }
 }
 
 export interface ImportResult {
