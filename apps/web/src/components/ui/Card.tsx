@@ -13,7 +13,7 @@ export function EmptyCard({ children }: { children: ReactNode }) {
 export function CardHeader({ title, subtitle, action }: { title: ReactNode; subtitle?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex items-start justify-between gap-4 border-b border-line px-5 py-4">
-      <div>
+      <div className="min-w-0">
         <h2 className="font-semibold text-ink">{title}</h2>
         {subtitle && <p className="mt-0.5 text-sm text-ink-soft">{subtitle}</p>}
       </div>

@@ -91,7 +91,7 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <Badge tone={waiting ? 'amber' : 'green'}>{waiting ? 'Liste d’attente' : 'Inscription confirmée'}</Badge>
-      <span className="text-ink-soft">
+      <span className="min-w-0 text-ink-soft">
         {plural(registration.seats, 'place')}
         {registration.answer && ` · ${registration.answer}`}
       </span>
@@ -100,6 +100,7 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
         variant="secondary"
         size="sm"
         className="ml-auto"
+        aria-label={`Annuler mon inscription : ${event.title}`}
         onClick={() => confirm(`Annuler votre inscription à « ${event.title} » ?`) && cancelRegistration(registration.id)}
       >
         Annuler mon inscription

@@ -71,7 +71,7 @@ function GroupForm({ group: current, onClose, onSaved }: Omit<Props, 'open'>) {
       <Field label="Nom *" error={nameError}>
         <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex. Groupe de maison — Part-Dieu" />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Catégorie">
           <Select value={category} onChange={(e) => setCategory(e.target.value as GroupCategory)}>
             {Object.entries(GROUP_CATEGORIES).map(([k, v]) => (

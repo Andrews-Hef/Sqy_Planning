@@ -144,9 +144,9 @@ function TaskMeta({ task, today, person, assigneeName }: { task: Task; today: st
           </Badge>
         )
       )}
-      <span>{assigneeName ?? 'Sans responsable'}</span>
+      <span className="min-w-0">{assigneeName ?? 'Sans responsable'}</span>
       {person && (
-        <Link to={`/people/${person.id}`} className="font-medium text-(--accent) hover:underline">
+        <Link to={`/people/${person.id}`} className="min-w-0 font-medium text-(--accent) hover:underline">
           Concerne {fullName(person)}
         </Link>
       )}

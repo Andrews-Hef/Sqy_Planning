@@ -96,7 +96,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink">Période de diffusion * (premier et dernier jour compris)</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Du" error={show('startDate')}>
             <Input type="date" value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} />
           </Field>
@@ -135,7 +135,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       <details className="rounded-xl border border-line px-4 py-3" open={Boolean(announcement?.eventDate || announcement?.location || announcement?.audience || announcement?.link)}>
         <summary className="cursor-pointer text-sm font-medium">Détails facultatifs : événement, public, lien</summary>
         <div className="mt-3 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Date de l’événement" error={show('eventDate')}>
               <Input type="date" value={draft.eventDate ?? ''} onChange={(e) => set('eventDate', e.target.value || undefined)} />
             </Field>

@@ -77,7 +77,7 @@ export function PortalHome() {
         {myGroups.length === 0 ? (
           <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {myGroups.slice(0, 4).map((g) => (
               <Link key={g.id} to={`/portal/groups/${g.id}`}>
                 <Card className="p-4 transition hover:shadow-md">
@@ -106,8 +106,8 @@ export function PortalHome() {
                         <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
                       </span>
                       {e.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3.5" /> {e.location}
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{e.location}</span>
                         </span>
                     )}
                     </div>

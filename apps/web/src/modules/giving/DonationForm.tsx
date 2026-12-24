@@ -94,7 +94,7 @@ export function DonationForm({ personId, compact }: Props) {
         {custom && !valid && <p className="mt-1 text-xs text-red-600">Entrez un montant entre 1 € et 100 000 €.</p>}
       </div>
 
-      <div className={cn('grid gap-4', !compact && 'sm:grid-cols-2')}>
+      <div className={cn('grid grid-cols-1 gap-4', !compact && 'sm:grid-cols-2')}>
         {!personId && (
           <Field label="Donateur">
             <Select value={giver} onChange={(e) => setGiver(e.target.value)}>

@@ -137,7 +137,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
       <Field label="Titre *">
         <Input autoFocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex. Soirée louange" maxLength={120} />
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Catégorie">
           <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
             {Object.entries(EVENT_CATEGORIES)
@@ -186,7 +186,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
         ) : (
           <div className="space-y-4">
             {rooms.length > 0 && (
-              <ul className="grid gap-2 sm:grid-cols-2">
+              <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {rooms.map((r) => {
                   const a = free.get(r.id)
                   const checked = booked(r.id) > 0
@@ -203,8 +203,8 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
                         <input type="checkbox" checked={checked} disabled={taken && !checked} onChange={(e) => setBooked(r.id, e.target.checked ? 1 : 0)} className="mt-0.5 accent-(--accent)" />
                         <span className="min-w-0">
                           <span className="flex items-center gap-1.5 font-medium">
-                            <DoorOpen className="size-3.5 text-ink-soft" /> {r.name}
-                            {r.capacity && <span className="font-normal text-ink-soft">· {r.capacity} pers.</span>}
+                            <DoorOpen className="size-3.5 shrink-0 text-ink-soft" /> <span className="min-w-0">{r.name}</span>
+                            {r.capacity && <span className="shrink-0 font-normal text-ink-soft">· {r.capacity} pers.</span>}
                           </span>
                           {taken && <span className={cn('block text-xs', checked ? 'text-red-700' : 'text-ink-soft')}>{busyLabel(a.takenBy)}</span>}
                         </span>
@@ -255,7 +255,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
           Les membres s’inscrivent depuis le portail
         </label>
         {registrationOn && (
-          <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Field label="Places">
               <Input
                 type="number"

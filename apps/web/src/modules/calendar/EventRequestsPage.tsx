@@ -72,10 +72,10 @@ function PendingRequest({ request }: { request: EventRequest }) {
 
   return (
     <EventRequestCard request={request} meta={<RequestAuthor request={request} />}>
-      <Button size="sm" onClick={() => setOpen('accept')}>
+      <Button size="sm" aria-label={`Vérifier et accepter « ${request.title} »`} onClick={() => setOpen('accept')}>
         <Check className="size-4" /> Vérifier et accepter
       </Button>
-      <Button size="sm" variant="secondary" onClick={() => setOpen('refuse')}>
+      <Button size="sm" variant="secondary" aria-label={`Refuser « ${request.title} »`} onClick={() => setOpen('refuse')}>
         <X className="size-4" /> Refuser
       </Button>
       <Modal open={open === 'accept'} onClose={close} title={`Accepter « ${request.title} »`} size="lg">

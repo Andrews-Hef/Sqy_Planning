@@ -102,10 +102,10 @@ function MyRequest({ announcement: a }: { announcement: Announcement }) {
     <AnnouncementCard announcement={a} showStatus showChannels meta={a.createdAt && <span>Envoyée {formatRelative(a.createdAt)}</span>}>
       {pending ? (
         <>
-          <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+          <Button size="sm" variant="secondary" aria-label={`Modifier « ${a.title} »`} onClick={() => setEditing(true)}>
             <Pencil className="size-4" /> Modifier
           </Button>
-          <Button size="sm" variant="danger" onClick={() => confirm(`Retirer votre demande « ${a.title} » ?`) && removeAnnouncement(a.id)}>
+          <Button size="sm" variant="danger" aria-label={`Retirer « ${a.title} »`} onClick={() => confirm(`Retirer votre demande « ${a.title} » ?`) && removeAnnouncement(a.id)}>
             <Trash2 className="size-4" /> Retirer
           </Button>
           <span className="text-xs text-ink-soft">Modifiable tant qu’elle n’est pas traitée.</span>

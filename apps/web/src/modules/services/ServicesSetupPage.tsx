@@ -102,7 +102,7 @@ function TypesCard() {
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id}>{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
+                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id} className="whitespace-normal">{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -147,7 +147,7 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Nom" className="sm:col-span-2">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte du dimanche" />
         </Field>
@@ -266,7 +266,7 @@ function TeamsCard() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {team.serviceTypeIds.length ? (
                       team.serviceTypeIds.map((id) => (
-                        <Badge key={id} tone="green">
+                        <Badge key={id} tone="green" className="whitespace-normal">
                           {typeName.get(id) ?? id}
                         </Badge>
                       ))
@@ -325,7 +325,7 @@ export function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) 
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nom">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Louange" />
         </Field>

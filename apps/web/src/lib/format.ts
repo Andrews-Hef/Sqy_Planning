@@ -2,9 +2,11 @@ import { twMerge } from 'tailwind-merge'
 
 const STYLES = {
   longDate: { weekday: 'long', day: 'numeric', month: 'long' },
+  longDateFar: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
   longDateYear: { day: 'numeric', month: 'long', year: 'numeric' },
   dayMonth: { day: 'numeric', month: 'long' },
   shortDate: { day: 'numeric', month: 'short' },
+  shortDateFar: { day: 'numeric', month: 'short', year: 'numeric' },
   weekday: { weekday: 'short', day: 'numeric' },
   month: { month: 'long', year: 'numeric' },
   shortMonth: { month: 'short' },
@@ -37,14 +39,18 @@ const inWords = (style: keyof typeof STYLES, iso: string) =>
     .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
     .join('')
 
-/** "Dimanche 21 décembre" */
-export const formatLongDate = (iso: string) => capitalize(inWords('longDate', iso))
+const HALF_YEAR = 183 * 86_400_000
+/** Past six months, a day and a month could be read as the ones of another year. */
+const isFar = (iso: string) => Math.abs(new Date(iso).getTime() - Date.now()) > HALF_YEAR
+
+/** "Dimanche 21 décembre", with the year when it is more than six months away. */
+export const formatLongDate = (iso: string) => capitalize(inWords(isFar(iso) ? 'longDateFar' : 'longDate', iso))
 /** "21 décembre 2026" */
 export const formatDateYear = (iso: string) => inWords('longDateYear', iso)
 /** "21 décembre" */
 export const formatDayMonth = (iso: string) => inWords('dayMonth', iso)
-/** "21 déc." */
-export const formatShortDate = (iso: string) => inWords('shortDate', iso)
+/** "21 déc.", with the year when it is more than six months away. */
+export const formatShortDate = (iso: string) => inWords(isFar(iso) ? 'shortDateFar' : 'shortDate', iso)
 /** "lun. 21" */
 export const formatWeekday = (day: string) => formatFor('weekday', 'UTC').format(new Date(day))
 /** "10:00" */

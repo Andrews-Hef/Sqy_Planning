@@ -67,7 +67,7 @@ function LinkRow({ link, placeholder, error, index, last, onChange, onMove, onRe
   const invalid = { 'aria-invalid': !!error, 'aria-describedby': error ? errorId : undefined }
 
   return (
-    <li className="grid gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
+    <li className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_1.5fr_auto]">
       <Input aria-label={`Nom du lien ${index + 1}`} {...invalid} value={link.label} onChange={(e) => onChange({ label: e.target.value })} maxLength={LENGTHS.label} placeholder={placeholder} />
       <Input type="url" aria-label={`Adresse du lien ${index + 1}`} {...invalid} value={link.url} onChange={(e) => onChange({ url: e.target.value })} maxLength={LENGTHS.url} placeholder="https://…" />
       <div className="flex items-center justify-end">

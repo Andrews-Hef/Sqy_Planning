@@ -1,5 +1,5 @@
 import type { GroupMeeting } from '@rassemble/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { answerLines, countsLabel, formatMeetingDay, lastDate, splitMeetings, withAnswer, withoutPerson } from './meetingUtils'
 
 const meeting = (id: string, start: string, end: string) => ({ id, start, end }) as GroupMeeting
@@ -12,8 +12,11 @@ describe('meetingUtils', () => {
 
   it('ajoute l’année seulement si ce n’est pas l’année en cours', () => {
     const now = new Date('2026-12-21T12:00:00')
+    vi.useFakeTimers({ now })
     expect(formatMeetingDay('2026-12-22', now)).toBe('Mardi 22 décembre')
     expect(formatMeetingDay('2027-01-05', now)).toBe('Mardi 5 janvier 2027')
+    expect(formatMeetingDay('2027-09-07', now)).toBe('Mardi 7 septembre 2027')
+    vi.useRealTimers()
   })
 
   it('calcule la dernière date d’une série', () => {

@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { byLastName, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
@@ -7,6 +7,20 @@ afterEach(() => {
 })
 
 describe('dates en toutes lettres', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2027-01-20T12:00:00Z'))
+  })
+
+  it('donnent l’année au-delà de six mois, avant comme après', () => {
+    expect(formatLongDate('2026-12-24')).toBe('Jeudi 24 décembre')
+    expect(formatLongDate('2025-12-24T09:00:00Z')).toBe('Mercredi 24 décembre 2025')
+    expect(formatShortDate('2026-01-08')).toBe('8 janv. 2026')
+    expect(formatShortDate('2027-07-01')).toBe('1er juil.')
+    expect(formatShortDate('2027-09-01')).toBe('1er sept. 2027')
+    expect(formatRelative('2025-12-24T09:00:00Z')).toBe('24 déc. 2025')
+  })
+
   it.each(['America/Martinique', 'Europe/Paris', 'Pacific/Auckland', 'Pacific/Kiritimati'])('sont celles de l’église sur un appareil réglé sur %s', (device) => {
     vi.stubEnv('TZ', device)
     // A day without a time stays the same.
@@ -35,8 +49,6 @@ describe('dates en toutes lettres', () => {
   })
 
   it('l’écrit aussi pour une date ancienne', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date('2027-01-20T12:00:00Z'))
     expect(formatRelative('2027-01-01T12:00:00Z')).toBe('1er janv.')
     expect(formatRelative('2027-01-19T12:00:00Z')).toBe('hier')
   })

@@ -72,7 +72,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           if (it.kind === 'header') {
             return (
               <li key={it.id} className="group flex items-center gap-3 border-b border-line bg-slate-50/80 px-5 py-2">
-                <span className="flex-1 text-xs font-bold tracking-wider text-ink-soft uppercase">{it.title}</span>
+                <span className="min-w-0 flex-1 text-xs font-bold tracking-wider text-ink-soft uppercase">{it.title}</span>
                 {actions}
               </li>
             )
@@ -247,7 +247,7 @@ export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem;
         </Field>
       )}
       {draft.kind === 'song' && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {song && (
             <Field label="Arrangement ce jour-là">
               <Select value={draft.arrangementId ?? ''} onChange={(e) => setDraft({ ...draft, arrangementId: e.target.value || undefined })}>

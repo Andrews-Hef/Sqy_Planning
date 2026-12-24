@@ -36,7 +36,8 @@ export function PortalLayout() {
   // The Give tab only exists when a payment link is set.
   const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
-  usePageTitle(tab.label)
+  // Announcements are opened from the home page, without a tab of their own.
+  usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
 
   return (
     <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">

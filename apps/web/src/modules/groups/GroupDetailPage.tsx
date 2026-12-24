@@ -61,7 +61,7 @@ export function GroupDetailPage() {
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
               <GroupBadges group={group} />
@@ -70,13 +70,13 @@ export function GroupDetailPage() {
             {group.description && <p className="mt-1 max-w-2xl text-ink-soft">{group.description}</p>}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
               {group.schedule && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="size-4" /> {group.schedule}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Clock className="size-4 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
                 </span>
               )}
               {group.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" /> {group.location}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{group.location}</span>
                 </span>
               )}
             </div>

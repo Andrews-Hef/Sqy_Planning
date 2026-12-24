@@ -58,7 +58,7 @@ function MeetingForm({ onClose, group, meeting: current }: Omit<Props, 'open'>) 
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Date *">
           <Input autoFocus type="date" value={date} onChange={(e) => setDate(e.target.value)} />
         </Field>
@@ -79,7 +79,7 @@ function MeetingForm({ onClose, group, meeting: current }: Omit<Props, 'open'>) 
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={300} placeholder="Ex. Chacun apporte un plat" />
       </Field>
       {!meeting && (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Répétition">
             <Select value={everyWeeks} onChange={(e) => setEveryWeeks(Number(e.target.value) as 0 | 1 | 2)}>
               <option value={0}>Une seule fois</option>

@@ -52,8 +52,8 @@ export function ServicesPage() {
             return (
               <section key={type.id}>
                 <h2 className="mb-3 flex items-baseline gap-2 font-semibold">
-                  {type.name}
-                  <span className="text-sm font-normal text-ink-soft">{plural(typePlans.length, 'plan')}</span>
+                  <span className="min-w-0">{type.name}</span>
+                  <span className="shrink-0 text-sm font-normal text-ink-soft">{plural(typePlans.length, 'plan')}</span>
                 </h2>
                 <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                   {typePlans.map((plan) => (
@@ -87,12 +87,12 @@ function PlanCard({ plan }: { plan: Plan }) {
     <Link to={`/services/plans/${plan.id}`} className="group block">
       <Card className="h-full p-4 transition group-hover:border-(--accent)/40 group-hover:shadow-md">
         <div className="flex items-start justify-between gap-2">
-          <div>
+          <div className="min-w-0">
             <div className="text-xs font-semibold tracking-wide text-(--accent) uppercase">{formatLongDate(plan.date)}</div>
             <div className="mt-1 font-semibold">{plan.title}</div>
             {plan.series && <div className="text-sm text-ink-soft">{plan.series}</div>}
           </div>
-          <ChevronRight className="size-4 text-slate-300 transition group-hover:text-(--accent)" />
+          <ChevronRight className="size-4 shrink-0 text-slate-300 transition group-hover:text-(--accent)" />
         </div>
         <div className="mt-3 flex items-center gap-1.5 text-sm text-ink-soft">
           <Clock className="size-3.5" /> {formatTime(plan.date)} · {formatDuration(totalDuration(plan))}

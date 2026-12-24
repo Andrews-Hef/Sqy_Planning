@@ -96,23 +96,23 @@ function GroupCard({ group }: { group: Group }) {
         <div className="mt-3 space-y-1 text-sm text-ink-soft">
           {group.schedule && (
             <div className="flex items-center gap-1.5">
-              <Clock className="size-3.5" /> {group.schedule}
+              <Clock className="size-3.5 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
             </div>
           )}
           {group.location && (
             <div className="flex items-center gap-1.5">
-              <MapPin className="size-3.5" /> {group.location}
+              <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{group.location}</span>
             </div>
           )}
         </div>
-        <div className="mt-auto flex items-center justify-between pt-4">
-          <div className="flex items-center">
-            <div className="flex -space-x-2">
+        <div className="mt-auto flex items-center justify-between gap-2 pt-4">
+          <div className="flex min-w-0 items-center">
+            <div className="flex shrink-0 -space-x-2">
               {members.slice(0, 5).map((p) => (
                 <Avatar key={p.id} person={p} size="sm" className="ring-2 ring-white" />
               ))}
             </div>
-            <span className="ml-2 text-xs text-ink-soft">
+            <span className="ml-2 min-w-0 text-xs text-ink-soft">
               {plural(members.length, 'membre')}
               {leader && ` · resp. ${fullName(leader)}`}
             </span>
