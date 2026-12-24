@@ -20,7 +20,7 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 | 4. Rappels et planning | E-mails ou notifications, vue de plusieurs semaines, agenda externe | Évite les relances à la main |
 | 5. Le reste | Page vitrine, calendrier des groupes, formulaires libres | Utile, mais rien ne bloque sans |
 
-Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines-taches.md).
+Le point complet (fait, commencé, reste à faire) est en tête de [prochaines-taches.md](prochaines-taches.md#où-on-en-est-24-décembre-2026).
 
 ## Solidité
 

@@ -4,6 +4,59 @@
 
 **Sensible** : le responsable du dépôt relit le code, même si tout semble marcher.
 
+## Où on en est (24 décembre 2026)
+
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 8 partielles et 7 à faire**. Tout ce qui est coché ci-dessous est réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58), qui attend l'accord du groupe avant d'entrer dans `dev`.
+
+### Fait
+
+- [x] Personnes : fiches, foyers, import et export, champs personnalisés, listes, fusion des doublons, parcours, statistiques.
+- [x] Célébrations : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
+- [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
+- [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
+- [x] Annonces : proposition, validation, portail, page publique, synthèse de la semaine.
+- [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
+- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
+- [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
+- [x] Mise en ligne : installation, mise à jour, sauvegarde et restauration essayées en local.
+
+### Commencé, à compléter
+
+- [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
+- [ ] Fichiers audio, partitions et documents des groupes : liens seulement, aucun fichier déposé dans l'application.
+- [ ] Données personnelles : la durée de conservation n'est pas décidée.
+- [ ] Notes de suivi pastoral : un seul champ, lu par tous les admins et les responsables « Personnes ».
+- [ ] API pour d'autres outils : documentée, sans clé d'accès dédiée.
+
+### Reste à faire
+
+**1. Le groupe**
+
+- [ ] Essayer puis accepter la proposition 58. Elle contient toutes les autres propositions ouvertes (30 à 57) : fermer à la main celles qui resteraient ouvertes, dont la 38.
+- [ ] Répondre aux 17 questions de [Décisions pour le groupe](#décisions-pour-le-groupe).
+- [ ] Choisir les responsables réels et leurs droits.
+- [ ] Rendre obligatoires les tests sur la base avant d'accepter une proposition.
+
+**2. Les essais en vrai**
+
+- [ ] Installer un [serveur de test](mise-en-ligne.md#reste-à-essayer-sur-un-vrai-serveur), avec HTTPS et sauvegarde programmée, copiée ailleurs.
+- [ ] Vrai iPhone, vrai Android, Safari, Firefox et lecteur d'écran.
+- [ ] ProPresenter, lien SumUp, vrai tableur du groupe, agendas Google, Apple et Outlook.
+
+**3. Le développement**
+
+- [ ] Design des écrans, gardé pour la fin.
+- [ ] Rappels aux bénévoles, e-mails et notifications, une fois le canal choisi.
+- [ ] Ajustements qui dépendent des réponses du groupe.
+- [ ] Plus tard : automatisations, annuaire pour les membres, sortie sécurisée des enfants, assistant IA.
+
+**4. Avant l'ouverture**
+
+- [ ] Faire essayer 3 ou 4 personnes avec des données fictives.
+- [ ] Restaurer une sauvegarde sur le serveur, puis seulement entrer les vrais membres.
+
+Le détail de chaque point est dans la suite de ce fichier.
+
 ## Suivi du chargement des pages
 
 **Mission 44.** La fiche ne compte plus les services refusés. Une erreur de lecture de l’historique s’affiche dans la page qui attend les données. Si la page montre déjà le dernier résultat complet, une notification signale que l’actualisation a échoué.
