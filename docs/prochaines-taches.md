@@ -149,6 +149,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
 - [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
+- [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
 
 ## Propositions en discussion
 
@@ -168,3 +169,4 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
 - Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
 - Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?
+- Lien d’invitation déjà utilisé : la page dit seulement « Ce lien n’est plus valide ». Ajouter « Si vous venez de choisir votre mot de passe, connectez-vous avec lui » ?
