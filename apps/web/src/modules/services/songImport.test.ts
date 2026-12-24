@@ -80,6 +80,12 @@ describe('splitSong', () => {
   })
 })
 
+describe('toFileDraft', () => {
+  it('signale les répétitions et les langues que les sections ne gardent pas', () => {
+    expect(toFileDraft({ id: 'a', fileName: 'a.txt', encoding: 'utf-8', title: 'A', text: 'Refrain (x2)\r\nLa la\r\n\r\nPont\r\nLo lo' }).mentions).toEqual(['Refrain (x2)'])
+  })
+})
+
 describe('readSongFile', () => {
   it('donne une erreur par fichier illisible', () => {
     expect(readSongFile('a.docx', utf8('x'))).toEqual({ error: 'Seuls les fichiers texte (.txt) sont acceptés.' })

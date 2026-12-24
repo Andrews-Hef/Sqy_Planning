@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lyricsFileName, parseHeading, parseLyrics, sectionLabel, similarTitles, songToText } from './songText'
+import { headingsWithMention, lyricsFileName, parseHeading, parseLyrics, sectionLabel, similarTitles, songToText } from './songText'
 
 // All lyrics below are invented for the tests.
 
@@ -14,6 +14,48 @@ describe('parseHeading', () => {
     expect(parseHeading('Chœur')).toEqual({ type: 'refrain' })
     expect(parseHeading('Intro')).toEqual({ type: 'intro' })
     expect(parseHeading('Fin.')).toEqual({ type: 'fin' })
+  })
+
+  it.each([
+    ['Refrain (x2)', { type: 'refrain' }],
+    ['Refrain x2', { type: 'refrain' }],
+    ['Refrain ×2 :', { type: 'refrain' }],
+    ['REFRAIN (2x)', { type: 'refrain' }],
+    ['Refrain (2 fois)', { type: 'refrain' }],
+    ['Refrain [bis]', { type: 'refrain' }],
+    ['[Refrain (x2)]', { type: 'refrain' }],
+    ['[Chorus] (x2)', { type: 'refrain' }],
+    ['(Refrain)', { type: 'refrain' }],
+    ['Couplet 1 (FR)', { type: 'couplet', number: 1 }],
+    ['Couplet 2 (français) (x2) :', { type: 'couplet', number: 2 }],
+    ['Couplet 2 x3', { type: 'couplet', number: 2 }],
+    ['[Verse 1]', { type: 'couplet', number: 1 }],
+    ['Pré-refrain', { type: 'pre-refrain' }],
+    ['Pre-Chorus 2 (EN)', { type: 'pre-refrain', number: 2 }],
+    ['Bridge 2 :', { type: 'pont', number: 2 }],
+  ])('« %s » est un titre, sans prendre une répétition pour un numéro', (line, expected) => {
+    expect(parseHeading(line)).toEqual(expected)
+  })
+
+  it.each([
+    'Alléluia (x2)',
+    'Chantons bis',
+    '(x2)',
+    'x2',
+    'bis',
+    '(FR)',
+    'Refrain : chantons encore',
+    'Refrain (chantons encore)',
+    'Refrain (tous ensemble)',
+    'Refrain en',
+    'Refrain de',
+    'Pont de lumière (x2)',
+    'Fin de la nuit',
+    'Couplet 1 et refrain',
+    'Refrain (x2) encore',
+    '[Sol] Refrain',
+  ])('« %s » reste du texte', (line) => {
+    expect(parseHeading(line)).toBeNull()
   })
 
   it('laisse les lignes de paroles', () => {
@@ -61,6 +103,22 @@ describe('parseLyrics', () => {
     expect(parseLyrics(song).map((s) => s.text)).toEqual(['La colline répond', 'The hill answers', 'La colline répond', 'The hill answers'])
     // Another word for the same kind of section, when this one has no text yet.
     expect(parseLyrics('Chorus\nThe hill answers\n\nRefrain').map((s) => s.text)).toEqual(['The hill answers', 'The hill answers'])
+  })
+
+  it('garde chaque ligne de paroles, même répétée, et répète le refrain de la même langue', () => {
+    const song = 'Refrain (FR) (x2)\nLa colline répond (x2)\nbis\n\nRefrain (EN)\nThe hill answers\n\nCouplet 1 (FR)\nRefrain : la suite\n\nRefrain (FR)'
+    expect(parseLyrics(song)).toEqual([
+      { type: 'refrain', text: 'La colline répond (x2)\nbis' },
+      { type: 'refrain', text: 'The hill answers' },
+      { type: 'couplet', number: 1, text: 'Refrain : la suite' },
+      { type: 'refrain', text: 'La colline répond (x2)\nbis' },
+    ])
+    expect(headingsWithMention(song)).toEqual(['Refrain (FR) (x2)', 'Refrain (EN)', 'Couplet 1 (FR)', 'Refrain (FR)'])
+    expect(headingsWithMention('Refrain\nAlléluia (x2)\n\n[Pont 2]\nbis')).toEqual([])
+  })
+
+  it('« Refrain x2 » sans paroles reprend le refrain', () => {
+    expect(parseLyrics('Refrain\nLouange à toi\n\nRefrain x2').map((s) => s.text)).toEqual(['Louange à toi', 'Louange à toi'])
   })
 
   it('gère les fins de ligne Windows, les accents et les espaces en fin de ligne', () => {

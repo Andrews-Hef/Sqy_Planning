@@ -118,7 +118,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
               Un fichier texte (.txt) par chant, {MAX_FILES} fichiers et {MAX_FILE_BYTES / 1024} Ko chacun au maximum. Le nom du fichier donne le titre. Une ligne « Couplet 1 », « Refrain » ou « Pont »
-              (ou « Verse », « Chorus », « Bridge ») commence une section ; sans ces lignes, le texte est découpé aux lignes vides. Rien n’est enregistré avant la confirmation.
+              (ou « Verse », « Chorus », « Bridge »), même suivie de « (x2) » ou « (FR) », commence une section ; sans ces lignes, le texte est découpé aux lignes vides. Rien n’est enregistré avant la confirmation.
             </p>
           </div>
 

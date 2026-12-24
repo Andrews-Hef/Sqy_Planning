@@ -47,21 +47,52 @@ const HEADINGS: [RegExp, SongSectionType][] = [
   [/^autre$/, 'autre'],
 ]
 
-/**
- * Reads a line such as "Refrain", "Couplet 2 :", "[Pont]" or "PRÉ-REFRAIN".
- * Returns null for any other line (lyrics).
- */
-export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'> | null {
-  const raw = line.trim()
-  if (!raw || raw.length > 30) return null
-  const m = /^(.*?)(?:\s*(\d{1,2}))?$/.exec(fold(raw))
-  if (!m) return null
-  const word = m[1].trim()
+const REPEAT = '(?:[x×]\\s?\\d{1,2}|\\d{1,2}\\s?(?:x|×|fois)|bis|ter)'
+const LANGUAGE = '(?:fr|en|es|pt|de|it|nl|français|anglais|espagnol|portugais|allemand|italien|néerlandais|english|french|spanish)'
+/** What may follow a heading: "(x2)", "x2", "[bis]", "(FR)". A language only counts between brackets: "de" and "en" are also words. */
+const MENTION = new RegExp(`(?:\\s*[([]\\s*(?:(${LANGUAGE})|${REPEAT})\\s*[)\\]]|\\s+${REPEAT})\\s*[:.]?$`, 'i')
+const BRACKETED = /^(?:\[([^[\]]*(?:\[[^[\]]*\])?)\]|\(([^()]*(?:\([^()]*\))?)\))\s*[:.]?$/
+
+interface Heading extends Pick<SongSection, 'type' | 'number'> {
+  /** The word used, with its language: tells "Refrain" from "Chorus", and "Refrain (FR)" from "Refrain (EN)". */
+  word: string
+  /** Says more than a section keeps: a repeat or a language. */
+  hasMention: boolean
+}
+
+function readHeading(line: string): Heading | null {
+  let rest = line.normalize('NFC').trim()
+  if (!rest || rest.length > 30) return null
+  let language = ''
+  let hasMention = false
+  for (;;) {
+    const mention = MENTION.exec(rest)
+    const inside = BRACKETED.exec(rest)
+    if (mention) {
+      hasMention = true
+      if (mention[1]) language = ` ${fold(mention[1])}`
+      rest = rest.slice(0, mention.index).trim()
+    } else if (inside) rest = (inside[1] ?? inside[2]).trim()
+    else break
+  }
+  const [, word, digits] = /^(.*?)(?:\s*(\d{1,2}))?$/.exec(fold(rest))!
   const found = HEADINGS.find(([re]) => re.test(word))
   if (!found) return null
-  const n = m[2] ? Number(m[2]) : 0
-  return { type: found[1], ...(n > 0 && { number: n }) }
+  const n = Number(digits ?? 0)
+  return { type: found[1], ...(n > 0 && { number: n }), word: word + language, hasMention }
 }
+
+/**
+ * Reads a line such as "Refrain", "Couplet 2 :", "[Pont]", "PRÉ-REFRAIN", "Refrain (x2)" or "Couplet 1 (FR)".
+ * Returns null for any other line (lyrics), even one that starts like a heading.
+ */
+export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'> | null {
+  const h = readHeading(line)
+  return h && { type: h.type, ...(h.number && { number: h.number }) }
+}
+
+/** The headings whose repeat or language is not kept in the sections, as written, each once: to be shown. */
+export const headingsWithMention = (text: string): string[] => [...new Set(text.split(/\r\n?|\n/).flatMap((l) => (readHeading(l)?.hasMention ? [l.trim()] : [])))]
 
 /**
  * Splits pasted lyrics into sections, for the user to check before saving.
@@ -71,6 +102,7 @@ export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'>
  * - A heading with no text after it ("Refrain" again, to repeat it) copies the text of the last
  *   section of the same type and number, if there is one; otherwise its text stays empty. Sections
  *   announced by the same word come first: with two languages, "Refrain" does not repeat "Chorus".
+ * - "(x2)" or "(FR)" after a heading is not kept: a section has nowhere to say so. See headingsWithMention().
  * - Text without a heading becomes "autre": nothing is guessed.
  * Each line keeps its text; only spaces at the end of lines are removed.
  *
@@ -81,7 +113,7 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
   const out: SongSection[] = []
   /** Word that announced each section of `out`. */
   const words: (string | undefined)[] = []
-  let heading: (Pick<SongSection, 'type' | 'number'> & { word: string }) | null = null
+  let heading: Omit<Heading, 'hasMention'> | null = null
   let body: string[] = []
 
   const add = (text: string) => {
@@ -112,11 +144,12 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
       else flush()
       continue
     }
-    const h = parseHeading(line)
+    const h = readHeading(line)
     if (h) {
       flush()
       closeEmptyHeading()
-      heading = { ...h, word: fold(line).replace(/\s*\d+$/, '') }
+      const { hasMention: _, ...kept } = h
+      heading = kept
     } else body.push(line)
   }
   flush()
