@@ -22,14 +22,23 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 
 Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines-taches.md).
 
+## Solidité
+
+Contrôlé en décembre 2026, avec des données inventées :
+
+- **Sécurité :** droits vérifiés route par route et par contenu, cinq défauts corrigés.
+- **Vitesse :** avec cinq ans de données et 600 fiches, toutes les lectures de l'API répondent en moins de 0,2 s sur la machine d'essai.
+- **Tests :** GitHub lance aussi ceux qui ont besoin d'une base, la mise à jour d'anciennes données et les parcours essentiels.
+- **Pas encore essayé :** vrai serveur, vrais téléphones, Safari et Firefox, lecteur d'écran.
+
 ## 1. Tout de suite (35)
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
-| Célébrations | Équipes, postes et responsables | Fait | |
+| Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Célébrations | Planning des bénévoles par date | Fait | |
 | Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
 | Célébrations | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
@@ -54,7 +63,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | À faire | |
 | Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
-| Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant |
+| Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant. Le responsable accepte ou refuse exactement ce qu'il a lu : si l'annonce a changé entre-temps, l'application lui montre la nouvelle version |
 | Portail | Application pour les membres | Fait | S'installe depuis le navigateur, en HTTPS. À essayer sur un vrai iPhone et un vrai Android |
 | Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |
 | Général | Interface en français | Fait | |
