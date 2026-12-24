@@ -138,9 +138,9 @@ describe('messages de validation', () => {
 
   it('refuse une date qui n’existe pas', async () => {
     const event = { title: 'Été', category: 'culte', durationMin: 60, checkInEnabled: false }
-    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13'])
+    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13', '9999-12-31T23:59:59-14:00', '0001-01-01T00:00:00+14:00'])
       expect(await post('/events', { ...event, start }), start).toEqual({ status: 400, message: ['Début : date invalide.'] })
-    expect((await post('/events', { ...event, start: '2028-02-29T10:00:00+01:00' })).status).toBe(201)
+    for (const start of ['2028-02-29T10:00:00+01:00', '9999-12-31T23:59:59Z', '0001-01-01']) expect((await post('/events', { ...event, start })).status, start).toBe(201)
     const registration = { maxPerSignup: 1, question: '', deadline: '2027-13-45' }
     expect((await post('/events', { ...event, start: '2028-02-29', registration })).message).toEqual(['Inscriptions : Date limite invalide.'])
   })

@@ -249,10 +249,18 @@ export function validationMessages(errors: ValidationError[]): string[] {
   return [...messages.slice(0, MAX_MESSAGES), others > 1 ? `Et ${others} autres erreurs.` : 'Et une autre erreur.']
 }
 
-/** `2027-02-30`, `2027-W01` or `20270101` pass @IsDateString(), then become an invalid date or silently another day. */
+/** What the database and the answers can write: it has no year 0. */
+const FIRST_INSTANT = Date.parse('0001-01-01T00:00:00Z')
+const LAST_INSTANT = Date.parse('9999-12-31T23:59:59.999Z')
+
+/**
+ * `2027-02-30`, `2027-W01` or `20270101` pass @IsDateString(), then become an invalid date or silently another day.
+ * A real day may also become, once in UTC, an instant that a four-digit year cannot write: `9999-12-31T23:00:00-05:00`.
+ */
 function isRealDate(value: string) {
   const day = value.slice(0, 10)
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(value)) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
+  const instant = new Date(value)
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && instant.getTime() >= FIRST_INSTANT && instant.getTime() <= LAST_INSTANT && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
 }
 
 /**
