@@ -11,7 +11,7 @@ import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { hasText, SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, idWithin } from '../common/once'
 import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
@@ -86,6 +86,8 @@ export class ImportSongDto extends PickType(CreateSongDto, ['title', 'sections']
   @IsOptional() @IsBoolean() allowDuplicate?: boolean
 }
 export class ImportSongsDto {
+  /** Id of this import: sent again after a lost answer, it creates nothing more. */
+  @IsOptional() @IsUUID() id?: string
   @IsArray({ message: 'Aucun chant à importer.' })
   @ArrayMinSize(1, { message: 'Aucun chant à importer.' })
   @ArrayMaxSize(MAX_IMPORT, { message: `${MAX_IMPORT} chants au maximum par import.` })
@@ -158,13 +160,16 @@ export class SongsService {
   }
 
   /** Creates every song in one transaction, or none. Existing songs are never modified. */
-  async import({ songs }: ImportSongsDto): Promise<SongImportResult> {
-    const data = songs.map(({ title, sections }) => {
+  async import(user: AuthUser, dto: ImportSongsDto): Promise<SongImportResult> {
+    const { id: importId = randomUUID(), songs } = dto
+    const data = songs.map(({ title, sections }, i) => {
       const r = checkSections(sections)
       if ('error' in r) throw new BadRequestException(`« ${title} » : ${r.error} Aucun chant n’a été importé.`)
-      return { id: randomUUID(), title, sections: r.sections as unknown as Prisma.InputJsonValue }
+      return { id: idWithin(importId, i), title, sections: r.sections as unknown as Prisma.InputJsonValue }
     })
-    return this.prisma.$transaction(
+    return createOnce<SongImportResult, ImportSongsDto>(
+      this.prisma,
+      { user, kind: 'song', request: dto },
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
         const library = await tx.song.findMany({ select: { title: true } })
@@ -183,7 +188,10 @@ export class SongsService {
           throw new InternalServerErrorException('L’import a échoué : aucun chant n’a été importé.')
         }
       },
-      { timeout: 30_000 },
+      async (tx) => {
+        const created = await tx.song.count({ where: { id: { in: data.map((s) => s.id) } } })
+        return created ? { created } : null
+      },
     )
   }
 
@@ -219,8 +227,8 @@ export class SongsController {
   }
 
   @Post('import')
-  importSongs(@Body() dto: ImportSongsDto) {
-    return this.service.import(dto)
+  importSongs(@CurrentUser() user: AuthUser, @Body() dto: ImportSongsDto) {
+    return this.service.import(user, dto)
   }
 
   @Patch(':id')

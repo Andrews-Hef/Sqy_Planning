@@ -360,6 +360,12 @@ export interface SongImportInput {
   allowDuplicate?: boolean
 }
 
+export interface SongImportRequest {
+  /** Id of the import, chosen by the app: sent again after a lost answer, it creates nothing more. */
+  id?: string
+  songs: SongImportInput[]
+}
+
 export interface SongImportResult {
   created: number
 }
@@ -919,6 +925,8 @@ export type ImportMapping = Partial<Record<ImportTarget, number | null>>
 
 /** What the admin sends to preview or import a file. The file travels as base64, unchanged. */
 export interface ImportRequest {
+  /** Id of the import, chosen by the app: sent again after a lost answer, it creates nothing more. */
+  id?: string
   file: string
   mapping?: ImportMapping
   /** Used for rows without a gender. */

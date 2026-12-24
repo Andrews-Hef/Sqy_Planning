@@ -7,6 +7,7 @@ import * as argon2 from 'argon2'
 import { vi } from 'vitest'
 import { AppModule } from '../app.module'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
+import { acceptImports } from '../common/import-body'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe } from '../common/validation.pipe'
 import { JournalInterceptor } from '../journal/journal.interceptor'
@@ -27,6 +28,7 @@ export async function startApi(databaseUrl: string, run: string) {
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile()
   const app = module.createNestApplication({ logger: false })
   app.setGlobalPrefix('api')
+  acceptImports(app)
   app.useGlobalPipes(createValidationPipe())
   const { httpAdapter } = app.get(HttpAdapterHost)
   app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))

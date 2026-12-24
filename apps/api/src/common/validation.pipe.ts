@@ -234,8 +234,8 @@ function describe(error: ValidationError, parents: string[]): string[] {
   if ('whitelistValidation' in error.constraints) return [`Champ non reconnu : « ${error.property.slice(0, 40)} ».`]
 
   const [rule, custom] = Object.entries(error.constraints).sort(([a], [b]) => rank(a) - rank(b))[0]
-  // The rules' default messages are switched off: a text here was written in the DTO, in French.
-  if (custom) return [parents.length ? `${describePath(parents)} : ${custom}` : custom, ...nested]
+  // The rules' default messages are switched off: a text here was written in the DTO, in French. Except this one, of class-validator.
+  if (custom && !/^(each value in )?nested property /.test(custom)) return [parents.length ? `${describePath(parents)} : ${custom}` : custom, ...nested]
   const missing = error.value === undefined || error.value === null || error.value === ''
   const message = missing ? 'champ obligatoire' : (RULE_MESSAGES[rule]?.(ruleLimit(error.target, error.property, rule)) ?? 'valeur invalide')
   return [`${describePath(path)} : ${message}.`, ...nested]

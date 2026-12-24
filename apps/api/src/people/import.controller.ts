@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
-import type { ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
-import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import type { AuthUser, ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
+import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { holdFields } from '../common/locks'
 import { toPerson } from '../common/mappers'
+import { createOnce, idWithin } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
@@ -15,6 +16,8 @@ import { FIELDS, FIELD_LABEL, MAX_BYTES, analyzeImport, mappingErrors, peopleCsv
 import { PersonListsService } from './lists.controller'
 
 export class ImportDto {
+  /** Id of this import: sent again after a lost answer, it creates nothing more. Unused by the preview. */
+  @IsOptional() @IsUUID() id?: string
   /** The CSV file, base64-encoded (1 MB at most once decoded). */
   @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: 'Le fichier dépasse 1 Mo.' }) file: string
   @IsOptional() @IsObject() mapping?: ImportMapping
@@ -90,13 +93,16 @@ export class PeopleImportService {
    * Creates no account and sends no invitation. Probable duplicates are skipped unless
    * listed in includeDuplicates; an existing fiche is never modified, a custom field or a choice never created.
    */
-  async import(dto: ImportDto): Promise<ImportResult> {
+  async import(user: AuthUser, dto: ImportDto): Promise<ImportResult> {
     const file = this.read(dto.file)
     const { mapping } = dto
     if (!mapping) throw new BadRequestException('Indiquez la correspondance des colonnes.')
     const include = new Set(dto.includeDuplicates ?? [])
+    const importId = dto.id ?? randomUUID()
 
-    return this.prisma.$transaction(
+    return createOnce<ImportResult, ImportDto>(
+      this.prisma,
+      { user, kind: 'person', request: dto },
       async (tx) => {
         await holdFields(tx)
         const custom = importTargets(await listFields(tx))
@@ -109,8 +115,8 @@ export class PeopleImportService {
           const lines = errors.slice(0, 10).map((r) => r.line).join(', ')
           throw new BadRequestException(`${errors.length} ligne${errors.length > 1 ? 's' : ''} en erreur (ligne${errors.length > 1 ? 's' : ''} ${lines}${errors.length > 10 ? '…' : ''}) : aucune fiche n’a été créée.`)
         }
-        const toCreate = rows.filter((r) => r.status === 'ready' || (r.status === 'duplicate' && include.has(r.line))).map((r) => ({ ...r, id: randomUUID() }))
-        if (!toCreate.length) throw new BadRequestException('Aucune fiche à créer.')
+        const toCreate = rows.filter((r) => r.status === 'ready' || (r.status === 'duplicate' && include.has(r.line))).map((r) => ({ ...r, id: idWithin(importId, r.line) }))
+        if (!toCreate.length) throw new BadRequestException('Aucune fiche à créer : toutes les lignes sont des doublons probables.')
         try {
           await tx.person.createMany({
             data: toCreate.map(({ id, data }) => ({ ...data!, id, birthdate: data!.birthdate ? new Date(data!.birthdate) : null, joinedAt: new Date(data!.joinedAt) })),
@@ -123,7 +129,10 @@ export class PeopleImportService {
         }
         return { created: toCreate.length, skippedDuplicates: rows.length - toCreate.length }
       },
-      { timeout: 30_000 },
+      async (tx) => {
+        const created = await tx.person.count({ where: { id: { in: file.lines.map((line) => idWithin(importId, line)) } } })
+        return created ? { created, skippedDuplicates: file.rows.length - created } : null
+      },
     )
   }
 
@@ -167,7 +176,7 @@ export class PeopleImportController {
   }
 
   @Post('import')
-  importPeople(@Body() dto: ImportDto) {
-    return this.service.import(dto)
+  importPeople(@CurrentUser() user: AuthUser, @Body() dto: ImportDto) {
+    return this.service.import(user, dto)
   }
 }

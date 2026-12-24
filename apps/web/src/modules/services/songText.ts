@@ -69,7 +69,8 @@ export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'>
  * - A heading line ("Refrain", "Couplet 2 :", "[Pont]") starts a section of that type, whether the
  *   text follows on the next line or after a blank line.
  * - A heading with no text after it ("Refrain" again, to repeat it) copies the text of the last
- *   section of the same type and number, if there is one; otherwise its text stays empty.
+ *   section of the same type and number, if there is one; otherwise its text stays empty. Sections
+ *   announced by the same word come first: with two languages, "Refrain" does not repeat "Chorus".
  * - Text without a heading becomes "autre": nothing is guessed.
  * Each line keeps its text; only spaces at the end of lines are removed.
  *
@@ -78,22 +79,30 @@ export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'>
  */
 export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): SongSection[] {
   const out: SongSection[] = []
-  let heading: Pick<SongSection, 'type' | 'number'> | null = null
+  /** Word that announced each section of `out`. */
+  const words: (string | undefined)[] = []
+  let heading: (Pick<SongSection, 'type' | 'number'> & { word: string }) | null = null
   let body: string[] = []
+
+  const add = (text: string) => {
+    const { word, ...section } = heading ?? { type: 'autre' as const, word: undefined }
+    out.push({ ...section, text })
+    words.push(word)
+    heading = null
+  }
 
   const flush = () => {
     if (!body.length) return
-    out.push({ ...(heading ?? { type: 'autre' }), text: body.join('\n').trimEnd() })
-    heading = null
+    add(body.join('\n').trimEnd())
     body = []
   }
   /** A heading that received no text: repeat the previous section of the same kind. */
   const closeEmptyHeading = () => {
     if (!heading) return
-    const h = heading
-    const previous = [...out].reverse().find((s) => s.type === h.type && s.number === h.number)
-    out.push({ ...h, text: previous?.text ?? '' })
-    heading = null
+    const { type, number, word } = heading
+    const isSame = (s: SongSection) => s.type === type && s.number === number
+    const previous = out.findLast((s, i) => isSame(s) && words[i] === word) ?? out.findLast(isSame)
+    add(previous?.text ?? '')
   }
 
   for (const raw of pasted.replace(/\r\n?/g, '\n').split('\n')) {
@@ -107,7 +116,7 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
     if (h) {
       flush()
       closeEmptyHeading()
-      heading = h
+      heading = { ...h, word: fold(line).replace(/\s*\d+$/, '') }
     } else body.push(line)
   }
   flush()
@@ -133,19 +142,26 @@ export function lyricsFileName(title: string): string {
   return `${base || 'chant'}.txt`
 }
 
-/**
- * Songs whose title is close to `title`: same words once accents, case and punctuation are ignored,
- * or one title contained in the other (from 5 characters).
- */
-export function similarTitles<T extends Pick<Song, 'id' | 'title'>>(title: string, songs: T[], exceptId?: string): T[] {
-  const key = fold(title)
-  if (!key) return []
-  return songs.filter((s) => {
-    if (s.id === exceptId) return false
-    const other = fold(s.title)
-    if (!other) return false
-    if (other === key) return true
-    const [short, long] = other.length < key.length ? [other, key] : [key, other]
-    return short.length >= 5 && ` ${long} `.includes(` ${short} `)
-  })
+type Titled = Pick<Song, 'id' | 'title'>
+
+/** Two folded titles: same words, or one contained in the other (from 5 characters). */
+function isClose(a: string, b: string) {
+  if (!a || !b) return false
+  const [short, long] = a.length < b.length ? [a, b] : [b, a]
+  return a === b || (short.length >= 5 && ` ${long} `.includes(` ${short} `))
 }
+
+/** To look for many titles among the same songs: each of them is folded only once. */
+export function titleSearch<T extends Titled>(songs: T[]) {
+  const known = songs.map((song) => ({ song, key: fold(song.title) }))
+  return {
+    add: (song: T) => void known.push({ song, key: fold(song.title) }),
+    /** Songs whose title is close to `title` once accents, case and punctuation are ignored. */
+    like: (title: string): T[] => {
+      const key = fold(title)
+      return known.filter((k) => isClose(k.key, key)).map((k) => k.song)
+    },
+  }
+}
+
+export const similarTitles = <T extends Titled>(title: string, songs: T[], exceptId?: string): T[] => titleSearch(songs.filter((s) => s.id !== exceptId)).like(title)

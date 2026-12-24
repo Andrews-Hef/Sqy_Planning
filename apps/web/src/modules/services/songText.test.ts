@@ -56,6 +56,13 @@ describe('parseLyrics', () => {
     expect(parseLyrics('Pont')).toEqual([{ type: 'pont', text: '' }])
   })
 
+  it('dans un chant en deux langues, répète le texte annoncé par le même mot', () => {
+    const song = 'Refrain\nLa colline répond\n\nChorus\nThe hill answers\n\nRefrain\n\nChorus'
+    expect(parseLyrics(song).map((s) => s.text)).toEqual(['La colline répond', 'The hill answers', 'La colline répond', 'The hill answers'])
+    // Another word for the same kind of section, when this one has no text yet.
+    expect(parseLyrics('Chorus\nThe hill answers\n\nRefrain').map((s) => s.text)).toEqual(['The hill answers', 'The hill answers'])
+  })
+
   it('gère les fins de ligne Windows, les accents et les espaces en fin de ligne', () => {
     expect(parseLyrics('Couplet 1\r\nÉlevé très haut   \r\n  ça et là, cœur ouvert\r\n\r\n\r\nFin\r\nAmen')).toEqual([
       { type: 'couplet', number: 1, text: 'Élevé très haut\n  ça et là, cœur ouvert' },

@@ -118,6 +118,10 @@ describe('messages de validation', () => {
     ])
   })
 
+  it('un élément de liste vide ou qui n’est pas un objet', async () => {
+    for (const [item, reason] of [[null, 'champ obligatoire'], ['texte', 'format invalide']]) expect(await post('/songs', { title: 'Été', sections: [item] })).toEqual({ status: 400, message: [`Section 1 : ${reason}.`] })
+  })
+
   it('signale un champ inconnu et une requête qui n’est pas un objet', async () => {
     expect((await post('/songs', { title: 'Été', sections: [], lyrics: 'x' })).message).toEqual(['Champ non reconnu : « lyrics ».'])
     expect(await post('/songs/edit', [])).toEqual({ status: 400, message: ['Requête invalide : données manquantes ou mal formées.'] })

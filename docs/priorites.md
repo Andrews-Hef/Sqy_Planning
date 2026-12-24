@@ -28,6 +28,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 
 - **Sécurité :** droits vérifiés route par route et par contenu, cinq défauts corrigés.
 - **Vitesse :** avec cinq ans de données et 600 fiches, toutes les lectures de l'API répondent en moins de 0,2 s sur la machine d'essai.
+- **Imports :** 1 000 fiches ou 100 chants d'un coup, dans une base déjà remplie. Un envoi répété après une coupure ne crée rien en double.
 - **Tests :** GitHub lance aussi ceux qui ont besoin d'une base, la mise à jour d'anciennes données et les parcours essentiels.
 - **Pas encore essayé :** vrai serveur, vrais téléphones, Safari et Firefox, lecteur d'écran.
 

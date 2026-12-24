@@ -75,7 +75,7 @@ Essai sur données inventées : 600 fiches, 300 comptes, 107 000 présences, 30 
 - [x] Proposition d’affectations : environ 1,8 s avant, 0,06 s après, avec les mêmes réponses. La création répétée d’un format de date prenait l’essentiel du temps.
 - [x] Toutes les autres lectures de l’API répondent en moins de 0,2 s sur la machine d’essai. Aucun index ajouté : le plus utile gagnait 2 ms.
 - [x] Démarrage d’un admin (mission 69) : les suivis finis et les anciennes annonces se lisent à la demande. 2 750 Ko avant, 1 214 Ko après sur un autre jeu inventé de même taille (240 puis 77 Ko compressés).
-- [ ] Reste possible : les paroles des chants, environ 535 Ko non compressés. Elles servent à plusieurs écrans, donc une mission à part.
+- [x] Paroles des chants (mission 71) : lues à l’ouverture d’un chant ou des paroles d’un plan. Avec 308 chants inventés, 526 Ko de moins au démarrage. Un membre n’en recevait déjà pas.
 
 ## Lot 1 : avant d'entrer de vrais membres
 
@@ -104,7 +104,7 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [x] La CI lance les tests qui ont besoin de PostgreSQL, la mise à jour d'une base remplie d'anciennes données et les parcours essentiels. Un seul test ignoré la fait échouer.
 - [x] Premier passage sur GitHub réussi le 24/12/2026, en 1 min 20.
 - [ ] Rendre ce contrôle obligatoire avant d'accepter une proposition (réglage du dépôt).
-- [ ] Avant 2030 : des tests utilisent 2030 et 2031 comme « futur » et finiront par échouer.
+- [x] Avant 2030 : des tests utilisaient 2030 et 2031 comme « futur » et auraient fini par échouer. Une date qui doit rester à venir s'écrit avec `YEAR` (`apps/api/src/__tests__/future.ts`).
 
 ### Passe de sécurité (mission 64)
 

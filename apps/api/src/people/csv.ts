@@ -26,12 +26,12 @@ export function decodeCsv(bytes: Uint8Array): { text: string; encoding: CsvEncod
   }
 }
 
-/** The separator used by the header line: the most frequent of `;` and `,` outside quotes. */
+/** The separator used by the header line, blank lines before it aside: the most frequent of `;` and `,` outside quotes. */
 export function detectDelimiter(text: string): CsvDelimiter {
   let semicolons = 0
   let commas = 0
   let quoted = false
-  for (const ch of text) {
+  for (const ch of text.trimStart()) {
     if (ch === '"') quoted = !quoted
     else if (!quoted && (ch === '\n' || ch === '\r')) break
     else if (!quoted && ch === ';') semicolons++
