@@ -11,7 +11,7 @@ import { formatDateYear, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { Link } from 'react-router-dom'
-import { availableCircuits, draftProblem, newDraft, refreshDraft, selectedParts, selectedPrerequisites, submission, TEXT_LIMIT, TITLE_LIMIT, type RequestDraft } from './requestUtils'
+import { availableCircuits, draftProblem, lostAnswers, newDraft, refreshDraft, selectedParts, selectedPrerequisites, submission, TEXT_LIMIT, TITLE_LIMIT, type RequestDraft } from './requestUtils'
 
 export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: () => void }) {
   const submitRequest = useAppStore((s) => s.submitDepartmentRequest)
@@ -22,16 +22,11 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
   const { saving, error, setError, save, renew } = useSave()
 
   const edit = (next: RequestDraft) => {
-    // A changed payload belongs to a new attempt; retrying the same payload keeps its id.
-    renew()
     setError('')
     setDraft(next)
   }
   const confirmChanges = (next: RequestDraft) => {
-    const lost = draft?.parts.flatMap((part) => {
-      const updated = next.parts.find((p) => p.departmentId === part.departmentId)
-      return part.answers.filter((answer, i) => answer.trim() && answer !== updated?.answers[i])
-    }) ?? []
+    const lost = draft ? lostAnswers(draft, next) : []
     return !lost.length || window.confirm(`Ces réponses ne seront pas reprises dans le nouveau formulaire. Copiez-les avant de continuer si besoin.\n\n${lost.join('\n\n')}\n\nContinuer et abandonner ces réponses ?`)
   }
   const choose = (circuit: RequestCircuit) => {
@@ -41,6 +36,9 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
       : { ...newDraft(circuit, desk.revision, preferred), title: draft?.title ?? '', eventDate: draft?.eventDate ?? '' }
     if (preferred) next.parts = next.parts.map((part) => part.departmentId === preferred ? { ...part, included: true } : part)
     if (!confirmChanges(next)) return
+    // Another kind of request is another sending. Otherwise the id stays, even once the text is corrected: when the
+    // first answer was lost, the API then says that the request is already saved instead of creating a second one.
+    if (draft && draft.circuit.id !== circuit.id) renew()
     edit(next)
     setStep('details')
   }

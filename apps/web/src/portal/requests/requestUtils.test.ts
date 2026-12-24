@@ -1,6 +1,6 @@
 import type { AssignedPart, DepartmentPart, RequestCircuit, RequestDesk } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { agendaParts, availableCircuits, byNewest, decisionActions, draftProblem, inboxGroup, missingRecipients, newDraft, refreshDraft, selectedPrerequisites, selectedParts, submission } from './requestUtils'
+import { agendaParts, availableCircuits, byNewest, decisionActions, draftProblem, inboxGroup, lostAnswers, missingRecipients, newDraft, refreshDraft, selectedPrerequisites, selectedParts, submission } from './requestUtils'
 
 const circuit = (steps: RequestCircuit['steps'], id = 'circuit', enabled = true): RequestCircuit => ({ id, name: id, description: '', enabled, steps })
 const step = (departmentId: string, questions: string[] = [], optional = false, requires: string[] = []): RequestCircuit['steps'][number] => ({ departmentId, questions, optional, requires })
@@ -39,6 +39,25 @@ describe('catalogue et brouillon', () => {
       { departmentId: 'optional', included: true, answers: ['Accès PMR'] },
       { departmentId: 'new', included: false, answers: [''] },
     ])
+  })
+
+  it('chaque réponse suit le texte de sa question, même déplacée ou posée deux fois', () => {
+    const answered = (questions: string[], answers: string[]) => {
+      const draft = newDraft(circuit([step('a', questions)]), 1)
+      draft.parts[0].answers = answers
+      return draft
+    }
+    const after = (draft: ReturnType<typeof answered>, questions: string[]) => {
+      const next = refreshDraft(draft, circuit([step('a', questions)]), 2)
+      return { answers: next.parts[0].answers, lost: lostAnswers(draft, next) }
+    }
+    const draft = answered(['Nom', 'Date', 'Nom'], ['Ana', 'Mardi', 'Bob'])
+    expect(after(draft, ['Nom', 'Nom', 'Date'])).toEqual({ answers: ['Ana', 'Bob', 'Mardi'], lost: [] })
+    expect(after(draft, ['Lieu', 'Nom', 'Date', 'Nom', 'Nom'])).toEqual({ answers: ['', 'Ana', 'Mardi', 'Bob', ''], lost: [] })
+    expect(after(draft, ['Date', 'Nom'])).toEqual({ answers: ['Mardi', 'Ana'], lost: ['Bob'] })
+    // One place left for two: the blank answer is the one dropped.
+    expect(after(answered(['Nom', 'Nom'], ['', 'Bob']), ['Nom'])).toEqual({ answers: ['Bob'], lost: [] })
+    expect(after(answered(['Nom', 'Nom'], ['Bob', 'Bob']), ['Nom'])).toEqual({ answers: ['Bob'], lost: ['Bob'] })
   })
 
   it('n’ajoute pas automatiquement un nouveau destinataire optionnel et retire un volet devenu obligatoire', () => {

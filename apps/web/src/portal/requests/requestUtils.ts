@@ -38,6 +38,17 @@ export function newDraft(circuit: RequestCircuit, revision: number, departmentId
   }
 }
 
+/** Each answer follows the text of its question. Two questions with the same text keep the order of their answers; when fewer are left, blank answers give way. */
+function answersFor(questions: string[], old: { question: string; answer: string }[]) {
+  const left = new Map<string, string[]>()
+  for (const question of new Set(questions)) {
+    const answers = old.filter((o) => o.question === question).map((o) => o.answer)
+    const places = questions.filter((q) => q === question).length
+    left.set(question, answers.length > places ? answers.toSorted((a, b) => Number(!a.trim()) - Number(!b.trim())) : answers)
+  }
+  return questions.map((question) => left.get(question)!.shift() ?? '')
+}
+
 /** Reuse answers only for identical questions of the same department, without silently sending to new optional destinations. */
 export function refreshDraft(draft: RequestDraft, circuit: RequestCircuit, revision: number): RequestDraft {
   return {
@@ -50,10 +61,24 @@ export function refreshDraft(draft: RequestDraft, circuit: RequestCircuit, revis
       return {
         departmentId: step.departmentId,
         included: !step.optional || (previous?.included ?? false),
-        answers: step.questions.map((question, i) => oldStep?.questions[i] === question ? previous?.answers[i] ?? '' : ''),
+        answers: answersFor(step.questions, (oldStep?.questions ?? []).map((question, i) => ({ question, answer: previous?.answers[i] ?? '' }))),
       }
     }),
   }
+}
+
+/** The answers typed in `draft` that `next` no longer holds, wherever their question has moved in the same department. */
+export function lostAnswers(draft: RequestDraft, next: RequestDraft): string[] {
+  return draft.parts.flatMap((part) => {
+    const kept = [...(next.parts.find((p) => p.departmentId === part.departmentId)?.answers ?? [])]
+    return part.answers.filter((answer) => {
+      if (!answer.trim()) return false
+      const at = kept.indexOf(answer)
+      if (at < 0) return true
+      kept.splice(at, 1)
+      return false
+    })
+  })
 }
 
 export function selectedParts(draft: RequestDraft) {
