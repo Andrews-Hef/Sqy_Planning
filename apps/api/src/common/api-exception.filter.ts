@@ -1,6 +1,7 @@
 import { type ArgumentsHost, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common'
 import { BaseExceptionFilter } from '@nestjs/core'
 import { STATUS_CODES } from 'node:http'
+import { logSafe } from './log-safe'
 
 const MESSAGES: Record<number, string> = {
   [HttpStatus.BAD_REQUEST]: 'Requête invalide : données illisibles.',
@@ -32,7 +33,7 @@ export class ApiExceptionFilter extends BaseExceptionFilter {
     if (err instanceof HttpException) status = err.getStatus()
     else {
       if (this.isHttpError(err)) status = err.statusCode
-      this.log.error(err)
+      this.log.error(logSafe(err))
     }
     super.catch(new HttpException({ statusCode: status, message: frenchMessage(status) }, status), host)
   }
