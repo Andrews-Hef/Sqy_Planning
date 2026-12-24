@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import type { Group, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
+import { YEAR } from './future'
 import { startApi, type Who } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -41,7 +42,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   }
 
   const paths: Record<string, () => Promise<{ who?: Who; path: string; body: object }>> = {}
-  const future = '2030-01-06T09:00:00.000Z'
+  const future = `${YEAR}-01-06T09:00:00.000Z`
   const past = '2020-01-05T09:00:00.000Z'
   const newEvent = (over: object = {}) => ({ title: RUN, category: 'communaute', start: future, durationMin: 60, checkInEnabled: true, ...over })
   const newGroup = (access = 'open') => make<Group>('/groups', { name: RUN, category: 'maison', access })
@@ -63,11 +64,11 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.form = async () => ({ path: '/forms', body: { title: RUN, questions: [{ title: 'Q', type: 'choice', required: false, options: [{ name: 'A' }, { name: 'B' }] }] } })
   paths.donation = async () => ({ path: '/donations', body: { amount: 10, fund: 'offrandes', method: 'especes', recurring: false } })
   paths.event = async () => ({ path: '/events', body: newEvent() })
-  paths.checkIn = async () => ({ path: '/check-ins', body: { personId: await api.newPerson(), date: '2030-01-06', eventId: (await make('/events', newEvent())).id, eventName: RUN } })
+  paths.checkIn = async () => ({ path: '/check-ins', body: { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await make('/events', newEvent())).id, eventName: RUN } })
   paths.registration = async () => ({ who: 'member', path: `/events/${(await make('/events', newEvent({ registration: { capacity: 5, maxPerSignup: 2, deadline: null, question: '' } }))).id}/registrations`, body: { seats: 2 } })
   paths.resource = async () => ({ path: '/resources', body: { name: RUN, kind: 'room' } })
   paths.headcount = async () => ({ path: '/headcounts', body: { eventId: (await make('/events', newEvent({ start: past }))).id, total: 12 } })
-  paths.announcement = async () => ({ who: 'member', path: '/announcements', body: { title: RUN, body: 'x', contact: 'x', channels: ['portail'], startDate: '2030-01-01', endDate: '2030-01-08' } })
+  paths.announcement = async () => ({ who: 'member', path: '/announcements', body: { title: RUN, body: 'x', contact: 'x', channels: ['portail'], startDate: `${YEAR}-01-01`, endDate: `${YEAR}-01-08` } })
   paths.eventRequest = async () => ({ who: 'member', path: '/event-requests', body: { title: RUN, start: future, durationMin: 60 } })
   paths.group = async () => ({ path: '/groups', body: { name: RUN, category: 'maison' } })
   paths.joinRequest = async () => ({ who: 'member', path: `/groups/${(await newGroup('request')).id}/requests`, body: { message: 'x' } })
@@ -78,7 +79,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     return { who: 'member', path: `/groups/${id}/messages`, body: { text: 'x' } }
   }
   paths.groupLink = async () => ({ path: `/groups/${(await newGroup()).id}/links`, body: { title: 'x', url: 'https://exemple.fr' } })
-  paths.meeting = async () => ({ path: `/groups/${(await newGroup()).id}/meetings`, body: { date: '2030-01-06', startTime: '19:00', endTime: '20:00', everyWeeks: 1, occurrences: 5 } })
+  paths.meeting = async () => ({ path: `/groups/${(await newGroup()).id}/meetings`, body: { date: `${YEAR}-01-06`, startTime: '19:00', endTime: '20:00', everyWeeks: 1, occurrences: 5 } })
   paths.serviceType = async () => ({ path: '/service-types', body: { name: RUN, defaultTime: '10:00' } })
   paths.team = async () => ({ path: '/teams', body: { name: RUN, positions: ['Chant'], serviceTypeIds: [(await newType()).id] } })
   paths.plan = async () => ({ path: '/plans', body: { serviceTypeId: (await newType()).id, title: RUN, date: future } })

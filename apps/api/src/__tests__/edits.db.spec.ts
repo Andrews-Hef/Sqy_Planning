@@ -10,6 +10,7 @@ import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomFiel
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -78,29 +79,29 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['lieux de diffusion d’une annonce', async () => announcement(), 'channels', ['portail', 'site'], ['culte'], { contact: 'Accueil' }],
     ['description d’un événement', async () => event(), 'description', 'Texte A', 'Texte B', { location: 'Salle' }],
     ['salles d’un événement', async () => event(), 'bookings', [{ resourceId: ROOM, quantity: 1 }], [], { title: `${RUN} renommé` }],
-    ['date d’une célébration', async () => plan(), 'date', '2031-01-12T09:00:00.000Z', '2031-01-19T09:00:00.000Z', { series: 'Série' }],
+    ['date d’une célébration', async () => plan(), 'date', `${YEAR}-01-12T09:00:00.000Z`, `${YEAR}-01-19T09:00:00.000Z`, { series: 'Série' }],
     ['série d’une célébration', async () => plan(), 'series', 'Série A', 'Série B', { title: `${RUN} renommée` }],
     ['note d’une rencontre', async () => meeting(), 'note', 'Mot A', 'Mot B', { location: 'Salle' }],
     ['critères d’une liste', async () => personList(), 'criteria', { status: 'membre', city: 'Lyon' }, { status: 'visiteur' }, { name: `${RUN} renommée` }],
     ['nom d’un parcours', async () => pathway(), 'name', `${RUN} A`, `${RUN} B`, {}],
     ['titre d’un formulaire', async () => form(), 'title', `${RUN} A`, `${RUN} B`, { intro: 'Bonjour' }],
-    ['date limite d’un formulaire', async () => form(), 'deadline', '2031-01-05', '2031-01-06', { title: `${RUN} renommé` }],
+    ['date limite d’un formulaire', async () => form(), 'deadline', `${YEAR}-01-05`, `${YEAR}-01-06`, { title: `${RUN} renommé` }],
   ]
   const announcement = async () => {
-    const { data } = await send<Announcement>('POST', '/announcements', { title: `${RUN} annonce`, body: 'Texte', contact: 'Contact', startDate: '2031-01-01', endDate: '2031-01-10', channels: ['portail'] })
+    const { data } = await send<Announcement>('POST', '/announcements', { title: `${RUN} annonce`, body: 'Texte', contact: 'Contact', startDate: `${YEAR}-01-01`, endDate: `${YEAR}-01-10`, channels: ['portail'] })
     return { path: `/announcements/${data.id}`, opened: data }
   }
   const event = async (more: object = {}) => {
-    const { data } = await send<CalendarEvent>('POST', '/events', { title: `${RUN} événement`, category: 'communaute', start: '2031-01-05T18:00:00.000Z', durationMin: 60, checkInEnabled: false, ...more })
+    const { data } = await send<CalendarEvent>('POST', '/events', { title: `${RUN} événement`, category: 'communaute', start: `${YEAR}-01-05T18:00:00.000Z`, durationMin: 60, checkInEnabled: false, ...more })
     return { path: `/events/${data.id}`, opened: data }
   }
   const plan = async () => {
-    const { data } = await send<Plan>('POST', '/plans', { title: `${RUN} culte`, serviceTypeId: ((await type()).opened as ServiceType).id, date: '2031-01-05T09:00:00.000Z' })
+    const { data } = await send<Plan>('POST', '/plans', { title: `${RUN} culte`, serviceTypeId: ((await type()).opened as ServiceType).id, date: `${YEAR}-01-05T09:00:00.000Z` })
     return { path: `/plans/${data.id}`, opened: data }
   }
   const meeting = async () => {
     const { path } = await group()
-    const { data } = await send<GroupMeeting[]>('POST', `${path}/meetings`, { date: '2031-01-06', startTime: '19:00', endTime: '21:00' })
+    const { data } = await send<GroupMeeting[]>('POST', `${path}/meetings`, { date: `${YEAR}-01-06`, startTime: '19:00', endTime: '21:00' })
     return { path: `${path}/meetings/${data[0].id}`, opened: data[0], groupPath: path }
   }
   const personList = async (criteria: object = { status: 'membre' }) => {
@@ -440,13 +441,13 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       const { path, opened, groupPath } = await meeting()
       const { date, startTime, endTime } = opened
       await send('POST', `${groupPath}/members`, { personIds: [api.ids.admin] })
-      expect((await from(path, opened, { date: '2031-01-07', startTime, endTime })).status).toBe(200)
+      expect((await from(path, opened, { date: `${YEAR}-01-07`, startTime, endTime })).status).toBe(200)
       expect(await send('PUT', `${path}/response`, { answer: 'yes' })).toMatchObject({ status: 200, data: { counts: { yes: 1 } } })
 
       expect(await from(path, opened, { date, startTime: '20:00', endTime: '22:00' })).toMatchObject(REFUSED)
-      expect(await from(path, opened, { note: 'Un plat chacun' })).toMatchObject({ status: 200, data: { date: '2031-01-07', startTime: '19:00', note: 'Un plat chacun', counts: { yes: 1 } } })
+      expect(await from(path, opened, { note: 'Un plat chacun' })).toMatchObject({ status: 200, data: { date: `${YEAR}-01-07`, startTime: '19:00', note: 'Un plat chacun', counts: { yes: 1 } } })
       // The first answer was lost: the day is the same, nobody has to answer again.
-      expect(await from(path, opened, { date: '2031-01-07', startTime, endTime })).toMatchObject({ status: 200, data: { counts: { yes: 1 } } })
+      expect(await from(path, opened, { date: `${YEAR}-01-07`, startTime, endTime })).toMatchObject({ status: 200, data: { counts: { yes: 1 } } })
       // A click, not a form.
       for (const cancelled of [true, false]) expect(await send('PATCH', path, { cancelled })).toMatchObject({ status: 200, data: { cancelled } })
     })
@@ -521,9 +522,9 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       expect((await send('PATCH', path, { bookings: [first], previous: { bookings: [second, first] } })).status).toBe(200)
       expect(await send('PATCH', path, { bookings: [second], previous: { bookings: [first, second] } })).toMatchObject(REFUSED)
 
-      await event({ start: '2031-01-06T18:00:00.000Z', bookings: [first] })
+      await event({ start: `${YEAR}-01-06T18:00:00.000Z`, bookings: [first] })
       // This screen has not seen that the room `a` stays: moving there is refused for the room, not saved without it.
-      const moved = await send<{ message: string }>('PATCH', path, { start: '2031-01-06T18:00:00.000Z', durationMin: 60, previous: { start: '2031-01-05T18:00:00.000Z', durationMin: 60 } })
+      const moved = await send<{ message: string }>('PATCH', path, { start: `${YEAR}-01-06T18:00:00.000Z`, durationMin: 60, previous: { start: `${YEAR}-01-05T18:00:00.000Z`, durationMin: 60 } })
       expect(moved.status).toBe(409)
       expect(moved.data.message).not.toContain('Quelqu’un d’autre')
     })
@@ -612,7 +613,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
 
   describe('annonce', () => {
     const asMember = async () => {
-      const { data } = await api.call<Announcement>('member', 'POST', '/announcements', { title: `${RUN} demande`, body: 'Texte', contact: 'Contact', startDate: '2031-01-01', endDate: '2031-01-10', channels: ['portail'] })
+      const { data } = await api.call<Announcement>('member', 'POST', '/announcements', { title: `${RUN} demande`, body: 'Texte', contact: 'Contact', startDate: `${YEAR}-01-01`, endDate: `${YEAR}-01-10`, channels: ['portail'] })
       return { path: `/announcements/${data.id}`, opened: data }
     }
     const edit = (path: string, body: object) => api.call<{ message: string }>('member', 'PATCH', path, body)
@@ -633,7 +634,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     const read = ({ id: _id, authorId: _author, createdAt: _date, ...shown }: Announcement) => ({ eventDate: null, eventTime: null, rejectionReason: null, ...shown })
     const CHANGED = { status: 409, data: { message: expect.stringContaining('a changé depuis que vous l’avez lue') } }
 
-    it.each([{ body: 'Jamais lu' }, { eventDate: '2031-01-08', eventTime: '19:00' }, { link: 'https://exemple.fr/autre' }, { channels: ['site'] }])('changée par son auteur depuis sa lecture (%o) : ni acceptée, ni refusée', async (change) => {
+    it.each([{ body: 'Jamais lu' }, { eventDate: `${YEAR}-01-08`, eventTime: '19:00' }, { link: 'https://exemple.fr/autre' }, { channels: ['site'] }])('changée par son auteur depuis sa lecture (%o) : ni acceptée, ni refusée', async (change) => {
       const { path, opened } = await asMember()
       expect((await edit(path, change)).status).toBe(200)
       for (const decision of [{ status: 'accepted' }, { status: 'rejected', reason: 'Motif' }]) expect(await send('POST', `${path}/review`, { ...decision, previous: read(opened) })).toMatchObject(CHANGED)
@@ -711,7 +712,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       [await delegate('planning'), (d) => pick('/plans', d.plans.find(mine)!, { title: `${RUN} délégué`, series: 'Délégué' })],
       [await delegate('attendance'), (d) => ({ ...pick('/headcounts', d.headcounts!.find((h) => h.eventId === (past as CalendarEvent).id)!, { total: 12, adults: 5, children: 7 }), method: 'PUT' })],
       [await delegate('pathways'), (d) => pick('/pathways', d.pathways!.find(mine)!, { name: `${RUN} délégué` })],
-      [member, (d) => pick(`${groupPath}/meetings`, d.groupMeetings.find((m) => m.id === place.id)!, { date: '2031-01-08', startTime: '18:00', endTime: '19:00', note: 'Délégué' })],
+      [member, (d) => pick(`${groupPath}/meetings`, d.groupMeetings.find((m) => m.id === place.id)!, { date: `${YEAR}-01-08`, startTime: '18:00', endTime: '19:00', note: 'Délégué' })],
     ]
     const pick = (path: string, row: { id: string }, next: Record<string, unknown>): Screen => ({ path: `${path}/${row.id}`, row, next })
     for (const [token, open] of screens) {
@@ -723,7 +724,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
       const saved = await api.callAs(token, method, path, { ...next, previous })
       expect(saved.status, `${path} ${saved.text}`).toBe(200)
       const [field] = Object.keys(next)
-      const other = method === 'PUT' ? { total: 20, adults: 9, children: 11 } : { [field]: field === 'channels' ? ['culte'] : field === 'date' ? '2031-01-09' : `${RUN} trop tard` }
+      const other = method === 'PUT' ? { total: 20, adults: 9, children: 11 } : { [field]: field === 'channels' ? ['culte'] : field === 'date' ? `${YEAR}-01-09` : `${RUN} trop tard` }
       expect(await api.callAs(token, method, path, { ...other, previous }), path).toMatchObject(REFUSED)
     }
   })

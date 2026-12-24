@@ -6,6 +6,7 @@ import type { AccessRole, Account, AuthResponse, AuthUser, BootstrapData, Permis
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import { saveAdmin } from '../cli/admin'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -179,7 +180,7 @@ describe.skipIf(!url)('rôles délégués, vraie base', () => {
     await assign(member.id, [role.id])
     const token = await tokenFor(member.id)
     const delegated = <T>(method: string, route: string, body?: unknown) => api.callAs<T>(token, method, route, body)
-    const days = { startDate: '2030-03-01', endDate: '2030-03-02' }
+    const days = { startDate: `${YEAR}-03-01`, endDate: `${YEAR}-03-02` }
     const theirs = await api.prisma.unavailability.create({ data: { personId: api.ids.member, startDate: new Date(days.startDate), endDate: new Date(days.endDate), reason: RUN } })
     const { unavailabilities } = (await delegated<BootstrapData>('GET', '/bootstrap')).data
     expect(unavailabilities).toContainEqual(expect.objectContaining({ id: theirs.id, reason: RUN }))

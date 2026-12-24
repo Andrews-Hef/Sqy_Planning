@@ -9,14 +9,15 @@ import { randomUUID } from 'node:crypto'
 import type { CalendarEvent, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 /** Marks what only the other person, their group or the admins may read. */
 const hidden = (what: string) => `cache_${what}_${RUN}`
-const START = '2030-01-06T09:00:00.000Z'
-const DAY = '2030-01-06'
+const START = `${YEAR}-01-06T09:00:00.000Z`
+const DAY = `${YEAR}-01-06`
 
 describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>

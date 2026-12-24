@@ -9,6 +9,7 @@ import { randomUUID } from 'node:crypto'
 import type { BootstrapData, DayMoment, MergePreview, Plan, PlanProposal, ServicePreference, ServiceType, Song } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
+import { YEAR } from './future'
 import { startApi, type Who } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -65,9 +66,9 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect((await call('admin', 'POST', '/households', { name: RUN, members: [{ personId: ids.member, role: 'adulte' }, { personId: relative, role: 'adulte' }] })).status).toBe(201)
 
     // The other volunteer never served; the member did last month.
-    const past = await plan('2030-05-05T08:00:00Z')
+    const past = await plan(`${YEAR}-05-05T08:00:00Z`)
     await call('admin', 'POST', `/plans/${past.id}/assignments`, { personId: ids.member, teamId, position: 'Accueil' })
-    const target = await plan('2030-06-02T08:00:00Z')
+    const target = await plan(`${YEAR}-06-02T08:00:00Z`)
     expect(await propose(target.id)).toMatchObject([{ personId: other }])
 
     const saved = await wish('member', ids.member)
@@ -76,8 +77,8 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect(await propose(target.id)).toMatchObject([{ personId: other }])
 
     // The relative serves in the evening of the same day at the church, on another plan.
-    const evening = await plan('2030-06-02T21:30:00Z')
-    const nextDay = await plan('2030-06-02T22:30:00Z')
+    const evening = await plan(`${YEAR}-06-02T21:30:00Z`)
+    const nextDay = await plan(`${YEAR}-06-02T22:30:00Z`)
     await call('admin', 'POST', `/plans/${nextDay.id}/assignments`, { personId: relative, teamId, position: 'Accueil' })
     expect(await propose(target.id)).toMatchObject([{ personId: other }])
     const answered = (await call<Plan>('admin', 'POST', `/plans/${evening.id}/assignments`, { personId: relative, teamId, position: 'Accueil' })).data
@@ -118,9 +119,9 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect(await saved()).toMatchObject({ moments: ['morning', 'evening'] })
 
     // 11:59, 12:00 and 18:00 at the church, in summer.
-    const days: [string, DayMoment, string][] = [['2030-08-04T09:59:00Z', 'morning', ids.member], ['2030-08-11T10:00:00Z', 'afternoon', other], ['2030-08-18T16:00:00Z', 'evening', ids.member]]
+    const days: [string, DayMoment, string][] = [[`${YEAR}-08-04T09:59:00Z`, 'morning', ids.member], [`${YEAR}-08-11T10:00:00Z`, 'afternoon', other], [`${YEAR}-08-18T16:00:00Z`, 'evening', ids.member]]
     // The other served last: without any wish, the member would come first each time.
-    const before = await plan('2030-07-21T08:00:00Z')
+    const before = await plan(`${YEAR}-07-21T08:00:00Z`)
     await call('admin', 'POST', `/plans/${before.id}/assignments`, { personId: other, teamId, position: 'Accueil' })
     for (const [date, moment, expected] of days) {
       const target = await plan(date)
@@ -132,7 +133,7 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     const helper = await api.newPerson('Planning')
     const token = await api.signIn(helper, 'member')
     const role = await prisma.accessRole.create({ data: { name: RUN, permissions: ['planning'], users: { connect: { personId: helper } } } })
-    const afternoon = await plan('2030-09-01T13:00:00Z')
+    const afternoon = await plan(`${YEAR}-09-01T13:00:00Z`)
     expect((await api.callAs<PlanProposal>(token, 'GET', `/plans/${afternoon.id}/proposal`)).data.lines).toMatchObject([{ personId: other, prefersOtherMoments: false }])
     expect((await api.callAs<BootstrapData>(token, 'GET', '/bootstrap')).data.servicePreferences).toContainEqual(expect.objectContaining({ personId: ids.member, moments: ['morning', 'evening'] }))
     expect((await api.callAs(token, 'PUT', path, { serviceTypeIds: [], moments: [] })).status).toBe(403)
@@ -140,13 +141,13 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
 
     // Alone in the team, they are suggested all the same, and the line can be saved.
     await prisma.person.update({ where: { id: other }, data: { tags: [] } })
-    const alone = await plan('2030-08-25T12:00:00Z')
+    const alone = await plan(`${YEAR}-08-25T12:00:00Z`)
     const lines = await propose(alone.id)
     expect(lines).toMatchObject([{ personId: ids.member, prefersOtherMoments: true }])
     expect((await call('admin', 'POST', `/plans/${alone.id}/proposal`, { assignments: [{ personId: ids.member, teamId, position: 'Accueil' }] })).status).toBe(201)
 
     // A plan moved to another time changes its moment.
-    expect((await call<Plan>('admin', 'PATCH', `/plans/${before.id}`, { date: '2030-07-21T18:00:00Z' })).data.moment).toBe('evening')
+    expect((await call<Plan>('admin', 'PATCH', `/plans/${before.id}`, { date: `${YEAR}-07-21T18:00:00Z` })).data.moment).toBe('evening')
 
     // Nothing wished any more: no row left.
     expect((await save('admin', { moments: [] })).data).toEqual({ personId: ids.member, serviceTypeIds: [], moments: [], withHousehold: false })
@@ -176,7 +177,7 @@ describe.skipIf(!url)('célébrations et chants, vraie base', () => {
     expect((await call('admin', 'PATCH', path, { links: Array(11).fill(links[0]) })).status).toBe(400)
     expect((await call('member', 'PATCH', path, { links })).status).toBe(403)
 
-    const service = await plan('2030-07-07T08:00:00Z')
+    const service = await plan(`${YEAR}-07-07T08:00:00Z`)
     await call('admin', 'POST', `/plans/${service.id}/items`, { kind: 'song', title: 'Chant', durationMin: 5, songId: created.data.id })
     const mine = async () => (await bootstrap('member')).data.songs.find((s) => s.id === created.data.id)
     expect(await mine()).toBeUndefined()
