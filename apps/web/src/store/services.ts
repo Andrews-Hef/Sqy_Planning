@@ -92,6 +92,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       sync(api.plans.removeItem(planId, itemId), replacePlan)
     },
     movePlanItem: (planId, itemId, direction) => {
+      const shown = get().plans.find((p) => p.id === planId)?.items ?? []
+      const past = shown[shown.findIndex((it) => it.id === itemId) + direction]?.id
       patchPlan(planId, (p) => {
         const from = p.items.findIndex((it) => it.id === itemId)
         const to = from + direction
@@ -100,7 +102,7 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
         ;[items[from], items[to]] = [items[to], items[from]]
         return { ...p, items }
       })
-      sync(api.plans.moveItem(planId, itemId, direction), replacePlan)
+      sync(api.plans.moveItem(planId, itemId, direction, past), replacePlan)
     },
 
     assign: (planId, input) => {

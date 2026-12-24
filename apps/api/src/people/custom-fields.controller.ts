@@ -6,7 +6,8 @@ import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString
 import { CurrentUser, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockFields } from '../common/locks'
-import { createOnce } from '../common/once'
+import { MoveDto, moved } from '../common/move'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -33,10 +34,6 @@ export class CreateCustomFieldDto {
 export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomFieldDto, ['id', 'type'])) {
   /** What the changed fields held when the form opened: see checkPrevious. */
   @IsOptional() @IsObject() previous?: object
-}
-
-export class MoveCustomFieldDto {
-  @IsIn([-1, 1]) direction: -1 | 1
 }
 
 /** A value sent with a fiche. Checked against the type of its field in readInput(). */
@@ -85,7 +82,7 @@ export class CustomFieldsService {
     const { name, options } = dto
     return this.change(async (tx, fields) => {
       const field = this.find(fields, id)
-      checkPrevious(dto, field)
+      if (checkPrevious(dto, field)) return replayed(field)
       if (name !== undefined) this.checkName(name, fields.filter((f) => f.id !== id))
       if (options) await this.replaceOptions(tx, field, options)
       return toCustomField(await tx.customField.update({ where: { id }, data: { name }, include: FIELD_INCLUDE }))
@@ -93,10 +90,11 @@ export class CustomFieldsService {
   }
 
   /** Swaps the field with its neighbour; nothing happens at either end. Returns every field, in order. */
-  move(id: string, direction: -1 | 1): Promise<CustomField[]> {
+  move(id: string, move: MoveDto): Promise<CustomField[]> {
     return this.change(async (tx, fields) => {
-      const from = fields.indexOf(this.find(fields, id))
-      const ordered = fields.toSpliced(from, 1).toSpliced(Math.max(0, from + direction), 0, fields[from])
+      this.find(fields, id)
+      const ordered = moved(fields, id, move)
+      if (ordered === fields) return replayed(fields)
       for (const [position, f] of ordered.entries()) await tx.customField.update({ where: { id: f.id }, data: { position } })
       return ordered
     })
@@ -153,8 +151,8 @@ export class CustomFieldsController {
 
   @Post(':id/move')
   @HttpCode(200)
-  move(@Param('id') id: string, @Body() dto: MoveCustomFieldDto) {
-    return this.service.move(id, dto.direction)
+  move(@Param('id') id: string, @Body() dto: MoveDto) {
+    return this.service.move(id, dto)
   }
 
   @Delete(':id')

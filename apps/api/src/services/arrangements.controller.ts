@@ -6,14 +6,13 @@ import { Equals, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max,
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockPlansOf } from '../common/locks'
 import { SONG_INCLUDE, toArrangement, toSong } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { Clearable } from '../common/clearable'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Arrangement, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-
 
 export class CreateArrangementDto {
   @IsOptional() @IsUUID() id?: string
@@ -39,7 +38,8 @@ export class UpdateArrangementDto extends PartialType(OmitType(CreateArrangement
   @IsOptional() @Equals(true) isDefault?: true
 }
 
-type Change = (tx: Prisma.TransactionClient, arrangements: Arrangement[]) => Promise<void>
+/** False when there was nothing to write. */
+type Change = (tx: Prisma.TransactionClient, arrangements: Arrangement[]) => Promise<boolean | void>
 
 /** Every write returns the whole song. */
 @Injectable()
@@ -66,7 +66,7 @@ export class ArrangementsService {
     const { id: _id, previous: _previous, isDefault, ...data } = dto
     return this.write(songId, async (tx, arrangements) => {
       const current = this.find(arrangements, id)
-      checkPrevious(dto, toArrangement(current))
+      if (checkPrevious(dto, { ...toArrangement(current), isDefault: arrangements[0].id === id })) return false
       checkNewLink(data.link, current.link, 'http', 'https')
       // The default is the first one: only this row has to move.
       await tx.arrangement.update({ where: { id }, data: { ...data, ...(isDefault && arrangements[0].id !== id && { position: arrangements[0].position - 1 }) } })
@@ -107,7 +107,7 @@ export class ArrangementsService {
     await tx.$queryRaw`SELECT "id" FROM "songs" WHERE "id" = ${songId} FOR UPDATE`
     const song = await tx.song.findUnique({ where: { id: songId }, include: SONG_INCLUDE })
     if (!song) throw new NotFoundException('Chant introuvable')
-    await change(tx, song.arrangements)
+    if ((await change(tx, song.arrangements)) === false) return replayed(toSong(song))
     return toSong(await tx.song.findUniqueOrThrow({ where: { id: songId }, include: SONG_INCLUDE }))
   }
 }

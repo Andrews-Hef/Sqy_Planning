@@ -103,9 +103,12 @@ class FakeDb {
       else this.subscriptions.push(create)
     },
     deleteMany: async ({ where }: { where: { userId: string } }) => {
+      const before = this.subscriptions.length
       this.subscriptions = this.subscriptions.filter((s) => s.userId !== where.userId)
+      return { count: before - this.subscriptions.length }
     },
   }
+  $transaction = <T>(fn: (tx: this) => Promise<T>) => fn(this)
   assignment = {
     findMany: async ({ where, select }: { where: { personId: string; status: { not: string }; plan: { date: { gte: Date } } }; select: unknown }) => {
       this.selects.push(select)

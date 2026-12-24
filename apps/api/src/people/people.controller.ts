@@ -11,7 +11,7 @@ import { Clearable } from '../common/clearable'
 import { checkNewEmail } from '../common/email'
 import { holdFields, lockPeople, lockRow } from '../common/locks'
 import { toPerson } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -88,7 +88,7 @@ export class PeopleService {
   }
 
   async update(user: AuthUser, id: string, dto: UpdatePersonDto) {
-    const { customValues = [] } = dto
+    const { customValues = [], ...fields } = dto
     if (customValues.length && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut modifier les champs personnalisés.')
     return this.prisma.$transaction(async (tx) => {
       if (customValues.length) await holdFields(tx)
@@ -96,11 +96,11 @@ export class PeopleService {
       await lockRow(tx, 'people', id)
       const current = await tx.person.findUnique({ where: { id } })
       if (!current) throw new NotFoundException('Personne introuvable')
-      checkPrevious(dto, toPerson(current))
+      const same = checkPrevious(fields, toPerson(current))
       checkNewEmail(dto.email, current.email)
-      const person = await tx.person.update({ where: { id }, data: this.data(dto) })
-      if (customValues.length) await writeCustomValues(tx, id, customValues)
-      return toPerson(person)
+      const person = same ? current : await tx.person.update({ where: { id }, data: this.data(dto) })
+      const valuesChanged = customValues.length > 0 && (await writeCustomValues(tx, id, customValues))
+      return same && !valuesChanged ? replayed(toPerson(person)) : toPerson(person)
     })
   }
 

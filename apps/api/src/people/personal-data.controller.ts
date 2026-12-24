@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Injectable, NotFoundException, Param } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
 import { CurrentUser, Roles } from '../auth/decorators'
+import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData } from './personal-data'
 
@@ -9,7 +10,7 @@ export class PersonalDataService {
   constructor(private readonly prisma: PrismaService) {}
 
   async load(personId: string, audience: 'admin' | 'self') {
-    const person = await this.prisma.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT })
+    const person = await snapshot(this.prisma, (tx) => tx.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT }))
     if (!person) throw new NotFoundException('Personne introuvable')
     const journal = person.user ? await this.prisma.journalEntry.findMany({ where: { authorId: person.user.id }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
     return personalData(person, journal, audience)

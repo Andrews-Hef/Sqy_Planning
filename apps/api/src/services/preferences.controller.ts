@@ -1,11 +1,14 @@
-import { Body, Controller, ForbiddenException, Injectable, NotFoundException, Param, Put } from '@nestjs/common'
+import { Body, ConflictException, Controller, ForbiddenException, Injectable, NotFoundException, Param, Put } from '@nestjs/common'
 import type { AuthUser, DayMoment, ServicePreference } from '@rassemble/shared'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min, ValidateIf } from 'class-validator'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { holdPeople } from '../common/locks'
+import { holdPeople, holdTypes } from '../common/locks'
 import { PREFERENCE_INCLUDE, toServicePreference } from '../common/mappers'
+import { replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
+import { goneMessage } from '../common/prisma-exception.filter'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { DAY_MOMENTS, preferenceFields } from './rules'
 
@@ -23,6 +26,11 @@ export class ServicePreferenceDto {
   @IsOptional() @IsObject() previous?: object
 }
 
+/** A form left open may still offer a type deleted since. */
+export async function checkTypes(tx: Prisma.TransactionClient, ids: string[]) {
+  if ((await tx.serviceType.count({ where: { id: { in: ids } } })) < new Set(ids).size) throw new ConflictException(goneMessage('serviceTypeId'))
+}
+
 @Injectable()
 export class PreferencesService {
   constructor(private readonly prisma: PrismaService) {}
@@ -33,10 +41,14 @@ export class PreferencesService {
     return this.prisma.$transaction(async (tx) => {
       // The fiche, not the preference: the first time, there is no row to lock yet.
       if (!(await holdPeople(tx, [personId])).length) throw new NotFoundException('Personne introuvable')
+      await holdTypes(tx)
       const { previous, ...sent } = dto
       const row = await tx.servicePreference.findUnique({ where: { personId }, include: PREFERENCE_INCLUDE })
       const current: Omit<ServicePreference, 'personId'> = row ? toServicePreference(row) : { serviceTypeIds: [], moments: [], withHousehold: false }
-      checkPrevious({ ...preferenceFields(sent), previous: previous && preferenceFields(previous) }, preferenceFields(current))
+      const same = checkPrevious({ ...preferenceFields(sent), previous: previous && preferenceFields(previous) }, preferenceFields(current))
+      // Without `previous`, a field left out is reset: what is sent does not tell everything.
+      if (same && previous) return replayed({ ...current, personId })
+      await checkTypes(tx, sent.serviceTypeIds ?? [])
 
       /** What a field left out becomes. */
       const kept: Partial<ServicePreference> = previous ? current : { moments: current.moments }

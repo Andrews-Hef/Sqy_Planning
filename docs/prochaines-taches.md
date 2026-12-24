@@ -148,6 +148,9 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
+- [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
+- [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
+- [x] Dimanche matin simulé avec 300 téléphones : aucune donnée fausse, perdue ou en double ; un petit serveur ne s’engorge plus et ne refuse plus à tort (mission 76).
 
 ## Propositions en discussion
 
@@ -167,3 +170,5 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
 - Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
 - Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?
+- Lien d’invitation déjà utilisé : la page dit seulement « Ce lien n’est plus valide ». Ajouter « Si vous venez de choisir votre mot de passe, connectez-vous avec lui » ?
+- Limite de 100 connexions par minute et par adresse IP : si 300 personnes se connectent ensemble sur le même Wi-Fi, 207 sont refusées au moins une fois et tout le monde entre en 3 min 20. Passer à 400 (tous entrés en 14 à 40 s, 10 essais par compte conservés) ? En contrepartie, une même adresse peut essayer quatre fois plus de comptes.

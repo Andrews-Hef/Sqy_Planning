@@ -6,6 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
+import { setTimeout } from 'node:timers/promises'
 import type { AuthUser } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AnnouncementsService } from '../announcements/announcements.controller'
@@ -170,6 +171,33 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
+  it('type supprimé pendant que des préférences qui le citent sont enregistrées ou fusionnées', async () => {
+    const [preferences, setup] = [new PreferencesService(prisma), new SetupService(prisma)]
+    for (const merged of [false, true]) {
+      // Whichever type the database looks at first.
+      for (const waitsFirst of [0, 1]) {
+        const types = await Promise.all([0, 1].map((n) => prisma.serviceType.create({ data: { name: `${RUN} préféré ${n}`, defaultTime: '10:00', sortOrder: 999, template: [] } })))
+        const typeIds = types.map((t) => t.id)
+        const [kept, absorbed] = [await person(), await person()]
+        for (const id of merged ? [kept, absorbed] : [kept]) await preferences.save(admin, id, { serviceTypeIds: typeIds })
+        let writes: Promise<unknown>[] = []
+        // Stops the preference half-way, on the other type, long enough for the deletion to start.
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "service_types" WHERE "id" = ${typeIds[waitsFirst]} FOR UPDATE`
+          writes = [merged ? merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }) : preferences.save(admin, kept, { serviceTypeIds: typeIds, maxPerMonth: 2 })]
+          await setTimeout(200)
+          writes.push(setup.removeType(typeIds[1 - waitsFirst], { confirmedLoss: merged ? 2 : 1 }))
+          await setTimeout(200)
+        })
+        try {
+          await together(...writes)
+        } finally {
+          await prisma.serviceType.deleteMany({ where: { id: { in: typeIds } } })
+        }
+      }
+    }
+  })
+
   it('foyer rejoint pendant la suppression de la fiche : jamais de foyer vide', async () => {
     const households = new HouseholdsService(prisma)
     try {
@@ -205,7 +233,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
 
   it('déroulé changé par plusieurs personnes : aucune place en double', async () => {
     const { id: planId, items } = await plan(Array.from({ length: 10 }, () => ({})))
-    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, i % 2 ? 1 : -1)), plans.removeItem(planId, items[8].id), plans.addItem(admin, planId, { kind: 'item', title: RUN, durationMin: 1 }))
+    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, { direction: i % 2 ? 1 : -1 })), plans.removeItem(planId, items[8].id), plans.addItem(admin, planId, { kind: 'item', title: RUN, durationMin: 1 }))
     const places = await prisma.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { position: true } })
     expect(places.map((p) => p.position)).toEqual([...Array(10).keys()])
   })
@@ -263,7 +291,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
           ...[
             () => [songs.remove(song.id)],
             () => [arrangements.remove(song.id, song.arrangements[1].id)],
-            () => [plans.remove(admin, planId), plans.moveItem(planId, items[2].id, -1), plans.removeItem(planId, items[4].id)],
+            () => [plans.remove(admin, planId), plans.moveItem(planId, items[2].id, { direction: -1 }), plans.removeItem(planId, items[4].id)],
           ][i % 3](),
         )
       }
@@ -283,8 +311,8 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         arrangements.remove(song.id, song.arrangements[1].id),
         ...(i % 2 ? [songs.remove(song.id)] : []),
         plans.remove(admin, first.id),
-        plans.moveItem(second.id, second.items[5].id, -1),
-        plans.moveItem(second.id, second.items[1].id, 1),
+        plans.moveItem(second.id, second.items[5].id, { direction: -1 }),
+        plans.moveItem(second.id, second.items[1].id, { direction: 1 }),
         plans.removeItem(second.id, second.items[0].id),
         plans.updateItem(second.id, second.items[3].id, { kind: 'song', songId: song.id, arrangementId: song.arrangements[0].id }),
       )

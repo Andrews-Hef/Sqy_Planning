@@ -309,7 +309,8 @@ export const api = {
     /** `options`: the whole list; refused if a choice left out is still used. */
     update: (id: string, f: Changes<CustomFieldInput>) => patch<CustomField>(`/custom-fields/${id}`, f),
     /** Returns every field, in the new order. */
-    move: (id: string, direction: -1 | 1) => post<CustomField[]>(`/custom-fields/${id}/move`, { direction }),
+    /** `past`: the neighbour to go past, so that the same move sent twice happens once. */
+    move: (id: string, direction: -1 | 1, past?: string) => post<CustomField[]>(`/custom-fields/${id}/move`, { direction, past }),
     /** Its values go with it. */
     remove: (id: string) => del(`/custom-fields/${id}`),
   },
@@ -374,7 +375,8 @@ export const api = {
     remove: (id: string) => del(`/plans/${id}`),
     addItem: (planId: string, it: New<PlanItem>) => post<Plan>(`/plans/${planId}/items`, it),
     updateItem: (planId: string, itemId: string, it: Changes<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
-    moveItem: (planId: string, itemId: string, direction: -1 | 1) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction }),
+    /** `past`: the neighbour to go past, so that the same move sent twice happens once. */
+    moveItem: (planId: string, itemId: string, direction: -1 | 1, past?: string) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction, past }),
     removeItem: (planId: string, itemId: string) => del<Plan>(`/plans/${planId}/items/${itemId}`),
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),

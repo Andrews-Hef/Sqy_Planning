@@ -8,7 +8,7 @@ import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
 import { lockRow } from '../common/locks'
 import { toTask } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
@@ -61,7 +61,7 @@ export class TasksService {
       await lockRow(tx, 'tasks', id)
       const current = await tx.task.findUnique({ where: { id } })
       if (!current) throw new NotFoundException(NOT_FOUND)
-      checkPrevious(dto, toTask(current))
+      if (checkPrevious(dto, { ...toTask(current), done: !!current.doneAt })) return replayed(toTask(current))
       // Marked done twice: the first date stays.
       const doneAt = done === undefined ? undefined : done ? (current.doneAt ?? new Date()) : null
       return toTask(await tx.task.update({ where: { id }, data: { title, details, doneAt, ...this.links(links) } }))

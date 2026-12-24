@@ -4,8 +4,9 @@ import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { RegistrationsService } from '../calendar/registrations.controller'
-import { holdFields, lockPeople } from '../common/locks'
+import { holdFields, holdTypes, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
+import { snapshot } from '../common/snapshot'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
@@ -58,18 +59,23 @@ export class MergeService {
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {
     if (kept === absorbed) throw new BadRequestException('Choisissez deux fiches différentes.')
     const people = await tx.person.findMany({ where: { id: { in: [kept, absorbed] } } })
-    const find = (id: string) => {
+    const find = (id: string, gone: string) => {
       const person = people.find((p) => p.id === id)
-      if (!person) throw new NotFoundException('Personne introuvable')
+      if (!person) throw new NotFoundException(gone)
       return person
     }
-    return { kept: find(kept), absorbed: find(absorbed) }
+    return {
+      kept: find(kept, 'La fiche à garder n’existe plus : elle a été supprimée ou fusionnée. Rechargez la page.'),
+      absorbed: find(absorbed, 'L’autre fiche n’existe plus : la fusion a déjà été faite, ou la fiche a été supprimée. Rechargez la page.'),
+    }
   }
 
   /** Read-only. */
   async preview(actor: AuthUser, ids: MergeIds): Promise<MergePreview> {
-    await this.load(this.prisma, ids)
-    const plans = await planRelations(this.context(this.prisma, actor, ids))
+    const plans = await snapshot(this.prisma, async (tx) => {
+      await this.load(tx, ids)
+      return planRelations(this.context(tx, actor, ids))
+    })
     return {
       relations: plans.flatMap(({ key, label, moved, merged = 0, detail }) => (moved + merged > 0 ? [{ key, label, moved, merged, ...(detail && { detail }) }] : [])),
       warnings: plans.flatMap((p) => p.warnings ?? []),
@@ -93,6 +99,7 @@ export class MergeService {
     await holdFields(tx)
     const held = await this.shared(tx, ids)
     await lockPeople(tx, [ids.kept, ids.absorbed])
+    await holdTypes(tx)
     const now = await this.shared(tx, ids)
     if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException('Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.')
   }

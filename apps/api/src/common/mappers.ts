@@ -365,7 +365,8 @@ export const toGroupMeetingFor = (user: AuthUser) => (m: MeetingRow): GroupMeeti
     cancelled: m.cancelled,
     counts: { yes: count('yes'), no: count('no'), maybe: count('maybe') },
     myAnswer: m.responses.find((r) => r.personId === user.personId)?.answer,
-    ...((user.role === 'admin' || m.group.leaderId === user.personId) && {
+    // No group: just deleted (snapshot.ts).
+    ...((user.role === 'admin' || m.group?.leaderId === user.personId) && {
       responses: m.responses.map((r) => ({ personId: r.personId, answer: r.answer })),
     }),
   }

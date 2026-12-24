@@ -47,6 +47,12 @@ Corrigé pendant l'essai du 21/12 :
 - Après une mise à jour, le navigateur pouvait garder l'ancienne page, ou garder un an une mauvaise réponse pour un fichier disparu.
 - Le réglage `APP_TIME_ZONE` n'était pas transmis à l'API.
 
+## Essai d'affluence
+
+`apps/api/scripts/essai-dimanche.mjs` simule un dimanche matin (mode d'emploi en tête du fichier). **Sur un serveur de test seulement** : il crée deux comptes admin.
+
+Le 24/12/2026, sur un Mac, sans HTTPS et avec des téléphones simulés : 300 téléphones tiennent sur 2 processeurs (95 % des chargements en moins de 1,6 s, 95 % des pointages en moins de 51 ms, environ 550 Mo pour l'API). Serveur conseillé d'après ces mesures : 2 processeurs et 2 Go de mémoire.
+
 ## Sauvegarde automatique
 
 À faire sur le serveur (Linux), une fois le site démarré :

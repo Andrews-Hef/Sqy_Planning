@@ -1,6 +1,7 @@
 import type { Assignment, OpenPosition, Person, Plan, Team } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canOpen, conflictFor, isInTeam, offersFor, seatsLeft, seatsLeftLabel } from './planUtils'
+import { servicesThatMonth } from './proposalUtils'
 
 const team: Team = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['culte'], leaderId: 'chef' }
 const person = (over: Partial<Person> = {}): Person => ({ id: 'moi', firstName: 'A', lastName: 'B', email: '', phone: '', address: '', city: '', status: 'membre', tags: ['Louange'], ...over })
@@ -95,5 +96,24 @@ describe('conflictFor', () => {
     const nextDay = plan('lendemain', '2026-12-24T09:00:00Z', [{ personId: 'moi' }])
     expect(deviceDay(nextDay.date)).toBe(deviceDay(evening.date))
     expect(conflictFor('moi', evening, [evening, nextDay], [], PARIS)).toEqual({})
+  })
+
+  it('compte toute la journée de 25 heures du changement d’heure, et pas la minute d’après', () => {
+    const first = plan('minuit', '2026-10-24T22:00:00Z')
+    const at = (iso: string) => plan('autre', iso, [{ personId: 'moi' }])
+    expect(conflictFor('moi', first, [at('2026-10-25T22:59:00Z')], [], PARIS).otherPlan).toBeDefined()
+    expect(conflictFor('moi', first, [at('2026-10-25T23:00:00Z')], [], PARIS)).toEqual({})
+  })
+
+  it('ne cherche pas le jour de chaque célébration de plusieurs années', () => {
+    const years = Array.from({ length: 400 }, (_, week) => plan(`p${week}`, new Date(Date.parse(evening.date) - week * 7 * 86_400_000).toISOString(), [{ personId: 'moi' }]))
+    const written = vi.spyOn(Intl.DateTimeFormat.prototype as { readonly format: unknown }, 'format', 'get')
+    try {
+      expect(conflictFor('moi', evening, years, [], PARIS).otherPlan?.plan.id).toBe('p0')
+      expect(servicesThatMonth(evening, years, PARIS).get('moi')).toBe(4)
+      expect(written.mock.calls.length).toBeLessThan(20)
+    } finally {
+      written.mockRestore()
+    }
   })
 })

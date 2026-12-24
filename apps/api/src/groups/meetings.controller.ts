@@ -21,7 +21,7 @@ import { IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Matches
 import { CurrentUser } from '../auth/decorators'
 import { isRealDay } from '../common/days'
 import { MEETING_INCLUDE, toGroupMeetingFor } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -124,7 +124,7 @@ export class GroupMeetingsService {
     return this.prisma.$transaction(async (tx) => {
       checkGroupManager(user, await lockVisibleGroup(tx, user, groupId))
       const current = await this.get(tx, groupId, id)
-      checkPrevious(dto, toGroupMeetingFor(user)(current))
+      if (checkPrevious(dto, toGroupMeetingFor(user)(current))) return replayed(toGroupMeetingFor(user)(current))
       const now = new Date()
       const from = wallClock(current.start)
       const date = dto.date ?? from.date
@@ -160,6 +160,7 @@ export class GroupMeetingsService {
       const meeting = await this.get(tx, groupId, id)
       if (meeting.cancelled) throw new ConflictException('Cette rencontre est annulée.')
       if (meeting.start <= new Date()) throw new ConflictException('Cette rencontre a déjà commencé ou est passée.')
+      if (meeting.responses.some((r) => r.personId === user.personId && r.answer === answer)) return replayed(toGroupMeetingFor(user)(meeting))
       await tx.groupMeetingResponse.upsert({
         where: { meetingId_personId: { meetingId: id, personId: user.personId } },
         create: { meetingId: id, personId: user.personId, answer },

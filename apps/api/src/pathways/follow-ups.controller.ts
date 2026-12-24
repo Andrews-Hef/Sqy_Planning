@@ -6,7 +6,7 @@ import { checkAssignee } from '../common/assignee'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockFollowUp, lockPathway } from '../common/locks'
 import { FOLLOW_UP_INCLUDE, toFollowUp } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -74,7 +74,8 @@ export class FollowUpsService {
   assign(id: string, { assigneeId }: UpdateFollowUpDto): Promise<PathwayFollowUp> {
     return this.prisma.$transaction(async (tx) => {
       await checkAssignee(tx, assigneeId, NOT_ADMIN)
-      await this.find(tx, id)
+      await lockFollowUp(tx, id)
+      if ((await this.find(tx, id)).assigneeId === assigneeId) return this.unchanged(tx, id)
       return this.write(tx, id, { assigneeId })
     })
   }
@@ -82,6 +83,7 @@ export class FollowUpsService {
   move(id: string, { fromStepId, stepId }: MoveFollowUpDto): Promise<PathwayFollowUp> {
     return this.change(id, async (tx, current) => {
       if (!current.active) throw new ConflictException(OVER)
+      if (current.stepId === stepId && stepId !== fromStepId) return this.unchanged(tx, id)
       if (current.stepId !== fromStepId) throw new ConflictException('Cette personne vient de changer d’étape. Vérifiez où elle en est avant de recommencer.')
       if (stepId === fromStepId) throw new BadRequestException('La personne est déjà dans cette étape.')
       return this.enter(tx, id, (await this.step(tx, current.pathwayId, stepId)).id)
@@ -117,7 +119,7 @@ export class FollowUpsService {
   }
 
   private async find(tx: Tx, id: string) {
-    const row = await tx.pathwayFollowUp.findUnique({ where: { id }, select: { pathwayId: true, personId: true, stepId: true, active: true } })
+    const row = await tx.pathwayFollowUp.findUnique({ where: { id }, select: { pathwayId: true, personId: true, stepId: true, assigneeId: true, active: true } })
     if (!row) throw new NotFoundException(NOT_FOUND)
     return row
   }
@@ -135,6 +137,10 @@ export class FollowUpsService {
   private enter(tx: Tx, id: string, stepId: string) {
     const at = new Date()
     return this.write(tx, id, { active: true, outcome: null, endedAt: null, stepId, enteredAt: at, events: { create: { kind: 'entered', stepId, at } } })
+  }
+
+  private async unchanged(tx: Tx, id: string) {
+    return replayed(toFollowUp(await tx.pathwayFollowUp.findUniqueOrThrow({ where: { id }, include: FOLLOW_UP_INCLUDE })))
   }
 
   private async write(tx: Tx, id: string, data: Prisma.PathwayFollowUpUncheckedUpdateInput) {

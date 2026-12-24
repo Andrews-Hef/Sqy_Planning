@@ -9,12 +9,13 @@ import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
 import { checkLoss, ConfirmedLossDto } from '../common/loss'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toForm, toFormResponse } from '../common/mappers'
-import { createOnce } from '../common/once'
-import { checkPrevious } from '../common/previous'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious, holds } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { ONE_LINE, OPTIONS_MAX } from '../people/custom-fields'
 import { CustomFieldOptionDto } from '../people/custom-fields.controller'
+import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { answerRefusal, lossesOf, lossText, openingRefusal, QUESTION_TYPES, QUESTIONS_MAX, questionsRefusal, readResponse, responsesCsv, responsesText, sameQuestions, typeRefusal, type QuestionInput } from './rules'
 
@@ -113,15 +114,17 @@ export class FormsService {
 
   update(id: string, { questions, revision, confirmedLoss, ...dto }: UpdateFormDto): Promise<Form> {
     return this.change(id, async (tx, form) => {
-      checkPrevious(dto, form)
+      const same = checkPrevious(dto, form)
       const { title, intro, deadline } = dto
-      const changed = questions !== undefined && !sameQuestions(form.questions, questions)
-      if (changed) {
+      // Another version: maybe the one made by the first sending of this same form, its new questions sent without ids.
+      const saved = questions === undefined || sameQuestions(form.questions, questions) || (revision !== form.revision && holds(questions, form.questions))
+      if (same && saved) return replayed(form)
+      if (!saved) {
         if (revision !== form.revision) throw new ConflictException('Les questions viennent d’être modifiées par quelqu’un d’autre. Rien n’a été enregistré : rouvrez le formulaire.')
         await this.checkQuestions(tx, form, questions, confirmedLoss)
         await this.replaceQuestions(tx, form, questions)
       }
-      await tx.form.update({ where: { id }, data: { title, intro, deadline: deadline && new Date(deadline), revision: changed ? { increment: 1 } : undefined } })
+      await tx.form.update({ where: { id }, data: { title, intro, deadline: deadline && new Date(deadline), revision: saved ? undefined : { increment: 1 } } })
       return this.read(tx, id)
     })
   }
@@ -171,6 +174,7 @@ export class FormsService {
     return this.change(id, async (tx, form) => {
       const refusal = openingRefusal(form, today())
       if (refusal) throw new ConflictException(refusal)
+      if (form.status === 'open') return replayed(form)
       return toForm(await tx.form.update({ where: { id }, data: { status: 'open' }, include: FORM_INCLUDE }))
     })
   }
@@ -178,6 +182,7 @@ export class FormsService {
   close(id: string): Promise<Form> {
     return this.change(id, async (tx, form) => {
       if (form.status === 'draft') throw new ConflictException('Ce formulaire n’a pas encore été ouvert.')
+      if (form.status === 'closed') return replayed(form)
       return toForm(await tx.form.update({ where: { id }, data: { status: 'closed' }, include: FORM_INCLUDE }))
     })
   }
@@ -199,11 +204,13 @@ export class FormsService {
 
   async exportCsv(id: string): Promise<string> {
     const { questions } = await this.read(this.prisma, id)
-    const rows = await this.prisma.formResponse.findMany({
-      where: { formId: id },
-      include: { ...RESPONSE_INCLUDE, person: { select: { firstName: true, lastName: true } } },
-      orderBy: [{ person: { lastName: 'asc' } }, { person: { firstName: 'asc' } }],
-    })
+    const rows = await snapshot(this.prisma, (tx) =>
+      tx.formResponse.findMany({
+        where: { formId: id },
+        include: { ...RESPONSE_INCLUDE, person: { select: { firstName: true, lastName: true } } },
+        orderBy: [{ person: { lastName: 'asc' } }, { person: { firstName: 'asc' } }],
+      }),
+    )
     return responsesCsv(questions, rows.map((r) => ({ ...toFormResponse(r), ...r.person })))
   }
 }

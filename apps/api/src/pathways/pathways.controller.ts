@@ -7,7 +7,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
 import { checkLoss, ConfirmedLossDto } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import { updated } from '../common/updated'
@@ -81,7 +81,9 @@ export class PathwaysService {
     else if (removedSteps.length) throw new BadRequestException('Envoyez aussi les étapes qui restent.')
     return this.prisma.$transaction(async (tx) => {
       if (!(await lockPathway(tx, id))) throw new NotFoundException(NOT_FOUND)
-      checkPrevious(dto, toPathway(await tx.pathway.findUniqueOrThrow({ where: { id }, include: PATHWAY_INCLUDE })))
+      const current = toPathway(await tx.pathway.findUniqueOrThrow({ where: { id }, include: PATHWAY_INCLUDE }))
+      const sent = { name, steps, previous: dto.previous }
+      if (checkPrevious(sent, current) && !removedSteps.some((r) => current.steps.some((s) => s.id === r.stepId))) return replayed(current)
       if (name !== undefined) await this.checkName(tx, name, id)
       if (steps) await this.replaceSteps(tx, id, steps, removedSteps)
       return toPathway(updated(await tx.pathway.update({ where: { id }, data: { name }, include: PATHWAY_INCLUDE })))

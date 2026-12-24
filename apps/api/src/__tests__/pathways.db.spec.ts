@@ -110,7 +110,7 @@ describe.skipIf(!url)('parcours, vraie base', () => {
     const pathway = await create()
     for (let i = 0; i < ROUNDS; i++) {
       const f = await placed(pathway)
-      expect(await statuses(move(f, 0, 1, pathway), move(f, 0, 1, pathway))).toEqual([200, 409])
+      expect(await statuses(move(f, 0, 1, pathway), move(f, 0, 1, pathway))).toEqual([200, 200])
       expect(await read(f)).toMatchObject({ stepId: pathway.steps[1].id, events: [{ kind: 'entered' }, { kind: 'entered' }] })
     }
   })

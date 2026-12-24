@@ -87,8 +87,9 @@ export class EventRequestsService {
   private async review(tx: Prisma.TransactionClient, id: string, data: ReturnType<typeof reviewColumns>) {
     const { count } = await tx.eventRequest.updateMany({ where: { id, status: 'pending' }, data })
     if (count) return
-    if (await tx.eventRequest.findUnique({ where: { id } })) throw new ConflictException('Cette demande a déjà été traitée.')
-    throw new NotFoundException('Demande introuvable')
+    const request = await tx.eventRequest.findUnique({ where: { id }, select: { status: true } })
+    if (!request) throw new NotFoundException('Demande introuvable')
+    throw new ConflictException(`Cette demande a déjà été ${request.status === 'accepted' ? 'acceptée' : 'refusée'}.`)
   }
 }
 

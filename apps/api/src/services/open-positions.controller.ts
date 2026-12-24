@@ -6,7 +6,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockRow, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -69,14 +69,15 @@ export class OpenPositionsService {
       await lockRow(tx, 'open_positions', id)
       const current = await tx.openPosition.findUnique({ where: { id } })
       if (!current) throw new NotFoundException(CLOSED)
-      checkPrevious(dto, toOpenPosition(current))
+      if (checkPrevious(dto, toOpenPosition(current))) return replayed(toOpenPosition(current))
       return toOpenPosition(await tx.openPosition.update({ where: { id }, data: { seats: dto.seats } }))
     })
   }
 
   /** People already signed up stay scheduled. */
   async close(id: string) {
-    await this.prisma.openPosition.delete({ where: { id } })
+    const { count } = await this.prisma.openPosition.deleteMany({ where: { id } })
+    if (!count) throw new NotFoundException(CLOSED)
   }
 
   async signUp(user: AuthUser, id: string, dto: SignUpDto) {
@@ -87,7 +88,7 @@ export class OpenPositionsService {
     const create = async (tx: Tx) => {
       await lockSchedule(tx, planId, [personId])
       // Read again under the lock: it may have just been closed or filled.
-      const open = await tx.openPosition.findUnique({ where: { id }, include: OPEN_INCLUDE })
+      const open = await this.findOpen(tx, { id })
       if (!open || !isOffered(open)) throw new NotFoundException(CLOSED)
       const person = await tx.person.findUniqueOrThrow({ where: { id: personId } })
       if (!isInTeam(person, open.team)) throw new ForbiddenException('Ce poste est réservé aux membres de l’équipe.')
@@ -115,8 +116,14 @@ export class OpenPositionsService {
    */
   async checkReturn(tx: Tx, { planId, personId, status, teamId, position }: Assignment) {
     if (status !== 'declined') return
-    const open = await tx.openPosition.findUnique({ where: { planId_teamId_position: { planId, teamId, position } }, include: OPEN_INCLUDE })
+    const open = await this.findOpen(tx, { planId_teamId_position: { planId, teamId, position } })
     if (open && isOffered(open)) await this.checkSeat(tx, open, personId)
+  }
+
+  /** Null too when its team has just been deleted (common/snapshot.ts). Call it under the lock, which keeps the plan. */
+  private async findOpen(tx: Tx, where: Prisma.OpenPositionWhereUniqueInput): Promise<OpenRow | null> {
+    const open = await tx.openPosition.findUnique({ where, include: OPEN_INCLUDE })
+    return open?.team ? open : null
   }
 
   /** Throws when the person cannot take a seat. Call it under the lock. */
@@ -127,7 +134,7 @@ export class OpenPositionsService {
     const taken = await tx.assignment.count({ where: { planId, teamId, position, status: { not: 'declined' } } })
     const unavailable = await tx.unavailability.count({ where: { personId, startDate: { lte: day }, endDate: { gte: day } } })
     const others = await tx.assignment.findMany({ where: { personId, planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true, ...DURATIONS } } } })
-    const refusal = signUpRefusal({ plan: toSlot(open.plan), seats, taken, unavailable: unavailable > 0, otherServices: others.map((a) => toSlot(a.plan)) })
+    const refusal = signUpRefusal({ plan: toSlot(open.plan), seats, taken, unavailable: unavailable > 0, otherServices: others.flatMap((a) => (a.plan ? toSlot(a.plan) : [])) })
     if (refusal) throw new ConflictException(refusal)
   }
 }

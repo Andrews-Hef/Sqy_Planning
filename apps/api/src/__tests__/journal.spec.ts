@@ -199,7 +199,9 @@ describe('JournalService', () => {
   const setup = (rows: ReturnType<typeof row>[]) => {
     const findMany = vi.fn().mockResolvedValue(rows)
     const users = vi.fn().mockResolvedValue([{ id: 'u-1', person: { firstName: 'Ada', lastName: 'Test' } }])
-    return { findMany, service: new JournalService({ journalEntry: { findMany }, user: { findMany: users } } as unknown as PrismaService) }
+    const db = { journalEntry: { findMany }, user: { findMany: users } }
+    const prisma = { ...db, $transaction: (fn: (tx: typeof db) => unknown) => fn(db) }
+    return { findMany, service: new JournalService(prisma as unknown as PrismaService) }
   }
 
   it('nomme l’auteur, sauf si son compte a été supprimé', async () => {

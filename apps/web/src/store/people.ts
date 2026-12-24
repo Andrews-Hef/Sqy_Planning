@@ -107,7 +107,8 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       set((s) => ({ customFields: s.customFields.map((f) => (f.id === id ? field : f)) }))
     },
     moveCustomField: async (id, direction) => {
-      const customFields = await api.customFields.move(id, direction)
+      const shown = get().customFields
+      const customFields = await api.customFields.move(id, direction, shown[shown.findIndex((f) => f.id === id) + direction]?.id)
       set({ customFields })
     },
     removeCustomField: async (id) => {
