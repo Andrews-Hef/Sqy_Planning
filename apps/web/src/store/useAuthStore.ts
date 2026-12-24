@@ -1,7 +1,7 @@
 import type { AuthResponse, AuthUser } from '@rassemble/shared'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
-import { postJson, toApiError } from '../lib/http'
+import { postJson, readLimit, toApiError } from '../lib/http'
 import { useConnectionStore } from './useConnectionStore'
 
 export interface Session {
@@ -56,7 +56,7 @@ export const useAuthStore = create<AuthState>()(
         refreshing ??= (async (): Promise<RefreshOutcome> => {
           const { setInterrupted } = useConnectionStore.getState()
           try {
-            const res = await postJson('/auth/refresh', { refreshToken: current.refreshToken })
+            const res = await postJson('/auth/refresh', { refreshToken: current.refreshToken }, readLimit())
             if (!res.ok && res.status !== 401) throw await toApiError(res)
             const next = res.ok ? ((await res.json()) as AuthResponse) : null
             setInterrupted(false)

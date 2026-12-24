@@ -1,7 +1,7 @@
 import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { api } from '../lib/api'
 import { setDisplayZone } from '../lib/format'
-import { ApiError, ConnectionError } from '../lib/http'
+import { ApiError, ConnectionError, isBusy } from '../lib/http'
 import { pageData } from './history'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
@@ -95,7 +95,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       // Only the latest refresh for this session can replace the snapshot.
       const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
-      if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
+      const { interrupted, busy, setBusy } = useConnectionStore.getState()
+      if (get().status !== 'ready' && !interrupted && !busy) set({ status: 'loading' })
       try {
         let data = await api.bootstrap()
         if (outdated()) return
@@ -138,6 +139,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         }
         if (outdated()) return
         // A confirmed write or a newer page may have overtaken a full-list read.
+        setBusy([...failures.values()].some(isBusy))
         const superseded = opened.some((scope) => fullLists(scope).length > 0 && latestRead.get(scope) !== loadId)
         if (writesOvertook() || superseded) return get().load()
         // The group may have disappeared while its page was closing.
@@ -173,7 +175,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
             set({ history, ...withoutGroups(current, lost), groups: data.groups, groupRequests: data.groupRequests, groupLinks: data.groupLinks })
           } else set({ history })
           if (current.status !== 'ready') set({ status: 'error', error: failed[0][1].message })
-          else if (toast) set({ error: toast.message })
+          else if (toast && !(busy && isBusy(toast))) set({ error: toast.message })
           return
         }
         setDisplayZone(data.timeZone)
@@ -181,13 +183,14 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         set({ ...snapshot(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
+        setBusy(isBusy(err))
         const message = (err as Error).message
         // The pages still waiting for their history say why; the others keep what they show.
         const current = get().history
         set({ history: Object.fromEntries(opened.map((x) => [x, x === 'tasks' ? failedTasks('La liste des tâches doit être actualisée.') : current[x] ?? { error: message }])) })
         if (get().status !== 'ready') set({ status: 'error', error: message })
-        // An interruption has its own notice (DataGate) and the reload is automatic.
-        else if (!(err instanceof ConnectionError)) set({ error: message })
+        // An interruption has its own notice (DataGate) and the reload is automatic. Too busy: said once, not at each new try.
+        else if (!(err instanceof ConnectionError) && !(busy && isBusy(err))) set({ error: message })
       }
     },
     openHistory: (scope) => {
@@ -236,6 +239,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     },
     clear: () => {
       loads++
+      useConnectionStore.getState().setBusy(false)
       latestRead.clear()
       retryTogether.clear()
       set({ ...EMPTY, status: 'idle', error: null, history: {} })
