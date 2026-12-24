@@ -311,6 +311,14 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
     await clear()
   })
 
+  it('un curseur que l’API n’a pas donné est refusé, jamais une erreur interne', async () => {
+    for (const path of ['mine', 'inbox']) {
+      const past = (at: string) => api.call('member', 'GET', `${PATH}/past/${path}?${new URLSearchParams({ at, id: 'x' })}`)
+      expect((await past('2026-12-24T10:00:00.000Z')).status).toBe(200)
+      for (const at of ['2026-12-24', '2026-12-24T10:00Z', '2026-12-24T10:00:00+0200', '2026-02-30T10:00:00.000Z']) expect((await past(at)).status, `${path} ${at}`).toBe(400)
+    }
+  })
+
   it('deux admins changent deux éléments différents : les deux passent ; le même envoi deux fois n’écrit rien', async () => {
     const opened = config
     const rename = (id: string, name: string): RequestSettings => ({ ...opened, departments: opened.departments.map((d) => d.id === id ? { ...d, name: `${RUN} ${name}` } : d) })

@@ -70,7 +70,8 @@ export class RequestDecisionDto implements RequestDecision {
 
 /** Finished requests, after the last one already read. */
 export class PastRequestsDto implements Partial<RequestCursor> {
-  @IsOptional() @IsDateString({ strict: true }) at?: string
+  /** As pageOf() wrote it: the database refuses a date without its time or its seconds. */
+  @IsOptional() @IsDateString({ strict: true }) @Matches(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/) at?: string
   @IsOptional() @IsString() @IsNotEmpty() @MaxLength(ID_MAX) id?: string
 }
 
