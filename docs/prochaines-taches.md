@@ -120,6 +120,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
 - [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
 - [x] Préférences d’un bénévole, titre, introduction et date limite d’un formulaire : même règle. L’écrasement a été constaté, puis corrigé.
+- [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
 
