@@ -68,8 +68,14 @@ export class AuthService {
 
   /** Set the password from a link; the link is consumed and other sessions are signed out. */
   async acceptLink(token: string, password: string): Promise<AuthResponse> {
-    const user = await this.findByLink(token)
-    const updated = await this.prisma.user.update({ where: { id: user.id }, data: { ...(await passwordColumns(password)), lastLoginAt: new Date() }, select: SESSION_SELECT })
+    const { id } = await this.findByLink(token)
+    const columns = await passwordColumns(password)
+    const updated = await this.prisma.$transaction(async (tx) => {
+      // The link again: hashing takes time, and someone else may have used or replaced it meanwhile.
+      const { count } = await tx.user.updateMany({ where: { id, inviteTokenHash: hashToken(token) }, data: { ...columns, lastLoginAt: new Date() } })
+      if (!count) throw new NotFoundException(LINK_INVALID)
+      return tx.user.findUniqueOrThrow({ where: { id }, select: SESSION_SELECT })
+    })
     return this.issue(updated)
   }
 

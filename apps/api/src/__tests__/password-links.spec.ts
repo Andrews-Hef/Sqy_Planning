@@ -19,6 +19,12 @@ const prisma = {
       user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) }
       return user
     },
+    updateMany: async ({ where, data }: { where: { inviteTokenHash: string }; data: Parameters<typeof prisma.user.update>[0]['data'] }) => {
+      if (where.inviteTokenHash !== user.inviteTokenHash) return { count: 0 }
+      await prisma.user.update({ data })
+      return { count: 1 }
+    },
+    findUniqueOrThrow: async () => user,
   },
 }
 const database = { ...prisma, $transaction: (read: (tx: typeof prisma) => unknown) => read(prisma) }
@@ -61,6 +67,14 @@ describe('lien en attente', () => {
     await auth.acceptLink(LINK, 'nouveau-passe')
     expect(user.tokenVersion).toBe(1)
     await expect(auth.acceptLink(LINK, 'encore-un-passe')).rejects.toThrow('Ce lien n’est plus valide')
+  })
+
+  it('ne sert qu’une fois, même ouvert par plusieurs personnes au même moment', async () => {
+    const passwords = ['premier-passe', 'deuxieme-passe', 'troisieme-passe']
+    const answers = await Promise.allSettled(passwords.map((password) => auth.acceptLink(LINK, password)))
+    expect(answers.map((a) => a.status).sort()).toEqual(['fulfilled', 'rejected', 'rejected'])
+    expect(user.tokenVersion).toBe(1)
+    expect(await argon2.verify(user.passwordHash!, passwords[answers.findIndex((a) => a.status === 'fulfilled')])).toBe(true)
   })
 })
 
