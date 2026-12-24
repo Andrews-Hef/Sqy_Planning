@@ -287,12 +287,14 @@ const MAX_DEPTH = 20
 /**
  * Refuses, in any text of the request, what PostgreSQL cannot store: the NUL character, and half of
  * a two-part character (an emoji cut in the middle). Runs before the DTO rules, on addresses too.
+ * Also refuses a list directly inside a list: no field expects one, and class-validator checks the items
+ * of the inner list instead of refusing it, so an empty one would pass as an item without any field.
  */
 function checkReadable(value: unknown, depth = 0) {
   if (typeof value === 'string') {
     if (value.includes('\0') || /\p{Surrogate}/u.test(value)) throw new BadRequestException('Un texte contient un caractère illisible : effacez-le et retapez-le.')
   } else if (typeof value === 'object' && value !== null) {
-    if (depth === MAX_DEPTH) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
+    if (depth === MAX_DEPTH || (Array.isArray(value) && value.some(Array.isArray))) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
     for (const item of Object.values(value)) checkReadable(item, depth + 1)
   }
 }

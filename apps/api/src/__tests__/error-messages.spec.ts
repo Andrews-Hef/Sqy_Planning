@@ -137,6 +137,11 @@ describe('messages de validation', () => {
     expect(await call('/songs', `{"sections":${'['.repeat(20_000)}${']'.repeat(20_000)}}`)).toEqual({ status: 400, message })
   })
 
+  it('refuse une liste à la place d’un élément de liste', async () => {
+    const refused = { status: 400, message: 'Requête invalide : données manquantes ou mal formées.' }
+    for (const sections of [[[]], [[[]]], [[{ type: 'couplet', text: 'Ô joie' }]]]) expect(await post('/songs', { title: 'Été', sections }), JSON.stringify(sections)).toEqual(refused)
+  })
+
   it('résume au-delà de cinq erreurs', async () => {
     const unknown = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`champ${i}`, i]))
     const { message } = await post('/songs', { title: 'Été', sections: [], ...unknown })
