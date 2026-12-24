@@ -151,6 +151,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
 - [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
 - [x] Dimanche matin simulé avec 300 téléphones : aucune donnée fausse, perdue ou en double ; un petit serveur ne s’engorge plus et ne refuse plus à tort (mission 76).
+- [x] Un téléphone attend la fin d’un chargement avant d’en demander un autre, réessaie seul quand le serveur est trop occupé et ne manque plus un changement survenu pendant son démarrage (mission 78).
 
 ## Propositions en discussion
 
