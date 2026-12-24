@@ -17,7 +17,7 @@ export function DataGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     void load()
   }, [load])
-  const interrupted = useReconnect()
+  const { interrupted, retrying } = useReconnect()
   // Reopened once the API answers again, with the current token.
   useRealtime(status === 'ready' && !interrupted)
 
@@ -32,7 +32,7 @@ export function DataGate({ children }: { children: ReactNode }) {
         <h1 className="font-semibold">Impossible de charger les données.</h1>
         <p className="text-sm text-ink-soft">
           {useAppStore.getState().error}
-          {interrupted && ' Nouvel essai automatique dans quelques instants.'}
+          {retrying && ' Nouvel essai automatique dans quelques instants.'}
         </p>
         <div className="flex gap-2">
           <Button onClick={() => void load()}>Réessayer</Button>

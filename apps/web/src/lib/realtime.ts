@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { io, type Socket } from 'socket.io-client'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
+import { useConnectionStore } from '../store/useConnectionStore'
 import { setSocketId } from './api'
 import { retryDelay } from './reconnect'
 
@@ -21,22 +22,38 @@ type SocketLike = Pick<Socket, 'on' | 'connect' | 'disconnect' | 'active' | 'id'
 
 /**
  * Reloads the data when someone else changes something, and after each reconnection, for what was
- * missed meanwhile. Changes that arrive while a reload is waiting join it, without delaying it. Returns the function to stop.
+ * missed meanwhile. Changes that arrive while a reload is waiting join it, without delaying it. One reload at a time:
+ * those that arrive during it are read by a single one after it. `reload` says whether it succeeded; if not,
+ * it is tried again, further and further apart. Returns the function to stop.
  */
-export function followChanges(socket: SocketLike, { reload, refresh }: { reload: () => void; refresh: () => Promise<string> }) {
+export function followChanges(socket: SocketLike, { reload, refresh }: { reload: () => Promise<boolean>; refresh: () => Promise<string> }) {
   let reloadTimer: ReturnType<typeof setTimeout> | undefined
   let retryTimer: ReturnType<typeof setTimeout> | undefined
   let lastReload = -Infinity
+  let reloading = false
+  let changedMeanwhile = false
+  let failures = 0
   let connectedBefore = false
   let refusals = 0
   let stopped = false
 
   const reloadSoon = () => {
-    reloadTimer ??= setTimeout(() => {
-      reloadTimer = undefined
-      lastReload = Date.now()
-      reload()
-    }, reloadDelay(Date.now() - lastReload))
+    if (reloading) changedMeanwhile = true
+    else reloadTimer ??= setTimeout(reloadNow, reloadDelay(Date.now() - lastReload))
+  }
+  const reloadNow = async () => {
+    reloadTimer = undefined
+    lastReload = Date.now()
+    changedMeanwhile = false
+    reloading = true
+    const done = await reload()
+    reloading = false
+    if (stopped) return
+    if (!done) reloadTimer = setTimeout(reloadNow, retryDelay(failures++))
+    else {
+      failures = 0
+      if (changedMeanwhile) reloadSoon()
+    }
   }
   const renew = async () => {
     const outcome = await refresh()
@@ -84,7 +101,10 @@ export function useRealtime(enabled: boolean) {
       auth: (cb) => cb({ token: useAuthStore.getState().session?.accessToken }),
     })
     return followChanges(socket, {
-      reload: () => void useAppStore.getState().load(),
+      reload: async () => {
+        await useAppStore.getState().load()
+        return !useConnectionStore.getState().busy
+      },
       refresh: () => useAuthStore.getState().refresh(),
     })
   }, [enabled])

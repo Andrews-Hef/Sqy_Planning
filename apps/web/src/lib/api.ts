@@ -77,7 +77,7 @@ import { useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
 import type { Changes } from './changes'
 import type { Period } from './period'
-import { ApiError, ConnectionError, readBody, send, toApiError } from './http'
+import { ApiError, ConnectionError, readBody, readLimit, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
@@ -102,6 +102,10 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     }
   }
   const { setInterrupted } = useConnectionStore.getState()
+  const interrupted = (err: unknown) => {
+    setInterrupted(true)
+    throw err
+  }
   const res = await send(path, {
     method,
     ...(path.startsWith('/department-requests') && { cache: 'no-store' as const }),
@@ -111,10 +115,8 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
       ...(socketId && { 'x-socket-id': socketId }),
     },
     body: body === undefined ? undefined : JSON.stringify(body),
-  }).catch((err: unknown) => {
-    setInterrupted(true)
-    throw err
-  })
+    signal: method === 'GET' ? readLimit() : undefined,
+  }).catch(interrupted)
 
   checkSession()
   // Expired access token: refresh once, then replay.
@@ -131,7 +133,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
 
   if (!res.ok) throw await toApiError(res)
   if (res.status === 204) return undefined as T
-  const data = await readBody<T>(res)
+  const data = await readBody<T>(res).catch(interrupted)
   checkSession()
   return data
 }

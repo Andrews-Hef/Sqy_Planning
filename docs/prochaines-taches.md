@@ -151,6 +151,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
 - [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
 - [x] Dimanche matin simulé avec 300 téléphones : aucune donnée fausse, perdue ou en double ; un petit serveur ne s’engorge plus et ne refuse plus à tort (mission 76).
+- [x] Un téléphone attend la fin d’un chargement avant d’en demander un autre, réessaie seul quand le serveur est trop occupé et ne manque plus un changement survenu pendant son démarrage (mission 78).
 
 ## Propositions en discussion
 
@@ -163,6 +164,7 @@ Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvr
 - [x] Vérifier avec des comptes fictifs une demande commune, les réponses séparées, l’ordre des accords et l’absence de réservation ou de publication automatique.
 - [x] Vérifier sur PostgreSQL les envois répétés, deux décisions concurrentes et le changement de destinataire sans transfert des échanges passés.
 - [x] Dans Annonces, préparer une semaine par jour et support en séparant les textes validés de ceux à relire.
+- [x] Relecture (mission 79) : plus de demande en double après une coupure, avertissement avant de laisser un volet sans destinataire, 20 demandes en cours au plus, demandes terminées lues à la demande, réglages modifiables à plusieurs, réponses qui suivent leur question.
 - [ ] En équipe, valider les intitulés, les destinataires, les circuits et la conservation des données avant ouverture. Conserver les circuits sensibles en brouillon en attendant cette décision.
 - [ ] Choisir le canal de rappel et les appareils à essayer. Aucun envoi de notification mobile n’a été ajouté.
 
@@ -182,3 +184,6 @@ Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvr
 - Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?
 - Lien d’invitation déjà utilisé : la page dit seulement « Ce lien n’est plus valide ». Ajouter « Si vous venez de choisir votre mot de passe, connectez-vous avec lui » ?
 - Limite de 100 connexions par minute et par adresse IP : si 300 personnes se connectent ensemble sur le même Wi-Fi, 207 sont refusées au moins une fois et tout le monde entre en 3 min 20. Passer à 400 (tous entrés en 14 à 40 s, 10 essais par compte conservés) ? En contrepartie, une même adresse peut essayer quatre fois plus de comptes.
+- Demandes aux départements : les autres destinataires d’un volet voient le nom de la personne qui a répondu, jamais l’auteur de la demande. Cela convient-il ?
+- Demandes aux départements : la limite de 20 demandes en cours par personne convient-elle ?
+- Demandes aux départements : dans l’export de la fiche d’une personne, un admin voit le nombre de ses demandes, jamais leur contenu. Cela convient-il ?

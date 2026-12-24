@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import type { State } from '../store/state'
 import { useAppStore } from '../store/useAppStore'
 import { useConnectionStore } from '../store/useConnectionStore'
 
@@ -41,19 +42,25 @@ export function startRetrying(attempt: () => Promise<void>) {
   }
 }
 
-/** While the connection is interrupted, reloads the data until the API answers again. */
+/** Too busy with the data already on screen: lib/realtime.ts tries again, without closing its connection. */
+export const shouldRetry = ({ interrupted, busy }: { interrupted: boolean; busy: boolean }, status: State['status']) => interrupted || (busy && status !== 'ready')
+
+/** While the connection is interrupted, or the API too busy for the first load, reloads the data until it answers. */
 export function useReconnect() {
   const interrupted = useConnectionStore((s) => s.interrupted)
+  const busy = useConnectionStore((s) => s.busy)
+  const status = useAppStore((s) => s.status)
+  const retrying = shouldRetry({ interrupted, busy }, status)
 
   useEffect(() => {
-    if (!interrupted) return
+    if (!retrying) return
     const retry = startRetrying(() => useAppStore.getState().load())
     window.addEventListener('online', retry.now)
     return () => {
       window.removeEventListener('online', retry.now)
       retry.stop()
     }
-  }, [interrupted])
+  }, [retrying])
 
-  return interrupted
+  return { interrupted, retrying }
 }

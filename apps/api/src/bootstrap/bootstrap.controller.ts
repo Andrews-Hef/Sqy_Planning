@@ -76,8 +76,8 @@ export class BootstrapService {
   ) {}
 
   /**
-   * A phone asks again at each change, without waiting for the previous answer, which it then ignores. On a server
-   * running late, those requests would pile up: one that finds a load of the same account still
+   * The open screens of an account all ask again at each change, and one opened before mission 78 does not even wait
+   * for its previous answer. On a server running late, those requests would pile up: one that finds a load of the same account still
    * waiting shares its answer. It is as recent as its own would be, since nothing has been read yet.
    */
   load(user: AuthUser): Promise<BootstrapData> {
