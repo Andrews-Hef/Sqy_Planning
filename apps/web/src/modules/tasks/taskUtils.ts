@@ -52,7 +52,7 @@ export const withoutTaskPerson = (tasks: Task[], personId: string, accounts: Acc
 export const withoutFollowed = (followUps: PathwayFollowUp[], personId: string, accounts: Account[]) =>
   withoutAccountOf(followUps.filter((f) => f.personId !== personId), personId, accounts)
 
-/** All tasks (open and done) and pathway follow-ups, once the tasks history is ready. */
+/** All tasks (open and done), once their history is ready. Of the follow-ups, those over matter for a fiche only: read with its history. */
 interface Given {
   tasks: Task[]
   pathwayFollowUps: PathwayFollowUp[]

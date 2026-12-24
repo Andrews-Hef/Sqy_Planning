@@ -20,10 +20,14 @@ export interface AnnouncementsActions {
 /** `null` and not absent: a date added since then is a change too. */
 const asRead = (a: Announcement) => nullify({ ...announcementInput(a), status: a.status, rejectionReason: a.rejectionReason })
 
-export const announcementsActions: Slice<AnnouncementsActions> = ({ set, sync }) => {
+export const announcementsActions: Slice<AnnouncementsActions> = ({ set, get, sync }) => {
   /** The store may have reloaded it already. */
   const putAnnouncement = (a: Announcement) => set((s) => ({ announcements: [...s.announcements.filter((x) => x.id !== a.id), a] }))
-  const replaceAnnouncement = (a: Announcement) => set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  const replaceAnnouncement = (a: Announcement) => {
+    // An old one is only here while its page is open, and this change may have made it current again.
+    if (!get().announcements.some((x) => x.id === a.id)) void get().load()
+    else set((s) => ({ announcements: s.announcements.map((x) => (x.id === a.id ? a : x)) }))
+  }
 
   return {
     // ── Announcements ──
@@ -44,8 +48,10 @@ export const announcementsActions: Slice<AnnouncementsActions> = ({ set, sync })
       replaceAnnouncement(await api.announcements.review(read.id, { status: 'rejected', reason, previous: asRead(read) }))
     },
     removeAnnouncement: (id) => {
-      set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))
-      sync(api.announcements.remove(id))
+      // The page may have read it again before the server removed it.
+      const discard = () => set((s) => ({ announcements: s.announcements.filter((a) => a.id !== id) }))
+      discard()
+      sync(api.announcements.remove(id), discard)
     },
   }
 }

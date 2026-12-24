@@ -39,10 +39,11 @@ import {
   toTeam,
   toUnavailability,
 } from '../common/mappers'
-import { announcementsWhere } from '../announcements/rules'
+import { ANNOUNCEMENTS_ORDER, announcementsWhere } from '../announcements/rules'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toAnnouncementFor, toEventRequest, toForm, toFormResponse } from '../common/mappers'
 import { formsWhere } from '../forms/rules'
+import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import type { GroupMessage } from '../generated/prisma/client'
 import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
 import { ACCOUNT_INCLUDE, toAccount } from '../accounts/accounts.controller'
@@ -66,7 +67,7 @@ export class BootstrapService {
    * GET /history/…. Members get the shared data (plans, groups, events…) and other people's names only.
    * Of the history, both get what their portal shows: their gifts, their latest services, their registrations to the events
    * given, the latest message of each of their groups and the meetings to come. Events and unavailabilities are recent ones.
-   * Admins get all open tasks.
+   * Admins get all open tasks, the follow-ups going on and the announcements to review, recent or to come.
    */
   async load(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
@@ -109,7 +110,7 @@ export class BootstrapService {
       this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany({ include: ACCOUNT_INCLUDE }) : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
-      this.prisma.announcement.findMany({ where: announcementsWhere(user, today()), orderBy: [{ startDate: 'asc' }, { createdAt: 'asc' }] }),
+      this.prisma.announcement.findMany({ where: announcementsWhere(user, today(), plansSince(now)), orderBy: ANNOUNCEMENTS_ORDER }),
       // Members never receive households, not even their own.
       admin ? this.prisma.household.findMany({ include: HOUSEHOLD_INCLUDE, orderBy: { name: 'asc' } }) : Promise.resolve(null),
       this.prisma.groupMeeting.findMany({ where: meetingsWhere(user, now), include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
@@ -134,7 +135,7 @@ export class BootstrapService {
     const tasks = admin ? await this.prisma.task.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } }) : null
     // Same for the pathways: a member finds their own in GET /me/data only.
     const pathways = can(user, 'pathways') ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
-    const followUps = can(user, 'pathways') ? await this.prisma.pathwayFollowUp.findMany({ include: FOLLOW_UP_INCLUDE, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] }) : null
+    const followUps = can(user, 'pathways') ? await this.prisma.pathwayFollowUp.findMany({ where: { active: true }, include: FOLLOW_UP_INCLUDE, orderBy: FOLLOW_UPS_ORDER }) : null
     // Members receive neither the custom fields, not even their names, nor any value: only GET /me/data gives them their own.
     const custom = admin ? await loadCustomData(this.prisma) : null
     // Members: the forms open today, never a draft nor a closed one; their own responses to those. How many people answered is for the admins.
