@@ -235,6 +235,22 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect((await lead(null, api.ids.admin)).status).toBe(200)
   })
 
+  it('adresse e-mail d’une fiche : vérifiée quand elle change, une ancienne adresse invalide ne bloque pas le reste', async () => {
+    const wrong = { status: 400, data: { message: expect.stringContaining('Adresse e-mail invalide') } }
+    const fiche = { firstName: 'Ana', lastName: RUN, gender: 'F', status: 'visiteur', tags: [], joinedAt: '2026-01-01' }
+    expect(await send('POST', '/people', { ...fiche, email: 'ana@' })).toMatchObject(wrong)
+    expect(await send('POST', '/people', { ...fiche, email: ' Ana@exemple.fr ', phone: 'poste 12, le soir' })).toMatchObject({ status: 201, data: { email: 'Ana@exemple.fr', phone: 'poste 12, le soir' } })
+    expect((await send('POST', '/people', { ...fiche, email: '' })).status).toBe(201)
+
+    const id = await api.newPerson()
+    await api.prisma.person.update({ where: { id }, data: { email: 'ancienne adresse' } })
+    const edit = (body: object) => send<Person>('PATCH', `/people/${id}`, body)
+    expect(await edit({ city: 'Lyon', previous: { city: '' } })).toMatchObject({ status: 200, data: { email: 'ancienne adresse', city: 'Lyon' } })
+    expect((await edit({ email: 'ancienne adresse', phone: '1' })).status).toBe(200)
+    expect(await edit({ email: 'autre', previous: { email: 'ancienne adresse' } })).toMatchObject(wrong)
+    expect((await edit({ email: '', previous: { email: 'ancienne adresse' } })).status).toBe(200)
+  })
+
   describe('équipes qui servent sur un type', () => {
     const ids = async (create: () => Promise<{ opened: object }>, n: number) => {
       const made: string[] = []

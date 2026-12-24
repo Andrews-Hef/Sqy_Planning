@@ -11,6 +11,7 @@ import type { CustomField, CustomValue, CustomValueInput, Person } from '@rassem
 import { CustomFieldInputs } from './CustomFieldInputs'
 import { changedValues, customErrors, lostValues, valuesOf } from './customFields'
 import { tagsOf } from './listUtils'
+import { emailError } from './personEmail'
 import { TagToggles } from './TagToggles'
 
 /** Admins always receive these fields, so the form treats them as required. */
@@ -30,8 +31,6 @@ const EMPTY: PersonDraft = {
   joinedAt: '',
   notes: '',
 }
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
 interface Props {
   initial?: Person
@@ -84,7 +83,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     const next: typeof errors = {}
     if (!draft.firstName.trim()) next.firstName = 'Le prénom est requis.'
     if (!draft.lastName.trim()) next.lastName = 'Le nom est requis.'
-    if (draft.email && !EMAIL_RE.test(draft.email)) next.email = 'Adresse e-mail invalide.'
+    const wrongEmail = emailError(draft.email, initial?.email)
+    if (wrongEmail) next.email = wrongEmail
     const nextCustom = customErrors(customFields, custom)
     setErrors(next)
     setCustomFieldErrors(nextCustom)
