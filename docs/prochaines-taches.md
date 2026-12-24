@@ -162,3 +162,6 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Sauvegardes : qui garde la copie hors du serveur, et qui lit le journal des sauvegardes chaque semaine ?
 - Préférences : les limites « matin avant 12 h, soir à partir de 18 h » conviennent-elles ?
 - Droits : la licence de chants couvre-t-elle le stockage des paroles pour l'équipe ?
+- Foyers dans l'import et l'export : comment distinguer deux « Famille Martin », et rejoindre un foyer déjà présent ou en créer un autre ?
+- Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
+- Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
