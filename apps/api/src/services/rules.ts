@@ -19,6 +19,21 @@ export function servingFields<T extends object>(row: T, field: 'serviceTypeIds' 
   return Array.isArray(ids) ? { ...row, [field]: ids.map(String).sort() } : row
 }
 
+const count = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` : `1 ${one}`)
+
+/** What goes with a team. `positions`: those open to sign-ups on plans to come. */
+export function teamLossText(assignments: number, positions: number) {
+  const lost = [
+    ...(assignments ? [`${count(assignments, 'affectation', 'affectations')}, célébrations passées comprises`] : []),
+    ...(positions ? [count(positions, 'poste ouvert aux inscriptions', 'postes ouverts aux inscriptions')] : []),
+  ]
+  return `Supprimer cette équipe efface aussi ${lost.join(', et ')}.`
+}
+
+/** Without any preferred type left, a volunteer is suggested for all of them. */
+export const typeLossText = (preferences: number) =>
+  `Supprimer ce type le retire aussi des préférences de ${count(preferences, 'bénévole', 'bénévoles')}. Qui n’avait choisi que lui pourra être proposé pour tous les autres types.`
+
 /** Part of the day a plan starts in, on the church's clock. The only place with these limits: the web app receives the result. */
 export function dayMoment(start: Date): DayMoment {
   const { time } = wallClock(start)

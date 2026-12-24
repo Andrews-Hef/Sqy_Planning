@@ -245,13 +245,15 @@ export const api = {
   serviceTypes: {
     create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
     update: (id: string, t: Changes<ServiceTypeUpdate>) => patch<ServiceType>(`/service-types/${id}`, t),
-    remove: (id: string) => del(`/service-types/${id}`),
+    /** Refused with `loss` when volunteers prefer it, without `confirmedLoss`. */
+    remove: (id: string, confirmedLoss = 0) => del(`/service-types/${id}?confirmedLoss=${confirmedLoss}`),
   },
 
   teams: {
     create: (t: New<Team>) => post<Team>('/teams', t),
     update: (id: string, t: Changes<Omit<Team, 'id'>>) => patch<Team>(`/teams/${id}`, t),
-    remove: (id: string) => del(`/teams/${id}`),
+    /** Refused with `loss` when assignments or open positions would be erased without `confirmedLoss`. */
+    remove: (id: string, confirmedLoss = 0) => del(`/teams/${id}?confirmedLoss=${confirmedLoss}`),
   },
 
   songs: {

@@ -235,6 +235,26 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect((await lead(null, api.ids.admin)).status).toBe(200)
   })
 
+  it('équipe ou type supprimés : ce qui part avec eux est annoncé, et le nombre accepté doit être le bon', async () => {
+    const { path: positionPath, opened } = await seats()
+    const { teamId, planId } = opened as OpenPosition
+    const remove = (path: string, loss?: number) => send<{ message: string; loss: number }>('DELETE', `${path}${loss === undefined ? '' : `?confirmedLoss=${loss}`}`)
+    expect(await remove(`/teams/${teamId}`)).toMatchObject({ status: 409, data: { loss: 1, message: 'Supprimer cette équipe efface aussi 1 poste ouvert aux inscriptions.' } })
+    // Somebody is scheduled between the question and the answer.
+    await send('POST', `/plans/${planId}/assignments`, { personId: await api.newPerson(), teamId, position: 'Chant' })
+    expect(await remove(`/teams/${teamId}`, 1)).toMatchObject({ status: 409, data: { loss: 2, message: expect.stringContaining('1 affectation, célébrations passées comprises, et 1 poste ouvert') } })
+    expect((await send('PATCH', positionPath, { seats: 2 })).status).toBe(200)
+    expect((await remove(`/teams/${teamId}`, 2)).status).toBe(204)
+
+    const { path, opened: preferred } = await type()
+    const personId = await api.newPerson()
+    await send('PUT', `/service-preferences/${personId}`, { serviceTypeIds: [(preferred as ServiceType).id] })
+    expect(await remove(path)).toMatchObject({ status: 409, data: { loss: 1, message: expect.stringContaining('préférences de 1 bénévole') } })
+    expect((await remove(path, 1)).status).toBe(204)
+    expect((await remove((await type()).path)).status).toBe(204)
+    expect((await remove(path)).status).toBe(404)
+  })
+
   it('adresse e-mail d’une fiche : vérifiée quand elle change, une ancienne adresse invalide ne bloque pas le reste', async () => {
     const wrong = { status: 400, data: { message: expect.stringContaining('Adresse e-mail invalide') } }
     const fiche = { firstName: 'Ana', lastName: RUN, gender: 'F', status: 'visiteur', tags: [], joinedAt: '2026-01-01' }

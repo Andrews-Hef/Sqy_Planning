@@ -19,11 +19,12 @@ import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
+import { withLossConfirmed } from '../forms/formUtils'
 import { assignmentCount } from './planUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
-  // How many plans a type has, and what deleting a team takes away, count the past ones.
+  // How many plans a type has, and whether a team has volunteers, count the past ones.
   const { ready, error, retry } = usePastPlans()
   return (
     <>
@@ -55,7 +56,7 @@ function TypesCard() {
     setError('')
     if (!confirm(`Supprimer le type « ${type.name} » ?`)) return
     try {
-      await removeServiceType(type.id)
+      await withLossConfirmed((loss) => removeServiceType(type.id, loss), confirm)
     } catch (err) {
       setError((err as Error).message)
     }
@@ -227,10 +228,9 @@ function TeamsCard() {
   const { error, saving, save } = useSave()
   const typeName = new Map(serviceTypes.map((t) => [t.id, t.name]))
 
+  /** Asked again, with their number, when assignments or open positions would go with it. */
   const remove = (team: Team) => {
-    const n = assignmentCount(plans, team.id)
-    const warn = n ? ` ${plural(n, 'affectation dans les plans sera aussi supprimée', 'affectations dans les plans seront aussi supprimées')}.` : ''
-    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) void save(() => removeTeam(team.id))
+    if (confirm(`Supprimer l’équipe « ${team.name} » ?`)) void save(() => withLossConfirmed((loss) => removeTeam(team.id, loss), confirm))
   }
 
   return (

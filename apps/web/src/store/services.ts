@@ -46,13 +46,13 @@ export interface ServicesActions {
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[], id: string) => Promise<void>
   updateServiceType: (id: string, patch: Changes<ServiceTypeUpdate>) => Promise<void>
   /** Not optimistic: refused while the type still has plans. */
-  removeServiceType: (id: string) => Promise<void>
+  removeServiceType: (id: string, confirmedLoss?: number) => Promise<void>
   /** Save a plan's order of service as its type's template. */
   saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => Promise<void>
   addTeam: (input: Omit<Team, 'id'>, id: string) => Promise<void>
   updateTeam: (id: string, patch: Changes<Omit<Team, 'id'>>) => Promise<void>
   /** Not optimistic: refused while the team has volunteers, to someone who does not manage the planning. */
-  removeTeam: (id: string) => Promise<void>
+  removeTeam: (id: string, confirmedLoss?: number) => Promise<void>
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>, id: string) => Promise<void>
@@ -160,8 +160,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const type = await api.serviceTypes.update(id, patch)
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), ...(teamIds && { teams: servingOn(s.teams, id, teamIds) }) }))
     },
-    removeServiceType: async (id) => {
-      await api.serviceTypes.remove(id)
+    removeServiceType: async (id, confirmedLoss) => {
+      await api.serviceTypes.remove(id, confirmedLoss)
       set((s) => ({
         serviceTypes: s.serviceTypes.filter((t) => t.id !== id),
         teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })),
@@ -177,8 +177,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const team = await api.teams.update(id, nullify(patch))
       set((s) => ({ teams: put(s.teams, team) }))
     },
-    removeTeam: async (id) => {
-      await api.teams.remove(id)
+    removeTeam: async (id, confirmedLoss) => {
+      await api.teams.remove(id, confirmedLoss)
       // Its assignments are deleted with it (server cascade).
       set((s) => ({
         teams: s.teams.filter((t) => t.id !== id),

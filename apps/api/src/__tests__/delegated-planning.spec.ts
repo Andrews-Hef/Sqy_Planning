@@ -76,9 +76,9 @@ describe('suppression d’une équipe ou d’un plan', () => {
   it('un responsable des équipes ne peut supprimer des affectations sans le droit Planning', async () => {
     const { db, del } = mockDb(true)
     const service = new SetupService(db)
-    await expect(service.removeTeam(member('teams'), 'team')).rejects.toThrow(ForbiddenException)
+    await expect(service.removeTeam(member('teams'), 'team', { confirmedLoss: 2 })).rejects.toThrow(ForbiddenException)
     expect(del).not.toHaveBeenCalled()
-    await service.removeTeam(member('teams', 'planning'), 'team')
+    await service.removeTeam(member('teams', 'planning'), 'team', { confirmedLoss: 2 })
     expect(del).toHaveBeenCalledOnce()
   })
 
@@ -93,7 +93,7 @@ describe('suppression d’une équipe ou d’un plan', () => {
 
   it('les suppressions sans données liées restent possibles avec le seul droit métier', async () => {
     const { db, del } = mockDb(false)
-    await new SetupService(db).removeTeam(member('teams'), 'team')
+    await new SetupService(db).removeTeam(member('teams'), 'team', {})
     await new PlansService(db, {} as OpenPositionsService).remove(member('planning'), 'plan')
     expect(del).toHaveBeenCalledTimes(2)
   })
