@@ -51,6 +51,8 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
 
   paths.accessRole = async () => ({ path: '/access-roles', body: { name: RUN, permissions: ['songs'] } })
   paths.person = async () => ({ path: '/people', body: { firstName: 'Double', lastName: RUN, gender: 'F', status: 'membre', email: '', phone: '', address: '', city: '', tags: [], joinedAt: '2026-01-01' } })
+  const DUPLICATES = `Prénom;Nom;Genre\nDouble;${RUN};F\nDouble;${RUN};F\n`
+  paths.peopleImport = async () => ({ path: '/people/import', body: { file: Buffer.from(DUPLICATES).toString('base64'), mapping: { firstName: 0, lastName: 1, gender: 2 }, includeDuplicates: [2, 3] } })
   paths.household = async () => ({ path: '/households', body: { name: RUN, members: [{ personId: await api.newPerson(), role: 'adulte' }] } })
   paths.personList = async () => ({ path: '/person-lists', body: { name: RUN, criteria: { status: 'membre' } } })
   paths.customField = async () => ({ path: '/custom-fields', body: { name: `${RUN} champ`, type: 'choice', options: [{ name: 'A' }, { name: 'B' }] } })
@@ -90,6 +92,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     return { path: `/plans/${(await newPlan(type.id)).id}/open-positions`, body: { teamId: (await newTeam(type.id)).id, position: 'Chant', seats: 1 } }
   }
   paths.song = async () => ({ path: '/songs', body: SONG })
+  paths.songsImport = async () => ({ path: '/songs/import', body: { songs: [SONG, SONG].map((s) => ({ ...s, allowDuplicate: true })) } })
   paths.arrangement = async () => ({ path: `/songs/${(await make('/songs', SONG)).id}/arrangements`, body: { name: 'x' } })
   paths.unavailability = async () => ({ who: 'member', path: '/unavailabilities', body: { startDate: '2030-01-01', endDate: '2030-01-02' } })
   paths.signUp = async () => {
@@ -134,6 +137,18 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     const stranger = await api.callAs(who === 'admin' ? otherAdmin : otherMember, 'POST', path, { ...body, id })
     expect(stranger).toMatchObject({ status: 409, data: { message: TAKEN } })
     expect(await lines()).toBe(before + 1)
+  })
+
+  it('un import envoyé deux fois, doublons acceptés compris : rien n’est créé en plus', async () => {
+    const people = () => prisma.person.count({ where: { lastName: RUN, firstName: 'Double' } })
+    const songs = () => prisma.song.count({ where: { title: RUN } })
+    for (const [name, count, answer] of [['peopleImport', people, { created: 2, skippedDuplicates: 0 }], ['songsImport', songs, { created: 2 }]] as const) {
+      const { path, body } = await paths[name]()
+      const before = await count()
+      const id = newId()
+      for (let i = 0; i < 3; i++) expect(await api.call('admin', 'POST', path, { ...body, id })).toMatchObject({ status: 201, data: answer })
+      expect(await count(), name).toBe(before + 2)
+    }
   })
 
   it('une série de rencontres envoyée deux fois au même instant n’a que ses rencontres', async () => {

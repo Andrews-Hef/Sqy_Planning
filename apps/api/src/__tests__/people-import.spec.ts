@@ -9,6 +9,7 @@ import { customColumns, importTargets, toCustomValue } from '../people/custom-fi
 import { PeopleImportController, PeopleImportService } from '../people/import.controller'
 import { analyzeImport, mappingErrors, MAX_ROWS, parseDate, parseTags, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
 import type { PrismaService } from '../prisma/prisma.service'
+import { ADMIN } from './users'
 
 const b64 = (s: string | Uint8Array) => Buffer.from(s).toString('base64')
 const TODAY = '2026-12-21'
@@ -18,6 +19,7 @@ const cp1252 = (s: string) => Uint8Array.from([...s].map((c) => c.charCodeAt(0))
 
 describe('lecteur CSV', () => {
   it('détecte la virgule et le point-virgule', () => {
+    expect(parseCsv('\r\n \nPrénom;Nom\nAnne;Leroy\n')).toEqual({ delimiter: ';', rows: [['Prénom', 'Nom'], ['Anne', 'Leroy']], lines: [3, 4] })
     expect(parseCsv('Prénom,Nom\nAnne,Leroy\n')).toEqual({ delimiter: ',', rows: [['Prénom', 'Nom'], ['Anne', 'Leroy']], lines: [1, 2] })
     expect(parseCsv('Prénom;Nom\r\nAnne;Leroy, fils\r\n').rows).toEqual([['Prénom', 'Nom'], ['Anne', 'Leroy, fils']])
   })
@@ -266,7 +268,7 @@ describe('écriture', () => {
 
   it('crée tout en une seule écriture dans une transaction, doublons ignorés par défaut', async () => {
     const { svc, createMany, prisma } = service([{ id: 'p1', firstName: 'Anne', lastName: 'Leroy', email: '' }])
-    const result = await svc.import({ file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\nMarc;Durand;M;marc@exemple.fr\n'), mapping })
+    const result = await svc.import(ADMIN, { file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\nMarc;Durand;M;marc@exemple.fr\n'), mapping })
     expect(result).toEqual({ created: 1, skippedDuplicates: 1 })
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
     expect(createMany).toHaveBeenCalledTimes(1)
@@ -275,13 +277,13 @@ describe('écriture', () => {
 
   it('crée un doublon seulement s’il est coché, sans toucher la fiche existante', async () => {
     const { svc, createMany } = service([{ id: 'p1', firstName: 'Anne', lastName: 'Leroy', email: '' }])
-    expect(await svc.import({ file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\n'), mapping, includeDuplicates: [2] })).toEqual({ created: 1, skippedDuplicates: 0 })
+    expect(await svc.import(ADMIN, { file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\n'), mapping, includeDuplicates: [2] })).toEqual({ created: 1, skippedDuplicates: 0 })
     expect(createMany.mock.calls[0][0].data[0].id).not.toBe('p1')
   })
 
   it('enregistre les champs personnalisés des seules fiches créées', async () => {
     const { svc, createMany, createValues } = service([{ id: 'p1', firstName: 'Anne', lastName: 'Leroy', email: '' }])
-    await svc.import({ file: b64('Prénom;Nom;Genre;Métier\nAnne;Leroy;F;Notaire\nMarc;Durand;M;Graphiste\n'), mapping: { firstName: 0, lastName: 1, gender: 2, 'custom:metier': 3 } })
+    await svc.import(ADMIN, { file: b64('Prénom;Nom;Genre;Métier\nAnne;Leroy;F;Notaire\nMarc;Durand;M;Graphiste\n'), mapping: { firstName: 0, lastName: 1, gender: 2, 'custom:metier': 3 } })
     const { id } = createMany.mock.calls[0][0].data[0]
     expect(createValues.mock.calls[0][0].data).toEqual([{ personId: id, fieldId: 'metier', text: 'Graphiste', date: null, flag: null, optionId: null }])
   })
@@ -289,7 +291,7 @@ describe('écriture', () => {
   it('champ supprimé depuis l’aperçu : tout est refusé, avec la raison', async () => {
     const { svc, createMany } = service()
     const request = { file: b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\n'), mapping: { ...mapping, 'custom:parti': 3, email: null } }
-    await expect(svc.import(request)).rejects.toThrow(ConflictException)
+    await expect(svc.import(ADMIN, request)).rejects.toThrow(ConflictException)
     await expect(svc.preview(request)).rejects.toThrow('n’existe plus')
     expect(createMany).not.toHaveBeenCalled()
     expect((await svc.preview({ ...request, mapping: { ...mapping, 'custom:parti': null } })).counts.ready).toBe(1)
@@ -298,15 +300,15 @@ describe('écriture', () => {
   it('ne crée rien si une seule ligne est en erreur', async () => {
     const { svc, createMany } = service()
     const file = b64('Prénom;Nom;Genre;E-mail\nAnne;Leroy;F;\nMarc;;M;\nLéa;Roux;F;\n')
-    await expect(svc.import({ file, mapping })).rejects.toThrow('1 ligne en erreur (ligne 3) : aucune fiche n’a été créée.')
+    await expect(svc.import(ADMIN, { file, mapping })).rejects.toThrow('1 ligne en erreur (ligne 3) : aucune fiche n’a été créée.')
     expect(createMany).not.toHaveBeenCalled()
   })
 
   it('refuse une correspondance incomplète ou incohérente', async () => {
     const { svc } = service()
-    await expect(svc.import({ file: b64('A;B\n1;2\n'), mapping: { firstName: 0 } })).rejects.toThrow('Associez une colonne au nom.')
-    await expect(svc.import({ file: b64('A;B\n1;2\n'), mapping: { firstName: 0, lastName: 0 } })).rejects.toThrow('La même colonne')
-    await expect(svc.import({ file: b64('A;B\n1;2\n'), mapping: { firstName: 0, lastName: 5 } })).rejects.toThrow(BadRequestException)
+    await expect(svc.import(ADMIN, { file: b64('A;B\n1;2\n'), mapping: { firstName: 0 } })).rejects.toThrow('Associez une colonne au nom.')
+    await expect(svc.import(ADMIN, { file: b64('A;B\n1;2\n'), mapping: { firstName: 0, lastName: 0 } })).rejects.toThrow('La même colonne')
+    await expect(svc.import(ADMIN, { file: b64('A;B\n1;2\n'), mapping: { firstName: 0, lastName: 5 } })).rejects.toThrow(BadRequestException)
   })
 })
 

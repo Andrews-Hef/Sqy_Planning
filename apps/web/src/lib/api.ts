@@ -63,7 +63,7 @@ import type {
   ImportResult,
   MergePreview,
   MergeRequest,
-  SongImportInput,
+  SongImportRequest,
   SongInput,
   SongImportResult,
   Pathway,
@@ -260,8 +260,8 @@ export const api = {
     create: (s: SongInput & { id?: string }) => post<Song>('/songs', s),
     update: (id: string, s: Changes<SongInput>) => patch<Song>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
-    /** All or nothing. */
-    import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
+    /** All or nothing. `id`: of the import, the same when it is sent again. */
+    import: (request: SongImportRequest) => post<SongImportResult>('/songs/import', request),
   },
 
   /** Every call returns the whole song. */

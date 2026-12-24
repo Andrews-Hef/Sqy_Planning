@@ -1,5 +1,5 @@
 import type { Song } from '@rassemble/shared'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { decodeText } from '../../lib/textFile'
 import { canSplitMore, checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, readSongFile, splitSong, titleFromFileName, toFileDraft } from './songImport'
 
@@ -110,6 +110,16 @@ describe('checkImport', () => {
     expect(run({ title: 'Vide', sections: [] })[0].errors).toEqual(['Aucune parole trouvée.'])
   })
 
+  it('ne relit pas toute la bibliothèque pour chaque fichier', () => {
+    const songs = Array.from({ length: 500 }, (_, i) => ({ id: `s${i}`, title: `Chant ${i}` })) as Song[]
+    const files = Array.from({ length: 100 }, (_, i) => ({ id: `f${i}`, title: `Fichier ${i}`, sections: [{ type: 'autre' as const, text: 'La la' }] }))
+    const normalize = vi.spyOn(String.prototype, 'normalize')
+    checkImport(files, songs)
+    const calls = normalize.mock.calls.length
+    normalize.mockRestore()
+    expect(calls).toBeLessThan(1000)
+  })
+
   it('compare aussi les titres écrits dans un autre alphabet', () => {
     expect(run({ title: 'نور' }, { title: 'سلام' }, { title: 'نور' }).map((c) => c.included)).toEqual([true, true, false])
   })
@@ -128,7 +138,7 @@ describe('importPayload', () => {
   })
 
   it('mesure la taille de l’envoi en octets', () => {
-    const songs = (text: string) => [{ title: 'A', sections: [{ type: 'autre' as const, text }] }]
+    const songs = (text: string) => ({ songs: [{ title: 'A', sections: [{ type: 'autre' as const, text }] }] })
     expect(fitsInRequest(songs('é'.repeat(1_000_000)))).toBe(true)
     expect(fitsInRequest(songs('é'.repeat(1_100_000)))).toBe(false)
   })

@@ -1,4 +1,4 @@
-import type { Arrangement, Song, SongImportInput, SongImportResult, SongInput } from '@rassemble/shared'
+import type { Arrangement, Song, SongImportRequest, SongImportResult, SongInput } from '@rassemble/shared'
 import { api } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withArrangements } from '../modules/services/songArrangements'
@@ -11,7 +11,7 @@ export interface SongsActions {
   updateSong: (id: string, patch: Changes<SongInput>) => Promise<void>
   removeSong: (id: string) => void
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
-  importSongs: (songs: SongImportInput[]) => Promise<SongImportResult>
+  importSongs: (request: SongImportRequest) => Promise<SongImportResult>
   /** Returns its id. */
   addArrangement: (songId: string, input: Omit<Arrangement, 'id'>, id: string) => Promise<string>
   updateArrangement: (songId: string, id: string, patch: Changes<Omit<Arrangement, 'id'>>) => Promise<void>
@@ -41,13 +41,10 @@ export const songsActions: Slice<SongsActions> = ({ set, get, sync }) => {
       }))
       sync(api.songs.remove(id))
     },
-    importSongs: async (songs) => {
-      try {
-        return await api.songs.import(songs)
-      } finally {
-        // Also after a refusal: another admin may have just added the same song.
-        await get().load()
-      }
+    importSongs: async (request) => {
+      const result = await api.songs.import(request)
+      await get().load()
+      return result
     },
     addArrangement: async (songId, input, id) => {
       replaceSong(await api.arrangements.create(songId, { ...input, id }))

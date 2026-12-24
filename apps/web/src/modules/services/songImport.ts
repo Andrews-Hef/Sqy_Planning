@@ -1,6 +1,6 @@
-import type { Song, SongImportInput, SongSection } from '@rassemble/shared'
+import type { Song, SongImportInput, SongImportRequest, SongSection } from '@rassemble/shared'
 import { decodeText, type TextEncoding } from '../../lib/textFile'
-import { fromDraft, hasText, parseHeading, parseLyrics, similarTitles, toDraft, type DraftSection } from './songText'
+import { fromDraft, hasText, parseHeading, parseLyrics, titleSearch, toDraft, type DraftSection } from './songText'
 
 export const MAX_FILES = 100
 export const MAX_FILE_BYTES = 100 * 1024
@@ -68,7 +68,8 @@ export interface ImportCheck {
 
 /** Checks every song of the import against the limits, the library and the files before it. */
 export function checkImport(candidates: ImportCandidate[], library: Song[]): ImportCheck[] {
-  const earlier: { id: string; title: string }[] = []
+  const inLibrary = titleSearch(library)
+  const earlier = titleSearch<{ id: string; title: string }>([])
   return candidates.map((c) => {
     const errors: string[] = []
     const kept = c.sections.filter(hasText)
@@ -78,10 +79,10 @@ export function checkImport(candidates: ImportCandidate[], library: Song[]): Imp
     if (kept.length > MAX_SECTIONS) errors.push(`Un chant a au plus ${MAX_SECTIONS} sections (${kept.length} ici).`)
     if (kept.some((s) => s.text.length > MAX_SECTION_TEXT)) errors.push('Une section dépasse 20 000 caractères.')
     const duplicates = [
-      ...similarTitles(c.title, library).map((s) => ({ title: s.title, inLibrary: true })),
-      ...similarTitles(c.title, earlier).map((s) => ({ title: s.title, inLibrary: false })),
+      ...inLibrary.like(c.title).map((s) => ({ title: s.title, inLibrary: true })),
+      ...earlier.like(c.title).map((s) => ({ title: s.title, inLibrary: false })),
     ]
-    if (!errors.length) earlier.push({ id: c.id, title: c.title })
+    if (!errors.length) earlier.add({ id: c.id, title: c.title })
     return { errors, duplicates, included: !errors.length && (c.include ?? !duplicates.length) }
   })
 }
@@ -113,4 +114,4 @@ export const importPayload = (drafts: FileDraft[], checks: ImportCheck[]): SongI
     checks[i].included ? { title: d.title.trim(), sections: d.sections.filter(hasText).map(fromDraft), ...(checks[i].duplicates.length > 0 && { allowDuplicate: true }) } : [],
   )
 
-export const fitsInRequest = (songs: SongImportInput[]) => new TextEncoder().encode(JSON.stringify({ songs })).length <= MAX_REQUEST_BYTES
+export const fitsInRequest = (request: SongImportRequest) => new TextEncoder().encode(JSON.stringify(request)).length <= MAX_REQUEST_BYTES
