@@ -10,18 +10,17 @@ import type { PrismaService } from '../prisma/prisma.service'
 let user: db.User & { accessRoles: { permissions: string[] }[] }
 const LINK = 'jeton-de-test'
 
+type Changes = Omit<Partial<db.User>, 'tokenVersion'> & { tokenVersion?: { increment: number } }
+const save = ({ tokenVersion, ...rest }: Changes) => (user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) })
+
 const prisma = {
   user: {
     findUnique: async ({ where }: { where: { id?: string; email?: string; inviteTokenHash?: string } }) =>
       where.id === user.id || where.email === user.email || (where.inviteTokenHash && where.inviteTokenHash === user.inviteTokenHash) ? { ...user, person: { firstName: 'Léa' } } : null,
-    update: async ({ data }: { data: Omit<Partial<db.User>, 'tokenVersion'> & { tokenVersion?: { increment: number } } }) => {
-      const { tokenVersion, ...rest } = data
-      user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) }
-      return user
-    },
-    updateMany: async ({ where, data }: { where: { inviteTokenHash: string }; data: Parameters<typeof prisma.user.update>[0]['data'] }) => {
+    update: async ({ data }: { data: Changes }) => save(data),
+    updateMany: async ({ where, data }: { where: { inviteTokenHash: string }; data: Changes }) => {
       if (where.inviteTokenHash !== user.inviteTokenHash) return { count: 0 }
-      await prisma.user.update({ data })
+      save(data)
       return { count: 1 }
     },
     findUniqueOrThrow: async () => user,
