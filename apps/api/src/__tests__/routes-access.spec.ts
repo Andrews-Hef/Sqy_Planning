@@ -104,10 +104,12 @@ const ROUTES = {
     'DELETE headcounts/:id',
     'PUT headcounts/:id',
     'GET headcounts/export',
+    'GET history/announcements',
     'GET history/donations',
     'GET history/events',
     'GET history/events/:id',
     'GET history/groups/:id',
+    'GET history/pathways/:id',
     'GET history/people/:id',
     'GET history/plans',
     'GET history/tasks',
@@ -245,11 +247,11 @@ describe('droits de chaque route', () => {
     const allow = (permission: string, ...routes: string[]) => {
       for (const route of routes) expected[route] = [...(expected[route] ?? []), permission].sort()
     }
-    allow('announcements', 'POST announcements/:id/review')
+    allow('announcements', 'POST announcements/:id/review', 'GET history/announcements')
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
-      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume')
+      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
     allow('attendance', 'POST check-ins', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
       'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')

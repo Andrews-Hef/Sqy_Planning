@@ -24,6 +24,8 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   let asOther: string
   /** Every address that gives data to someone in charge, with the ids of what the other person did. */
   let reads: string[]
+  /** A follow-up that is over: it holds no text to mark. */
+  let finished: string
   let writes: [method: string, path: string, body: object | undefined, status: number][]
 
   const make = async <T = { id: string }>(token: string | null, method: string, path: string, body?: object) => {
@@ -35,7 +37,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   beforeAll(async () => {
     api = await startApi(url!, RUN)
     other = await api.newPerson('Autre')
-    reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['donations', 'events', 'plans', 'tasks'].map((what) => `/history/${what}`)]
+    reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['announcements', 'donations', 'events', 'plans', 'tasks'].map((what) => `/history/${what}`)]
     asOther = await api.signIn(other, 'member')
     const field = await make(null, 'POST', '/custom-fields', { name: hidden('champ'), type: 'text' })
     await make(null, 'PATCH', `/people/${other}`, { email: `cache_mail_${RUN}@exemple.fr`, phone: hidden('tel'), address: hidden('adresse'), city: hidden('ville'), notes: hidden('note'), tags: [hidden('etiquette')], customValues: [{ fieldId: field.id, value: hidden('valeur') }] })
@@ -71,12 +73,16 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
 
     const event = await make<CalendarEvent>(null, 'POST', '/events', { title: RUN, category: 'communaute', start: START, durationMin: 60, checkInEnabled: true, registration: { maxPerSignup: 2, question: 'q' } })
     const signUp = await make(asOther, 'POST', `/events/${event.id}/registrations`, { seats: 1, answer: hidden('reponse') })
+    // Over for years: no longer in /bootstrap.
+    await make(null, 'POST', '/announcements', { title: hidden('archive'), body: 'x', startDate: '2020-01-05', endDate: '2020-01-05', contact: 'x', channels: ['portail'], accept: true })
     const announcement = await make(asOther, 'POST', '/announcements', { title: hidden('annonce'), body: 'x', startDate: DAY, endDate: DAY, contact: 'x', channels: ['portail'] })
     const request = await make(asOther, 'POST', '/event-requests', { title: hidden('demande'), start: START, durationMin: 60 })
     await make(null, 'POST', '/households', { name: hidden('foyer'), members: [{ personId: other, role: 'adulte' }] })
     await make(null, 'POST', '/tasks', { title: hidden('tache'), personId: api.ids.member })
     const pathway = await make(null, 'POST', '/pathways', { name: hidden('parcours'), steps: [{ name: 'x' }] })
-    await make(null, 'POST', `/pathways/${pathway.id}/follow-ups`, { personId: other })
+    const followUp = await make(null, 'POST', `/pathways/${pathway.id}/follow-ups`, { personId: other })
+    await make(null, 'POST', `/pathway-follow-ups/${followUp.id}/end`, { outcome: 'completed' })
+    finished = followUp.id
     await make(null, 'POST', '/person-lists', { name: hidden('liste'), criteria: { status: 'membre' } })
     const questions = [{ title: 'q', type: 'text', required: false }]
     const draft = await make<Form>(null, 'POST', '/forms', { title: hidden('brouillon'), questions })
@@ -84,7 +90,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await make(null, 'POST', `/forms/${form.id}/open`)
     await make(asOther, 'PUT', `/forms/${form.id}/response`, { revision: form.revision, answers: [{ questionId: form.questions[0].id, value: hidden('formulaire') }] })
 
-    reads.push(`/history/events/${event.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
+    reads.push(`/history/events/${event.id}`, `/history/pathways/${pathway.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
     writes = [
       ...groups,
       ['PATCH', `/plans/${plan.id}/assignments/${assignments[0].id}`, { status: 'declined' }, 403],
@@ -114,6 +120,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const { data } = await api.call<{ token: string }>('member', 'POST', '/calendar/subscription')
     // The name of a team's tag is part of the team, which everybody sees: here it is the default one.
     for (const path of ['/bootstrap', '/me/data', '/organization', '/public-page', `/calendar/feed/${data.token}.ics`]) expect((await read(path)).match(/cache_[a-z]+/g), path).toBeNull()
+    expect(await read('/bootstrap')).not.toContain(finished)
     // The marks are really there: the admin gets them.
     expect((await api.call('admin', 'GET', '/bootstrap')).text).toContain(hidden('note'))
   })
@@ -129,7 +136,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   const marks = async (token: string) => {
     const answers = await Promise.all(reads.map((path) => api.callAs(token, 'GET', path)))
     const text = answers.filter((a) => a.status === 200).map((a) => a.text).join()
-    return [...new Set([...text.matchAll(new RegExp(`cache_([a-z]+)_${RUN}`, 'g'))].map((m) => m[1]))].sort()
+    return [...new Set([...text.matchAll(new RegExp(`cache_([a-z]+)_${RUN}`, 'g'))].map((m) => m[1])), ...(text.includes(finished) ? ['suivi fini'] : [])].sort()
   }
 
   /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
@@ -137,10 +144,10 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     songs: ['chant'],
     teams: [],
     planning: ['chant', 'motif'],
-    announcements: ['annonce'],
+    announcements: ['annonce', 'archive'],
     attendance: ['reponse'],
     people: ['adresse', 'etiquette', 'mail', 'note', 'suivi', 'tel', 'ville'],
-    pathways: ['parcours'],
+    pathways: ['parcours', 'suivi fini'],
     stats: [],
     forms: ['brouillon', 'formulaire'],
     events: ['demande', 'reponse'],

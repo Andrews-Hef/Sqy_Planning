@@ -1,4 +1,4 @@
-import type { BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, Registration, Task, Unavailability } from '@rassemble/shared'
+import type { Announcement, BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, PathwayFollowUp, Registration, Task, Unavailability } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
@@ -9,7 +9,7 @@ import { useAppStore } from './useAppStore'
 const gift = (id: string, amount = 10): Donation => ({ id, amount, fund: 'offrandes', method: 'cheque', date: '2026-01-04T10:00:00.000Z', recurring: false })
 const arrival = (id: string, eventId = 'e'): CheckIn => ({ id, personId: `p-${id}`, eventId, eventName: 'Culte', date: '2026-01-04T10:00:00.000Z' })
 const signup = (id: string, eventId = 'e', status: Registration['status'] = 'confirmed'): Registration => ({ id, personId: `p-${id}`, eventId, seats: 1, answer: '', status, createdAt: '2026-01-04T10:00:00.000Z' })
-const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [], events: [], unavailabilities: [] }
+const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [], events: [], unavailabilities: [], announcements: [] }
 const bootstrap = (more: Partial<BootstrapData> = {}) => ({ timeZone: 'Europe/Paris', people: [], ...nothing, ...more }) as unknown as BootstrapData
 
 /** A request answered when the test says so. */
@@ -39,6 +39,7 @@ describe('withHistory', () => {
     expect(withHistory(data, new Map([['donations', { donations: [gift('b'), gift('a', 2)] }], ['events/e', { checkIns: [arrival('c')] }]]))).toEqual({
       ...nothing,
       tasks: [],
+      pathwayFollowUps: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
@@ -421,6 +422,96 @@ describe('historique des tâches', () => {
     await settled()
     expect(state().history.tasks).toBe('ready')
     expect(state().tasks).toEqual([done])
+  })
+})
+
+describe('suivis finis et anciennes annonces', () => {
+  const followUp = (id: string, patch: Partial<PathwayFollowUp> = {}): PathwayFollowUp => ({ id, pathwayId: 'v', personId: 'p', stepId: 'e', enteredAt: '2026-01-02T10:00:00.000Z', events: [], ...patch })
+  const finished = (id: string, patch: Partial<PathwayFollowUp> = {}) => followUp(id, { outcome: 'completed', endedAt: '2026-01-03T10:00:00.000Z', ...patch })
+  const announcement = (id: string, patch: Partial<Announcement> = {}) => ({ id, title: id, status: 'accepted', startDate: '2021-01-01', endDate: '2021-01-05', ...patch }) as Announcement
+  const ids = (rows: { id: string }[]) => rows.map((x) => x.id)
+
+  it('la page d’un parcours ou d’une personne remplace ses suivis, sans toucher à ceux des autres', () => {
+    const data = { ...nothing, pathwayFollowUps: [followUp('en cours'), finished('effacé'), followUp('autre parcours', { pathwayId: 'w' }), followUp('autre personne', { personId: 'q' })] }
+    const read = [finished('fini'), followUp('en cours')]
+    expect(ids(withHistory(data, new Map([['pathways/v', { pathwayFollowUps: read }]])).pathwayFollowUps)).toEqual(['fini', 'en cours', 'autre parcours'])
+    expect(ids(withHistory(data, new Map([['people/p', { pathwayFollowUps: read }]])).pathwayFollowUps)).toEqual(['fini', 'en cours', 'autre personne'])
+    expect(withHistory(data, new Map([['donations', { donations: [] }]])).pathwayFollowUps).toBe(data.pathwayFollowUps)
+  })
+
+  it('les suivis finis suivent le temps réel, et partent quand la page ferme', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ pathwayFollowUps: [followUp('en cours')] }))
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ pathwayFollowUps: [finished('fini'), followUp('en cours')] })
+    open('pathways/v')
+    await settled()
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['fini', 'en cours'])
+    read.mockResolvedValue({ pathwayFollowUps: [followUp('en cours')] })
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['en cours'])
+    read.mockResolvedValue({ pathwayFollowUps: [finished('fini')] })
+    await state().readHistory('pathways/v')
+    expect(ids(state().pathwayFollowUps)).toEqual(['fini'])
+    close.pop()!()
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['en cours'])
+  })
+
+  it.each(['pathways/v', 'people/p'] as const)('un suivi terminé pendant la lecture de %s ne redevient pas en cours', async (scope) => {
+    useAppStore.setState({ pathwayFollowUps: [followUp('a')] })
+    vi.spyOn(api.pathwayFollowUps, 'end').mockResolvedValue(finished('a'))
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ pathwayFollowUps: [finished('a')] })
+    open(scope)
+    await state().endFollowUp('a', 'completed')
+    old.answer({ pathwayFollowUps: [followUp('a')] })
+    await settled()
+    expect(state().pathwayFollowUps).toEqual([finished('a')])
+    expect(state().history[scope]).toBe('ready')
+  })
+
+  it('la page Annonces lit toute la liste, puis le démarrage revient aux récentes', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ announcements: [announcement('récente')] }))
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('ancienne'), announcement('récente')] })
+    await state().load()
+    expect(read).not.toHaveBeenCalled()
+    open('announcements')
+    await settled()
+    expect(ids(state().announcements)).toEqual(['ancienne', 'récente'])
+    close.pop()!()
+    await state().load()
+    expect(ids(state().announcements)).toEqual(['récente'])
+  })
+
+  it('une annonce supprimée pendant la lecture ne revient pas', async () => {
+    useAppStore.setState({ announcements: [announcement('a')] })
+    const deletion = later<void>()
+    vi.spyOn(api.announcements, 'remove').mockReturnValue(deletion.promise)
+    vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('a')] })
+    open('announcements')
+    state().removeAnnouncement('a')
+    await settled()
+    deletion.answer()
+    await settled()
+    expect(state().announcements).toEqual([])
+  })
+
+  it('une ancienne annonce prolongée juste avant de quitter la page est retrouvée', async () => {
+    const extended = announcement('a', { endDate: '2030-01-01' })
+    const patch = later<Announcement>()
+    vi.spyOn(api.announcements, 'update').mockReturnValue(patch.promise)
+    vi.spyOn(api, 'bootstrap').mockResolvedValueOnce(bootstrap()).mockResolvedValue(bootstrap({ announcements: [extended] }))
+    vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('a')] })
+    open('announcements')
+    await settled()
+    const saving = state().updateAnnouncement('a', { endDate: '2030-01-01' })
+    close.pop()!()
+    await state().load()
+    expect(state().announcements).toEqual([])
+    patch.answer(extended)
+    await saving
+    await settled()
+    expect(state().announcements).toEqual([extended])
   })
 })
 
