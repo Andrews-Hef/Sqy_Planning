@@ -3,7 +3,7 @@
 export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
 
 /**
- * A directory entry, for the admins and the person themself. Of the others, a member gets PublicPerson.
+ * A directory entry, for those who manage the fiches and the person themself. Of the others, a member gets PublicPerson.
  */
 export interface Person {
   id: string
@@ -148,7 +148,7 @@ export interface Task {
   doneAt?: string // ISO
 }
 
-/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Admins only, like the tasks. */
+/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Only for those who manage the pathways. */
 export interface Pathway {
   id: string
   name: string
@@ -234,7 +234,7 @@ export interface FormAnswer {
   value: FormValue
 }
 
-/** What one person answered: one per person and form. Seen by them and the admins only. */
+/** What one person answered: one per person and form. Seen by them and those who manage the forms only. */
 export interface FormResponse {
   formId: string
   personId: string
@@ -243,7 +243,7 @@ export interface FormResponse {
   answers: FormAnswer[]
 }
 
-/** Admins only. */
+/** Only for those who manage the forms. */
 export interface FormCount {
   formId: string
   responses: number
@@ -435,7 +435,7 @@ export interface OpenPosition {
   seats: number
 }
 
-/** Volunteers the API suggests for the empty seats of a plan (admins only). Nothing is saved until an admin confirms the lines. */
+/** Volunteers the API suggests for the empty seats of a plan, for those in charge of the planning. Nothing is saved until one of them confirms the lines. */
 export interface PlanProposal {
   lines: ProposedAssignment[]
   /** Seats nobody can take, with the reason in French. */
@@ -610,7 +610,7 @@ export interface CheckIn {
 }
 
 /**
- * Number of people present at an event or a service, without any name. Admins only.
+ * Number of people present at an event or a service, without any name. Only for those who manage attendance.
  * Separate from the check-ins (CheckIn), which name people: the two are never added up.
  */
 export interface Headcount {
@@ -640,14 +640,14 @@ export interface Donation {
 
 export type RequestStatus = 'pending' | 'accepted' | 'rejected'
 
-/** What every request reviewed by an admin carries (announcement or event). */
+/** What every request carries (announcement or event). « Managers »: the admins and those in charge of the announcements, or of the events. */
 export interface ReviewedRequest {
   status: RequestStatus
-  /** Only for the author and admins. */
+  /** Only for the author and managers. */
   rejectionReason?: string
-  /** Only for the author and admins. */
+  /** Only for the author and managers. */
   authorId?: string
-  /** Only for the author and admins (ISO datetime). */
+  /** Only for the author and managers (ISO datetime). */
   createdAt?: string
 }
 
@@ -667,7 +667,7 @@ export interface EventRequest extends ReviewedRequest {
 
 export type AnnouncementChannel = 'culte' | 'portail' | 'site'
 
-/** An announcement proposed by a member (or created by an admin). */
+/** An announcement proposed by a member (or created by a manager). */
 export interface Announcement extends ReviewedRequest {
   id: string
   title: string
@@ -827,19 +827,19 @@ export interface BootstrapData {
   teams: Team[]
   serviceTypes: ServiceType[]
   /**
-   * By date. Admins: those from `plansSince` on. Members: those to come and those of the last day; other people's
+   * By date. Those in charge of the planning: those from `plansSince` on. Members: those to come and those of the last day; other people's
    * refusals are left out of the assignments. Everyone: also the latest ones where they were scheduled.
    */
   plans: Plan[]
-  /** Admins only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
+  /** Those in charge of the planning only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
   plansSince?: string
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
   /** Those who manage songs or plans: the library. Members: the songs of the plans above where they are scheduled. */
   songs: Song[]
-  /** Admins: everyone's. Members: their own only. Without those that ended before last month: GET /history/plans has them. */
+  /** Those in charge of the planning: everyone's. Members: their own only. Without those that ended before last month: GET /history/plans has them. */
   unavailabilities: Unavailability[]
-  /** Admins: everyone's. Members: their own only. */
+  /** Those in charge of the planning: everyone's. Members: their own only. */
   servicePreferences: ServicePreference[]
   /** Always empty: only pages that read GET /history show check-ins. Kept so that a tab opened before an update still works. */
   checkIns: CheckIn[]
@@ -868,26 +868,26 @@ export interface BootstrapData {
    * to review, those whose last day is not before the first of last month and their own; the page reads the others.
    */
   announcements: Announcement[]
-  /** Admins: all. Members: their own only. */
+  /** Those who manage the events: all. Members: their own only. */
   eventRequests: EventRequest[]
-  /** Admins: all, the latest first. Members: those open today only. */
+  /** Those who manage the forms: all, the latest first. Members: those open today only. */
   forms: Form[]
-  /** The user's own only, for the forms above. Admins read the others' with GET /forms/:id/responses. */
+  /** The user's own only, for the forms above. Those who manage the forms read the others' with GET /forms/:id/responses. */
   formResponses: FormResponse[]
-  /** Admins only. */
+  /** Those who manage the forms only. */
   formCounts?: FormCount[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
-  /** Admins only. */
+  /** Those who manage attendance only. */
   headcounts?: Headcount[]
   personLists?: PersonList[]
   /** Admins only: open tasks. The full list is available with GET /history/tasks. */
   tasks?: Task[]
-  /** Admins only, by name. */
+  /** Those who manage the pathways only, by name. */
   pathways?: Pathway[]
-  /** Admins only: those going on. The page of a pathway or of a person reads those over. */
+  /** Those who manage the pathways only: those going on. The page of a pathway or of a person reads those over. */
   pathwayFollowUps?: PathwayFollowUp[]
   /** Admins only, in display order. */
   customFields?: CustomField[]
@@ -1075,7 +1075,7 @@ export interface MergePreview {
   blockers: string[]
 }
 
-// ─── Statistiques (admin) ─────────────────────────────────────────────────
+// ─── Statistiques (admin et délégué) ──────────────────────────────────────
 
 /** GET /api/stats?from&to: totals only, never a name or an id. */
 export interface CommunityStats {
