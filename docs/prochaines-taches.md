@@ -101,7 +101,8 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 ### Tests sur une vraie base (mission 66)
 
 - [x] La CI lance les tests qui ont besoin de PostgreSQL, la mise à jour d'une base remplie d'anciennes données et les parcours essentiels. Un seul test ignoré la fait échouer.
-- [ ] Une fois ce contrôle vu au vert, le rendre obligatoire avant d'accepter une proposition (réglage du dépôt).
+- [x] Premier passage sur GitHub réussi le 24/12/2026, en 1 min 20.
+- [ ] Rendre ce contrôle obligatoire avant d'accepter une proposition (réglage du dépôt).
 - [ ] Avant 2030 : des tests utilisent 2030 et 2031 comme « futur » et finiront par échouer.
 
 ### Passe de sécurité (mission 64)

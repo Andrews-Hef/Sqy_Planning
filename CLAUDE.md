@@ -119,6 +119,7 @@ apps/api/
 - Un nouveau type de données : type dans `packages/shared`, modèle Prisma + migration, mapper, endpoint(s), ajout dans `BootstrapData` / `bootstrap.controller.ts`, action du store, et le seed.
 - Classes conditionnelles : `cn()` (fusionne les classes Tailwind en conflit).
 - Textes visibles en français (y compris les messages d'erreur de l'API), dates via les helpers de `lib/format.ts` (`fr-FR`).
+- Un `Intl.DateTimeFormat` utilisé dans une boucle se crée une fois, hors de la fonction : le créer à chaque appel prenait l'essentiel des 1,8 s d'une proposition d'affectations.
 - Accessibilité : `aria-label` sur les boutons icône, onglets toujours par `components/ui/Tabs.tsx` (flèches, Début, Fin, panneau relié), fermeture des modales avec Échap.
 - Un nouveau module : l'ajouter dans `MODULES` (avec `ready: true`), ajouter sa route dans `app/AdminRoutes.tsx` (administration : fichier jamais envoyé aux membres) ou dans `App.tsx` (portail), et mettre son code dans `apps/web/src/modules/<module>/` et `apps/api/src/<module>/`.
 - Fenêtres : toujours par `Modal` ou `lib/useDialog.ts` (focus gardé puis rendu, Échap). Erreurs par `ErrorMessage`, retour par `BackLink`, liste vide par `EmptyCard`, pluriels par `plural`.
