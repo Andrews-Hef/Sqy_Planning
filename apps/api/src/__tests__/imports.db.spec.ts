@@ -121,4 +121,17 @@ describe.skipIf(!url)('imports en volume, vraie base', () => {
     expect(answers.map((a) => a.status).sort()).toEqual([201, 409])
     expect(await api.prisma.song.count({ where: { title: { startsWith: `${RUN} Été` }, arrangements: { some: {} } } })).toBe(100)
   })
+
+  it('trop d’éléments pour un import : refusé avant la validation, dont la durée s’envole ; le plus gros import permis passe', async () => {
+    const section = { type: 'couplet', text: 'x' }
+    const songs = (count: number, sections: number) => ({ songs: Array.from({ length: count }, (_, i) => ({ title: `${RUN} ${i}`, sections: Array.from({ length: sections }, () => section) })) })
+    const keys = Object.fromEntries(Array.from({ length: 1001 }, (_, i) => [`k${i}`, 0]))
+    const file = csv(0, 1)
+    for (const [path, body] of [
+      ['/songs/import', { songs: [keys] }], ['/songs/import', songs(1001, 0)], ['/songs/import', songs(100, 200)],
+      ['/people/import', { file, mapping: keys }], ['/people/import/preview', { file, mapping: keys }],
+    ] as const) expect(await send('POST', path, body), path).toMatchObject({ status: 413, data: { message: 'Envoi trop volumineux.' } })
+    expect((await send('POST', '/songs/import', songs(101, 1))).data.message).toEqual(['100 chants au maximum par import.'])
+    expect((await send('POST', '/songs/import', songs(100, 60))).status).toBe(201)
+  })
 })
