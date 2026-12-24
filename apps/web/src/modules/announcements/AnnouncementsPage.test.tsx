@@ -25,3 +25,12 @@ describe('onglets des annonces', () => {
     expect(tabs({ announcements: 'ready' })).toEqual(['À traiter 1', 'En cours et à venir 0', 'Passées 1', 'Refusées 1'])
   })
 })
+
+describe('actions des annonces', () => {
+  it('chaque bouton nomme son annonce', () => {
+    Object.assign(initial, { announcements: [announcement('Repas', { status: 'pending' }), announcement('Sortie', { status: 'pending' })], history: {} })
+    const html = renderToStaticMarkup(<MemoryRouter><AnnouncementsPage /></MemoryRouter>)
+    const names = [...html.matchAll(/<button[^>]*aria-label="([^"]*(?:Repas|Sortie)[^"]*)"/g)].map((m) => m[1])
+    expect(names).toEqual(['Repas', 'Sortie'].flatMap((title) => [`Accepter « ${title} »`, `Refuser « ${title} »`, `Corriger « ${title} »`, `Copier pour le culte : ${title}`, `Copier pour le site : ${title}`, `Supprimer « ${title} »`]))
+  })
+})

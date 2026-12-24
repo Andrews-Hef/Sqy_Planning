@@ -31,7 +31,7 @@ export function GroupMeetings({ group, history, className }: { group: Group; his
       <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
         <h2 className="font-semibold">Prochaines rencontres</h2>
         {canManage && (
-          <Button size="sm" onClick={() => setCreating(true)}>
+          <Button size="sm" aria-label="Ajouter une rencontre" onClick={() => setCreating(true)}>
             <CalendarPlus className="size-4" /> Ajouter
           </Button>
         )}

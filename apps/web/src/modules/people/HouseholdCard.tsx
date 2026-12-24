@@ -67,7 +67,7 @@ function CurrentHousehold({ household, person }: { household: Household; person:
       />
       <MemberList household={household} currentId={person.id} />
       <div className="border-t border-line px-5 py-3">
-        <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="secondary" aria-label="Ajouter au foyer" onClick={() => setAdding(true)}>
           <UserPlus className="size-4" /> Ajouter
         </Button>
       </div>

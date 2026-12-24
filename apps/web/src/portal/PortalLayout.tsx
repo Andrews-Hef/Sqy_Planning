@@ -13,7 +13,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
 
-export const PORTAL_TABS = [
+const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
   { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
   { to: '/portal/events', label: 'Événements', icon: Ticket, color: '#0891b2', end: false },
