@@ -13,7 +13,13 @@ const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
 
 const DATA = Object.keys(EMPTY) as (keyof typeof EMPTY)[]
 
-const isDiscussion = (scope: HistoryScope) => scope.startsWith('groups/') || scope.startsWith('messages/')
+/** Read in full: the answer replaces these lists. One changed here meanwhile means the answer may be too old. */
+function fullLists(scope: HistoryScope): (keyof HistoryData)[] {
+  if (scope === 'tasks' || scope === 'announcements') return [scope]
+  if (scope.startsWith('groups/') || scope.startsWith('messages/')) return ['groupMessages', 'groupMeetings']
+  if (scope.startsWith('pathways/') || scope.startsWith('people/')) return ['pathwayFollowUps']
+  return []
+}
 const forbidden = (err: unknown) => err instanceof ApiError && err.status === 403
 const missingGroup = (scope: HistoryScope, err: unknown) => scope.startsWith('messages/') && err instanceof ApiError && err.status === 404
 
@@ -46,7 +52,7 @@ function snapshot(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<
     accounts: data.accounts ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
     households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [],
     customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [],
-    pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [],
+    pathways: data.pathways ?? [],
   }
 }
 
@@ -118,7 +124,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         // Again for the pages opened meanwhile: nothing they show may be missing from what is set below.
         for (let left = opened; left.length > 0 && !outdated(); left = opened.filter((x) => !read.has(x) && !failures.has(x))) {
           await Promise.all([...new Set(left)].map(async (scope) => {
-            if (scope === 'tasks' || isDiscussion(scope)) latestRead.set(scope, loadId)
+            if (fullLists(scope).length) latestRead.set(scope, loadId)
             try {
               read.set(scope, await readPart(scope, data))
             } catch (err) {
@@ -131,7 +137,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         }
         if (outdated()) return
         // A confirmed write or a newer page may have overtaken a full-list read.
-        const superseded = opened.some((scope) => (scope === 'tasks' || isDiscussion(scope)) && latestRead.get(scope) !== loadId)
+        const superseded = opened.some((scope) => fullLists(scope).length > 0 && latestRead.get(scope) !== loadId)
         if (writesOvertook() || superseded) return get().load()
         // The group may have disappeared while its page was closing.
         if (hidden.size) data = { ...data, ...withoutGroups(data, hidden) }
@@ -199,7 +205,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     readHistory: async (scope) => {
       if (retryTogether.has(scope)) return get().load()
       const before = loads
-      const { tasks, groupMessages, groupMeetings } = get()
+      const start = get()
       const request = Symbol()
       latestRead.set(scope, request)
       // A `load` started since reads it too, and more recently; a closed page no longer needs it.
@@ -208,9 +214,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       try {
         const part = await readPart(scope, get())
         if (superseded() || !opened.includes(scope)) return
-        if ((scope === 'tasks' && get().tasks !== tasks) || (isDiscussion(scope) && (get().groupMessages !== groupMessages || get().groupMeetings !== groupMeetings))) {
-          return get().readHistory(scope)
-        }
+        if (fullLists(scope).some((list) => get()[list] !== start[list])) return get().readHistory(scope)
         set((s) => ({ ...pageData(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
       } catch (err) {
         if (superseded()) return

@@ -41,7 +41,8 @@ export function PersonDetailPage() {
   const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
-  const { ready, error, retry } = useHistory(person && `people/${person.id}`)
+  const personHistory = useHistory(person && `people/${person.id}`)
+  const { ready, error, retry } = personHistory
   const tasksHistory = useHistory(person && 'tasks')
   /** The fiche as it was when the form opened. */
   const [editing, setEditing] = useState<Person | null>(null)
@@ -54,8 +55,11 @@ export function PersonDetailPage() {
   const groups = allGroups.filter((g) => g.memberIds.includes(person.id))
   const { upcoming, past, servedCount, attendedCount } = participationSummary(history)
 
+  /** The question asked first counts all the tasks and follow-ups. */
+  const canRemove = tasksHistory.ready && ready
+
   const remove = () => {
-    if (!tasksHistory.ready) return
+    if (!canRemove) return
     if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
@@ -89,7 +93,7 @@ export function PersonDetailPage() {
             </Button>
             {/* Deleting their own fiche would remove their access: refused by the API. */}
             {!isMe && (
-              <Button variant="danger" disabled={!tasksHistory.ready} onClick={remove} aria-label="Supprimer">
+              <Button variant="danger" disabled={!canRemove} onClick={remove} aria-label="Supprimer">
                 <Trash2 className="size-4" />
               </Button>
             )}
@@ -191,7 +195,7 @@ export function PersonDetailPage() {
 
           <PersonTasksCard key={`taches-${person.id}`} person={person} history={tasksHistory} />
 
-          <PersonPathwaysCard key={`parcours-${person.id}`} person={person} />
+          <PersonPathwaysCard key={`parcours-${person.id}`} person={person} history={personHistory} />
 
           {upcoming.length > 0 && (
             <Card>

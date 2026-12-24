@@ -6,12 +6,14 @@ import { RequestAuthor } from '../../components/requests/RequestAuthor'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, Input, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
 import { todayIn } from '../../lib/churchTime'
 import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
+import { useHistory, type History } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm, EditAnnouncementForm } from './AnnouncementForm'
@@ -22,6 +24,8 @@ type Tab = 'pending' | 'current' | 'past' | 'rejected'
 /** Admin: requests to review first, then accepted and refused announcements. */
 export function AnnouncementsPage() {
   const announcements = useAppStore((s) => s.announcements)
+  // Without it, the past and refused ones are only the recent ones.
+  const history = useHistory('announcements')
   const addAnnouncement = useAppStore((s) => s.addAnnouncement)
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
@@ -48,8 +52,8 @@ export function AnnouncementsPage() {
   const tabs: TabItem<Tab>[] = [
     { id: 'pending', label: 'À traiter', count: lists.pending.length, urgent: lists.pending.length > 0 },
     { id: 'current', label: 'En cours et à venir', count: lists.current.length },
-    { id: 'past', label: 'Passées', count: lists.past.length },
-    { id: 'rejected', label: 'Refusées', count: lists.rejected.length },
+    { id: 'past', label: 'Passées', count: history.ready ? lists.past.length : undefined },
+    { id: 'rejected', label: 'Refusées', count: history.ready ? lists.rejected.length : undefined },
   ]
   const list = lists[tab]
 
@@ -75,7 +79,11 @@ export function AnnouncementsPage() {
       />
 
       <Tabs label="Annonces" tabs={tabs} value={tab} onChange={setTab}>
-        {list.length === 0 ? (
+        {!history.ready && (tab === 'past' || tab === 'rejected') ? (
+          <Card>
+            <HistoryPending error={history.error} retry={history.retry} />
+          </Card>
+        ) : list.length === 0 ? (
           <Card>
             <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
               {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
@@ -115,15 +123,17 @@ export function AnnouncementsPage() {
         />
       )}
       {preparingProjection && (
-        <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
+        <ProjectionModal announcements={announcements} history={history} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
       )}
     </>
   )
 }
 
-function ProjectionModal({ announcements, timeZone, onClose }: { announcements: Announcement[]; timeZone: string; onClose: () => void }) {
+function ProjectionModal({ announcements, history, timeZone, onClose }: { announcements: Announcement[]; history: History; timeZone: string; onClose: () => void }) {
   const [day, setDay] = useState(() => todayIn(timeZone))
-  const text = projectionText(announcements, day)
+  /** The announcements of a past day may not all be here yet. */
+  const pending = !history.ready && !!day && day < todayIn(timeZone)
+  const text = pending ? '' : projectionText(announcements, day)
 
   const download = () => {
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `annonces-${day}.txt`)
@@ -138,7 +148,9 @@ function ProjectionModal({ announcements, timeZone, onClose }: { announcements: 
         <p className="text-sm text-ink-soft">
           Seules les annonces acceptées pour ce culte sont incluses. Les champs Contact et Lien sont masqués. Vérifiez le texte avant de le projeter.
         </p>
-        {text ? (
+        {pending ? (
+          <HistoryPending error={history.error} retry={history.retry} />
+        ) : text ? (
           <Field label="Aperçu du texte à projeter">
             <Textarea value={text} readOnly rows={12} />
           </Field>

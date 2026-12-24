@@ -62,13 +62,15 @@ describe('isShownOn', () => {
 })
 
 describe('announcementsWhere (ce que /bootstrap charge)', () => {
-  it('donne tout à un admin', () => {
-    expect(announcementsWhere(admin, '2026-12-21')).toEqual({})
+  it('donne à un admin les demandes à traiter, les récentes et les siennes', () => {
+    expect(announcementsWhere(admin, '2026-12-21', '2026-11-01')).toEqual({
+      OR: [{ status: 'pending' }, { endDate: { gte: new Date('2026-11-01') } }, { authorId: admin.personId }],
+    })
   })
 
   it('limite un membre à ses demandes et aux annonces du portail visibles ce jour, bornes comprises', () => {
     const d = new Date('2026-12-21')
-    expect(announcementsWhere(sophie, '2026-12-21')).toEqual({
+    expect(announcementsWhere(sophie, '2026-12-21', '2026-11-01')).toEqual({
       OR: [{ authorId: 'p1' }, { status: 'accepted', channels: { has: 'portail' }, startDate: { lte: d }, endDate: { gte: d } }],
     })
   })

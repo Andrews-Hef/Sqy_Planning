@@ -852,7 +852,10 @@ export interface BootstrapData {
   registrations: Registration[]
   /** The user's own. */
   donations: Donation[]
-  /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
+  /**
+   * Members: their own requests and the accepted portal announcements shown today. Those who manage them: the requests
+   * to review, those whose last day is not before the first of last month and their own; the page reads the others.
+   */
   announcements: Announcement[]
   /** Admins: all. Members: their own only. */
   eventRequests: EventRequest[]
@@ -873,7 +876,7 @@ export interface BootstrapData {
   tasks?: Task[]
   /** Admins only, by name. */
   pathways?: Pathway[]
-  /** Admins only: those over included. */
+  /** Admins only: those going on. The page of a pathway or of a person reads those over. */
   pathwayFollowUps?: PathwayFollowUp[]
   /** Admins only, in display order. */
   customFields?: CustomField[]
@@ -884,13 +887,13 @@ export interface BootstrapData {
 }
 
 /**
- * What grows year after year. /bootstrap gives everyone what is recent, their own part and admins all open tasks;
+ * What grows year after year. /bootstrap gives everyone what is recent, their own part and admins all open tasks and follow-ups going on;
  * admin pages read more with GET /history/<HistoryScope>. The portal uses GET /groups/:id/messages.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities' | 'announcements' | 'pathwayFollowUps'>
 
-/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group (`messages/` in the portal). */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
+/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal). */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'

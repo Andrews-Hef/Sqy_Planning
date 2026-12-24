@@ -1,7 +1,10 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
+import { ANNOUNCEMENTS_ORDER } from '../announcements/rules'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { EVENT_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toCheckIn, toDonation, toEvent, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask, toUnavailability } from '../common/mappers'
+import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncement, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask, toUnavailability } from '../common/mappers'
+import type { Prisma } from '../generated/prisma/client'
+import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { PLANS_ORDER, pastPlansWhere } from '../services/rules'
 
@@ -42,6 +45,19 @@ export class HistoryController {
     return { tasks: (await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } })).map(toTask) }
   }
 
+  @Delegate('announcements')
+  @Get('announcements')
+  async announcements(): Promise<Partial<HistoryData>> {
+    return { announcements: (await this.prisma.announcement.findMany({ orderBy: ANNOUNCEMENTS_ORDER })).map(toAnnouncement) }
+  }
+
+  /** The follow-ups of one pathway, those over included. */
+  @Delegate('pathways')
+  @Get('pathways/:id')
+  async pathway(@Param('id') pathwayId: string): Promise<Partial<HistoryData>> {
+    return { pathwayFollowUps: await this.readFollowUps({ pathwayId }) }
+  }
+
   @Delegate('events', 'attendance')
   @Get('events/:id')
   async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
@@ -63,13 +79,18 @@ export class HistoryController {
     return events.map((e) => toEvent(e, counts))
   }
 
+  private async readFollowUps(where: Prisma.PathwayFollowUpWhereInput) {
+    return (await this.prisma.pathwayFollowUp.findMany({ where, include: FOLLOW_UP_INCLUDE, orderBy: FOLLOW_UPS_ORDER })).map(toFollowUp)
+  }
+
   @Get('people/:id')
   async person(@Param('id') personId: string): Promise<Partial<HistoryData>> {
-    const [checkIns, plans] = await Promise.all([
+    const [checkIns, plans, pathwayFollowUps] = await Promise.all([
       this.prisma.checkIn.findMany({ where: { personId } }),
       this.prisma.plan.findMany({ where: { assignments: { some: { personId } } }, include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
+      this.readFollowUps({ personId }),
     ])
-    return { checkIns: checkIns.map(toCheckIn), plans: plans.map(toPlan) }
+    return { checkIns: checkIns.map(toCheckIn), plans: plans.map(toPlan), pathwayFollowUps }
   }
 
   @Get('groups/:id')

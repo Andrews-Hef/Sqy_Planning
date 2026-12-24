@@ -25,12 +25,17 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
       plans: part.plans ? merged(part.plans, all.plans).sort(byDate) : all.plans,
       // A full list also drops tasks deleted elsewhere, even when it is empty.
       tasks: scope === 'tasks' && part.tasks ? part.tasks : all.tasks,
+      announcements: part.announcements ?? all.announcements,
+      // Same for the follow-ups of a pathway, or of a person.
+      pathwayFollowUps: part.pathwayFollowUps
+        ? [...part.pathwayFollowUps, ...all.pathwayFollowUps.filter((f) => scope !== `pathways/${f.pathwayId}` && scope !== `people/${f.personId}`)]
+        : all.pathwayFollowUps,
       // The event's full list replaces its previous one, even when everyone has cancelled.
       registrations: part.registrations && scope.startsWith('events/')
         ? [...part.registrations, ...all.registrations.filter((r) => r.eventId !== scope.slice('events/'.length))]
         : all.registrations,
     }),
-    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [] },
+    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [] },
   )
 
 /** A full discussion can be newer than the count returned with the previews. */
