@@ -58,9 +58,6 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
     ['salle', <ResourceForm resource={room} kind="room" onDone={nothing} />, () => vi.spyOn(api.resources, 'update')],
     ['groupe', <GroupFormModal open group={group} onClose={nothing} />, () => vi.spyOn(api.groups, 'update')],
     ['lien d’un groupe', <GroupLinkFormModal open groupId="g" link={link} onClose={nothing} />, () => vi.spyOn(api.groups, 'updateLink')],
-    ['équipe', <TeamForm team={{ id: 'q', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['z', 'y'] }} onDone={nothing} />, () => vi.spyOn(api.teams, 'update')],
-    ['type de célébration', <TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, () => vi.spyOn(api.serviceTypes, 'update')],
-    ['places d’un poste ouvert', <SeatsForm current={{ id: 'o', planId: 'p', teamId: 'q', position: 'Chant', seats: 3 }} target={{ planId: 'p', teamId: 'q', position: 'Chant' }} onDone={nothing} />, () => vi.spyOn(api.openPositions, 'setSeats')],
     ['foyer', <RenameHouseholdForm household={household} onDone={nothing} />, () => vi.spyOn(api.households, 'rename')],
   ])('%s : enregistré tel quel, aucun champ', (_, form, spy) => {
     const update = spy()
@@ -80,6 +77,9 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
   it.each<[string, () => unknown]>([
     ['annonce', () => submitted(<EditAnnouncementForm announcement={announcement} onDone={nothing} />, vi.spyOn(api.announcements, 'update'))],
     ['événement, sans ses places déjà prises', () => submitted(<EventFormModal open event={event} onClose={nothing} />, vi.spyOn(api.events, 'update'))],
+    ['équipe', () => submitted(<TeamForm team={{ id: 'q', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['z', 'y'] }} onDone={nothing} />, vi.spyOn(api.teams, 'update'))],
+    ['type de célébration', () => submitted(<TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, vi.spyOn(api.serviceTypes, 'update'))],
+    ['places d’un poste ouvert', () => submitted(<SeatsForm current={{ id: 'o', planId: 'p', teamId: 'q', position: 'Chant', seats: 3 }} target={{ planId: 'p', teamId: 'q', position: 'Chant' }} onDone={nothing} />, vi.spyOn(api.openPositions, 'setSeats'))],
     ['élément du déroulé', () => submitted(<ItemEditor plan={plan} item={item} onDone={nothing} />, vi.spyOn(api.plans, 'updateItem'))],
     ['rencontre', () => submitted(<MeetingFormModal open group={group} meeting={meeting} onClose={nothing} />, vi.spyOn(api.groups, 'updateMeeting'))],
     ['liste de personnes', () => submitted(<ListFormModal draft={list} onClose={nothing} onSaved={nothing} />, vi.spyOn(api.personLists, 'update'))],
