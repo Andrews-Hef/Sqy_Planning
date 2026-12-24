@@ -21,7 +21,7 @@ interface Tools<Own> {
  * accepted, and a refusal rejects, so that the form can say why and keep what was typed (see `useSave`).
  * The others (a click: delete, move, tick) are optimistic: see `sync`.
  */
-export type Slice<Own> = (tools: Tools<Own>) => Own
+export type Slice<Own, Dependencies = unknown> = (tools: Tools<Own & Dependencies>) => Own
 
 export const uid = () => crypto.randomUUID()
 

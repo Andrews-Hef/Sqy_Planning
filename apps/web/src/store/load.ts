@@ -2,6 +2,7 @@ import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared
 import { api } from '../lib/api'
 import { setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError } from '../lib/http'
+import type { DepartmentRequestActions } from './departmentRequests'
 import { pageData } from './history'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
@@ -59,7 +60,7 @@ export interface LoadActions {
   dismissError: () => void
 }
 
-export const loadActions: Slice<LoadActions> = ({ set, get }) => {
+export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'refreshRequests'>> = ({ set, get }) => {
   /** What the open pages show, one entry per page. */
   let opened: HistoryScope[] = []
   /** Number of `load` started: each one reads the history of the open pages again. */
@@ -79,6 +80,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
   return {
     load: async () => {
       const userId = useAuthStore.getState().session?.user.id
+      if (get().requestPage) void get().refreshRequests()
       let loadId = ++loads
       let baseline = get()
       const writesOvertook = () => get().tasks !== baseline.tasks || get().groupMessages !== baseline.groupMessages || get().accounts !== baseline.accounts || get().accessRoles !== baseline.accessRoles
@@ -230,7 +232,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       loads++
       latestRead.clear()
       retryTogether.clear()
-      set({ ...EMPTY, status: 'idle', error: null, history: {} })
+      set({ ...EMPTY, status: 'idle', error: null, history: {}, requestDesk: undefined, requestSettings: undefined, requestError: undefined, requestPage: undefined, requestRead: undefined })
     },
     dismissError: () => set({ error: null }),
   }

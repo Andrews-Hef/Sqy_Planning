@@ -1,5 +1,5 @@
 import type { Announcement } from '@rassemble/shared'
-import { Check, Copy, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { RefuseModal } from '../../components/requests/RefuseModal'
 import { RequestAuthor } from '../../components/requests/RequestAuthor'
@@ -14,6 +14,8 @@ import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
+import { CopyButton } from './CopyButton'
+import { WeeklyAnnouncements } from './WeeklyAnnouncements'
 import { AnnouncementForm } from './AnnouncementForm'
 import { announcementText, projectionText } from './announcementUtils'
 
@@ -25,6 +27,7 @@ export function AnnouncementsPage() {
   const addAnnouncement = useAppStore((s) => s.addAnnouncement)
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
+  const [weekly, setWeekly] = useState(false)
   const [creating, setCreating] = useState(false)
   const [preparingProjection, setPreparingProjection] = useState(false)
 
@@ -59,6 +62,9 @@ export function AnnouncementsPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setWeekly(true)}>
+              <CalendarDays className="size-4" /> Préparer la semaine
+            </Button>
             <Button variant="secondary" onClick={() => setPreparingProjection(true)}>
               <Projector className="size-4" /> Préparer la projection
             </Button>
@@ -97,6 +103,7 @@ export function AnnouncementsPage() {
           }}
         />
       </Modal>
+      {weekly && <WeeklyAnnouncements announcements={announcements} timeZone={timeZone} onClose={() => setWeekly(false)} />}
       {preparingProjection && (
         <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
       )}
@@ -194,45 +201,5 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       </Modal>
       <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
-  )
-}
-
-/** Clipboard API when allowed, else the older selection copy (plain HTTP, embedded views). */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const active = document.activeElement
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    const container = active?.closest('[role=dialog]') ?? document.body
-    container.appendChild(area)
-    try {
-      area.select()
-      return document.execCommand('copy')
-    } catch {
-      return false
-    } finally {
-      area.remove()
-      if (active instanceof HTMLElement) active.focus({ preventScroll: true })
-    }
-  }
-}
-
-function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {
-  const [state, setState] = useState<'idle' | 'done' | 'error'>('idle')
-  const copy = async () => {
-    setState((await copyText(text)) ? 'done' : 'error')
-    setTimeout(() => setState('idle'), 2000)
-  }
-  return (
-    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite" disabled={disabled}>
-      {state === 'done' ? <Check className="size-4" /> : <Copy className="size-4" />}
-      {state === 'done' ? 'Copié' : state === 'error' ? 'Copie impossible' : label}
-    </Button>
   )
 }

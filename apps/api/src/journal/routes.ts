@@ -24,6 +24,7 @@ interface RouteRule {
  * fails until it has a readable type, or a reason in NOT_JOURNALED.
  */
 export const JOURNALED: Record<string, RouteRule> = {
+  'department-requests/settings': { type: 'requestSettings', action: 'update' },
   'access-roles': { type: 'accessRole' },
   accounts: { type: 'account' },
   'accounts/access-roles': { type: 'account', action: 'update' },
@@ -97,6 +98,10 @@ export const JOURNALED: Record<string, RouteRule> = {
 
 /** Requests that are not GET but leave no line, with the reason. */
 export const NOT_JOURNALED: Record<string, string> = {
+  // A department request is private, including its existence. Its history lives on the part itself.
+  'department-requests': 'demande privée',
+  'department-requests/withdraw': 'retrait d’une demande privée',
+  'department-requests/parts/decision': 'échange privé avec un département',
   'auth/login': 'connexion',
   'auth/refresh': 'connexion',
   'forms/response': 'réponse d’une personne pour elle-même : le journal ne garde pas qui a répondu, ni qui a retiré sa réponse',
@@ -105,6 +110,8 @@ export const NOT_JOURNALED: Record<string, string> = {
 
 /** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */
 export const TYPE_LABEL: Record<JournalType, string> = {
+  departmentRequest: 'Demande à un département',
+  requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',
   account: 'Compte',
   announcement: 'Annonce',

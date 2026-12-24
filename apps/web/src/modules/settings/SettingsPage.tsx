@@ -1,5 +1,5 @@
 import type { Organization } from '@rassemble/shared'
-import { Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
+import { Workflow, Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -29,6 +29,14 @@ export function SettingsPage() {
       <CustomFieldsCard />
       <AdminsCard />
       <AccessRolesCard />
+      <Card>
+        <CardHeader title="Demandes aux départements" subtitle="Choisissez les destinataires, les questions et l’ordre des validations dans le portail membre." />
+        <div className="p-5">
+          <ButtonLink to="/settings/requests" variant="secondary">
+            <Workflow className="size-4" aria-hidden /> Configurer les circuits
+          </ButtonLink>
+        </div>
+      </Card>
       <JournalCard />
     </div>
   )

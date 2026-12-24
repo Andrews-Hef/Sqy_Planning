@@ -6,6 +6,7 @@
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
  *  Before all of them, the id of what is being created: createOnce (once.ts).
+ *  Before accounts in department requests only: settings, then accounts, then the request.
  *  0. who is an admin: lockAdmins, then delegated roles: lockAccessRoles
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
@@ -158,3 +159,14 @@ export async function lockPeople(tx: Tx, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   return { events: events.map((e) => e.id), households: households.map((h) => h.id) }
 }
+
+/** One version of the configured circuits and recipients: changed exclusively, held by submissions and decisions. */
+const DEPARTMENT_REQUESTS = 'department-request-settings'
+export const lockDepartmentRequestSettings = (tx: Tx) => hold(tx, DEPARTMENT_REQUESTS)
+export const holdDepartmentRequestSettings = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${DEPARTMENT_REQUESTS}))) AS l`
+
+/** After the settings, before a request: keep the accounts active until the write completes. */
+export const holdDepartmentRequestAccounts = (tx: Tx, ids: string[]) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR SHARE`
+
+/** Every decision and withdrawal locks its parent, then reads all the prerequisite states again. */
+export const lockDepartmentRequest = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "department_requests" WHERE "id" = ${id} FOR NO KEY UPDATE`
