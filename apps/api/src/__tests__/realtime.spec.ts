@@ -2,7 +2,7 @@ import type { CallHandler, ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
 import { lastValueFrom, of } from 'rxjs'
-import type { Server } from 'socket.io'
+import type { Server, Socket } from 'socket.io'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CalendarController } from '../calendar/calendar.controller'
 import { GroupsController } from '../groups/groups.controller'
@@ -94,6 +94,75 @@ describe('destinataires', () => {
     expect(t.cut).toEqual([])
   })
 
+  describe('changement entre la lecture des données et l’ouverture de la connexion', () => {
+    /** Someone whose page has just read its data, and whose connection opens when the test says so. */
+    async function arriving(concerned: string[] = []) {
+      const t = await clients(concerned)
+      const late = { id: 'u4', data: { userId: 'u4', ver: 0 }, emit: vi.fn(), disconnect: vi.fn() }
+      t.versions.set('u4', 0)
+      const open = () => t.gateway.handleConnection(late as unknown as Socket)
+      return { ...t, late, open }
+    }
+
+    it('est annoncé dès l’ouverture', async () => {
+      const t = await arriving()
+      t.gateway.reading('u4')
+      await t.gateway.invalidate()
+      t.open()
+      expect(t.late.emit).toHaveBeenCalledExactlyOnceWith('invalidate')
+    })
+
+    it('même si personne d’autre n’est connecté', async () => {
+      const t = await arriving()
+      t.gateway.server.sockets.sockets.clear()
+      t.gateway.reading('u4')
+      await t.gateway.invalidate()
+      t.open()
+      expect(t.late.emit).toHaveBeenCalledTimes(1)
+    })
+
+    it('rien n’a changé, ou rien qui le concerne : pas de second chargement', async () => {
+      const t = await arriving(['u1'])
+      await t.gateway.invalidate()
+      t.gateway.reading('u4')
+      await t.gateway.invalidate(undefined, {})
+      t.open()
+      expect(t.late.emit).not.toHaveBeenCalled()
+    })
+
+    it('une connexion ouverte pendant la recherche des destinataires est prévenue', async () => {
+      const t = await arriving()
+      t.gateway.reading('u4')
+      const telling = t.gateway.invalidate()
+      t.open()
+      t.gateway.server.sockets.sockets.set('u4', t.late as unknown as Socket)
+      await telling
+      expect(t.late.emit).toHaveBeenCalledTimes(1)
+      expect(t.late.disconnect).not.toHaveBeenCalled()
+    })
+
+    it('est annoncé aussi quand les destinataires étaient introuvables', async () => {
+      const t = await arriving()
+      t.findMany.mockRejectedValue(new Error('base injoignable'))
+      vi.spyOn(t.gateway['logger'], 'error').mockImplementation(() => {})
+      t.gateway.reading('u4')
+      await t.gateway.invalidate(undefined, {})
+      t.open()
+      expect(t.late.emit).toHaveBeenCalledTimes(1)
+    })
+
+    it('est oublié après une minute', async () => {
+      vi.useFakeTimers()
+      const t = await arriving()
+      t.gateway.reading('u4')
+      await t.gateway.invalidate()
+      vi.advanceTimersByTime(60_001)
+      t.open()
+      expect(t.late.emit).not.toHaveBeenCalled()
+      vi.useRealTimers()
+    })
+  })
+
   /** What the interceptor asks of the gateway after this route answered `result`. */
   async function after(controller: object, handler: string, result: unknown) {
     const gateway = { invalidate: vi.fn() }
@@ -110,6 +179,19 @@ describe('destinataires', () => {
     expect((await after(CalendarController.prototype, 'checkIn', checkIn)).invalidate).toHaveBeenCalledWith('s1', checkInAudience(checkIn))
     const message = { groupId: 'g1' }
     expect((await after(GroupsController.prototype, 'send', message)).invalidate).toHaveBeenCalledWith('s1', messageAudience(message))
+  })
+
+  it('retient qui vient de lire ses données', async () => {
+    const gateway = { invalidate: vi.fn(), reading: vi.fn() }
+    const read = async (url: string) => {
+      const ctx = { switchToHttp: () => ({ getRequest: () => ({ method: 'GET', url, headers: {}, user: { id: 'u1' } }) }) } as unknown as ExecutionContext
+      await lastValueFrom(new InvalidateInterceptor(gateway as unknown as RealtimeGateway, new Reflector()).intercept(ctx, { handle: () => of({}) } as CallHandler))
+    }
+    await read('/api/stats')
+    expect(gateway.reading).not.toHaveBeenCalled()
+    await read('/api/bootstrap')
+    expect(gateway.reading).toHaveBeenCalledExactlyOnceWith('u1')
+    expect(gateway.invalidate).not.toHaveBeenCalled()
   })
 
   it('sans précision, tout le monde est prévenu', async () => {
