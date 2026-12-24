@@ -40,6 +40,7 @@ import {
   toUnavailability,
 } from '../common/mappers'
 import { ANNOUNCEMENTS_ORDER, announcementsWhere } from '../announcements/rules'
+import { turns } from '../common/in-turn'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toAnnouncementFor, toEventRequest, toForm, toFormResponse } from '../common/mappers'
 import { formsWhere } from '../forms/rules'
@@ -55,12 +56,37 @@ import { isInTeam, isOffered, lastServed, PLANS_ORDER, plansSince, plansWhere, s
 import { HistoryController } from './history.controller'
 import { eventRequestsWhere, eventsWhere, meetingsWhere, unavailabilitiesWhere } from './rules'
 
+/** Each one sends some thirty queries: beyond a few, they only delay the writes, which need a connection too. */
+const LOADS_AT_ONCE = 4
+
 @Injectable()
 export class BootstrapService {
+  private readonly inTurn = turns(LOADS_AT_ONCE)
+  /** Loads not started yet, by account and rights. */
+  private readonly waiting = new Map<string, Promise<BootstrapData>>()
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly organization: OrganizationService,
   ) {}
+
+  /**
+   * A phone asks again at each change, without waiting for the previous answer, which it then ignores. On a server
+   * running late, those requests would pile up: one that finds a load of the same account still
+   * waiting shares its answer. It is as recent as its own would be, since nothing has been read yet.
+   */
+  load(user: AuthUser): Promise<BootstrapData> {
+    const key = JSON.stringify(user)
+    const started = async () => {
+      // Lets `waiting` be filled first when there is no wait at all.
+      await null
+      this.waiting.delete(key)
+      return this.read(user)
+    }
+    const load = this.waiting.get(key) ?? this.inTurn(started)
+    this.waiting.set(key, load)
+    return load
+  }
 
   /**
    * Admins get everything but what grows year after year (HistoryData): the page that shows it reads it with
@@ -69,7 +95,7 @@ export class BootstrapService {
    * given, the latest message of each of their groups and the meetings to come. Events and unavailabilities are recent ones.
    * Admins get all open tasks, the follow-ups going on and the announcements to review, recent or to come.
    */
-  async load(user: AuthUser): Promise<BootstrapData> {
+  private async read(user: AuthUser): Promise<BootstrapData> {
     const admin = isAdmin(user)
     const now = new Date()
     const own = { personId: user.personId }
