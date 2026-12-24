@@ -148,6 +148,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
+- [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
 
 ## Propositions en discussion
 
