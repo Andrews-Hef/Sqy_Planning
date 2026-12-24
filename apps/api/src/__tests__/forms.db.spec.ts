@@ -1,6 +1,6 @@
 /**
  * Formulaires contre une vraie base : ce qu'un membre reçoit, réponses perdues, écritures au même instant.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run forms.db
  */

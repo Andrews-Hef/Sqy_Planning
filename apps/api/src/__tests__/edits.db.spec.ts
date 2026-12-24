@@ -1,6 +1,6 @@
 /**
  * Deux admins modifient la même chose, contre une vraie base et par les routes (common/previous.ts).
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test change est remis ou effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test change est remis ou effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run edits.db
  */

@@ -1,6 +1,6 @@
 /**
  * L'historique lu page par page par un admin (GET /history/…), contre une vraie base : exactement les lignes que
- * /bootstrap envoyait en entier, donc les mêmes totaux. Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base).
+ * /bootstrap envoyait en entier, donc les mêmes totaux. Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run history.db
  */

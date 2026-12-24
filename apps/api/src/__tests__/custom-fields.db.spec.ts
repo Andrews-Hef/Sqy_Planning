@@ -1,6 +1,6 @@
 /**
  * Champs personnalisés contre une vraie base : droits d'un membre, écritures au même instant, suppressions.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run custom-fields.db
  */

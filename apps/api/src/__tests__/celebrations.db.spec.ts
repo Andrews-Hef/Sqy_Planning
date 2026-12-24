@@ -1,6 +1,6 @@
 /**
  * Catégorie d'un type de célébration, service en famille et liens d'un chant, contre une vraie base et par les routes.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run celebrations.db
  */
