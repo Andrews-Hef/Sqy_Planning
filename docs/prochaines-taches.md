@@ -68,6 +68,14 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 
 **À vérifier en cas de modification.** Ouvrir deux groupes successivement, envoyer un message pendant une actualisation et vérifier l’aperçu au retour. Vérifier qu’un départ retire la discussion, y compris si la page se ferme pendant la lecture. Un ancien message ne doit ni réapparaître après suppression, ni être compté deux fois après confirmation d’envoi.
 
+### Mission 68 — Cinq ans d’usage pour 600 fiches
+
+Essai sur données inventées : 600 fiches, 300 comptes, 107 000 présences, 30 000 messages, 15 000 dons, 167 000 lignes de journal.
+
+- [x] Proposition d’affectations : environ 1,8 s avant, 0,06 s après, avec les mêmes réponses. La création répétée d’un format de date prenait l’essentiel du temps.
+- [x] Toutes les autres lectures de l’API répondent en moins de 0,2 s sur la machine d’essai. Aucun index ajouté : le plus utile gagnait 2 ms.
+- [ ] Le démarrage d’un admin pèse 3 Mo (493 Ko compressés). Les suivis de parcours terminés, les paroles des chants, les champs personnalisés et les anciennes annonces en font l’essentiel : à lire à la demande si le démarrage devient lent.
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)
