@@ -19,7 +19,7 @@ export function JoinGroup({ group }: { group: Group }) {
   const request = useAppStore((s) => requestOf(s.groupRequests, group.id, s.currentUserId))
   const [writing, setWriting] = useState(false)
 
-  if (group.access === 'open') return <LinkButton onClick={() => joinGroup(group.id)}>Rejoindre ce groupe</LinkButton>
+  if (group.access === 'open') return <LinkButton about={group.name} onClick={() => joinGroup(group.id)}>Rejoindre ce groupe</LinkButton>
 
   if (request?.status === 'pending')
     return (
@@ -39,15 +39,16 @@ export function JoinGroup({ group }: { group: Group }) {
   return (
     <div className="mt-3">
       {request && <Badge tone="red">Demande refusée</Badge>}
-      <LinkButton onClick={() => setWriting(true)}>{request ? 'Envoyer une nouvelle demande' : 'Demander à rejoindre'}</LinkButton>
+      <LinkButton about={group.name} onClick={() => setWriting(true)}>{request ? 'Envoyer une nouvelle demande' : 'Demander à rejoindre'}</LinkButton>
     </div>
   )
 }
 
-function LinkButton({ onClick, children }: { onClick: () => void; children: string }) {
+function LinkButton({ about, onClick, children }: { about: string; onClick: () => void; children: string }) {
   return (
     <button type="button" onClick={onClick} className="mt-3 block text-sm font-semibold text-(--accent) hover:underline">
       {children}
+      <span className="sr-only"> : {about}</span>
     </button>
   )
 }

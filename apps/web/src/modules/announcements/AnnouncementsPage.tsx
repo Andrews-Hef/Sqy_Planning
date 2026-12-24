@@ -182,20 +182,20 @@ function AdminAnnouncement({ announcement: a, onEdit, onRefuse }: { announcement
       meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
-        <Button size="sm" onClick={() => acceptAnnouncement(a)}>
+        <Button size="sm" aria-label={`Accepter « ${a.title} »`} onClick={() => acceptAnnouncement(a)}>
           <Check className="size-4" /> Accepter
         </Button>
       )}
       {a.status !== 'rejected' && (
-        <Button size="sm" variant="secondary" onClick={onRefuse}>
+        <Button size="sm" variant="secondary" aria-label={`Refuser « ${a.title} »`} onClick={onRefuse}>
           <X className="size-4" /> Refuser
         </Button>
       )}
-      <Button size="sm" variant="secondary" onClick={onEdit}>
+      <Button size="sm" variant="secondary" aria-label={`Corriger « ${a.title} »`} onClick={onEdit}>
         <Pencil className="size-4" /> Corriger
       </Button>
-      <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" />
-      <CopyButton text={announcementText(a, 'site')} label="Copier pour le site" />
+      <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" about={a.title} />
+      <CopyButton text={announcementText(a, 'site')} label="Copier pour le site" about={a.title} />
       <Button
         size="sm"
         variant="ghost"
@@ -235,16 +235,18 @@ async function copyText(text: string) {
   }
 }
 
-function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {
+/** `about`: what is copied, for a screen reader, when several buttons share a label. */
+function CopyButton({ text, label, about, disabled }: { text: string; label: string; about?: string; disabled?: boolean }) {
   const [state, setState] = useState<'idle' | 'done' | 'error'>('idle')
   const copy = async () => {
     setState((await copyText(text)) ? 'done' : 'error')
     setTimeout(() => setState('idle'), 2000)
   }
+  const shown = state === 'done' ? 'Copié' : state === 'error' ? 'Copie impossible' : label
   return (
-    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite" disabled={disabled}>
+    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite" aria-label={about && `${shown} : ${about}`} disabled={disabled}>
       {state === 'done' ? <Check className="size-4" /> : <Copy className="size-4" />}
-      {state === 'done' ? 'Copié' : state === 'error' ? 'Copie impossible' : label}
+      {shown}
     </Button>
   )
 }

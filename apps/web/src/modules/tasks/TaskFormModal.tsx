@@ -63,7 +63,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
         <Textarea maxLength={TASK_LIMITS.details} value={details} onChange={(e) => setDetails(e.target.value)} />
         <span className="mt-1 block text-xs text-ink-soft">Visible des administrateurs seulement. Il figure dans le fichier de données de la personne concernée quand un administrateur le télécharge.</span>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Date limite">
           <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </Field>

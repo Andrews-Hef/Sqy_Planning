@@ -43,7 +43,7 @@ export function MyEventRequests() {
         <div className="space-y-3">
           {pending.map((r) => (
             <EventRequestCard key={r.id} request={r} meta={r.createdAt && `Envoyée ${formatRelative(r.createdAt)}`}>
-              <Button size="sm" variant="danger" onClick={() => confirm(`Retirer votre demande « ${r.title} » ?`) && removeEventRequest(r.id)}>
+              <Button size="sm" variant="danger" aria-label={`Retirer « ${r.title} »`} onClick={() => confirm(`Retirer votre demande « ${r.title} » ?`) && removeEventRequest(r.id)}>
                 <Trash2 className="size-4" /> Retirer
               </Button>
             </EventRequestCard>

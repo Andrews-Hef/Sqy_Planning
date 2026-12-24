@@ -138,7 +138,7 @@ export function CheckInPage() {
                 {formatShortDate(e.start)} · {formatTime(e.start)} — {e.title}
               </option>
             ))}
-            {!candidates.some((c) => c.id === event.id) && <option value={event.id}>{event.title}</option>}
+            {!candidates.some((c) => c.id === event.id) && <option value={event.id}>{`${formatShortDate(event.start)} · ${formatTime(event.start)} — ${event.title}`}</option>}
           </Select>
         </div>
         <div className="flex gap-3">
@@ -171,7 +171,7 @@ export function CheckInPage() {
                   return (
                     <li key={p.id} className="flex items-center gap-3 py-2.5">
                       <Avatar person={p} />
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <div className="font-medium">{fullName(p)}</div>
                         <MembershipBadge status={p.status} />
                       </div>
@@ -180,7 +180,7 @@ export function CheckInPage() {
                           <Check className="size-4" /> Présent(e)
                         </span>
                       ) : (
-                        <Button onClick={() => doCheckIn(p.id)}>
+                        <Button aria-label={`Pointer ${fullName(p)}`} onClick={() => doCheckIn(p.id)}>
                           <Check className="size-4" /> Pointer
                         </Button>
                       )}

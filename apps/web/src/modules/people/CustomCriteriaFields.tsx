@@ -21,7 +21,7 @@ export function CustomCriteriaFields({ value, onChange }: Props) {
   return (
     <fieldset className="min-w-0">
       <legend className="mb-3 text-sm font-semibold">Champs personnalisés</legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {deleted.map((c) => (
           <TargetSelect key={c.fieldId} label="Champ personnalisé" none="Retirer ce critère" deleted="Champ supprimé" options={[]} value={c.fieldId} onChange={() => setCondition(c.fieldId, '')} />
         ))}

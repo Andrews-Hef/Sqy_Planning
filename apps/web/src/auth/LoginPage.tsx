@@ -46,7 +46,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-1">
           <Logo />
-          {church && <p className="text-sm text-ink-soft">{church}</p>}
+          {church && <p className="max-w-full text-center text-sm text-ink-soft">{church}</p>}
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
           <div>

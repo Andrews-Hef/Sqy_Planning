@@ -14,7 +14,7 @@ export function AddMembersButton({ group }: { group: Group }) {
 
   return (
     <>
-      <Button size="sm" onClick={() => setAdding(true)}>
+      <Button size="sm" aria-label="Ajouter des membres" onClick={() => setAdding(true)}>
         <UserPlus className="size-4" /> Ajouter
       </Button>
       <Modal open={adding} onClose={close} title={`Ajouter au groupe « ${group.name} »`}>

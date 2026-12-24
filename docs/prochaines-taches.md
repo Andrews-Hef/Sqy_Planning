@@ -76,6 +76,7 @@ Essai sur données inventées : 600 fiches, 300 comptes, 107 000 présences, 30 
 - [x] Toutes les autres lectures de l’API répondent en moins de 0,2 s sur la machine d’essai. Aucun index ajouté : le plus utile gagnait 2 ms.
 - [x] Démarrage d’un admin (mission 69) : les suivis finis et les anciennes annonces se lisent à la demande. 2 750 Ko avant, 1 214 Ko après sur un autre jeu inventé de même taille (240 puis 77 Ko compressés).
 - [x] Paroles des chants (mission 71) : lues à l’ouverture d’un chant ou des paroles d’un plan. Avec 308 chants inventés, 526 Ko de moins au démarrage. Un membre n’en recevait déjà pas.
+- [x] Démarrage d’un membre (mission 75) : 40 Ko compressés avec 300 fiches et deux ans d’usage. Retirer tout le passé restant ne gagnerait que 14 à 18 %. Ne pas découper davantage sans nouvelle mesure.
 
 ## Lot 1 : avant d'entrer de vrais membres
 
@@ -165,3 +166,4 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Foyers dans l'import et l'export : comment distinguer deux « Famille Martin », et rejoindre un foyer déjà présent ou en créer un autre ?
 - Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
 - Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
+- Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?

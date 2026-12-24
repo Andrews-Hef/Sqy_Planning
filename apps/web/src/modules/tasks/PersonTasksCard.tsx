@@ -27,7 +27,7 @@ export function PersonTasksCard({ person, history }: { person: Person; history: 
         title="Tâches"
         subtitle="Visibles des administrateurs seulement"
         action={
-          <Button size="sm" variant="secondary" className="shrink-0" disabled={!history.ready} onClick={() => setDraft({ personId: person.id })}>
+          <Button size="sm" variant="secondary" className="shrink-0" aria-label="Ajouter une tâche" disabled={!history.ready} onClick={() => setDraft({ personId: person.id })}>
             <Plus className="size-4" /> Ajouter
           </Button>
         }

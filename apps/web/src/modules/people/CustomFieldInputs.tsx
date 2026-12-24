@@ -15,7 +15,7 @@ export function CustomFieldInputs({ fields, values, errors, onChange }: Props) {
   return (
     <fieldset>
       <legend className="mb-3 text-sm font-semibold">Champs personnalisés</legend>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {fields.map((f) => (
           <Field key={f.id} label={f.name} error={errors[f.id]} className="min-w-0 break-words">
             <CustomFieldInput field={f} value={values[f.id]} onChange={(value) => onChange(f, value)} />

@@ -17,7 +17,7 @@ export function JournalFiltersForm({ value, onChange }: { value: FilterForm; onC
   const set = (patch: Partial<FilterForm>) => onChange({ ...value, ...patch })
 
   return (
-    <div className="grid gap-4 border-b border-line p-5 sm:grid-cols-2">
+    <div className="grid grid-cols-1 gap-4 border-b border-line p-5 sm:grid-cols-2">
       <Field label="Type">
         <Select value={value.type} onChange={(e) => set({ type: e.target.value as JournalType | '' })}>
           <option value="">Tous les types</option>

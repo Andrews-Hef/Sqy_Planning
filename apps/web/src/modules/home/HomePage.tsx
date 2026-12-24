@@ -66,7 +66,7 @@ export function HomePage() {
                   </p>
                 )
               })()}
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {next.assignments.slice(0, 8).map((a) => {
                   const p = peopleById.get(a.personId)
                   if (!p) return null
@@ -111,7 +111,7 @@ export function HomePage() {
       <MyTasksCard className="mt-6" />
 
       <h2 className="mt-10 mb-3 font-semibold">Modules</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {MODULES.filter((m) => m.id !== 'home').map((m) => (
           <Link
             key={m.id}

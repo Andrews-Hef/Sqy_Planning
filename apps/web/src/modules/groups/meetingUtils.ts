@@ -17,7 +17,8 @@ export const countsLabel = (counts: GroupMeeting['counts']) =>
 /** "Mardi 5 janvier", with the year when it is not the current one. Dates are calendar days: no time zone involved. */
 export function formatMeetingDay(date: string, now = new Date()): string {
   const year = date.slice(0, 4)
-  return formatLongDate(date) + (year === String(now.getFullYear()) ? '' : ` ${year}`)
+  const day = formatLongDate(date)
+  return year === String(now.getFullYear()) || day.endsWith(year) ? day : `${day} ${year}`
 }
 
 /** Last date of a series, YYYY-MM-DD. */

@@ -50,10 +50,10 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
                 className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6', on && 'bg-(--accent)/8')}
               >
                 <Avatar person={p} size="sm" />
-                <span className="flex-1 text-sm font-medium">{fullName(p)}</span>
+                <span className="min-w-0 flex-1 text-sm font-medium">{fullName(p)}</span>
                 <span
                   className={cn(
-                    'flex size-5 items-center justify-center rounded-md border transition',
+                    'flex size-5 shrink-0 items-center justify-center rounded-md border transition',
                     on ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white',
                   )}
                 >

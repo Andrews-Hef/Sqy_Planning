@@ -78,7 +78,7 @@ function ChurchCard() {
   return (
     <Card>
       <CardHeader title="Informations de l’église" subtitle="Le nom et la ville s’affichent dans la barre latérale et sur la page de connexion." />
-      <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
         <Field label="Nom de l’église" error={nameMissing ? 'Le nom est obligatoire.' : undefined}>
           <Input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={120} required placeholder="Église Saint-Jean" />
         </Field>
@@ -179,7 +179,7 @@ function AdminsCard() {
               <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
                 {person && <Avatar person={person} size="sm" />}
                 <div className="min-w-0 flex-1">
-                  <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
+                  <Link to={`/people/${a.personId}`} className="block truncate text-sm font-semibold hover:underline">
                     {label(a.personId)}
                   </Link>
                   <p className="text-xs break-all text-ink-soft">{a.email}</p>

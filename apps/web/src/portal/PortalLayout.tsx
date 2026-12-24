@@ -13,7 +13,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
 
-export const PORTAL_TABS = [
+const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
   { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
   { to: '/portal/events', label: 'Événements', icon: Ticket, color: '#0891b2', end: false },
@@ -36,7 +36,8 @@ export function PortalLayout() {
   // The Give tab only exists when a payment link is set.
   const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
-  usePageTitle(tab.label)
+  // Announcements are opened from the home page, without a tab of their own.
+  usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
 
   return (
     <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">

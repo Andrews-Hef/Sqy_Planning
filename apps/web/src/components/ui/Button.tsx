@@ -72,7 +72,7 @@ export function IconButton({ className, type = 'button', ...rest }: ButtonHTMLAt
     <button
       type={type}
       className={cn(
-        'inline-flex size-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-slate-100 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition hover:bg-slate-100 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
         className,
       )}
       {...rest}

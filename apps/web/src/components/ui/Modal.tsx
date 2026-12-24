@@ -39,8 +39,8 @@ function Dialog({ onClose, title, children, footer, size = 'md' }: Props) {
         className={cn('w-full rounded-2xl bg-white shadow-xl outline-none', size === 'lg' ? 'max-w-2xl' : 'max-w-lg')}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-line px-5 py-4">
-          <h2 id={titleId} className="text-lg font-semibold">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4">
+          <h2 id={titleId} className="min-w-0 text-lg font-semibold">
             {title}
           </h2>
           <IconButton aria-label="Fermer" onClick={onClose}>

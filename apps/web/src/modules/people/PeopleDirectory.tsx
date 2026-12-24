@@ -1,7 +1,7 @@
 import type { ListCriteria, MembershipStatus, Person } from '@rassemble/shared'
 import { ChevronRight, ListPlus, SearchX, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { ALL_STATUSES, Badge, MEMBERSHIP_LABEL, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
@@ -130,17 +130,9 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
                         <Avatar person={p} />
                         <div>
                           {/* Real link for keyboard users and middle-click. */}
-                          <a
-                            href={`/people/${p.id}`}
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              navigate(`/people/${p.id}`)
-                            }}
-                            className="font-semibold text-ink hover:underline"
-                          >
+                          <Link to={`/people/${p.id}`} onClick={(e) => e.stopPropagation()} className="font-semibold text-ink hover:underline">
                             {fullName(p)}
-                          </a>
+                          </Link>
                           <div className="text-xs text-ink-soft">{p.city}</div>
                         </div>
                       </div>

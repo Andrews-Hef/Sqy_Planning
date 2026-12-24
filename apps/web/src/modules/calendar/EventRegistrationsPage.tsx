@@ -85,8 +85,8 @@ export function EventRegistrationsPage() {
                 <Clock className="size-4" /> {formatLongDate(event.start)} · {formatTime(event.start)} – {formatTime(addMinutes(event.start, event.durationMin))}
               </span>
               {event.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" /> {event.location}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{event.location}</span>
                 </span>
               )}
             </p>
@@ -109,7 +109,7 @@ export function EventRegistrationsPage() {
         </div>
 
         {settings && (
-          <dl className="mt-5 grid gap-3 sm:grid-cols-4">
+          <dl className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-4">
             <Stat label="Places prises" value={settings.capacity != null ? `${settings.confirmedSeats} / ${settings.capacity}` : String(settings.confirmedSeats)} />
             <Stat label="En liste d’attente" value={history.ready ? `${waiting.length}` : '…'} tone={history.ready && waiting.length ? 'amber' : undefined} />
             <Stat label="Inscriptions" value={history.ready ? `${registrations.length}` : '…'} />
@@ -210,7 +210,7 @@ function RegistrationTable(props: { title: string; subtitle: string; rows: Regis
                       )}
                     </td>
                     <td className="px-3 py-2.5 text-right tabular-nums">{r.seats}</td>
-                    {question && <td className="max-w-56 truncate px-3 py-2.5 text-ink-soft" title={r.answer}>{r.answer || '—'}</td>}
+                    {question && <td className="max-w-80 min-w-40 px-3 py-2.5 text-ink-soft wrap-anywhere">{r.answer || '—'}</td>}
                     <td className="hidden px-3 py-2.5 text-ink-soft md:table-cell">{formatDateYear(r.createdAt)}</td>
                     <td className="pr-5 text-right">
                       {can('events') && <IconButton

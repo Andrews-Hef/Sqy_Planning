@@ -165,7 +165,7 @@ export function PersonDetailPage() {
                 {groups.map((g) => (
                   <li key={g.id}>
                     <Link to={`/groups/${g.id}`} className="flex items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-slate-50">
-                      <span className="font-medium">{g.name}</span>
+                      <span className="min-w-0 font-medium">{g.name}</span>
                       {g.leaderId === person.id && <Badge tone="violet">Responsable</Badge>}
                     </Link>
                   </li>
@@ -204,7 +204,7 @@ export function PersonDetailPage() {
                 {upcoming.map((h, i) =>
                   h.kind === 'serve' ? (
                     <li key={i} className="flex items-center gap-3 px-5 py-3 text-sm">
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <Link to={`/services/plans/${h.planId}`} className="font-semibold hover:underline">
                           {h.planTitle}
                         </Link>
@@ -240,7 +240,7 @@ export function PersonDetailPage() {
                     >
                       {h.kind === 'serve' ? <HandHeart className="size-4" /> : <CalendarCheck className="size-4" />}
                     </span>
-                    <div className="pt-1 text-sm">
+                    <div className="min-w-0 pt-1 text-sm">
                       {h.kind === 'serve' ? (
                         <>
                           <span className="font-semibold">A servi</span> — {h.label}
@@ -288,7 +288,7 @@ function Info({ icon, label, children }: { icon: ReactNode; label: string; child
   return (
     <div className="flex gap-3">
       <span className="mt-0.5 text-slate-400 [&>svg]:size-4">{icon}</span>
-      <div>
+      <div className="min-w-0">
         <dt className="text-xs text-ink-soft">{label}</dt>
         <dd className="text-ink">{children}</dd>
       </div>

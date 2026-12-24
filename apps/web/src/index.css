@@ -23,6 +23,16 @@ body {
   @apply bg-canvas text-ink font-sans antialiased;
   /* viewport-fit=cover (index.html): keep clear of the notch in landscape. */
   padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  /* A word longer than its line (a pasted address…) goes on the next one instead of leaving the screen. */
+  overflow-wrap: break-word;
+}
+
+/* By default, neither is ever narrower than its longest word. */
+fieldset {
+  min-width: 0;
+}
+legend {
+  max-width: 100%;
 }
 
 /* Floating messages: just above the portal's tab bar on a phone. */
