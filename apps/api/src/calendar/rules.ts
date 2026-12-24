@@ -6,9 +6,12 @@ export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
 /** What an event or a type of plan can be, for its color and name in the calendar. */
 export const EVENT_CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
 
+/** Shared: building one costs far more than using it, and a proposal reads thousands of dates. */
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+
 /** Today as YYYY-MM-DD in the church's time zone. */
 export function today(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return dayFormat.format(now)
 }
 
 /** "sam. 21 déc., 19:30–22:00" in the church's time zone; the first of the month is "1er", which Intl does not write. */
