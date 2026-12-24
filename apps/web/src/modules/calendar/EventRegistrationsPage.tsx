@@ -85,8 +85,8 @@ export function EventRegistrationsPage() {
                 <Clock className="size-4" /> {formatLongDate(event.start)} · {formatTime(event.start)} – {formatTime(addMinutes(event.start, event.durationMin))}
               </span>
               {event.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" /> {event.location}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{event.location}</span>
                 </span>
               )}
             </p>

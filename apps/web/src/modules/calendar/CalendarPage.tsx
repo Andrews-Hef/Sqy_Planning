@@ -248,12 +248,12 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         </div>
         {entry.location && (
           <div className="flex items-center gap-2">
-            <MapPin className="size-4" /> {entry.location}
+            <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{entry.location}</span>
           </div>
         )}
         {booked.length > 0 && (
           <div className="flex items-center gap-2">
-            <DoorOpen className="size-4" /> {booked.join(', ')}
+            <DoorOpen className="size-4 shrink-0" /> <span className="min-w-0">{booked.join(', ')}</span>
           </div>
         )}
         {can('attendance') && entry.checkInEnabled && (

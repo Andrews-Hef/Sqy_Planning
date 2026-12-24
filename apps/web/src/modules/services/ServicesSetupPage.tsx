@@ -102,7 +102,7 @@ function TypesCard() {
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id} className="whitespace-normal">{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
+                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id} className="whitespace-normal wrap-anywhere">{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -266,7 +266,7 @@ function TeamsCard() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {team.serviceTypeIds.length ? (
                       team.serviceTypeIds.map((id) => (
-                        <Badge key={id} tone="green" className="whitespace-normal">
+                        <Badge key={id} tone="green" className="whitespace-normal wrap-anywhere">
                           {typeName.get(id) ?? id}
                         </Badge>
                       ))

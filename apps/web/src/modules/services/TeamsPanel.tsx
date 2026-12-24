@@ -210,7 +210,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 {already ? (
                   <span className="ml-11 text-xs text-ink-soft sm:ml-0">Déjà sur ce plan ({already})</span>
                 ) : (
-                  p.tags?.includes(team.tag) && <Badge tone="green" className="whitespace-normal">Équipe {team.name}</Badge>
+                  p.tags?.includes(team.tag) && <Badge tone="green" className="whitespace-normal wrap-anywhere">Équipe {team.name}</Badge>
                 )}
               </button>
             </li>
