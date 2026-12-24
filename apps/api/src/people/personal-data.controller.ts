@@ -8,9 +8,9 @@ import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData } from './personal-d
 export class PersonalDataService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async load(personId: string, audience: 'admin' | 'self') {
+  async load(personId: string, audience: 'admin' | 'self', accountId?: string) {
     const person = await this.prisma.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT })
-    if (!person) throw new NotFoundException('Personne introuvable')
+    if (!person || (audience === 'self' && (!accountId || person.user?.id !== accountId))) throw new NotFoundException('Personne introuvable')
     const journal = person.user ? await this.prisma.journalEntry.findMany({ where: { authorId: person.user.id }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
     const data = personalData(person, journal, audience)
     // The administrative export of a fiche cannot be used to read its owner's private correspondence.
@@ -50,6 +50,6 @@ export class PersonalDataController {
   @Get('me/data')
   @Header('cache-control', 'no-store')
   mine(@CurrentUser() user: AuthUser) {
-    return this.service.load(user.personId, 'self')
+    return this.service.load(user.personId, 'self', user.id)
   }
 }

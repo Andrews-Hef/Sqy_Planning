@@ -14,10 +14,10 @@ import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
-import { CopyButton } from './CopyButton'
-import { WeeklyAnnouncements } from './WeeklyAnnouncements'
 import { AnnouncementForm } from './AnnouncementForm'
 import { announcementText, projectionText } from './announcementUtils'
+import { CopyButton } from './CopyButton'
+import { WeeklyAnnouncements } from './WeeklyAnnouncements'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
 
@@ -92,6 +92,7 @@ export function AnnouncementsPage() {
         )}
       </Tabs>
 
+      {weekly && <WeeklyAnnouncements announcements={announcements} timeZone={timeZone} onClose={() => setWeekly(false)} />}
       <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle annonce (acceptée)" size="lg">
         <AnnouncementForm
           submitLabel="Publier l’annonce"
@@ -103,7 +104,6 @@ export function AnnouncementsPage() {
           }}
         />
       </Modal>
-      {weekly && <WeeklyAnnouncements announcements={announcements} timeZone={timeZone} onClose={() => setWeekly(false)} />}
       {preparingProjection && (
         <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
       )}

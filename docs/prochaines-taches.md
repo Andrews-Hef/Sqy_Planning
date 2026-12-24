@@ -108,7 +108,11 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 Le protocole d’essai proposé utilise une copie de la bibliothèque. La compatibilité avec la version de l’équipe reste à vérifier. Aucune connexion à ProPresenter n’a été ajoutée à Rassemble.
 
-## Mission 54 — Demandes aux départements
+## Propositions en discussion
+
+Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvrir.
+
+### Mission 54 — Demandes aux départements
 
 [Guide de configuration et essai en équipe](demandes-departements.md). Les réglages permettent de créer ou renommer les départements et de combiner leurs interventions. Les 23 départements et les 24 circuits proposés sont facultatifs, désactivés et sans attribution. Une nouvelle migration crée les tables de configuration, des demandes et de leurs volets.
 

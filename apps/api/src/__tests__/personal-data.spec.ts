@@ -214,6 +214,10 @@ describe('données d’une personne : droits', () => {
     expect(can('mine', 'member')).toBe(true)
   })
 
+  it('refuse un export personnel si le compte associé à la fiche a changé', async () => {
+    await expect(controller.mine({ id: 'ancien', email: 'x@exemple.fr', role: 'member', personId: 'p1' })).rejects.toThrow(NotFoundException)
+  })
+
   it('un membre reçoit les siennes, d’après sa session, sans les notes mais avec leur mention', async () => {
     const file = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
     expect(asked.at(-1)).toBe('p1')

@@ -11,7 +11,7 @@ import { formatDateYear, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { Link } from 'react-router-dom'
-import { availableCircuits, draftProblem, missingRecipients, newDraft, refreshDraft, selectedParts, selectedPrerequisites, submission, TEXT_LIMIT, TITLE_LIMIT, type RequestDraft } from './requestUtils'
+import { availableCircuits, draftProblem, newDraft, refreshDraft, selectedParts, selectedPrerequisites, submission, TEXT_LIMIT, TITLE_LIMIT, type RequestDraft } from './requestUtils'
 
 export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: () => void }) {
   const submitRequest = useAppStore((s) => s.submitDepartmentRequest)
@@ -148,7 +148,7 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
               <Card className="space-y-4 p-4">
                 <h3 className="font-semibold">Informations communes</h3>
                 <p className="text-sm text-ink-soft">Votre nom, le titre, le type et la date éventuelle seront partagés avec chaque département choisi. Réservez les détails privés aux questions du volet concerné.</p>
-                <Field label="Titre de la demande">
+                <Field label="Titre de la demande (obligatoire)">
                   <Input required maxLength={TITLE_LIMIT} value={draft.title} disabled={saving} onChange={(e) => edit({ ...draft, title: e.target.value })} placeholder="Ex. Rencontre du groupe" />
                 </Field>
                 <Field label="Date souhaitée (facultative)">
@@ -187,11 +187,10 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
                   </Card>
                 )
               })}
-              {!selectedParts(draft).length && <ErrorMessage>Choisissez au moins un département.</ErrorMessage>}
             </>
           ) : <RequestSummary draft={draft} desk={desk} />}
           {error && <ErrorMessage>{error}</ErrorMessage>}
-          {!outdated && missingRecipients(draft, desk).length > 0 && <ErrorMessage>Chaque volet sélectionné doit avoir au moins un destinataire disponible. Revenez au choix ou modifiez les volets facultatifs.</ErrorMessage>}
+          {!outdated && problem && draft.title.trim() && <ErrorMessage>{problem}</ErrorMessage>}
           <div className="flex flex-wrap justify-between gap-2">
             <Button disabled={saving} variant="secondary" onClick={() => setStep(step === 'review' ? 'details' : 'choose')}><ArrowLeft className="size-4" /> Retour</Button>
             <Button type="submit" disabled={!!problem || saving}>
