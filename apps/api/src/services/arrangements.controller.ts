@@ -14,7 +14,6 @@ import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Arrangement, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 
-
 export class CreateArrangementDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom de l’arrangement est obligatoire.' }) @MaxLength(80) name: string

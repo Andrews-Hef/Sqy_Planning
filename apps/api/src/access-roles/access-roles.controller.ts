@@ -13,8 +13,6 @@ import { ONE_LINE } from '../people/custom-fields'
 import { PrismaService } from '../prisma/prisma.service'
 import { PERMISSIONS, toAccessRole } from './rules'
 
-export { PERMISSIONS, toAccessRole } from './rules'
-
 class AccessRoleFieldsDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(100) @Matches(ONE_LINE) name: string
   @IsArray() @ArrayMinSize(1) @ArrayMaxSize(PERMISSIONS.length) @ArrayUnique() @IsIn(PERMISSIONS, { each: true }) permissions: Permission[]

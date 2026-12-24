@@ -12,7 +12,6 @@ import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
 
-
 export class CreateResourceDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string

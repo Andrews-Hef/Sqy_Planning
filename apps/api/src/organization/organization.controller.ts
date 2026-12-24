@@ -11,7 +11,6 @@ import type * as db from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { PublicPageController, PublicPageService } from './public-page.controller'
 
-
 export class UpdateOrganizationDto {
   @IsOptional() @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom de l’église est obligatoire.' }) @MaxLength(120) name?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(120) city?: string

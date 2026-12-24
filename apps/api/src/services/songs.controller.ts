@@ -16,7 +16,6 @@ import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
 
-
 export class SongSectionDto {
   @IsIn(SECTION_TYPES, { message: 'Type de section inconnu.' }) type: (typeof SECTION_TYPES)[number]
   @IsOptional() @IsInt() @Min(1) @Max(99) number?: number
