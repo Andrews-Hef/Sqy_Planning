@@ -6,6 +6,11 @@ import { ApiExceptionFilter } from './api-exception.filter'
 // Two transactions blocked each other: the database cancelled this one, nothing was written.
 const CONFLICT = { status: HttpStatus.CONFLICT, message: 'Ces données viennent d’être modifiées par quelqu’un d’autre. Réessayez.' }
 
+const BUSY = { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'Le serveur est très occupé. Réessayez dans quelques instants.' }
+
+/** No connection was free in time: the transaction never started. Same code as one that lasted too long, only the text differs. */
+export const isBusy = (err: Prisma.PrismaClientKnownRequestError) => err.code === 'P2028' && err.message.includes('Unable to start a transaction')
+
 /** Database errors caused by the request (unknown id, duplicate…) become 4xx instead of 500. */
 const KNOWN: Record<string, { status: number; message: string }> = {
   P2002: { status: HttpStatus.CONFLICT, message: 'Cet élément existe déjà.' },
@@ -28,7 +33,7 @@ function fromPostgres(err: Prisma.PrismaClientKnownRequestError) {
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaExceptionFilter extends ApiExceptionFilter {
   override catch(err: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
-    const known = KNOWN[err.code] ?? fromPostgres(err)
+    const known = isBusy(err) ? BUSY : KNOWN[err.code] ?? fromPostgres(err)
     if (!known) return super.catch(err, host)
     host.switchToHttp().getResponse<Response>().status(known.status).json({ statusCode: known.status, message: known.message })
   }
