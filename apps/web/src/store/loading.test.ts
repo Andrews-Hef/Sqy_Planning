@@ -1,4 +1,4 @@
-import type { BootstrapData } from '@rassemble/shared'
+import type { BootstrapData, Headcount } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { shouldRetry } from '../lib/reconnect'
@@ -12,6 +12,12 @@ const data = (more: Partial<BootstrapData> = {}) => ({ ...EMPTY, timeZone: 'Euro
 const state = useAppStore.getState
 const retrying = () => shouldRetry(useConnectionStore.getState(), state().status)
 
+/** A request answered when the test says so. */
+function later<T>() {
+  let answer!: (value: T) => void
+  const promise = new Promise<T>((resolve) => (answer = resolve))
+  return { promise, answer }
+}
 const settled = () => new Promise((resolve) => setTimeout(resolve))
 
 beforeEach(() => {
@@ -98,5 +104,34 @@ describe('lecture sans réponse', () => {
     vi.stubGlobal('fetch', fetchMock)
     await api.tasks.remove('x')
     expect(fetchMock.mock.calls[0][1].signal).not.toBe(time.signal)
+  })
+})
+
+describe('suppression en cours d’envoi', () => {
+  const headcounts = [{ id: 'h', total: 12 } as Headcount]
+
+  it.each(['avant', 'après'])('une réponse lue avant elle et reçue %s sa confirmation ne la fait pas revenir', async (when) => {
+    const [removal, reading] = [later<void>(), later<BootstrapData>()]
+    vi.spyOn(api.headcounts, 'remove').mockReturnValue(removal.promise)
+    vi.spyOn(api, 'bootstrap').mockReturnValueOnce(reading.promise).mockResolvedValue(data())
+    useAppStore.setState({ status: 'ready', headcounts })
+    state().removeHeadcount('h')
+    void state().load()
+    if (when === 'avant') reading.answer(data({ headcounts }))
+    else removal.answer()
+    await settled()
+    if (when === 'avant') removal.answer()
+    else reading.answer(data({ headcounts }))
+    await settled()
+    expect(state().headcounts).toEqual([])
+  })
+
+  it('sans chargement entre-temps, rien n’est relu', async () => {
+    vi.spyOn(api.headcounts, 'remove').mockResolvedValue()
+    const bootstrap = vi.spyOn(api, 'bootstrap').mockResolvedValue(data())
+    useAppStore.setState({ status: 'ready', headcounts })
+    state().removeHeadcount('h')
+    await settled()
+    expect(bootstrap).not.toHaveBeenCalled()
   })
 })

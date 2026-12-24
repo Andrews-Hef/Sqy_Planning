@@ -64,6 +64,8 @@ export interface LoadActions {
   openHistory: (scope: HistoryScope) => () => void
   /** Reads it again after a failure. */
   readHistory: (scope: HistoryScope) => Promise<void>
+  /** Number of `load` started. */
+  loadCount: () => number
   clear: () => void
   dismissError: () => void
 }
@@ -237,6 +239,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         if (latestRead.get(scope) === request) latestRead.delete(scope)
       }
     },
+    loadCount: () => loads,
     clear: () => {
       loads++
       useConnectionStore.getState().setBusy(false)
