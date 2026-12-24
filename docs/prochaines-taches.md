@@ -114,6 +114,8 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [x] Une connexion en direct est coupée après un changement de mot de passe, de rôle ou un retrait d’accès, au prochain changement fait dans l’application.
 - [x] Requêtes mal formées : refusées au lieu de provoquer une panne. Les données refusées ne sont plus écrites dans la sortie du serveur.
 - [ ] Non vérifié : derrière Caddy, et avec plusieurs instances de l’API.
+- [x] Seconde passe sur l’ensemble réuni (mission 80) : aucune fuite ni élévation de droits trouvée. Deux défauts corrigés : un import aux très nombreux éléments pouvait bloquer l’API une dizaine de secondes, et une page de demandes terminées mal demandée donnait une erreur 500.
+- [ ] À suivre : une alerte de sécurité sur `mysql2`, amené par l’outil Prisma. L’application utilise PostgreSQL et ne semble pas concernée ; le correctif proposé demande Prisma 8.
 
 ## Lot 2 : chants et ProPresenter
 
