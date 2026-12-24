@@ -25,6 +25,7 @@ import { ArrangementsService } from '../services/arrangements.controller'
 import { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
 import { PreferencesService } from '../services/preferences.controller'
+import { SetupService } from '../services/setup.controller'
 import { SongsService } from '../services/songs.controller'
 
 const url = process.env.TEST_DATABASE_URL
@@ -289,6 +290,29 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       const left = await prisma.planItem.findMany({ where: { planId: second.id } })
       expect(left.map((it) => it.position).sort()).toEqual([0, 1, 2, 3, 4])
       if (i % 2) expect(left.filter((it) => it.songId || it.arrangementId)).toEqual([])
+    }
+  })
+
+  it('équipe ou type supprimé pendant que leurs liens changent des deux côtés', async () => {
+    const setup = new SetupService(prisma)
+    for (let i = 0; i < ROUNDS * 3; i++) {
+      const types = await Promise.all([0, 1].map((n) => prisma.serviceType.create({ data: { name: `${RUN} ${i} ${n}`, defaultTime: '10:00', sortOrder: 999, template: [] } })))
+      const typeIds = types.map((t) => t.id)
+      const teams = await Promise.all([0, 1, 2].map((n) => prisma.team.create({ data: { name: `${RUN} ${n}`, tag: `${RUN} ${n}`, positions: ['a'], sortOrder: 999, serviceTypes: { connect: typeIds.map((id) => ({ id })) } } })))
+      const teamIds = teams.map((t) => t.id)
+      try {
+        await together(
+          setup.updateType(typeIds[0], { teamIds: [teamIds[1]] }),
+          setup.updateType(typeIds[1], { teamIds: [teamIds[2]] }),
+          setup.updateTeam(admin, teamIds[1], { serviceTypeIds: [typeIds[1]] }),
+          setup.removeTeam(admin, teamIds[0], {}),
+          setup.removeTeam(admin, teamIds[2], {}),
+          setup.removeType(typeIds[0], {}),
+        )
+      } finally {
+        await prisma.team.deleteMany({ where: { id: { in: teamIds } } })
+        await prisma.serviceType.deleteMany({ where: { id: { in: typeIds } } })
+      }
     }
   })
 

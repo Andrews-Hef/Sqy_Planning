@@ -1,17 +1,19 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
-import { Type } from 'class-transformer'
+import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
 import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { Clearable } from '../common/clearable'
+import { checkNewEmail } from '../common/email'
 import { holdFields, lockPeople, lockRow } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
@@ -32,7 +34,8 @@ class CreatePersonDto {
   @IsString() @MinLength(1) @MaxLength(80) firstName: string
   @IsString() @MinLength(1) @MaxLength(80) lastName: string
   @IsIn(['F', 'M']) gender: 'F' | 'M'
-  @IsOptional() @IsString() @MaxLength(200) email?: string
+  /** Checked by checkNewEmail. */
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(200) email?: string
   @IsOptional() @IsString() @MaxLength(40) phone?: string
   @IsOptional() @IsString() @MaxLength(200) address?: string
   @IsOptional() @IsString() @MaxLength(100) city?: string
@@ -69,6 +72,7 @@ export class PeopleService {
   create(user: AuthUser, dto: CreatePersonDto) {
     const { id, birthdate, joinedAt, customValues = [], ...rest } = dto
     if (customValues.length && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut modifier les champs personnalisés.')
+    checkNewEmail(dto.email)
     const create = async (tx: Prisma.TransactionClient) => {
       if (customValues.length) await holdFields(tx)
       const person = await tx.person.create({
@@ -93,6 +97,7 @@ export class PeopleService {
       const current = await tx.person.findUnique({ where: { id } })
       if (!current) throw new NotFoundException('Personne introuvable')
       checkPrevious(dto, toPerson(current))
+      checkNewEmail(dto.email, current.email)
       const person = await tx.person.update({ where: { id }, data: this.data(dto) })
       if (customValues.length) await writeCustomValues(tx, id, customValues)
       return toPerson(person)

@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Form, Group, GroupLink, GroupMeeting, Headcount, Household, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Form, Group, GroupLink, GroupMeeting, Headcount, Household, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -60,8 +60,13 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
     ['modèle de déroulé', async () => type(), 'template', [step('Accueil'), step('Prière')], [step('Accueil')], { defaultTime: '18:00' }],
     ['choix d’un champ personnalisé', async () => field(), 'options', [{ name: 'Rouge' }, { name: 'Vert' }], [{ name: 'Rouge' }, { name: 'Bleu' }], { name: `${RUN} renommé` }],
+    ['téléphone d’une fiche', async () => person(), 'phone', '00 00 00 00 01', '00 00 00 00 02', { status: 'visiteur' }],
+    ['statut d’une fiche', async () => person(), 'status', 'visiteur', 'inactif', { city: 'Lyon' }],
     ['étiquettes d’une fiche', async () => person(), 'tags', [`${RUN} a`], [`${RUN} b`], { notes: 'Suivi inventé' }],
     ['postes d’une équipe', async () => team(), 'positions', ['Chant', 'Basse'], ['Batterie'], { tag: `${RUN} b` }],
+    ['nom d’une équipe', async () => team(), 'name', `${RUN} A`, `${RUN} B`, { positions: ['Son'] }],
+    ['titre d’un chant', async () => song(), 'title', `${RUN} A`, `${RUN} B`, { ccli: '456' }],
+    ['places d’un poste ouvert', async () => seats(), 'seats', 4, 2, {}],
     ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
     ['détail d’une tâche', async () => task(), 'details', 'Mot A', 'Mot B', { title: `${RUN} renommée` }],
     ['date limite d’une tâche', async () => task(), 'dueDate', '2027-01-05', '2027-01-06', { details: 'Mot' }],
@@ -152,6 +157,13 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     const { data } = await send<Team>('POST', '/teams', { name: `${RUN} équipe`, positions: ['Chant'], serviceTypeIds: [] })
     return { path: `/teams/${data.id}`, opened: data }
   }
+  /** A position open to sign-ups, of a team that serves on the type of a plan to come. */
+  const seats = async () => {
+    const { path, opened } = await plan()
+    const { data: serving } = await send<Team>('POST', '/teams', { name: `${RUN} équipe`, positions: ['Chant'], serviceTypeIds: [(opened as Plan).serviceTypeId] })
+    const { data } = await send<OpenPosition>('POST', `${path}/open-positions`, { teamId: serving.id, position: 'Chant', seats: 1 })
+    return { path: `/open-positions/${data.id}`, opened: data }
+  }
   const publicPage = async () => ({ path: '/public-page', opened: (await send<PublicPageSettings>('PATCH', '/public-page', { links: [] })).data })
 
   it.each(cases)('%s : le second enregistrement est refusé, le premier reste entier', async (_, create, list, first, second, other) => {
@@ -221,6 +233,94 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect((await lead(api.ids.admin, null)).status).toBe(200)
     expect((await lead(api.ids.member, null)).status).toBe(409)
     expect((await lead(null, api.ids.admin)).status).toBe(200)
+  })
+
+  it('équipe ou type supprimés : ce qui part avec eux est annoncé, et le nombre accepté doit être le bon', async () => {
+    const { path: positionPath, opened } = await seats()
+    const { teamId, planId } = opened as OpenPosition
+    const remove = (path: string, loss?: number) => send<{ message: string; loss: number }>('DELETE', `${path}${loss === undefined ? '' : `?confirmedLoss=${loss}`}`)
+    expect(await remove(`/teams/${teamId}`)).toMatchObject({ status: 409, data: { loss: 1, message: 'Supprimer cette équipe efface aussi 1 poste ouvert aux inscriptions.' } })
+    // Somebody is scheduled between the question and the answer.
+    await send('POST', `/plans/${planId}/assignments`, { personId: await api.newPerson(), teamId, position: 'Chant' })
+    expect(await remove(`/teams/${teamId}`, 1)).toMatchObject({ status: 409, data: { loss: 2, message: expect.stringContaining('1 affectation, célébrations passées comprises, et 1 poste ouvert') } })
+    expect((await send('PATCH', positionPath, { seats: 2 })).status).toBe(200)
+    expect((await remove(`/teams/${teamId}`, 2)).status).toBe(204)
+
+    const { path, opened: preferred } = await type()
+    const personId = await api.newPerson()
+    await send('PUT', `/service-preferences/${personId}`, { serviceTypeIds: [(preferred as ServiceType).id] })
+    expect(await remove(path)).toMatchObject({ status: 409, data: { loss: 1, message: expect.stringContaining('préférences de 1 bénévole') } })
+    expect((await remove(path, 1)).status).toBe(204)
+    expect((await remove((await type()).path)).status).toBe(204)
+    expect((await remove(path)).status).toBe(404)
+  })
+
+  it('adresse e-mail d’une fiche : vérifiée quand elle change, une ancienne adresse invalide ne bloque pas le reste', async () => {
+    const wrong = { status: 400, data: { message: expect.stringContaining('Adresse e-mail invalide') } }
+    const fiche = { firstName: 'Ana', lastName: RUN, gender: 'F', status: 'visiteur', tags: [], joinedAt: '2026-01-01' }
+    expect(await send('POST', '/people', { ...fiche, email: 'ana@' })).toMatchObject(wrong)
+    expect(await send('POST', '/people', { ...fiche, email: ' Ana@exemple.fr ', phone: 'poste 12, le soir' })).toMatchObject({ status: 201, data: { email: 'Ana@exemple.fr', phone: 'poste 12, le soir' } })
+    expect((await send('POST', '/people', { ...fiche, email: '' })).status).toBe(201)
+
+    const id = await api.newPerson()
+    await api.prisma.person.update({ where: { id }, data: { email: 'ancienne adresse' } })
+    const edit = (body: object) => send<Person>('PATCH', `/people/${id}`, body)
+    expect(await edit({ city: 'Lyon', previous: { city: '' } })).toMatchObject({ status: 200, data: { email: 'ancienne adresse', city: 'Lyon' } })
+    expect((await edit({ email: 'ancienne adresse', phone: '1' })).status).toBe(200)
+    expect(await edit({ email: 'autre', previous: { email: 'ancienne adresse' } })).toMatchObject(wrong)
+    expect((await edit({ email: '', previous: { email: 'ancienne adresse' } })).status).toBe(200)
+  })
+
+  describe('équipes qui servent sur un type', () => {
+    const ids = async (create: () => Promise<{ opened: object }>, n: number) => {
+      const made: string[] = []
+      while (made.length < n) made.push(((await create()).opened as { id: string }).id)
+      return made
+    }
+    const typesOf = async (id: string) => (await api.prisma.team.findUniqueOrThrow({ where: { id }, include: { serviceTypes: true } })).serviceTypes.map((t) => t.id).sort()
+
+    it('cochés depuis l’équipe : le second enregistrement est refusé, l’ordre ne compte pas', async () => {
+      const { path, opened } = await team()
+      const [x, y] = await ids(type, 2)
+      const edit = (serviceTypeIds: string[], before: string[]) => send<{ message: string }>('PATCH', path, { serviceTypeIds, previous: { serviceTypeIds: before } })
+      expect((await edit([x, y], [])).status).toBe(200)
+      expect(await edit([y], [])).toMatchObject({ status: 409, data: { message: expect.stringContaining('Quelqu’un d’autre') } })
+      expect((await edit([y, x], [])).status).toBe(200)
+      expect(await typesOf((opened as Team).id)).toEqual([x, y].sort())
+      expect((await edit([x], [y, x])).status).toBe(200)
+      expect((await edit([x], [x, y].map(() => 'autre'))).status).toBe(200)
+    })
+
+    it('cochées depuis le type : même règle, et le nom changé entre-temps est gardé', async () => {
+      const { path, opened } = await type()
+      const typeId = (opened as ServiceType).id
+      const [a, b] = await ids(team, 2)
+      const edit = (teamIds: string[], before: string[]) => send('PATCH', path, { teamIds, previous: { teamIds: before } })
+      expect((await edit([a], [])).status).toBe(200)
+      expect((await edit([b], [])).status).toBe(409)
+      expect(await typesOf(a)).toEqual([typeId])
+      expect((await send('PATCH', path, { name: `${RUN} renommé`, previous: { name: (opened as ServiceType).name } })).status).toBe(200)
+      expect((await edit([a, b], [a])).status).toBe(200)
+      expect(await typesOf(b)).toEqual([typeId])
+      // From the team, the same link has changed too.
+      expect((await send('PATCH', `/teams/${b}`, { serviceTypeIds: (await ids(type, 1)), previous: { serviceTypeIds: [] } })).status).toBe(409)
+      for (const teamIds of [3, [{ a: 1 }], 'x']) expect((await send('PATCH', path, { teamIds: [b], previous: { teamIds } })).status).toBe(409)
+    })
+
+    it('au même instant, des deux côtés : un lien accepté n’est jamais effacé', async () => {
+      for (let round = 0; round < 8; round++) {
+        const { path, opened } = await type()
+        const typeId = (opened as ServiceType).id
+        const [a, b] = await ids(team, 2)
+        const [fromType, fromTeam] = await Promise.all([
+          send('PATCH', path, { teamIds: [a], previous: { teamIds: [] } }),
+          send('PATCH', `/teams/${b}`, { serviceTypeIds: [typeId], previous: { serviceTypeIds: [] } }),
+        ])
+        expect(fromTeam.status).toBe(200)
+        expect(await typesOf(b)).toEqual([typeId])
+        expect(await typesOf(a)).toEqual(fromType.status === 200 ? [typeId] : [])
+      }
+    })
   })
 
   /** One value of each type, and what a second admin would put instead. */

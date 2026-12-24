@@ -5,7 +5,7 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { lockFollowUpsOf, lockPathway } from '../common/locks'
-import { checkLoss } from '../common/loss'
+import { checkLoss, ConfirmedLossDto } from '../common/loss'
 import { PATHWAY_INCLUDE, toPathway } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
@@ -47,10 +47,8 @@ export class UpdatePathwayDto extends PartialType(OmitType(CreatePathwayDto, ['i
   @IsOptional() @IsObject() previous?: object
 }
 
-export class RemovePathwayDto {
-  /** Number of finished follow-ups the admin has agreed to lose. */
-  @IsOptional() @Type(() => Number) @IsInt() @Min(0) confirmedLoss?: number
-}
+/** `confirmedLoss`: number of finished follow-ups. */
+export class RemovePathwayDto extends ConfirmedLossDto {}
 
 const NOT_FOUND = 'Parcours introuvable'
 

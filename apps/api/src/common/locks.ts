@@ -12,6 +12,7 @@
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
+ *     then which teams serve on which types: lockServing, before the row of the team or of the type
  *  5. rows, a parent before its children:
  *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
  *     follow-ups of a pathway, order-of-service items, assignments
@@ -25,7 +26,7 @@
  *
  * Taken alone, hence outside this order: one type of
  * service (setup.controller.ts), one room or equipment (resources.controller.ts), one announcement, one headcount, one
- * list of fiches, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
+ * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
  * the import of songs.
  */
 import { Prisma } from '../generated/prisma/client'
@@ -126,8 +127,11 @@ export async function lockForm(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "forms" WHERE "id" = ${id} FOR UPDATE`).length > 0
 }
 
+/** Which teams serve on which types is changed from both sides, a team or a type: neither row alone protects it. */
+export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
+
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */
