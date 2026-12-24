@@ -1,8 +1,8 @@
-import type { Arrangement, Song, SongImportInput, SongImportResult, SongInput } from '@rassemble/shared'
+import type { Arrangement, FullSong, Song, SongImportInput, SongImportResult, SongInput } from '@rassemble/shared'
 import { api } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withArrangements } from '../modules/services/songArrangements'
-import { nullify, type Slice } from './slice'
+import { nullify, put, type Slice } from './slice'
 
 export interface SongsActions {
   // Services: songs (admin)
@@ -22,9 +22,12 @@ export interface SongsActions {
 export const songsActions: Slice<SongsActions> = ({ set, get, sync }) => {
   const patchArrangements = (songId: string, fn: (arrangements: Arrangement[]) => Arrangement[]) =>
     set((s) => ({ songs: s.songs.map((x) => (x.id === songId ? withArrangements(x, fn(x.arrangements)) : x)) }))
-  const replaceSong = (song: Song) => set((s) => ({ songs: s.songs.map((x) => (x.id === song.id ? song : x)) }))
+  /** The song goes to its list, its lyrics to theirs. */
+  const received = ({ sections, ...song }: FullSong, place: (songs: Song[], song: Song) => Song[]) =>
+    set((s) => ({ songs: place(s.songs, song), songLyrics: put(s.songLyrics, { id: song.id, sections }) }))
+  const replaceSong = (full: FullSong) => received(full, (songs, song) => songs.map((x) => (x.id === song.id ? song : x)))
   /** Added or changed, in the order of titles. */
-  const putSong = (song: Song) => set((s) => ({ songs: [...s.songs.filter((x) => x.id !== song.id), song].sort((a, b) => a.title.localeCompare(b.title, 'fr')) }))
+  const putSong = (full: FullSong) => received(full, (songs, song) => put(songs, song).sort((a, b) => a.title.localeCompare(b.title, 'fr')))
 
   return {
     // ── Songs ──

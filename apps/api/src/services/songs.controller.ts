@@ -10,7 +10,7 @@ import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
-import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
+import { hasText, SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
@@ -30,8 +30,6 @@ const MAX_SECTIONS = 60
 
 /** Name of the arrangement every new song starts with (as in the migration that created them). */
 export const FIRST_ARRANGEMENT = 'Principal'
-
-const hasText = (s: Section) => s.text.trim() !== ''
 
 /**
  * Sections to store: blank ones are dropped. A new song needs lyrics; an existing song may stay

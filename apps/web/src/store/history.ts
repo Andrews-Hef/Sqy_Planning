@@ -30,12 +30,14 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
       pathwayFollowUps: part.pathwayFollowUps
         ? [...part.pathwayFollowUps, ...all.pathwayFollowUps.filter((f) => scope !== `pathways/${f.pathwayId}` && scope !== `people/${f.personId}`)]
         : all.pathwayFollowUps,
+      // A song deleted elsewhere loses its lyrics too.
+      songLyrics: part.songLyrics ? merged(part.songLyrics, all.songLyrics.filter((l) => scope !== `songs/${l.id}`)) : all.songLyrics,
       // The event's full list replaces its previous one, even when everyone has cancelled.
       registrations: part.registrations && scope.startsWith('events/')
         ? [...part.registrations, ...all.registrations.filter((r) => r.eventId !== scope.slice('events/'.length))]
         : all.registrations,
     }),
-    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [] },
+    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [] },
   )
 
 /** A full discussion can be newer than the count returned with the previews. */

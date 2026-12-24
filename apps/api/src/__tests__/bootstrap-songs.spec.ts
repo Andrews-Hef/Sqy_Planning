@@ -42,11 +42,13 @@ describe('GET /bootstrap : chants', () => {
     expect(where).toMatchObject({ planItems: { some: { plan: { OR: [{ date: {} }, { id: { in: [] } }], assignments: { some: { personId: 'p1' } } } } } })
     expect(songs).toMatchObject([{ id: 's1', key: 'Sol', sections: [], links: [{ label: 'Partition', url: 'https://exemple.fr/p' }], arrangements: [{ chart: 'GRILLE' }] }])
     expect(JSON.stringify(songs)).not.toContain('PAROLES')
+    expect(songs[0]).not.toHaveProperty('hasLyrics')
   })
 
-  it('un admin reçoit toute la bibliothèque, avec les paroles', async () => {
+  it('un admin reçoit toute la bibliothèque : si chaque chant a des paroles, jamais lesquelles', async () => {
     const { where, songs } = await load('admin')
     expect(where).toEqual({})
-    expect(songs[0].sections).toEqual([{ type: 'couplet', text: 'PAROLES' }])
+    expect(songs).toMatchObject([{ hasLyrics: true, sections: [] }])
+    expect(JSON.stringify(songs)).not.toContain('PAROLES')
   })
 })

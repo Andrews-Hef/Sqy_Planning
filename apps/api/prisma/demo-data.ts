@@ -30,7 +30,7 @@ import type {
   Resource,
   ServicePreference,
   ServiceType,
-  Song,
+  FullSong,
   SongLink,
   Task,
   Team,
@@ -129,7 +129,7 @@ export const TEAMS: Team[] = DEFAULT_TEAMS
 export const SERVICE_TYPES: ServiceType[] = DEFAULT_SERVICE_TYPES
 
 /** Lyrics written for the demo. "Saint est ton nom" has none, like a song created before sections existed. */
-const DEMO_LYRICS: Record<string, Song['sections']> = {
+const DEMO_LYRICS: Record<string, FullSong['sections']> = {
   'Grâce infinie': [
     { type: 'couplet', number: 1, text: 'Au matin je viens à toi\nLes mains vides, le cœur ouvert\nTu m’attends sans condition\nEt ta paix couvre l’hiver' },
     { type: 'refrain', text: 'Grâce infinie, grâce pour moi\nTu relèves, tu restaures\nGrâce infinie, je chante encore' },
@@ -174,7 +174,7 @@ const DEMO_LINKS: Record<string, SongLink[]> = {
 }
 
 /** Fictional songs (the demo must not reproduce real songs' lyrics). */
-export const SONGS: Song[] = (
+export const SONGS: FullSong[] = (
   [
     ['Grâce infinie', 'Collectif Rassemble', 'Sol'],
     ['Tu es fidèle', 'Élise Garnier', 'Ré'],
@@ -303,7 +303,7 @@ export interface DemoData {
   serviceTypes: ServiceType[]
   plans: Plan[]
   openPositions: OpenPosition[]
-  songs: Song[]
+  songs: FullSong[]
   unavailabilities: Unavailability[]
   servicePreferences: ServicePreference[]
   checkIns: CheckIn[]

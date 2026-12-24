@@ -1,4 +1,4 @@
-import type { Song, SongSection, SongSectionType } from '@rassemble/shared'
+import type { Song, SongLyrics, SongSection, SongSectionType } from '@rassemble/shared'
 
 /** Section types in the order offered in the form. */
 export const SECTION_TYPES: { value: SongSectionType; label: string }[] = [
@@ -23,9 +23,6 @@ export const toDraft = (s: SongSection): DraftSection => ({ ...s, key: crypto.ra
 export const fromDraft = ({ type, number, text }: DraftSection): SongSection => ({ type, ...(number && { number }), text })
 
 export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
-
-/** False for songs saved before sections existed and never filled in. */
-export const hasLyrics = (song: Pick<Song, 'sections'>) => song.sections.some(hasText)
 
 /** Lower case, no accents (œ → oe), punctuation turned into single spaces. Letters of every alphabet are kept. */
 const fold = (s: string) =>
@@ -119,8 +116,8 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
 }
 
 /** Plain text: each section's name, then its text, with a blank line between sections. */
-export function songToText(song: Pick<Song, 'sections'>): string {
-  return song.sections
+export function songToText({ sections }: Pick<SongLyrics, 'sections'>): string {
+  return sections
     .filter(hasText)
     .map((s) => `${sectionLabel(s)}\n${s.text.replace(/\r\n?/g, '\n').replace(/\s+$/, '')}`)
     .join('\n\n')

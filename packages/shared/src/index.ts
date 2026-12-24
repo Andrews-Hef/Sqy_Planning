@@ -299,6 +299,7 @@ export interface PlanItem {
 /** A plan item without its id or person: what a service type's template stores. */
 export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId'>
 
+/** Without its lyrics: a screen that shows them reads them (`SongLyrics`). */
 export interface Song {
   id: string
   title: string
@@ -311,11 +312,20 @@ export interface Song {
   link: string
   /** Other links (recording, sheet music, video), in order: 10 at most, beside those of the arrangements. */
   links: SongLink[]
-  /** Lyrics, in order. Songs created before sections existed may have none. */
-  sections: SongSection[]
+  /** False for songs created before sections existed and never filled in. Absent for a member, who never receives lyrics. */
+  hasLyrics?: boolean
   /** Never empty. The first one is the default. */
   arrangements: Arrangement[]
 }
+
+/** The lyrics of the song `id`, in order. */
+export interface SongLyrics {
+  id: string
+  sections: SongSection[]
+}
+
+/** What every write of a song returns. */
+export type FullSong = Song & SongLyrics
 
 /** An address only, never a file. */
 export interface SongLink {
@@ -324,7 +334,7 @@ export interface SongLink {
 }
 
 /** What the song form edits: the key and link go to the default arrangement. */
-export type SongInput = Omit<Song, 'id' | 'arrangements'>
+export type SongInput = Omit<FullSong, 'id' | 'arrangements' | 'hasLyrics'>
 
 /** One way of playing a song. */
 export interface Arrangement {
@@ -819,6 +829,7 @@ export interface BootstrapData {
   plansSince?: string
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
+  /** Those who manage songs or plans: the library. Members: the songs of the plans above where they are scheduled. */
   songs: Song[]
   /** Admins: everyone's. Members: their own only. Without those that ended before last month: GET /history/plans has them. */
   unavailabilities: Unavailability[]
@@ -884,10 +895,13 @@ export interface BootstrapData {
  * What grows year after year. /bootstrap gives everyone what is recent, their own part and admins all open tasks and follow-ups going on;
  * admin pages read more with GET /history/<HistoryScope>. The portal uses GET /groups/:id/messages.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities' | 'announcements' | 'pathwayFollowUps'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities' | 'announcements' | 'pathwayFollowUps'> & {
+  /** Never in /bootstrap, whoever asks. */
+  songLyrics?: SongLyrics[]
+}
 
-/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal). */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
+/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal), the lyrics of a song, those of the songs of a plan. */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}` | `songs/${string}` | `plans/${string}/songs`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'

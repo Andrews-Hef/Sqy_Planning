@@ -1,5 +1,5 @@
 /// <reference types="node" />
-import type { PlanItem, Song } from '@rassemble/shared'
+import type { FullSong, PlanItem } from '@rassemble/shared'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -11,7 +11,7 @@ import { readSongFile, splitSong } from '../modules/services/songImport'
 
 // All lyrics below are invented for the tests.
 
-const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections, arrangements: [] })
+const song = (id: string, title: string, sections: FullSong['sections']): FullSong => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections, arrangements: [] })
 const item = (songId: string): PlanItem => ({ id: crypto.randomUUID(), kind: 'song', title: '', durationMin: 4, songId })
 
 const matin = song('a', 'Où va l’été ?', [
@@ -23,7 +23,8 @@ const matin = song('a', 'Où va l’été ?', [
 describe('createZip', () => {
   it('écrit une archive relue par unzip, et les paroles réimportées sont identiques', () => {
     const plan = { items: [item('a'), item('b'), item('a')] }
-    const files = planSongs(plan, [matin, song('b', 'Sans paroles', [])]).flatMap((s) => s.file ?? [])
+    const library = [matin, song('b', 'Sans paroles', [])]
+    const files = planSongs(plan, library, library)!.flatMap((s) => s.file ?? [])
     const zip = createZip(files.map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text) })), new Date(2026, 11, 27, 10, 30, 20))
     const dir = mkdtempSync(join(tmpdir(), 'rassemble-zip-'))
     try {

@@ -24,6 +24,7 @@ import type {
   FormAnswer,
   FormQuestion,
   FormResponse,
+  FullSong,
   Group,
   GroupJoinRequest,
   GroupLink,
@@ -54,7 +55,6 @@ import type {
   Resource,
   ServicePreference,
   ServiceType,
-  Song,
   Task,
   Team,
   Unavailability,
@@ -257,8 +257,8 @@ export const api = {
   },
 
   songs: {
-    create: (s: SongInput & { id?: string }) => post<Song>('/songs', s),
-    update: (id: string, s: Changes<SongInput>) => patch<Song>(`/songs/${id}`, s),
+    create: (s: SongInput & { id?: string }) => post<FullSong>('/songs', s),
+    update: (id: string, s: Changes<SongInput>) => patch<FullSong>(`/songs/${id}`, s),
     remove: (id: string) => del(`/songs/${id}`),
     /** All or nothing. */
     import: (songs: SongImportInput[]) => post<SongImportResult>('/songs/import', { songs }),
@@ -266,10 +266,10 @@ export const api = {
 
   /** Every call returns the whole song. */
   arrangements: {
-    create: (songId: string, a: New<Arrangement>) => post<Song>(`/songs/${songId}/arrangements`, a),
+    create: (songId: string, a: New<Arrangement>) => post<FullSong>(`/songs/${songId}/arrangements`, a),
     /** `isDefault` makes it the song's default one. */
-    update: (songId: string, id: string, a: Changes<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<Song>(`/songs/${songId}/arrangements/${id}`, a),
-    remove: (songId: string, id: string) => del<Song>(`/songs/${songId}/arrangements/${id}`),
+    update: (songId: string, id: string, a: Changes<Omit<Arrangement, 'id'>> & { isDefault?: true }) => patch<FullSong>(`/songs/${songId}/arrangements/${id}`, a),
+    remove: (songId: string, id: string) => del<FullSong>(`/songs/${songId}/arrangements/${id}`),
   },
 
   unavailabilities: {

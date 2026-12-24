@@ -1,11 +1,11 @@
-import type { PlanItem, Song } from '@rassemble/shared'
+import type { FullSong, PlanItem } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { crc32 } from '../../lib/zip'
 import { planSongs, planZipName, safeFileTitle } from './planLyrics'
 
 // All lyrics below are invented for the tests.
 
-const song = (id: string, title: string, sections: Song['sections']): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections, arrangements: [] })
+const song = (id: string, title: string, sections: FullSong['sections']): FullSong => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections, arrangements: [] })
 const item = (kind: PlanItem['kind'], title: string, songId?: string): PlanItem => ({ id: crypto.randomUUID(), kind, title, durationMin: 4, ...(songId && { songId }) })
 
 const matin = song('a', 'Où va l’été ?', [
@@ -21,7 +21,7 @@ describe('planSongs', () => {
   }
 
   it('numérote les chants dans l’ordre, garde les deux positions d’un chant répété et signale les manques', () => {
-    expect(planSongs(plan, [matin, vide]).map((s) => [s.position, s.file?.name, s.problem])).toEqual([
+    expect(planSongs(plan, [matin, vide], [matin, vide])!.map((s) => [s.position, s.file?.name, s.problem])).toEqual([
       [1, '01 - Où va l’été.txt', undefined],
       [2, undefined, 'no-lyrics'],
       [3, undefined, 'unlinked'],
@@ -30,8 +30,15 @@ describe('planSongs', () => {
     ])
   })
 
+  it('ne rend rien tant que les paroles d’un chant relié n’ont pas été reçues, même s’il n’en a pas', () => {
+    expect(planSongs(plan, [matin, vide], [])).toBeUndefined()
+    expect(planSongs(plan, [matin, vide], [matin])).toBeUndefined()
+    // Nothing to wait for: no song of this plan is in the library.
+    expect(planSongs({ items: [item('song', 'Titre libre')] }, [matin], [])).toHaveLength(1)
+  })
+
   it('élargit la numérotation au-delà de 99 chants', () => {
-    const list = planSongs({ items: Array.from({ length: 100 }, () => item('song', 'x', 'a')) }, [matin])
+    const list = planSongs({ items: Array.from({ length: 100 }, () => item('song', 'x', 'a')) }, [matin], [matin])!
     expect(list[0].file?.name).toMatch(/^001 - /)
     expect(list[99].file?.name).toMatch(/^100 - /)
   })

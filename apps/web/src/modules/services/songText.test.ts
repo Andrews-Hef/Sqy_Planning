@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasLyrics, lyricsFileName, parseHeading, parseLyrics, sectionLabel, similarTitles, songToText } from './songText'
+import { lyricsFileName, parseHeading, parseLyrics, sectionLabel, similarTitles, songToText } from './songText'
 
 // All lyrics below are invented for the tests.
 
@@ -91,14 +91,6 @@ describe('songToText', () => {
 
   it('renvoie un texte vide pour un ancien chant sans paroles', () => {
     expect(songToText({ sections: [] })).toBe('')
-  })
-})
-
-describe('hasLyrics', () => {
-  it('distingue un ancien chant sans paroles', () => {
-    expect(hasLyrics({ sections: [] })).toBe(false)
-    expect(hasLyrics({ sections: [{ type: 'autre', text: ' \n ' }] })).toBe(false)
-    expect(hasLyrics({ sections: [{ type: 'autre', text: 'Un mot' }] })).toBe(true)
   })
 })
 

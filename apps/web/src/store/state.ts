@@ -1,4 +1,4 @@
-import type { BootstrapData, HistoryScope, Person } from '@rassemble/shared'
+import type { BootstrapData, HistoryScope, Person, SongLyrics } from '@rassemble/shared'
 
 interface Status {
   status: 'idle' | 'loading' | 'ready' | 'error'
@@ -11,7 +11,11 @@ interface Status {
 /** What the API only sends to admins: empty lists for a member. */
 type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
 type OptionalLists = AdminLists | 'permissions'
-export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & { people: Person[] }
+export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & {
+  people: Person[]
+  /** Those read by the open pages only: see `useSongLyrics`. */
+  songLyrics: SongLyrics[]
+}
 
 /** What every action may read and change, whatever its domain. */
 export type State = Data & Status
@@ -26,6 +30,7 @@ export const EMPTY: Data = {
   plans: [],
   openPositions: [],
   songs: [],
+  songLyrics: [],
   unavailabilities: [],
   servicePreferences: [],
   checkIns: [],
