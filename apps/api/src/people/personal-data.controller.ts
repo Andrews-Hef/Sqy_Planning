@@ -3,36 +3,24 @@ import type { AuthUser } from '@rassemble/shared'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
-import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData } from './personal-data'
+import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData, requestData, REQUESTS_SELECT, requestsHidden } from './personal-data'
 
 @Injectable()
 export class PersonalDataService {
   constructor(private readonly prisma: PrismaService) {}
 
   async load(personId: string, audience: 'admin' | 'self', accountId?: string) {
-    const person = await snapshot(this.prisma, (tx) => tx.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT }))
-    if (!person || (audience === 'self' && (!accountId || person.user?.id !== accountId))) throw new NotFoundException('Personne introuvable')
-    const journal = person.user ? await this.prisma.journalEntry.findMany({ where: { authorId: person.user.id }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
-    const data = personalData(person, journal, audience)
-    // The administrative export of a fiche cannot be used to read its owner's private correspondence.
-    if (audience !== 'self' || !person.user) return data
-    const requests = await this.prisma.departmentRequest.findMany({
-      where: { authorId: person.user.id },
-      orderBy: { createdAt: 'asc' },
-      select: {
-        title: true, circuitName: true, eventDate: true, createdAt: true,
-        parts: { orderBy: { position: 'asc' }, select: { departmentName: true, questions: true, answers: true, state: true, history: true } },
-      },
+    return snapshot(this.prisma, async (tx) => {
+      const person = await tx.person.findUnique({ where: { id: personId }, select: PERSONAL_DATA_SELECT })
+      if (!person || (audience === 'self' && (!accountId || person.user?.id !== accountId))) throw new NotFoundException('Personne introuvable')
+      const authorId = person.user?.id
+      const journal = authorId ? await tx.journalEntry.findMany({ where: { authorId }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
+      const data = personalData(person, journal, audience)
+      // The administrative export of a fiche cannot be used to read its owner's private correspondence: only that there is some.
+      if (audience === 'admin') return { ...data, demandesAuxDepartements: requestsHidden(authorId ? await tx.departmentRequest.count({ where: { authorId } }) : 0) }
+      const requests = await tx.departmentRequest.findMany({ where: { authorId }, orderBy: { createdAt: 'asc' }, select: REQUESTS_SELECT })
+      return { ...data, demandesAuxDepartements: requests.map(requestData) }
     })
-    return {
-      ...data,
-      demandesAuxDepartements: requests.map((r) => ({
-        titre: r.title, circuit: r.circuitName, envoyeeLe: r.createdAt.toISOString(), dateSouhaitee: r.eventDate?.toISOString().slice(0, 10),
-        volets: r.parts.map((p) => ({
-          departement: p.departmentName, questions: p.questions, reponses: p.answers, etat: p.state, historique: p.history,
-        })),
-      })),
-    }
   }
 }
 

@@ -191,7 +191,11 @@ describe('données d’une personne : droits', () => {
     departmentRequest: {
       findMany: async ({ where }: { where: { authorId: string } }) => {
         expect(where.authorId).toBe(row.user!.id)
-        return []
+        return [{ title: 'M-departmentRequest', circuitName: 'Rencontre', eventDate: d, createdAt: d, parts: [{ departmentName: 'Salles', questions: ['Quand ?'], answers: ['Mardi'], state: 'accepted', history: [{ at: d.toISOString(), action: 'submit', text: '' }, { at: d.toISOString(), action: 'accept', text: 'Oui', by: 'ID-DECIDEUR' }] }] }]
+      },
+      count: async ({ where }: { where: { authorId: string } }) => {
+        expect(where.authorId).toBe(row.user!.id)
+        return 3
       },
     },
     journalEntry: {
@@ -223,7 +227,9 @@ describe('données d’une personne : droits', () => {
   it('un membre reçoit les siennes, d’après sa session, sans les notes mais avec leur mention', async () => {
     const file = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
     expect(asked.at(-1)).toBe('p1')
-    expect(file).toMatchObject({ demandesAuxDepartements: [] })
+    expect(file).toMatchObject({ demandesAuxDepartements: [{ titre: 'M-departmentRequest', volets: [{ historique: [{ action: 'submit' }, { action: 'accept', text: 'Oui' }] }] }] })
+    // Whoever answered did it for the department.
+    expect(JSON.stringify(file)).not.toContain('ID-DECIDEUR')
     expect(file.notesDeSuivi).toBe(NOTES_HIDDEN)
     expect(JSON.stringify(file)).not.toContain('NOTE-PRIVEE')
   })
@@ -236,6 +242,12 @@ describe('données d’une personne : droits', () => {
     const file = await controller.forPerson('p1')
     expect(journalAsked).toEqual({ where: { authorId: 'u1' }, select: { createdAt: true, action: true, type: true } })
     expect(file.journalDeSesActions).toEqual([{ date: d.toISOString(), action: 'modification', objet: 'Chant' }])
+  })
+
+  it('un admin sait que des demandes aux départements existent, et leur nombre, jamais leur contenu', async () => {
+    const file = await controller.forPerson('p1')
+    expect(file).toMatchObject({ demandesAuxDepartements: { nombre: 3, precision: expect.stringContaining('privé') } })
+    expect(JSON.stringify(file)).not.toMatch(/M-departmentRequest|ID-DECIDEUR/)
   })
 
   it('un admin reçoit les tâches sur la personne ; elle-même sait seulement qu’il y en a', () => {

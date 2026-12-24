@@ -2,7 +2,7 @@
  * Tout ce que l'application conserve sur une personne, en JSON lisible (clés en français).
  * Règles pures : la lecture en base est dans personal-data.controller.ts.
  */
-import type { JournalType } from '@rassemble/shared'
+import type { JournalType, RequestMessage } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
 import { TYPE_LABEL } from '../journal/routes'
 
@@ -121,6 +121,29 @@ export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_
 export const JOURNAL_SELECT = { createdAt: true, action: true, type: true } as const satisfies Prisma.JournalEntrySelect
 
 export type JournalRow = Prisma.JournalEntryGetPayload<{ select: typeof JOURNAL_SELECT }>
+
+/** Requests sent to departments. */
+export const REQUESTS_SELECT = {
+  title: true, circuitName: true, eventDate: true, createdAt: true,
+  parts: { orderBy: { position: 'asc' }, select: { departmentName: true, questions: true, answers: true, state: true, history: true } },
+} as const satisfies Prisma.DepartmentRequestSelect
+
+export type RequestDataRow = Prisma.DepartmentRequestGetPayload<{ select: typeof REQUESTS_SELECT }>
+
+/** For their author, who only knows the department: a line of the history also holds the account that wrote it, left out here. */
+export const requestData = (r: RequestDataRow) => ({
+  titre: r.title, circuit: r.circuitName, envoyeeLe: r.createdAt.toISOString(), dateSouhaitee: r.eventDate?.toISOString().slice(0, 10),
+  volets: r.parts.map((p) => ({
+    departement: p.departmentName, questions: p.questions, reponses: p.answers, etat: p.state,
+    historique: (p.history as unknown as RequestMessage[]).map(({ at, action, text }) => ({ at, action, text })),
+  })),
+})
+
+/** For an admin: how many there are, never what they say. */
+export const requestsHidden = (count: number) => ({
+  nombre: count,
+  precision: count ? 'Leur contenu est privé et ne figure pas dans ce fichier : la personne le trouve dans son propre fichier de données.' : 'Aucune demande envoyée à un département.',
+})
 
 /** What a custom field or a question of a form holds. */
 const valueText = (v: { text: string | null; date: Date | null; flag: boolean | null; option: { name: string } | null }) => v.option?.name ?? v.text ?? day(v.date) ?? (v.flag ? 'oui' : 'non')
