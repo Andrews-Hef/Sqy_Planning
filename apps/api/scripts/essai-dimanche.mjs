@@ -83,11 +83,13 @@ function printCalls(title) {
 /** No answer from the API (ConnectionError in the web app). */
 class Down extends Error {}
 
+const retryDelay = (n) => Math.min(2_000 * 2 ** n, 60_000) * (0.75 + Math.random() / 2)
+
 const count = { reloads: 0, dropped: 0, stuck: 0, toasts: 0, interruptions: 0 }
 
 class Phone {
   constructor(base, i, password) {
-    Object.assign(this, { base, i, password, loads: 0, waiting: 0, attempts: 0, lastReload: -Infinity, data: null })
+    Object.assign(this, { base, i, password, loads: 0, waiting: 0, attempts: 0, failures: 0, lastReload: -Infinity, data: null })
   }
 
   async send(kind, method, path, body) {
@@ -134,29 +136,43 @@ class Phone {
     this.waiting++
     const res = await this.call('chargement', 'GET', '/bootstrap').catch(() => null)
     this.waiting--
+    this.busy = res?.status === 503
     if (id !== this.loads) return void count.dropped++
     if (res?.status === 200) {
       this.data = res.data
       this.attempts = 0
       this.follow()
     } else if (res) {
-      // An error of the API: a toast, or on the first load a screen that waits for a click.
+      // An error of the API: a toast, or on the first load a screen that tries again by itself if the server was too busy, or waits for a click.
       count[this.data ? 'toasts' : 'stuck']++
-      if (!this.data) setTimeout(() => this.load(), 5_000)
+      if (!this.data) setTimeout(() => this.load(), this.busy ? retryDelay(this.attempts++) : 5_000)
     } else {
       count.interruptions++
       this.close()
-      setTimeout(() => this.load(), Math.min(2_000 * 2 ** this.attempts++, 60_000) * (0.75 + Math.random() / 2))
+      setTimeout(() => this.load(), retryDelay(this.attempts++))
     }
   }
 
   reloadSoon() {
-    this.timer ??= setTimeout(() => {
-      this.timer = undefined
-      this.lastReload = Date.now()
-      count.reloads++
-      void this.load()
-    }, Math.max(300, 3_000 - (Date.now() - this.lastReload)) + Math.random() * 1_000)
+    if (this.reloading) this.changedMeanwhile = true
+    else this.timer ??= setTimeout(() => this.reload(), Math.max(300, 3_000 - (Date.now() - this.lastReload)) + Math.random() * 1_000)
+  }
+
+  /** One at a time: what changes meanwhile is read by a single one after it. */
+  async reload() {
+    this.timer = undefined
+    this.lastReload = Date.now()
+    this.changedMeanwhile = false
+    this.reloading = true
+    count.reloads++
+    await this.load()
+    this.reloading = false
+    if (!this.socket) return
+    if (this.busy) this.timer = setTimeout(() => this.reload(), retryDelay(this.failures++))
+    else {
+      this.failures = 0
+      if (this.changedMeanwhile) this.reloadSoon()
+    }
   }
 
   follow() {
