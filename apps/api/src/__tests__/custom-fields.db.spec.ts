@@ -7,7 +7,7 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { BootstrapData, CustomField, ImportPreview, ImportResult, PersonListResult } from '@rassemble/shared'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
 import { startApi, type Who } from './live-api'
 
@@ -93,11 +93,10 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
     const answer = await fill(ids.member, field.id, 'VALEUR-MEMBRE')
     expect(answer.status).toBe(200)
     expect(answer.text).not.toContain('VALEUR-MEMBRE')
-    await vi.waitFor(async () => {
-      const lines = await prisma.journalEntry.findMany({ where: { objectId: { in: [field.id, ids.member] } } })
-      expect(lines.map((l) => l.type)).toEqual(expect.arrayContaining(['customField', 'person']))
-      expect(JSON.stringify(lines, (_, v) => (typeof v === 'bigint' ? String(v) : v))).not.toMatch(/VALEUR|Journal/)
-    })
+    await api.journalWritten()
+    const lines = await prisma.journalEntry.findMany({ where: { objectId: { in: [field.id, ids.member] } } })
+    expect(lines.map((l) => l.type)).toEqual(expect.arrayContaining(['customField', 'person']))
+    expect(JSON.stringify(lines, (_, v) => (typeof v === 'bigint' ? String(v) : v))).not.toMatch(/VALEUR|Journal/)
   })
 
   it('même champ créé plusieurs fois au même instant : un seul est créé, les autres sont refusés', async () => {

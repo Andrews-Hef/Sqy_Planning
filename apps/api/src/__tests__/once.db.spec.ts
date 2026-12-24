@@ -34,14 +34,10 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     expect(res.status, `${path} ${res.text}`).toBe(201)
     return res.data
   }
-  /** Lines of the journal by the people of this test. It is written after the answer: read until it stops growing. */
+  /** Lines of the journal by the people of this test. */
   const lines = async () => {
-    for (let last = -1; ; ) {
-      const count = await prisma.journalEntry.count({ where: { authorId: { in: authors } } })
-      if (count === last) return count
-      last = count
-      await new Promise((resolve) => setTimeout(resolve, 150))
-    }
+    await api.journalWritten()
+    return prisma.journalEntry.count({ where: { authorId: { in: authors } } })
   }
 
   const paths: Record<string, () => Promise<{ who?: Who; path: string; body: object }>> = {}

@@ -7,7 +7,7 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { BootstrapData, Form, FormLossRefusal, FormResponse, MergePreview } from '@rassemble/shared'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
 import { startApi, type Who } from './live-api'
 
@@ -194,11 +194,10 @@ describe.skipIf(!url)('formulaires, vraie base', () => {
     await call('admin', 'GET', `/forms/${form.id}/export`)
     await call('admin', 'POST', `/forms/${form.id}/close`)
     await call('admin', 'DELETE', `/forms/${form.id}`)
-    await vi.waitFor(async () => {
-      const lines = await prisma.journalEntry.findMany({ where: { objectId: form.id }, orderBy: { id: 'asc' } })
-      expect(lines.map((l) => `${l.action} ${l.type}`).sort()).toEqual(['create form', 'delete form', 'export form', 'update formClosing', 'update formOpening'])
-      expect(JSON.stringify(lines)).not.toMatch(/QUESTION|REPONSE/)
-    })
+    await api.journalWritten()
+    const lines = await prisma.journalEntry.findMany({ where: { objectId: form.id }, orderBy: { id: 'asc' } })
+    expect(lines.map((l) => `${l.action} ${l.type}`).sort()).toEqual(['create form', 'delete form', 'export form', 'update formClosing', 'update formOpening'])
+    expect(JSON.stringify(lines)).not.toMatch(/QUESTION|REPONSE/)
     const member = await prisma.user.findFirstOrThrow({ where: { personId: ids.member } })
     expect(await prisma.journalEntry.count({ where: { authorId: member.id } })).toBe(0)
   })
