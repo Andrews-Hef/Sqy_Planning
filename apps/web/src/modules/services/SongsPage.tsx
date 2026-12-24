@@ -104,7 +104,7 @@ export function SongsPage() {
                 const next = [...uses].reverse().find((u) => isUpcoming(u.plan.date))
                 return (
                   <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpen({ id: song.id })}>
-                    <td className="px-5 py-3">
+                    <td className="px-5 py-3 wrap-anywhere">
                       <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen({ id: song.id })}>
                         {song.title}
                       </button>
@@ -120,7 +120,7 @@ export function SongsPage() {
                       {!history.ready ? '…' : last ? formatDateYear(last.plan.date) : 'Jamais'}
                       {next && <div className="text-xs text-(--accent)">Prévu le {formatDateYear(next.plan.date)}</div>}
                     </td>
-                    <td className="px-5 py-3 text-right tabular-nums">{history.ready ? `${uses.filter((u) => !isUpcoming(u.plan.date)).length} fois` : '…'}</td>
+                    <td className="px-5 py-3 text-right whitespace-nowrap tabular-nums">{history.ready ? `${uses.filter((u) => !isUpcoming(u.plan.date)).length} fois` : '…'}</td>
                   </tr>
                 )
               })}
@@ -194,7 +194,9 @@ export function SongSheet({ song, uses, history, lyrics, onEdit }: SongSheetProp
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
         {details.map((d) => (
-          <span key={d}>{d}</span>
+          <span key={d} className="min-w-0">
+            {d}
+          </span>
         ))}
       </div>
 
@@ -283,7 +285,7 @@ export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongF
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <div className="sm:col-span-2">
           <Field label="Titre">
             <Input autoFocus value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={200} required aria-describedby={similar.length ? 'similar-titles' : undefined} />
@@ -291,7 +293,7 @@ export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongF
           {similar.length > 0 && (
             <p id="similar-titles" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
               <AlertTriangle className="mt-px size-3.5 shrink-0" />
-              <span>
+              <span className="min-w-0">
                 Titre proche déjà dans la bibliothèque : {similar.map((x) => `« ${x.title} »`).join(', ')}. Vérifiez qu’il ne s’agit pas du même chant.
               </span>
             </p>
