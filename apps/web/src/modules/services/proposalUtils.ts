@@ -1,7 +1,7 @@
 import type { DayMoment, Plan, ProposedAssignment, ServicePreference } from '@rassemble/shared'
 import { dayFormatter } from '../../lib/churchTime'
 import { formatDateYear } from '../../lib/format'
-import { countsAsService } from './planUtils'
+import { countsAsService, plansAround } from './planUtils'
 
 /** Same limit as the API. */
 export const MAX_PER_MONTH = 31
@@ -34,6 +34,9 @@ export const WITH_HOUSEHOLD: Record<NonNullable<ProposedAssignment['withHousehol
   suggested: 'Préfère servir en famille : une personne de son foyer est aussi proposée',
 }
 
+/** The longest month, when the clocks go back. */
+const MONTH_HOURS = 31 * 24 + 1
+
 /**
  * How many times each person serves on the other plans of the plan's calendar month, refusals left
  * out. Same rule as the API (services/proposal.ts), in the church's time zone.
@@ -41,9 +44,10 @@ export const WITH_HOUSEHOLD: Record<NonNullable<ProposedAssignment['withHousehol
 export function servicesThatMonth(plan: Plan, plans: Plan[], timeZone: string): Map<string, number> {
   const day = dayFormatter(timeZone)
   const month = (p: Plan) => day(p.date).slice(0, 7)
+  const thisMonth = month(plan)
   const counts = new Map<string, number>()
-  for (const p of plans) {
-    if (p.id === plan.id || month(p) !== month(plan)) continue
+  for (const p of plansAround(plan, plans, MONTH_HOURS)) {
+    if (month(p) !== thisMonth) continue
     for (const a of p.assignments) if (countsAsService(a.status)) counts.set(a.personId, (counts.get(a.personId) ?? 0) + 1)
   }
   return counts
