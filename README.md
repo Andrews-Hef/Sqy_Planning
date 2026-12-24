@@ -30,16 +30,13 @@ Relancer `npm run seed -w @rassemble/api` remet les données de démo à zéro.
 
 ## Tests sur PostgreSQL
 
-Les tests ordinaires se lancent avec `npm test`. Pour inclure les scénarios sur une vraie base, réserver une base PostgreSQL vide à ces tests et définir `TEST_DATABASE_URL` avec son adresse. Les tests y créent, modifient et suppriment des données fictives. Ne jamais utiliser une base de production.
-
-Depuis la racine du dépôt, sur macOS ou Linux, avec Node 24 et les dépendances installées :
+Les tests ordinaires se lancent avec `npm test`. Les scénarios sur une vraie base demandent une base réservée aux tests, dont le nom contient « test » (toute autre est refusée). Ils y créent, modifient et suppriment des données fictives. Ne jamais utiliser une base de production.
 
 ```sh
-DATABASE_URL="${TEST_DATABASE_URL:?Définir TEST_DATABASE_URL pour la base de test}" npm run prisma:deploy -w @rassemble/api
-npm test
+TEST_DATABASE_URL=postgresql://…/rassemble_test npm run test:base
 ```
 
-Exporter la variable avant les deux commandes. Aucune donnée de démonstration n’est nécessaire. Les fichiers de tests qui partagent cette base passent les uns après les autres.
+La commande applique les migrations, construit l'API et lance tous les tests, en une minute environ. Arrêter `dev:api` avant : elle reconstruit `dist`. Le compte PostgreSQL doit pouvoir créer des bases. La CI lance la même commande.
 
 ## Déployer sur un serveur (Docker + Caddy)
 

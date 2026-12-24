@@ -1,6 +1,6 @@
 /**
  * Deux admins modifient la même chose, contre une vraie base et par les routes (common/previous.ts).
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test change est remis ou effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test change est remis ou effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run edits.db
  */
@@ -47,8 +47,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.prisma.resource.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.group.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.household.deleteMany({ where: { name: { startsWith: RUN } } })
-    if (church) await api.prisma.organization.update({ where: { id: 1 }, data: { phone: church.phone, city: church.city } })
-    if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { schedule: page.schedule, links: page.links as object[] } })
+    if (church) await api.prisma.organization.update({ where: { id: 1 }, data: church })
+    if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { ...page, links: page.links as object[] } })
     else await api.prisma.publicPage.deleteMany()
     await api.stop()
   })

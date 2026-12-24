@@ -98,6 +98,12 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
 
+### Tests sur une vraie base (mission 66)
+
+- [x] La CI lance les tests qui ont besoin de PostgreSQL, la mise à jour d'une base remplie d'anciennes données et les parcours essentiels. Un seul test ignoré la fait échouer.
+- [ ] Une fois ce contrôle vu au vert, le rendre obligatoire avant d'accepter une proposition (réglage du dépôt).
+- [ ] Avant 2030 : des tests utilisent 2030 et 2031 comme « futur » et finiront par échouer.
+
 ### Passe de sécurité (mission 64)
 
 - [x] Les 151 routes de l’API appelées avec chaque type de compte et chaque droit seul : aucun accès de trop. Le contrôle est maintenant un test permanent.

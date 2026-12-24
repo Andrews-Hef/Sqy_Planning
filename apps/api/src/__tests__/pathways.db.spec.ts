@@ -1,6 +1,6 @@
 /**
  * Parcours contre une vraie base : droits, étapes retirées, écritures au même instant, fusion.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run pathways.db
  */
@@ -81,13 +81,15 @@ describe.skipIf(!url)('parcours, vraie base', () => {
   })
 
   it('le journal dit qui entre et sort, sans nom d’étape', async () => {
+    // No line of an earlier test comes after these ones.
+    await api.journalWritten()
     const pathway = await create()
     const f = await placed(pathway)
     await move(f, 0, 1, pathway)
     await end(f)
     const { id: authorId } = await prisma.user.findFirstOrThrow({ where: { personId: api.ids.admin } })
-    // Written once the answer is sent.
-    await expect.poll(async () => (await prisma.journalEntry.findMany({ where: { authorId }, orderBy: { id: 'desc' }, take: 4 })).map((l) => `${l.action} ${l.type}`).sort()).toEqual(['create pathway', 'create pathwayEntry', 'update pathwayExit', 'update pathwayFollowUp'])
+    await api.journalWritten()
+    expect((await prisma.journalEntry.findMany({ where: { authorId }, orderBy: { id: 'desc' }, take: 4 })).map((l) => `${l.action} ${l.type}`).sort()).toEqual(['create pathway', 'create pathwayEntry', 'update pathwayExit', 'update pathwayFollowUp'])
     expect(JSON.stringify(await prisma.journalEntry.findMany({ where: { authorId } }))).not.toMatch(/ETAPE-/)
   })
 

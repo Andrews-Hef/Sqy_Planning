@@ -1,6 +1,6 @@
 /**
  * Qui le temps réel prévient d'un pointage ou d'un message : exactement les comptes dont une lecture change.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run audience.db
  */
@@ -70,7 +70,8 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
 
   it('pointage : ceux qui gèrent les présences, pas la personne arrivée', async () => {
     const { personId } = accounts.get('arrivé')!
-    const changed = await changedBy(['/bootstrap', '/history/plans', '/stats?from=2026-01-01&to=2026-12-31', `/history/events/${ids.event}`, `/history/people/${personId}`], async () => {
+    const year = new Date().getFullYear()
+    const changed = await changedBy(['/bootstrap', '/history/plans', `/stats?from=${year}-01-01&to=${year}-12-31`, `/history/events/${ids.event}`, `/history/people/${personId}`], async () => {
       return api.call('admin', 'POST', '/check-ins', { id: randomUUID(), personId, eventId: ids.event, eventName: run, date: new Date().toISOString() })
     })
     expect(changed).toEqual(['admin', 'attendance'])

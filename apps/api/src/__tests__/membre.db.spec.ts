@@ -1,6 +1,6 @@
 /**
  * Ce qu'un membre, puis chaque droit délégué seul, lit et peut écrire quand toutes les fonctions contiennent des données d'un autre, par les vraies routes.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run membre.db
  */

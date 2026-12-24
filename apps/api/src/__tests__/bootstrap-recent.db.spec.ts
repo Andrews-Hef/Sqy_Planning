@@ -1,7 +1,7 @@
 /**
  * /bootstrap n'envoie que le récent ; le reste se lit à la demande. Contre une vraie base : rien ne manque quand on
  * réunit les deux, et personne ne lit dans l'historique plus que ce que /bootstrap lui envoyait en entier avant.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base).
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run bootstrap-recent.db
  */
