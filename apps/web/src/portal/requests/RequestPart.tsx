@@ -9,7 +9,8 @@ import { Modal } from '../../components/ui/Modal'
 import { formatDateTime, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { decisionActions, TEXT_LIMIT, type DecisionAction, type PartRole } from './requestUtils'
+import { useConnectionStore } from '../../store/useConnectionStore'
+import { alreadySaved, decisionActions, TEXT_LIMIT, type DecisionAction, type PartRole } from './requestUtils'
 
 const STATUS: Record<RequestState, { label: string; tone: 'amber' | 'blue' | 'green' | 'red' | 'slate' }> = {
   pending: { label: 'En cours', tone: 'blue' },
@@ -56,7 +57,7 @@ export function PartDetails({ part }: { part: DepartmentPart }) {
         <ol className="mt-3 space-y-3 border-l border-line pl-3">
           {part.history.map((message, i) => <li key={i} className="space-y-1 break-words">
             <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span className="font-medium">{MESSAGE_LABEL[message.action]}</span>
+              <span className="font-medium">{MESSAGE_LABEL[message.action]}{message.by && ` · ${message.by}`}</span>
               <time className="text-xs text-ink-soft" dateTime={message.at}>{formatDateTime(message.at)}</time>
             </div>
             {message.text && <p className="whitespace-pre-wrap text-ink-soft">{message.text}</p>}
@@ -106,10 +107,13 @@ export function DecisionDialog({ part, role, opening, onClose }: { part: Departm
   const [revision, setRevision] = useState(opening.revision)
   const [text, setText] = useState('')
   const { saving, error, setError, save } = useSave()
+  const interrupted = useConnectionStore((s) => s.interrupted)
   const action = opening.action
   const info = ACTION[action]
   const allowed = part && decisionActions(part, role).includes(action)
   const changed = part && part.revision !== revision
+  // The API's reply was lost, not the decision.
+  const saved = changed && alreadySaved(part, { revision, action, text })
   const required = action !== 'accept'
 
   const submit = async (e: FormEvent) => {
@@ -119,7 +123,10 @@ export function DecisionDialog({ part, role, opening, onClose }: { part: Departm
   }
   return (
     <Modal open onClose={() => { if (!saving) onClose() }} title={info.title}>
-      {!part ? <EmptyPart onClose={onClose} /> : (
+      {!part ? <Notice onClose={onClose}>{interrupted
+        ? 'Connexion interrompue. Gardez cette fenêtre ouverte : votre saisie reviendra avec la connexion.'
+        : 'Ce volet n’est plus en cours : il a été terminé ou retiré, ou vous n’en êtes plus destinataire. Si vous veniez de l’enregistrer, retrouvez-le parmi les demandes terminées.'}</Notice>
+        : saved ? <Notice onClose={onClose}>C’est déjà enregistré : il n’y a rien à renvoyer.</Notice> : (
         <form className="space-y-4" onSubmit={submit}>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <p className="break-words text-sm font-medium">{part.departmentName}</p>
@@ -148,6 +155,6 @@ export function DecisionDialog({ part, role, opening, onClose }: { part: Departm
   )
 }
 
-function EmptyPart({ onClose }: { onClose: () => void }) {
-  return <div className="space-y-4"><ErrorMessage>Ce volet n’est plus disponible.</ErrorMessage><Button variant="secondary" onClick={onClose}>Fermer</Button></div>
+function Notice({ children, onClose }: { children: string; onClose: () => void }) {
+  return <div className="space-y-4"><p role="status" className="text-sm">{children}</p><Button variant="secondary" onClick={onClose}>Fermer</Button></div>
 }

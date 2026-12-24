@@ -1,6 +1,6 @@
 import type { AssignedPart, DepartmentPart, RequestCircuit, RequestDesk } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { agendaParts, availableCircuits, byNewest, decisionActions, draftProblem, inboxGroup, lostAnswers, missingRecipients, newDraft, refreshDraft, selectedPrerequisites, selectedParts, submission } from './requestUtils'
+import { agendaParts, alreadySaved, availableCircuits, byNewest, decisionActions, draftProblem, inboxGroup, lostAnswers, missingRecipients, newDraft, readPages, refreshDraft, selectedPrerequisites, selectedParts, submission } from './requestUtils'
 
 const circuit = (steps: RequestCircuit['steps'], id = 'circuit', enabled = true): RequestCircuit => ({ id, name: id, description: '', enabled, steps })
 const step = (departmentId: string, questions: string[] = [], optional = false, requires: string[] = []): RequestCircuit['steps'][number] => ({ departmentId, questions, optional, requires })
@@ -8,7 +8,7 @@ const desk = (circuits: RequestCircuit[], revision = 1, recipients: Record<strin
   revision,
   circuits,
   departments: Object.entries(recipients).map(([id, names]) => ({ id, name: id, recipients: names })),
-  mine: [], inbox: [], receives: true,
+  mine: [], inbox: [], receives: [],
 })
 const part = (state: DepartmentPart['state'], blocked = false): DepartmentPart => ({
   id: 'part', departmentId: 'd', departmentName: 'Département', questions: [], answers: [], state, revision: 1, blocked, history: [],
@@ -124,5 +124,29 @@ describe('décisions, boîte de réception et agenda', () => {
 
   it('compare les demandes de la plus récente à la plus ancienne', () => {
     expect([{ createdAt: '2026-01-01' }, { createdAt: '2026-02-01' }].sort(byNewest).map(({ createdAt }) => createdAt)).toEqual(['2026-02-01', '2026-01-01'])
+  })
+})
+
+describe('réponse perdue et demandes terminées', () => {
+  it('reconnaît une décision déjà enregistrée, même si le dossier a avancé depuis', () => {
+    const at = '2026-01-01T00:00:00Z'
+    const saved: DepartmentPart = { ...part('pending'), revision: 2, history: [{ at, action: 'submit', text: '' }, { at, action: 'clarify', text: 'Quand ?' }, { at, action: 'reply', text: 'Mardi' }] }
+    expect(alreadySaved(saved, { revision: 0, action: 'clarify', text: ' Quand ? ' })).toBe(true)
+    expect(alreadySaved(saved, { revision: 1, action: 'reply', text: 'Mardi' })).toBe(true)
+    expect(alreadySaved(saved, { revision: 0, action: 'clarify', text: 'Où ?' })).toBe(false)
+    expect(alreadySaved(saved, { revision: 0, action: 'accept', text: '' })).toBe(false)
+    expect(alreadySaved(saved, { revision: 2, action: 'accept', text: '' })).toBe(false)
+  })
+
+  it('relit ensemble les pages déjà affichées, et s’arrête à la dernière', async () => {
+    const asked: (string | undefined)[] = []
+    const read = async (after?: { at: string; id: string }) => {
+      asked.push(after?.id)
+      const n = Number(after?.id ?? 0) + 1
+      return { items: [n], next: n < 3 ? { at: '2026-01-01', id: String(n) } : undefined }
+    }
+    expect(await readPages(read, 2)).toEqual({ items: [1, 2], next: { at: '2026-01-01', id: '2' } })
+    expect(await readPages(read, 9)).toEqual({ items: [1, 2, 3], next: undefined })
+    expect(asked).toEqual([undefined, '1', undefined, '1', '2'])
   })
 })

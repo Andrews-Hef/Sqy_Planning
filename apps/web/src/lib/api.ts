@@ -1,4 +1,4 @@
-import type { DepartmentPart, DepartmentRequest, RequestDecision, RequestDesk, RequestSettings, RequestSubmission } from '@rassemble/shared'
+import type { AssignedPart, DepartmentPart, DepartmentRequest, PastRequests, RequestCursor, RequestDecision, RequestDesk, RequestSettings, RequestSettingsUpdate, RequestSubmission } from '@rassemble/shared'
 import type {
   Announcement,
   Arrangement,
@@ -202,7 +202,12 @@ export const api = {
   departmentRequests: {
     desk: () => get<RequestDesk>('/department-requests'),
     settings: () => get<RequestSettings>('/department-requests/settings'),
-    save: (input: RequestSettings) => request<RequestSettings>('PUT', '/department-requests/settings', input),
+    /** Refused with `loss` when open parts would be left without a recipient, without `confirmedLoss`. */
+    save: (input: RequestSettingsUpdate, confirmedLoss = 0) => patch<RequestSettings>(`/department-requests/settings?confirmedLoss=${confirmedLoss}`, input),
+    /** Finished requests, after the last one read. */
+    pastMine: (after?: RequestCursor) => get<PastRequests<DepartmentRequest>>(`/department-requests/past/mine?${new URLSearchParams({ ...after })}`),
+    pastInbox: (filters: { departmentId?: string; week?: string }, after?: RequestCursor) =>
+      get<PastRequests<AssignedPart>>(`/department-requests/past/inbox?${new URLSearchParams({ ...filters, ...after })}`),
     submit: (input: RequestSubmission) => post<DepartmentRequest>('/department-requests', input),
     withdraw: (id: string) => post<DepartmentRequest>(`/department-requests/${id}/withdraw`),
     decide: (id: string, input: RequestDecision) => post<DepartmentPart>(`/department-requests/parts/${id}/decision`, input),

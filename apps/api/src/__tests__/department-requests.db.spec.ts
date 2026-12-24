@@ -1,9 +1,11 @@
 /** Portail des demandes privées par les routes et une vraie base, avec des destinataires fictifs. */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { DepartmentPart, DepartmentRequest, RequestDecision, RequestDesk, RequestSettings, RequestSubmission } from '@rassemble/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { AssignedPart, DepartmentPart, DepartmentRequest, PastRequests, RequestDecision, RequestDesk, RequestSettings, RequestSettingsUpdate, RequestState, RequestSubmission } from '@rassemble/shared'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { DepartmentRequestSettings, Prisma } from '../generated/prisma/client'
+import { today } from '../calendar/rules'
+import { RealtimeGateway } from '../realtime/realtime.gateway'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -43,9 +45,19 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
   }
 
   const getSettings = () => api.call<RequestSettings>('admin', 'GET', SETTINGS)
-  const update = (settings: RequestSettings) => api.call<RequestSettings>('admin', 'PUT', SETTINGS, settings)
-  const save = async (settings: RequestSettings) => {
-    const result = await update(settings)
+  /** What the settings screen sends: only what differs from `base`. */
+  const changes = (next: RequestSettings, base: RequestSettings): RequestSettingsUpdate => {
+    const edited = <T extends { id: string }>(now: T[], then: T[]) => now.filter((x) => JSON.stringify(x) !== JSON.stringify(then.find((t) => t.id === x.id)))
+    const removed = (now: { id: string }[], then: { id: string; revision?: number }[]) => then.filter((x) => !now.some((n) => n.id === x.id)).map(({ id, revision }) => ({ id, revision: revision! }))
+    return {
+      departments: edited(next.departments, base.departments), circuits: edited(next.circuits, base.circuits),
+      removedDepartments: removed(next.departments, base.departments), removedCircuits: removed(next.circuits, base.circuits),
+    }
+  }
+  const update = (settings: RequestSettings, confirmedLoss?: number, base = config) =>
+    api.call<RequestSettings & { loss?: number; message?: string }>('admin', 'PATCH', `${SETTINGS}${confirmedLoss === undefined ? '' : `?confirmedLoss=${confirmedLoss}`}`, changes(settings, base))
+  const save = async (settings: RequestSettings, confirmedLoss?: number, base = config) => {
+    const result = await update(settings, confirmedLoss, base)
     expect(result.status, result.text).toBe(200)
     config = result.data
   }
@@ -73,7 +85,7 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
     autreAdmin = await newAccount('Autre admin', 'admin')
     invite = (await api.prisma.user.create({ data: { email: `${RUN}-invite@exemple.fr`, personId: await api.newPerson('Invité') } })).id
     const initial = (await getSettings()).data
-    await save({
+    const next: RequestSettings = {
       ...initial,
       departments: [...initial.departments,
         { id: ROOM, name: `${RUN} Salle`, recipientIds: [author, salle.id] },
@@ -91,7 +103,8 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
           { departmentId: PRIVATE, questions: ['Question privée'], optional: false, requires: [] },
         ] },
       ],
-    })
+    }
+    await save(next, undefined, initial)
   })
 
   afterAll(async () => {
@@ -107,11 +120,11 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
 
   it('réglages réservés aux admins et concurrentiels : aucun identifiant de compte ni brouillon au portail', async () => {
     expect((await api.call('member', 'GET', SETTINGS)).status).toBe(403)
-    expect((await api.call('member', 'PUT', SETTINGS, config)).status).toBe(403)
+    expect((await api.call('member', 'PATCH', SETTINGS, changes(config, config))).status).toBe(403)
     const delegated = await api.prisma.accessRole.create({ data: { name: RUN, permissions: ['people', 'announcements', 'events'], users: { connect: { id: nouveau.id } } } })
     try {
       expect((await api.callAs(nouveau.token, 'GET', SETTINGS)).status).toBe(403)
-      expect((await api.callAs(nouveau.token, 'PUT', SETTINGS, config)).status).toBe(403)
+      expect((await api.callAs(nouveau.token, 'PATCH', SETTINGS, changes(config, config))).status).toBe(403)
     } finally { await api.prisma.accessRole.delete({ where: { id: delegated.id } }) }
 
     const desk = await getDesk()
@@ -122,8 +135,8 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
     expect(desk.text).not.toContain('recipientIds')
     for (const id of [author, salle.id, communication.id]) expect(desk.text).not.toContain(id)
     expect(desk.text).not.toContain('@exemple.fr')
-    expect((await getDesk(salle.token)).data.receives).toBe(true)
-    expect((await getDesk(autreAdmin.token)).data.receives).toBe(false)
+    expect((await getDesk(salle.token)).data.receives).toEqual([{ id: ROOM, name: `${RUN} Salle` }])
+    expect((await getDesk(autreAdmin.token)).data.receives).toEqual([])
     expect((await update(reviseRecipients(COM, [invite]))).status).toBe(400)
 
     const old = config
@@ -131,7 +144,7 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
       { ...old, circuits: old.circuits.map((c) => c.id === MEETING ? { ...c, description: 'A' } : c) },
       { ...old, circuits: old.circuits.map((c) => c.id === MEETING ? { ...c, description: 'B' } : c) },
     ]
-    const results = await Promise.all(choices.map(update))
+    const results = await Promise.all(choices.map((c) => update(c)))
     expect(results.map((r) => r.status).sort()).toEqual([200, 409])
     config = results.find((r) => r.status === 200)!.data
     expect((await getSettings()).data).toEqual(config)
@@ -211,12 +224,215 @@ describe.skipIf(!url)('demandes aux départements, vraie base', () => {
     expect((await decision(com.id, { revision: 4, action: 'accept', text: '' }, communication.token)).status).toBe(409)
   })
 
+  /** Straight into the database: as many as needed, without the limit of open requests. */
+  const seed = (n: number, state: RequestState, eventDate?: string, createdAt = new Date('2026-01-05T08:00:00Z')) =>
+    api.prisma.$transaction(Array.from({ length: n }, (_, i) => api.prisma.departmentRequest.create({
+      data: {
+        id: randomUUID(), authorId: author, circuitName: 'Rencontre', title: `${RUN} ${state} ${i}`, createdAt, eventDate: eventDate ? new Date(eventDate) : null,
+        parts: { create: [{ position: 0, departmentId: ROOM, departmentName: 'Salle', recipientIds: [salle.id], questions: ['Quand ?'], answers: ['SECRET-SALLE'], requires: [], state, history: [{ at: createdAt.toISOString(), action: 'submit', text: '' }] }] },
+      },
+      include: { parts: true },
+    })))
+  const clear = () => api.prisma.departmentRequest.deleteMany({ where: { authorId: author } })
+
+  it('20 demandes ouvertes au plus, même envoyées ensemble ; un renvoi n’est pas une demande de plus', async () => {
+    await clear()
+    await seed(19, 'pending')
+    await seed(3, 'rejected')
+    const [a, b] = [request(), request()]
+    const answers = await Promise.all([submit(a), submit(b)])
+    expect(answers.map((r) => r.status).sort()).toEqual([201, 409])
+    expect(answers.find((r) => r.status === 409)!.text).toContain('Vous avez déjà 20 demandes en cours.')
+    const first = answers.find((r) => r.status === 201)!
+    expect(await submit(first === answers[0] ? a : b)).toEqual(first)
+    const again = first === answers[0] ? b : a
+    expect((await submit(again)).status).toBe(409)
+    expect((await api.call('member', 'POST', `${PATH}/${first.data.id}/withdraw`)).status).toBe(200)
+    expect((await submit(again)).status).toBe(201)
+    await clear()
+  })
+
+  it('la page ne reçoit que ce qui est ouvert ou accepté pour aujourd’hui et après ; le reste par pages, à ceux qui y ont droit', async () => {
+    await clear()
+    const day = today()
+    const [old] = await seed(1, 'accepted', '2026-01-08', new Date('2026-01-01T08:00:00Z'))
+    const [undated] = await seed(1, 'accepted')
+    const [next] = await seed(1, 'accepted', day)
+    const [open] = await seed(1, 'clarify', '2020-01-01')
+    await seed(61, 'withdrawn')
+
+    expect((await getDesk()).data.mine.map((r) => r.id).sort()).toEqual([next.id, open.id].sort())
+    expect((await getDesk(salle.token)).data.inbox.map((p) => p.id).sort()).toEqual([next.parts[0].id, open.parts[0].id].sort())
+
+    const readAll = async <T extends { id: string }>(token: string | undefined, path: string) => {
+      const items: T[] = []
+      let next: PastRequests<T>['next']
+      let pages = 0
+      do {
+        const query = next ? `?${new URLSearchParams({ ...next })}` : ''
+        const { status, data, text } = token ? await api.callAs<PastRequests<T>>(token, 'GET', path + query) : await api.call<PastRequests<T>>('member', 'GET', path + query)
+        expect(status, text).toBe(200)
+        expect(data.items.length).toBeLessThanOrEqual(30)
+        expect(text).not.toMatch(/recipientIds|@exemple\.fr/)
+        items.push(...data.items)
+        next = data.next
+        pages++
+      } while (next)
+      return { pages, ids: items.map((x) => x.id) }
+    }
+    const mine = await readAll<DepartmentRequest>(undefined, `${PATH}/past/mine`)
+    expect(mine.pages).toBe(3)
+    expect(new Set(mine.ids).size).toBe(64)
+    expect(mine.ids).toHaveLength(64)
+    expect(mine.ids.at(-1)).toBe(old.id)
+    expect(mine.ids).toContain(undated.id)
+    expect(mine.ids).not.toContain(open.id)
+    const inbox = await readAll<AssignedPart>(salle.token, `${PATH}/past/inbox`)
+    expect(new Set(inbox.ids).size).toBe(64)
+    expect(inbox.ids).toHaveLength(64)
+
+    const week = (token: string, monday: string) => api.callAs<PastRequests<AssignedPart>>(token, 'GET', `${PATH}/past/inbox?week=${monday}`)
+    expect((await week(salle.token, '2026-01-05')).data.items.map((p) => p.id)).toEqual([old.parts[0].id])
+    expect((await week(salle.token, '2026-01-12')).data).toEqual({ items: [] })
+    expect((await week(salle.token, '2026-02-30')).status).toBe(400)
+    expect((await week(salle.token, `2026-01-05&departmentId=${COM}`)).data.items).toEqual([])
+    expect((await week(salle.token, `2026-01-05&departmentId=${ROOM}`)).data.items).toHaveLength(1)
+
+    // Neither an admin, nor another department, nor the author in the place of the recipient.
+    for (const token of [autreAdmin.token, communication.token, nouveau.token]) {
+      expect((await readAll(token, `${PATH}/past/inbox`)).ids).toEqual([])
+      expect((await readAll(token, `${PATH}/past/mine`)).ids).toEqual([])
+      expect((await week(token, '2026-01-05')).data.items).toEqual([])
+    }
+    expect((await readAll(undefined, `${PATH}/past/inbox`)).ids).toEqual([])
+    // Accepted a long time ago, or the account named afterwards: both conditions stay, whatever the page.
+    await api.prisma.departmentRequestPart.update({ where: { id: old.parts[0].id }, data: { recipientIds: [] } })
+    expect((await week(salle.token, '2026-01-05')).data.items).toEqual([])
+    await clear()
+  })
+
+  it('deux admins changent deux éléments différents : les deux passent ; le même envoi deux fois n’écrit rien', async () => {
+    const opened = config
+    const rename = (id: string, name: string): RequestSettings => ({ ...opened, departments: opened.departments.map((d) => d.id === id ? { ...d, name: `${RUN} ${name}` } : d) })
+    const results = await Promise.all([update(rename(ROOM, 'Salle b')), update(rename(TECH, 'Technique b'))])
+    expect(results.map((r) => r.status)).toEqual([200, 200])
+    config = (await getSettings()).data
+    expect(config.departments.find((d) => d.id === ROOM)?.name).toBe(`${RUN} Salle b`)
+    expect(config.departments.find((d) => d.id === TECH)?.name).toBe(`${RUN} Technique b`)
+    expect(config.revision).toBe(opened.revision + 2)
+
+    expect((await update(rename(ROOM, 'Salle b'), undefined, opened)).data).toEqual(config)
+    expect((await getSettings()).data.revision).toBe(config.revision)
+    const refused = await update(rename(ROOM, 'Salle c'), undefined, opened)
+    expect(refused).toMatchObject({ status: 409, data: { message: expect.stringContaining(`« ${RUN} Salle b » vient d’être modifié`) } })
+    // Each is right alone; together, two departments would have the same name.
+    expect((await update({ ...config, departments: [...config.departments, { id: `${RUN}-double`, name: `${RUN} technique B`, recipientIds: [] }] })).status).toBe(400)
+  })
+
+  it('qui a décidé : son nom pour les destinataires du volet, rien pour l’auteur ni pour les autres', async () => {
+    await clear()
+    await save(reviseRecipients(ROOM, [author, salle.id, technique.id]))
+    const { data } = await submit(request())
+    const [room] = data.parts
+    const answer = await decision(room.id, { revision: 0, action: 'clarify', text: 'Quelle heure ?' }, technique.token)
+    expect(answer.data.history.at(-1)?.by).toBe(`Technique ${RUN}`)
+    const reply = await decision(room.id, { revision: 1, action: 'reply', text: 'Midi' })
+    expect(reply).toMatchObject({ status: 200, data: { history: [{}, {}, { action: 'reply' }] } })
+    const seen = (await getDesk(salle.token)).data.inbox.find((p) => p.id === room.id)!
+    expect(seen.history.map((m) => m.by)).toEqual([undefined, `Technique ${RUN}`, `member ${RUN}`])
+
+    const personal = await api.call('member', 'GET', '/me/data')
+    for (const { text } of [reply, await getDesk(), personal, await getDesk(communication.token), await submit({ ...request(), id: newId() })]) {
+      expect(text).not.toContain(technique.id)
+      expect(text).not.toContain('"by"')
+    }
+    expect(personal.text).toContain('Quelle heure ?')
+    expect((await getDesk(salle.token)).text).not.toContain(technique.id)
+
+    const finished = await submit(request())
+    await decision(finished.data.parts[0].id, { revision: 0, action: 'reject', text: 'Non' }, technique.token)
+    const withdrawn = await api.call('member', 'POST', `${PATH}/${finished.data.id}/withdraw`)
+    for (const { text } of [withdrawn, await api.call('member', 'GET', `${PATH}/past/mine`)]) {
+      expect(text).toContain('reject')
+      expect(text).not.toContain('"by"')
+    }
+    expect((await api.callAs(salle.token, 'GET', `${PATH}/past/inbox`)).text).toContain(`"by":"Technique ${RUN}"`)
+
+    // A line from before, without an account; then the account that decided is deleted.
+    const gone = await newAccount('Parti')
+    const stored = await api.prisma.departmentRequestPart.findUniqueOrThrow({ where: { id: room.id } })
+    const history = stored.history as { by?: string }[]
+    await api.prisma.departmentRequestPart.update({ where: { id: room.id }, data: { history: history.map((m) => m.by === technique.id ? { ...m, by: gone.id } : { ...m, by: undefined }) as Prisma.InputJsonValue } })
+    await api.prisma.user.delete({ where: { id: gone.id } })
+    expect((await getDesk(salle.token)).data.inbox.find((p) => p.id === room.id)!.history.map((m) => m.by)).toEqual([undefined, 'compte supprimé', undefined])
+    await clear()
+    await save(reviseRecipients(ROOM, [author, salle.id]))
+  })
+
+  it('décision renvoyée après une réponse perdue : le résultat normal, même si le dossier a avancé ; un collègue, lui, est refusé', async () => {
+    await clear()
+    await save(reviseRecipients(ROOM, [author, salle.id, nouveau.id]))
+    const { data } = await submit(request())
+    const id = data.parts[0].id
+    const ask: RequestDecision = { revision: 0, action: 'clarify', text: 'Quelle heure ?' }
+    expect((await decision(id, ask, salle.token)).status).toBe(200)
+    expect((await decision(id, ask, nouveau.token)).status).toBe(409)
+    expect((await decision(id, { ...ask, text: 'Autre' }, salle.token)).status).toBe(409)
+    expect((await decision(id, { revision: 1, action: 'reply', text: 'Midi' })).status).toBe(200)
+    const again = await decision(id, ask, salle.token)
+    expect(again).toMatchObject({ status: 200, data: { state: 'pending', revision: 2 } })
+    expect(again.data.history).toHaveLength(3)
+    // Only what they may still read: no longer a recipient, no answer.
+    await save(reviseRecipients(ROOM, [author, nouveau.id]))
+    expect((await decision(id, ask, salle.token)).status).toBe(404)
+    await clear()
+    await save(reviseRecipients(ROOM, [author, salle.id]))
+  })
+
+  it('temps réel : prévient exactement ceux dont la page change', async () => {
+    await clear()
+    const tokens = { salle: salle.token, technique: technique.token, communication: communication.token, nouveau: nouveau.token, autreAdmin: autreAdmin.token }
+    const ids = { author, salle: salle.id, technique: technique.id, communication: communication.id, nouveau: nouveau.id, autreAdmin: autreAdmin.id }
+    const desks = async () => new Map([['author', (await getDesk()).text], ...(await Promise.all(Object.entries(tokens).map(async ([name, token]) => [name, (await getDesk(token)).text] as const)))])
+    const invalidate = vi.spyOn(RealtimeGateway.prototype, 'invalidate').mockResolvedValue()
+    const check = async <T>(write: () => Promise<{ status: number; data: T }>) => {
+      invalidate.mockClear()
+      const before = await desks()
+      const { status, data } = await write()
+      expect(status).toBeLessThan(300)
+      const after = await desks()
+      const audience = invalidate.mock.calls[0][1]
+      expect(audience).toBeDefined()
+      const told = (await api.prisma.user.findMany({ where: { AND: [audience!, { id: { in: Object.values(ids) } }] }, select: { id: true } })).map((u) => u.id).sort()
+      const changed = Object.entries(ids).filter(([name]) => before.get(name) !== after.get(name)).map(([, id]) => id).sort()
+      expect(told).toEqual(changed)
+      return { data, told }
+    }
+    const { data, told } = await check(() => submit(request()))
+    expect(told).toEqual([author, salle.id, communication.id].sort())
+    // The agreement of the room unblocks the communication: its page changes too.
+    expect((await check(() => decision(data.parts[0].id, { revision: 0, action: 'accept', text: '' }, salle.token))).told).toHaveLength(3)
+    expect((await check(() => api.call('member', 'POST', `${PATH}/${data.id}/withdraw`))).told).toHaveLength(3)
+
+    invalidate.mockClear()
+    await save({ ...config, circuits: config.circuits.map((c) => c.id === MEETING ? { ...c, description: 'Pour tous' } : c) })
+    expect(invalidate.mock.calls[0][1]).toBeUndefined()
+    await clear()
+  })
+
   it('comptes absents ou modifiés : jamais de transfert de demande ancienne, réaffectation seulement aux nouveaux envois', async () => {
     const first = await submit(request())
     expect(first.status, first.text).toBe(201)
     const roomId = first.data.parts[0].id
 
-    await save(reviseRecipients(ROOM, [author, nouveau.id]))
+    // The room has nobody left, and the communication waits for its agreement.
+    const refused = await update(reviseRecipients(ROOM, [author, nouveau.id]))
+    expect(refused).toMatchObject({ status: 409, data: { loss: 2, message: expect.stringContaining('1 volet en cours n’aura plus aucun destinataire, et 1 autre volet') } })
+    expect((await update(reviseRecipients(ROOM, [author, nouveau.id]), 1)).status).toBe(409)
+    expect((await getDesk(salle.token)).data.inbox.some((p) => p.id === roomId)).toBe(true)
+    await save(reviseRecipients(ROOM, [author, nouveau.id]), 2)
+    // Already lost: only the part of the communication counts now.
+    expect((await update(reviseRecipients(COM, []))).data.loss).toBe(1)
     expect((await getDesk(salle.token)).data.inbox.some((p) => p.id === roomId)).toBe(false)
     expect((await getDesk(nouveau.token)).data.inbox.some((p) => p.id === roomId)).toBe(false)
     expect((await decision(roomId, { revision: 0, action: 'accept', text: '' }, nouveau.token)).status).toBe(404)

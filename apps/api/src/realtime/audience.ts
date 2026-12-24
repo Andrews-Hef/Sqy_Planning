@@ -14,6 +14,20 @@ export type Audience<T = unknown> = (result: T) => Prisma.UserWhereInput
  */
 export const Concerns = <T>(audience: Audience<T>) => SetMetadata(AUDIENCE, audience)
 
+const concerned = new WeakMap<object, string[]>()
+
+/** For an answer that must not name the accounts it concerns: kept aside, for `namedAudience`. Return this very object. */
+export function concerning<T extends object>(result: T, accountIds: string[]): T {
+  concerned.set(result, accountIds)
+  return result
+}
+
+/** The accounts given to `concerning`; everyone if it was forgotten. */
+export const namedAudience: Audience<object> = (result) => {
+  const ids = concerned.get(result)
+  return ids ? { id: { in: ids } } : {}
+}
+
 /** Same accounts as `can(user, permission)`. */
 const holds = (permission: Permission): Prisma.UserWhereInput[] => [{ role: 'admin' }, { accessRoles: { some: { permissions: { has: permission } } } }]
 

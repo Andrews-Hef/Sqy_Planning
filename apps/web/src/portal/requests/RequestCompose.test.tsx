@@ -21,7 +21,7 @@ vi.mock('../../lib/useSave', () => ({ useSave: () => ({ saving: false, error: ''
 afterEach(() => screen.renew.mockClear())
 
 const circuit = (id: string): RequestCircuit => ({ id, name: id, description: '', enabled: true, steps: [{ departmentId: 'd', questions: ['Quoi ?'], optional: false, requires: [] }] })
-const desk: RequestDesk = { revision: 1, departments: [{ id: 'd', name: 'Diaconat', recipients: ['Ana'] }], circuits: [circuit('Repas'), circuit('Salle')], mine: [], inbox: [], receives: false }
+const desk: RequestDesk = { revision: 1, departments: [{ id: 'd', name: 'Diaconat', recipients: ['Ana'] }], circuits: [circuit('Repas'), circuit('Salle')], mine: [], inbox: [], receives: [] }
 
 const text = (node: ReactNode): string => (Array.isArray(node) ? node.map(text).join('') : isValidElement<Props>(node) ? text(node.props.children) : typeof node === 'string' ? node : '')
 const press = (label: string) => (props: Props) => {

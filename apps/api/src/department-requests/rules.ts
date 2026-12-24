@@ -1,6 +1,14 @@
 import { BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common'
-import type { RequestDecision, RequestDepartment, RequestSettings, RequestState, RequestStep, RequestSubmission } from '@rassemble/shared'
+import type { RequestDecision, RequestDepartment, RequestSettings, RequestSettingsItem, RequestSettingsUpdate, RequestState, RequestStep, RequestSubmission } from '@rassemble/shared'
+import { holds } from '../common/previous'
 import { nameKey } from '../people/custom-fields'
+
+export const DEPARTMENTS_MAX = 64
+export const CIRCUITS_MAX = 100
+/** The whole settings, once the changes of several administrators are put together. */
+const SETTINGS_BYTES_MAX = 100 * 1024
+/** Requests one person may have open. */
+export const OPEN_MAX = 20
 
 export const emptySettings = (): RequestSettings => ({ revision: 0, departments: [], circuits: [] })
 
@@ -10,7 +18,42 @@ export function checkRevision(current: number, sent: number) {
   if (current !== sent) throw new ConflictException('Quelqu’un d’autre a modifié ces informations. Rechargez la page avant de continuer.')
 }
 
+const withoutRevision = (key: string, value: unknown) => (key === 'revision' ? undefined : value)
+
+/** Nothing is taken from someone else's change: refused if one of these items is no longer as it was read, unless it already holds what is sent. */
+function mergeItems<T extends { id: string; name: string; revision?: number }>(current: T[], sent: T[], removed: RequestSettingsItem[], revision: number): T[] {
+  const stale = (name: string) => new ConflictException(`« ${name} » vient d’être modifié ou retiré par quelqu’un d’autre. Rien n’a été enregistré : rechargez les réglages, puis refaites votre changement.`)
+  const changed = sent.filter((item) => {
+    const now = current.find((c) => c.id === item.id)
+    if (now && holds({ ...item, revision: undefined }, { ...now, revision: undefined })) return false
+    if (now?.revision !== item.revision) throw stale(now?.name ?? item.name)
+    return true
+  }).map((item) => ({ ...item, revision }))
+  const gone = current.filter((item) => {
+    const removal = removed.find((r) => r.id === item.id)
+    if (removal && removal.revision !== item.revision) throw stale(item.name)
+    return removal
+  })
+  if (!changed.length && !gone.length) return current
+  return [
+    ...current.filter((item) => !gone.includes(item)).map((item) => changed.find((c) => c.id === item.id) ?? item),
+    ...changed.filter((item) => !current.some((c) => c.id === item.id)),
+  ]
+}
+
+/** `current` with these changes; `current` itself when all of them are already saved. */
+export function mergeSettings(current: RequestSettings, update: RequestSettingsUpdate): RequestSettings {
+  const revision = current.revision + 1
+  const departments = mergeItems(current.departments, update.departments, update.removedDepartments, revision)
+  const circuits = mergeItems(current.circuits, update.circuits, update.removedCircuits, revision)
+  return departments === current.departments && circuits === current.circuits ? current : { revision, departments, circuits }
+}
+
 export function checkSettings(settings: RequestSettings) {
+  if (settings.departments.length > DEPARTMENTS_MAX) throw new BadRequestException(`Les réglages comptent ${DEPARTMENTS_MAX} départements au plus.`)
+  if (settings.circuits.length > CIRCUITS_MAX) throw new BadRequestException(`Les réglages comptent ${CIRCUITS_MAX} circuits au plus.`)
+  if (Buffer.byteLength(JSON.stringify(settings, withoutRevision)) > SETTINGS_BYTES_MAX)
+    throw new BadRequestException('Les réglages dépassent 100 Kio. Réduisez les questions ou le nombre de circuits.')
   if (!unique(settings.departments.map((d) => d.id)) || !unique(settings.circuits.map((c) => c.id)))
     throw new BadRequestException('Deux éléments portent le même identifiant.')
   if (!unique(settings.departments.map((d) => nameKey(d.name)))) throw new BadRequestException('Deux départements portent le même nom.')
@@ -78,10 +121,42 @@ export function preparation(settings: RequestSettings, dto: RequestSubmission, a
 }
 
 type Status = { departmentId: string; state: RequestState }
+export const OPEN_STATES = ['pending', 'clarify'] as const satisfies RequestState[]
+const isOpen = (state: RequestState) => state === 'pending' || state === 'clarify'
+
+type Step = Status & Pick<RequestStep, 'requires'>
+
+/** The departments whose part can no longer be accepted: refused, withdrawn, without a recipient, or waiting for one of those. */
+function hopeless<T extends Step>(parts: T[], handled: (part: T) => boolean) {
+  const never = new Set(parts.filter((p) => p.state === 'rejected' || p.state === 'withdrawn' || (isOpen(p.state) && !handled(p))).map((p) => p.departmentId))
+  for (let size = -1; size !== never.size; ) {
+    size = never.size
+    for (const p of parts) if (isOpen(p.state) && p.requires.some((id) => never.has(id))) never.add(p.departmentId)
+  }
+  return never
+}
+
+/** What a change of recipients does to the open parts of one request: those left without anyone, and those that could still be accepted but now wait for them for ever. */
+export function strandedParts<T extends Step>(parts: T[], before: (part: T) => boolean, after: (part: T) => boolean) {
+  const open = parts.filter((p) => isOpen(p.state))
+  const [was, is] = [hopeless(parts, before), hopeless(parts, after)]
+  return {
+    unassigned: open.filter((p) => before(p) && !after(p)).length,
+    stuck: open.filter((p) => after(p) && is.has(p.departmentId) && !was.has(p.departmentId)).length,
+  }
+}
+
+export function lossText({ unassigned, stuck }: ReturnType<typeof strandedParts>) {
+  const [several, others] = [unassigned > 1, stuck > 1]
+  return `${unassigned} volet${several ? 's' : ''} en cours n’${several ? 'auront' : 'aura'} plus aucun destinataire${
+    stuck ? `, et ${stuck} autre${others ? 's' : ''} volet${others ? 's' : ''}, qui ${others ? 'attendent' : 'attend'} cet accord, ne ${others ? 'pourront' : 'pourra'} plus être accepté${others ? 's' : ''}` : ''
+  }. Les auteurs devront refaire une demande.`
+}
+
 type Prerequisites = Pick<RequestStep, 'requires'> & { state: RequestState }
 
 export function blocked(part: Prerequisites, siblings: Status[]) {
-  return (part.state === 'pending' || part.state === 'clarify') && part.requires.some((id) => !siblings.some((p) => p.departmentId === id && p.state === 'accepted'))
+  return isOpen(part.state) && part.requires.some((id) => !siblings.some((p) => p.departmentId === id && p.state === 'accepted'))
 }
 
 export function decide(part: { revision: number; state: RequestState }, dto: RequestDecision, author: boolean, waiting: boolean): RequestState {

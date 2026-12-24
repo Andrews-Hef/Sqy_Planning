@@ -3,6 +3,8 @@ export interface RequestDepartment {
   id: string
   name: string
   recipientIds: string[]
+  /** The version of the settings that last changed it. Absent from what is not saved yet. */
+  revision?: number
 }
 
 export interface RequestStep {
@@ -21,12 +23,24 @@ export interface RequestCircuit {
   description: string
   enabled: boolean
   steps: RequestStep[]
+  /** Same as for a department. */
+  revision?: number
 }
 
 export interface RequestSettings {
   revision: number
   departments: RequestDepartment[]
   circuits: RequestCircuit[]
+}
+
+export type RequestSettingsItem = Required<Pick<RequestDepartment, 'id' | 'revision'>>
+
+/** Only what was added, changed or removed, each with the version it was read at: two administrators may change different things. */
+export interface RequestSettingsUpdate {
+  departments: RequestDepartment[]
+  circuits: RequestCircuit[]
+  removedDepartments: RequestSettingsItem[]
+  removedCircuits: RequestSettingsItem[]
 }
 
 export interface RequestDestination {
@@ -50,6 +64,8 @@ export interface RequestMessage {
   at: string
   action: 'submit' | 'clarify' | 'reply' | 'accept' | 'reject' | 'withdraw'
   text: string
+  /** Name of who wrote it, given only to the recipients of the same part. */
+  by?: string
 }
 
 export interface DepartmentPart {
@@ -84,18 +100,30 @@ export interface AssignedPart extends DepartmentPart {
   authorName: string
 }
 
+/** What is open, or accepted for today or later. The rest is read page by page (PastRequests). */
 export interface RequestDesk {
   revision: number
   departments: RequestDestination[]
   circuits: RequestCircuit[]
   mine: DepartmentRequest[]
   inbox: AssignedPart[]
-  /** Assigned recipients can open their inbox even before the first request. */
-  receives: boolean
+  /** The departments this person receives for: their inbox opens even before the first request. */
+  receives: Pick<RequestDepartment, 'id' | 'name'>[]
 }
 
 export interface RequestDecision {
   revision: number
   action: 'clarify' | 'reply' | 'accept' | 'reject'
   text: string
+}
+
+/** Where the following page of finished requests starts. */
+export interface RequestCursor {
+  at: string
+  id: string
+}
+
+export interface PastRequests<T> {
+  items: T[]
+  next?: RequestCursor
 }

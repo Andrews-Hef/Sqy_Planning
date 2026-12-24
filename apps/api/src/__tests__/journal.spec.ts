@@ -58,7 +58,7 @@ describe('journalLine', () => {
 
   it('consigne les réglages sans révéler les demandes privées ni leurs réponses', () => {
     const body = { title: 'Confidentiel', text: 'Confidentiel' }
-    expect(line('PUT', 'department-requests/settings', { body })).toEqual({ authorId: 'u-admin', type: 'requestSettings', action: 'update', objectId: null })
+    expect(line('PATCH', 'department-requests/settings', { body })).toEqual({ authorId: 'u-admin', type: 'requestSettings', action: 'update', objectId: null })
     for (const path of ['department-requests', 'department-requests/:id/withdraw', 'department-requests/parts/:id/decision']) {
       expect(line('POST', path, { body })).toBeNull()
     }

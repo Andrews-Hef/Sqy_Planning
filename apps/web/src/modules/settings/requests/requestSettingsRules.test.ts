@@ -1,6 +1,6 @@
 import type { RequestCircuit, RequestSettings, RequestStep } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { accessChanges, activeRecipients, editSettings, removeStep, sameSettingsContent, settingsProblem, trimSettings, wouldCreateCycle } from './requestSettingsRules'
+import { accessChanges, activeRecipients, editSettings, hasChanges, rebaseDraft, removeStep, settingsChanges, settingsProblem, trimSettings, wouldCreateCycle } from './requestSettingsRules'
 
 function step(departmentId: string, requires: string[] = [], optional = false): RequestStep {
   return { departmentId, questions: [], optional, requires }
@@ -91,7 +91,57 @@ describe('Configuration des demandes', () => {
     expect(continued.value.revision).toBe(1)
     expect(continued.value.departments[0].name).toBe('Diacres équipe')
     expect(trimSettings(continued.value).circuits[0].name).toBe('Autre rencontre')
-    expect(sameSettingsContent(draft.value, original)).toBe(false)
-    expect(sameSettingsContent(original, { ...original, revision: 3 })).toBe(true)
+    expect(hasChanges(draft)).toBe(true)
+    expect(hasChanges({ base: original, value: { ...original, revision: 3 } })).toBe(false)
+  })
+})
+
+describe('Réglages modifiés à plusieurs', () => {
+  /** As the API gives them: each element with the revision that last changed it. */
+  const saved = (revision = 1): RequestSettings => {
+    const { departments, circuits } = example()
+    return { revision, departments: departments.map((d) => ({ ...d, revision: 1 })), circuits: circuits.map((c) => ({ ...c, revision: 1 })) }
+  }
+  const rename = (settings: RequestSettings, id: string, name: string, revision?: number): RequestSettings => ({
+    ...settings, departments: settings.departments.map((d) => d.id === id ? { ...d, name, revision: revision ?? d.revision } : d),
+  })
+  const NOTHING = { departments: [], circuits: [], removedDepartments: [], removedCircuits: [] }
+
+  it('n’envoie que les éléments ajoutés, changés ou retirés', () => {
+    const base = saved()
+    const value = rename(base, 'a', ' Diaconat ')
+    expect(settingsChanges({ base, value })).toEqual({ ...NOTHING, departments: [{ ...base.departments[0], name: 'Diaconat' }] })
+    expect(settingsChanges({ base, value: { ...base, circuits: [] } })).toEqual({ ...NOTHING, removedCircuits: [{ id: 'r', revision: 1 }] })
+    expect(settingsChanges({ base, value: rename(base, 'a', 'Diacres  ') })).toEqual(NOTHING)
+  })
+
+  it('un autre admin change autre chose : le brouillon continue sur ses réglages', () => {
+    const base = saved()
+    const draft = { base, value: { ...rename(base, 'a', 'Diaconat '), departments: [...rename(base, 'a', 'Diaconat ').departments, { id: 'n', name: 'Accueil', recipientIds: [] }], circuits: [] } }
+    const latest = rename(saved(2), 'b', 'Son', 2)
+    const next = rebaseDraft(draft, latest)
+    expect(next?.base).toBe(latest)
+    // As typed: the space stays while writing.
+    expect(next?.value.departments.map((d) => d.name)).toEqual(['Diaconat ', 'Son', 'Communication', 'Accueil'])
+    expect(next?.value.circuits).toEqual([])
+    expect(settingsChanges(next!)).toMatchObject({ departments: [{ id: 'a', revision: 1 }, { id: 'n' }], removedCircuits: [{ id: 'r', revision: 1 }] })
+  })
+
+  it('un autre admin change ou retire le même élément : conflit', () => {
+    const base = saved()
+    const draft = { base, value: rename(base, 'a', 'Diaconat') }
+    const latest = saved(2)
+    expect(rebaseDraft(draft, rename(latest, 'a', 'Diacres et diaconesses', 2))).toBeUndefined()
+    expect(rebaseDraft(draft, { ...latest, departments: latest.departments.slice(1) })).toBeUndefined()
+    const removing = { base, value: { ...base, circuits: [] } }
+    expect(rebaseDraft(removing, { ...latest, circuits: [{ ...latest.circuits[0], name: 'Autre', revision: 2 }] })).toBeUndefined()
+  })
+
+  it('réponse perdue : ce qui est déjà enregistré n’est plus un changement', () => {
+    const base = saved()
+    const value = { ...rename(base, 'a', 'Diaconat'), circuits: [] }
+    const latest = { ...rename(saved(2), 'a', 'Diaconat', 2), circuits: [] }
+    const next = rebaseDraft({ base, value }, latest)
+    expect(next && hasChanges(next)).toBe(false)
   })
 })

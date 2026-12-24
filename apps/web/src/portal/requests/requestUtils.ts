@@ -1,4 +1,4 @@
-import type { AssignedPart, DepartmentPart, RequestCircuit, RequestDecision, RequestDesk, RequestStep, RequestSubmission } from '@rassemble/shared'
+import type { AssignedPart, DepartmentPart, PastRequests, RequestCircuit, RequestCursor, RequestDecision, RequestDesk, RequestStep, RequestSubmission } from '@rassemble/shared'
 import { exceedsRequestSize } from '../../lib/requestSize'
 import { addDays } from '../../lib/churchTime'
 
@@ -120,6 +120,29 @@ export function decisionActions(part: DepartmentPart, role: PartRole): DecisionA
   if (part.state === 'clarify') return ['reject']
   if (part.state !== 'pending') return []
   return part.blocked ? ['clarify', 'reject'] : ['accept', 'clarify', 'reject']
+}
+
+/**
+ * Whether the answer given to a part at this revision is already saved: the API's reply was lost, and nothing failed.
+ * Each write adds one message and one revision, so the answer to revision n is message n + 1.
+ */
+export function alreadySaved(part: DepartmentPart, { revision, action, text }: RequestDecision): boolean {
+  const message = part.history[revision + 1]
+  return message?.action === action && message.text === text.trim()
+}
+
+export type ReadPage<T> = (after?: RequestCursor) => Promise<PastRequests<T>>
+
+/** The first `count` pages, read again together. */
+export async function readPages<T>(read: ReadPage<T>, count: number): Promise<PastRequests<T>> {
+  const items: T[] = []
+  let next: RequestCursor | undefined
+  for (let i = 0; i < count && (i === 0 || next); i++) {
+    const page = await read(next)
+    items.push(...page.items)
+    next = page.next
+  }
+  return { items, next }
 }
 
 export type InboxFilter = 'todo' | 'waiting' | 'done'

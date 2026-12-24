@@ -17,7 +17,7 @@ export function PortalRequests() {
   const [formKey, setFormKey] = useState(0)
   // The route handles loading and failed snapshots.
   if (!desk) return null
-  const hasInbox = desk.receives || desk.inbox.length > 0
+  const hasInbox = desk.receives.length > 0
   const view = selected === 'inbox' && !hasInbox ? 'mine' : selected
   const replies = desk.mine.reduce((n, r) => n + r.parts.filter((p) => p.state === 'clarify' && !p.unassigned).length, 0)
   const todo = desk.inbox.filter((p) => inboxGroup(p) === 'todo').length
@@ -36,10 +36,10 @@ export function PortalRequests() {
       </div>
       {sent && <Card role="status" className="flex items-start gap-2 border-green-200 bg-green-50 p-3 text-sm text-green-800"><CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> Votre demande a été envoyée. Vous pouvez suivre ici les réponses des départements.</Card>}
       <Tabs label="Espace des demandes" value={view} onChange={changeView} tabs={tabs}>
-        {view === 'mine' && <MyRequests mine={desk.mine} onCompose={() => changeView('compose')} />}
+        {view === 'mine' && <MyRequests desk={desk} onCompose={() => changeView('compose')} />}
         {/* Preserve an unfinished form when the member visits another tab. */}
         <div hidden={view !== 'compose'}><RequestCompose key={formKey} desk={desk} onSent={() => { setSelected('mine'); setFormKey((key) => key + 1); setSent(true) }} /></div>
-        {view === 'inbox' && hasInbox && <RequestInbox inbox={desk.inbox} />}
+        {view === 'inbox' && hasInbox && <RequestInbox desk={desk} />}
       </Tabs>
     </div>
   )

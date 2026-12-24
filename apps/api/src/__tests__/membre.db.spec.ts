@@ -6,9 +6,10 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CalendarEvent, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
+import type { CalendarEvent, DepartmentRequest, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
+import type { DepartmentRequestSettings, Prisma } from '../generated/prisma/client'
 import { YEAR } from './future'
 import { startApi } from './live-api'
 
@@ -27,6 +28,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   let reads: string[]
   /** A follow-up that is over: it holds no text to mark. */
   let finished: string
+  let requestSettings: DepartmentRequestSettings | null
   let writes: [method: string, path: string, body: object | undefined, status: number][]
 
   const make = async <T = { id: string }>(token: string | null, method: string, path: string, body?: object) => {
@@ -91,10 +93,26 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await make(null, 'POST', `/forms/${form.id}/open`)
     await make(asOther, 'PUT', `/forms/${form.id}/response`, { revision: form.revision, answers: [{ questionId: form.questions[0].id, value: hidden('formulaire') }] })
 
+    // Private between its author and the department: no right opens it, nor its settings.
+    requestSettings = await api.prisma.departmentRequestSettings.findUnique({ where: { id: 1 } })
+    const { id: recipient } = await api.prisma.user.findUniqueOrThrow({ where: { personId: api.ids.admin } })
+    const steps = [{ departmentId: RUN, questions: ['q'], optional: false, requires: [] }]
+    const { revision } = await make<{ revision: number }>(null, 'PATCH', '/department-requests/settings', {
+      departments: [{ id: RUN, name: RUN, recipientIds: [recipient] }, { id: `${RUN}-b`, name: hidden('departement'), recipientIds: [] }],
+      circuits: [{ id: RUN, name: RUN, description: '', enabled: true, steps }],
+      removedDepartments: [], removedCircuits: [],
+    })
+    const ask = () => make<DepartmentRequest>(asOther, 'POST', '/department-requests', { id: randomUUID(), revision, circuitId: RUN, title: hidden('sollicitation'), parts: [{ departmentId: RUN, answers: [hidden('volet')] }] })
+    const [asked, withdrawn] = [await ask(), await ask()]
+    await make(asOther, 'POST', `/department-requests/${withdrawn.id}/withdraw`)
+    reads.push('/department-requests', '/department-requests/past/mine', '/department-requests/past/inbox', '/department-requests/settings')
+
     reads.push(`/history/songs/${song.id}`, `/history/plans/${plan.id}/songs`, `/history/events/${event.id}`, `/history/pathways/${pathway.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
     writes = [
       ...groups,
       ['PATCH', `/plans/${plan.id}/assignments/${assignments[0].id}`, { status: 'declined' }, 403],
+      ['POST', `/department-requests/${asked.id}/withdraw`, undefined, 404],
+      ['POST', `/department-requests/parts/${asked.parts[0].id}/decision`, { revision: 0, action: 'accept', text: '' }, 404],
       ['POST', `/open-positions/${open.id}/sign-up`, {}, 403],
       ['DELETE', `/unavailabilities/${away.id}`, undefined, 403],
       ['PUT', `/service-preferences/${other}`, { serviceTypeIds: [] }, 403],
@@ -113,6 +131,8 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     for (const table of ['song', 'calendarEvent', 'announcement', 'eventRequest', 'task', 'form'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: mine } })
     for (const table of ['team', 'serviceType', 'group', 'household', 'pathway', 'personList', 'customField'] as const) await (prisma[table] as typeof prisma.group).deleteMany({ where: { name: mine } })
     await prisma.accessRole.deleteMany({ where: { name: mine } })
+    await prisma.departmentRequestSettings.deleteMany()
+    if (requestSettings) await prisma.departmentRequestSettings.create({ data: requestSettings as Prisma.DepartmentRequestSettingsCreateInput })
     await api.stop()
   })
 
@@ -120,10 +140,15 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const read = async (path: string) => (await api.call('member', 'GET', path)).text
     const { data } = await api.call<{ token: string }>('member', 'POST', '/calendar/subscription')
     // The name of a team's tag is part of the team, which everybody sees: here it is the default one.
-    for (const path of ['/bootstrap', '/me/data', '/organization', '/public-page', `/calendar/feed/${data.token}.ics`]) expect((await read(path)).match(/cache_[a-z]+/g), path).toBeNull()
+    for (const path of ['/bootstrap', '/me/data', '/organization', '/public-page', '/department-requests', '/department-requests/past/mine', '/department-requests/past/inbox', `/calendar/feed/${data.token}.ics`]) expect((await read(path)).match(/cache_[a-z]+/g), path).toBeNull()
     expect(await read('/bootstrap')).not.toContain(finished)
     // The marks are really there: the admin gets them.
     expect((await api.call('admin', 'GET', '/bootstrap')).text).toContain(hidden('note'))
+    expect((await api.call('admin', 'GET', '/department-requests')).text).toContain(hidden('volet'))
+    expect((await api.call('admin', 'GET', '/department-requests/past/inbox')).text).toContain(hidden('volet'))
+    // Another admin, who is not a recipient, reads none of it.
+    const asAdmin = await api.signIn(await api.newPerson(), 'admin')
+    for (const path of reads) expect((await api.callAs(asAdmin, 'GET', path)).text, path).not.toMatch(/cache_(volet|sollicitation)/)
   })
 
   it('ne peut rien changer à la place d’un autre, même avec les bons ids', async () => {

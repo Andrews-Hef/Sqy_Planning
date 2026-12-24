@@ -10,11 +10,13 @@ import { PageHeader } from '../../../components/ui/PageHeader'
 import { SearchInput } from '../../../components/ui/SearchInput'
 import { Tabs } from '../../../components/ui/Tabs'
 import { byName, cn, fullName, normalize, plural } from '../../../lib/format'
+import { exceedsRequestSize } from '../../../lib/requestSize'
 import { useSave } from '../../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../../store/useAppStore'
+import { withLossConfirmed } from '../../forms/formUtils'
 import { CircuitEditor } from './CircuitEditor'
 import { DepartmentEditor } from './DepartmentEditor'
-import { accessChanges, activeRecipients, editSettings, REQUEST_LIMITS, sameSettingsContent, settingsProblem, trimSettings, type SettingsDraft } from './requestSettingsRules'
+import { accessChanges, activeRecipients, editSettings, hasChanges, rebaseDraft, REQUEST_LIMITS, settingsChanges, settingsProblem, type SettingsDraft } from './requestSettingsRules'
 import { requestTemplates } from './templates'
 
 type Tab = 'departments' | 'circuits'
@@ -77,12 +79,13 @@ export function RequestSettingsEditor({ settings }: { settings: RequestSettings 
   const peopleById = usePeopleById()
   const saveSettings = useAppStore((s) => s.saveRequestSettings)
   const { save, error, setError, saving } = useSave()
-  const dirty = Boolean(draft && !sameSettingsContent(draft.base, draft.value))
-  // When there are unsaved changes, the configuration's original revision stays with them.
-  const activeDraft = dirty || draft?.base.revision === settings.revision ? draft : undefined
+  // Follows what others save elsewhere. When they changed the same thing, the draft stays as it is, with what it started from.
+  const rebased = draft && rebaseDraft(draft, settings)
+  const conflict = Boolean(draft && !rebased)
+  const activeDraft = rebased ?? draft
+  const dirty = Boolean(activeDraft && hasChanges(activeDraft))
   const value = activeDraft?.value ?? settings
-  const conflict = dirty && activeDraft?.base.revision !== settings.revision
-  const problem = settingsProblem(value)
+  const problem = settingsProblem(value) ?? (activeDraft && exceedsRequestSize(settingsChanges(activeDraft)) ? 'Trop de changements à la fois : enregistrez-les en plusieurs fois.' : undefined)
   const warnings = activeDraft && dirty ? accessChanges(activeDraft.base, value) : []
   const recipientAccounts = accounts.map((account) => {
     const person = peopleById.get(account.personId)
@@ -123,12 +126,14 @@ export function RequestSettingsEditor({ settings }: { settings: RequestSettings 
     setError('')
   }
   const submit = async () => {
-    if (saving || conflict || !dirty || problem) return
+    if (saving || conflict || !activeDraft || !dirty || problem) return
     if (warnings.length && !window.confirm(`${warnings.join('\n\n')}\n\nEnregistrer ces changements ?`)) return
-    if (await save(() => saveSettings(trimSettings(value)))) {
+    await save(async () => {
+      // Giving up when told which open requests would be cut off: the draft stays.
+      if (!(await withLossConfirmed((loss) => saveSettings(settingsChanges(activeDraft), loss), (question) => window.confirm(question)))) return
       setDraft(undefined)
       setSaved(true)
-    }
+    })
   }
 
   return (
@@ -177,7 +182,7 @@ export function RequestSettingsEditor({ settings }: { settings: RequestSettings 
       </fieldset>
       <Card className="mt-5 space-y-3 p-4 sm:p-5">
         {conflict && (
-          <ErrorMessage>Ces réglages ont été modifiés depuis votre première saisie. Vos modifications sont conservées sur cette page. Rechargez les réglages actuels après avoir vérifié votre brouillon.</ErrorMessage>
+          <ErrorMessage>Quelqu’un d’autre a modifié ou retiré un élément que vous modifiez aussi. Vos modifications sont conservées sur cette page. Rechargez les réglages actuels après avoir vérifié votre brouillon.</ErrorMessage>
         )}
         {problem && <ErrorMessage>{problem}</ErrorMessage>}
         {error && <ErrorMessage>{error}</ErrorMessage>}

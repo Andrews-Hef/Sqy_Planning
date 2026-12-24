@@ -1,4 +1,5 @@
-import type { RequestCircuit, RequestDepartment, RequestSettings, RequestStep } from '@rassemble/shared'
+import type { RequestCircuit, RequestDepartment, RequestSettings, RequestSettingsUpdate, RequestStep } from '@rassemble/shared'
+import { changedFields } from '../../../lib/changes'
 import { exceedsRequestSize } from '../../../lib/requestSize'
 import { normalize } from '../../../lib/format'
 
@@ -73,10 +74,56 @@ export function trimSettings(settings: RequestSettings): RequestSettings {
   }
 }
 
-export function sameSettingsContent(a: RequestSettings, b: RequestSettings): boolean {
-  const left = trimSettings(a)
-  const right = trimSettings(b)
-  return JSON.stringify(left.departments) === JSON.stringify(right.departments) && JSON.stringify(left.circuits) === JSON.stringify(right.circuits)
+type Item = RequestDepartment | RequestCircuit
+
+const sameItem = (a: Item, b: Item) => !('item' in changedFields({ item: { ...a, revision: undefined } }, { item: { ...b, revision: undefined } }))
+const find = <T extends Item>(items: T[], id: string) => items.find((item) => item.id === id)
+
+/** Only what the draft adds, changes or removes: what others change elsewhere is left alone. */
+export function settingsChanges({ base, value }: SettingsDraft): RequestSettingsUpdate {
+  const [was, now] = [trimSettings(base), trimSettings(value)]
+  const changed = <T extends Item>(before: T[], after: T[]) => after.filter((item) => {
+    const old = find(before, item.id)
+    return !old || !sameItem(old, item)
+  })
+  const removed = (before: Item[], after: Item[]) => before.filter((item) => !find(after, item.id)).map(({ id, revision = 0 }) => ({ id, revision }))
+  return {
+    departments: changed(was.departments, now.departments), circuits: changed(was.circuits, now.circuits),
+    removedDepartments: removed(was.departments, now.departments), removedCircuits: removed(was.circuits, now.circuits),
+  }
+}
+
+export const hasChanges = (draft: SettingsDraft) => Object.values(settingsChanges(draft)).some((items) => items.length > 0)
+
+/**
+ * The same draft on the settings somebody has just saved. Undefined when they changed or removed something this
+ * draft changes too: the API would refuse it. Something that already holds what the draft says is saved, not a conflict.
+ */
+export function rebaseDraft(draft: SettingsDraft, latest: RequestSettings): SettingsDraft | undefined {
+  if (draft.base.revision === latest.revision) return draft
+  const changes = settingsChanges(draft)
+  const current = trimSettings(latest)
+  const taken = <T extends Item>(items: T[], now: T[]) => items.some((item) => {
+    const saved = find(now, item.id)
+    return saved?.revision !== item.revision && !(saved && sameItem(saved, item))
+  })
+  const gone = (removed: RequestSettingsUpdate['removedCircuits'], now: Item[]) => removed.some(({ id, revision }) => (find(now, id)?.revision ?? revision) !== revision)
+  if (taken(changes.departments, current.departments) || taken(changes.circuits, current.circuits)
+    || gone(changes.removedDepartments, current.departments) || gone(changes.removedCircuits, current.circuits)) return undefined
+
+  const put = <T extends Item>(now: T[], changed: T[], removed: RequestSettingsUpdate['removedCircuits'], typed: T[]) => {
+    // As typed, before trimming.
+    const mine = changed.filter((item) => !now.some((saved) => saved.id === item.id && sameItem(saved, item))).map((item) => find(typed, item.id)!)
+    return [...now.filter((item) => !removed.some((r) => r.id === item.id)).map((item) => find(mine, item.id) ?? item), ...mine.filter((item) => !find(now, item.id))]
+  }
+  return {
+    base: latest,
+    value: {
+      revision: latest.revision,
+      departments: put(latest.departments, changes.departments, changes.removedDepartments, draft.value.departments),
+      circuits: put(latest.circuits, changes.circuits, changes.removedCircuits, draft.value.circuits),
+    },
+  }
 }
 
 export interface SettingsDraft {

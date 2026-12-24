@@ -1,4 +1,4 @@
-import type { RequestDecision, RequestSettings, RequestSubmission } from '@rassemble/shared'
+import type { RequestDecision, RequestSettingsUpdate, RequestSubmission } from '@rassemble/shared'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
 import { useConnectionStore } from './useConnectionStore'
@@ -9,7 +9,7 @@ type Page = 'desk' | 'settings'
 export interface DepartmentRequestActions {
   openRequests: (page: Page) => () => void
   refreshRequests: () => Promise<void>
-  saveRequestSettings: (settings: RequestSettings) => Promise<void>
+  saveRequestSettings: (changes: RequestSettingsUpdate, confirmedLoss?: number) => Promise<void>
   submitDepartmentRequest: (input: RequestSubmission) => Promise<void>
   decideDepartmentPart: (id: string, input: RequestDecision) => Promise<void>
   withdrawDepartmentRequest: (id: string) => Promise<void>
@@ -64,15 +64,16 @@ export const departmentRequestActions: Slice<DepartmentRequestActions> = ({ set,
         })
       }
     },
-    saveRequestSettings: async (settings) => {
+    saveRequestSettings: async (changes, confirmedLoss) => {
       try {
-        const saved = await api.departmentRequests.save(settings)
+        const saved = await api.departmentRequests.save(changes, confirmedLoss)
         if (get().requestPage !== 'settings') return
         if ((get().requestSettings?.revision ?? 0) <= saved.revision) {
           set({ requestSettings: saved, requestError: undefined, requestRead: undefined })
         }
       } catch (error) {
-        if (error instanceof ApiError && error.status === 409) await get().refreshRequests()
+        // Not when only asked to confirm: nothing has changed.
+        if (error instanceof ApiError && error.status === 409 && error.loss === undefined) await get().refreshRequests()
         throw error
       }
     },

@@ -30,6 +30,8 @@ const ROUTES = {
   ],
   member: [
     'GET department-requests',
+    'GET department-requests/past/inbox',
+    'GET department-requests/past/mine',
     'POST department-requests',
     'POST department-requests/:id/withdraw',
     'POST department-requests/parts/:id/decision',
@@ -74,7 +76,7 @@ const ROUTES = {
   ],
   admin: [
     'GET department-requests/settings',
-    'PUT department-requests/settings',
+    'PATCH department-requests/settings',
     'POST access-roles',
     'PATCH access-roles/:id',
     'DELETE access-roles/:id',

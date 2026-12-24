@@ -1,4 +1,4 @@
-import type { DepartmentRequest } from '@rassemble/shared'
+import type { DepartmentRequest, RequestDesk } from '@rassemble/shared'
 import { CalendarDays, ClipboardCheck, Send, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '../../components/ui/Badge'
@@ -7,12 +7,16 @@ import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
 import { formatDateYear, plural } from '../../lib/format'
+import { api } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { PastList } from './PastList'
 import { byNewest } from './requestUtils'
 import { DecisionDialog, LatestMessage, PartActions, PartDetails, PartStatus, type DecisionOpening } from './RequestPart'
 
-export function MyRequests({ mine, onCompose }: { mine: DepartmentRequest[]; onCompose: () => void }) {
+export function MyRequests({ desk, onCompose }: { desk: RequestDesk; onCompose: () => void }) {
+  const { mine } = desk
+  const [past, setPast] = useState(false)
   const [opening, setOpening] = useState<DecisionOpening>()
   const pendingReplies = mine.reduce((total, request) => total + request.parts.filter((part) => part.state === 'clarify' && !part.unassigned).length, 0)
 
@@ -26,10 +30,18 @@ export function MyRequests({ mine, onCompose }: { mine: DepartmentRequest[]; onC
       {!mine.length ? (
         <Card className="space-y-3 px-5 py-9 text-center">
           <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-(--accent)/10 text-(--accent)"><ClipboardCheck className="size-6" aria-hidden /></span>
-          <p className="font-semibold">Vous n’avez encore envoyé aucune demande.</p>
-          <p className="text-sm text-ink-soft">Retrouvez ici les réponses des équipes une fois votre première demande envoyée.</p>
+          <p className="font-semibold">Vous n’avez aucune demande en cours.</p>
+          <p className="text-sm text-ink-soft">Retrouvez ici les réponses des équipes à vos prochaines demandes.</p>
         </Card>
       ) : [...mine].sort(byNewest).map((request) => <MyRequest key={request.id} request={request} onChoose={setOpening} />)}
+      {past ? (
+        <section className="space-y-4">
+          <h2 className="text-lg font-semibold">Demandes terminées</h2>
+          <PastList read={api.departmentRequests.pastMine} source={desk} keep={(request) => !mine.some((r) => r.id === request.id)} empty="Aucune autre demande terminée.">
+            {(requests) => requests.map((request) => <MyRequest key={request.id} request={request} onChoose={setOpening} />)}
+          </PastList>
+        </section>
+      ) : <div className="flex justify-center"><Button variant="secondary" onClick={() => setPast(true)}>Voir mes demandes terminées</Button></div>}
       {opening && <DecisionDialog opening={opening} role="author" part={mine.flatMap((r) => r.parts).find((p) => p.id === opening.id)} onClose={() => setOpening(undefined)} />}
     </div>
   )

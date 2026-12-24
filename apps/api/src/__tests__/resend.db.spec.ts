@@ -7,9 +7,9 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { Account, AccountLink, Announcement, Arrangement, CustomField, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, Song, Team } from '@rassemble/shared'
+import type { Account, AccountLink, Announcement, Arrangement, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { Organization, PublicPage } from '../generated/prisma/client'
+import type { DepartmentRequestSettings, Organization, Prisma, PublicPage } from '../generated/prisma/client'
 import { YEAR } from './future'
 import { startApi, type Who } from './live-api'
 
@@ -29,6 +29,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   let authors: string[]
   let church: Organization | null
   let page: PublicPage | null
+  let requestSettings: DepartmentRequestSettings | null
 
   const make = async <T = { id: string }>(path: string, body: object = {}, who: Who = 'admin') => {
     const res = await api.call<T>(who, 'POST', path, body)
@@ -93,6 +94,18 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     return make<Plan>(`/plans/${plan.id}/items`, { kind: 'item', title: 'D', durationMin: 5 })
   }
 
+  const settingsChange = (department: object): Sending => ({ method: 'PATCH', path: '/department-requests/settings', body: { departments: [department], circuits: [], removedDepartments: [], removedCircuits: [] } satisfies Record<keyof RequestSettingsUpdate, unknown> })
+  /** A request of the member to a department whose only recipient is the admin. */
+  const askDepartment = async () => {
+    const id = randomUUID()
+    const recipientIds = [(await api.prisma.user.findUniqueOrThrow({ where: { personId: api.ids.admin } })).id]
+    const { path, body } = settingsChange({ id, name: `${RUN} ${id}`, recipientIds })
+    const circuits = [{ id, name: `${RUN} ${id}`, description: '', enabled: true, steps: [{ departmentId: id, questions: ['Quoi ?'], optional: false, requires: [] }] }]
+    const saved = await api.call<RequestSettings>('admin', 'PATCH', path, { ...body, circuits })
+    expect(saved.status, saved.text).toBe(200)
+    return make<DepartmentRequest>('/department-requests', { id: randomUUID(), revision: saved.data.revision, circuitId: id, title: RUN, parts: [{ departmentId: id, answers: ['x'] }] }, 'member')
+  }
+
   const patch = (path: string, body: object, previous: object): Sending => ({ method: 'PATCH', path, body: { ...body, previous } })
   const remove = (path: string, who?: Who): Sending => ({ method: 'DELETE', path, who })
   const post = (path: string, body: object = {}, who?: Who): Sending => ({ method: 'POST', path, body, who })
@@ -123,6 +136,14 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
       return post(`/custom-fields/${fields.at(-1)!.id}/move`, { direction: -1, past: fields.at(-2)!.id })
     },
     'DELETE custom-fields': async () => remove(`/custom-fields/${(await newField()).id}`),
+    'PATCH department-requests/settings': async () => settingsChange({ id: randomUUID(), name: `${RUN} ${randomUUID()}`, recipientIds: [] }),
+    'POST department-requests/withdraw': async () => post(`/department-requests/${(await askDepartment()).id}/withdraw`, {}, 'member'),
+    'POST department-requests/parts/decision accepter': async () => post(`/department-requests/parts/${(await askDepartment()).parts[0].id}/decision`, { revision: 0, action: 'accept', text: '' }),
+    'POST department-requests/parts/decision répondre': async () => {
+      const { id } = (await askDepartment()).parts[0]
+      await make(`/department-requests/parts/${id}/decision`, { revision: 0, action: 'clarify', text: 'Quand ?' })
+      return post(`/department-requests/parts/${id}/decision`, { revision: 1, action: 'reply', text: 'Mardi' }, 'member')
+    },
     'PATCH events': async () => patch(`/events/${(await newEvent()).id}`, { location: 'Salle' }, { location: '' }),
     'DELETE events': async () => remove(`/events/${(await newEvent()).id}`),
     'POST event-requests/reject': async () => post(`/event-requests/${(await newRequest()).id}/reject`, { reason: 'x' }),
@@ -265,6 +286,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     api = await startApi(url!, RUN)
     church = await api.prisma.organization.findUnique({ where: { id: 1 } })
     page = await api.prisma.publicPage.findUnique({ where: { id: 1 } })
+    requestSettings = await api.prisma.departmentRequestSettings.findUnique({ where: { id: 1 } })
     authors = (await api.prisma.user.findMany({ where: { person: { lastName: RUN } }, orderBy: { role: 'asc' } })).map((u) => u.id)
   })
   afterAll(async () => {
@@ -277,6 +299,8 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     if (church) await api.prisma.organization.update({ where: { id: 1 }, data: church })
     if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { ...page, links: page.links as object[] } })
     else await api.prisma.publicPage.deleteMany()
+    await api.prisma.departmentRequestSettings.deleteMany()
+    if (requestSettings) await api.prisma.departmentRequestSettings.create({ data: requestSettings as Prisma.DepartmentRequestSettingsCreateInput })
     await api.stop()
   })
 
