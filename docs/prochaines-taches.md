@@ -90,6 +90,14 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
 
+### Passe de sécurité (mission 64)
+
+- [x] Les 151 routes de l’API appelées avec chaque type de compte et chaque droit seul : aucun accès de trop. Le contrôle est maintenant un test permanent.
+- [x] Lien d’invitation : une seule utilisation, même ouvert plusieurs fois au même instant.
+- [x] Une connexion en direct est coupée après un changement de mot de passe, de rôle ou un retrait d’accès, au prochain changement fait dans l’application.
+- [x] Requêtes mal formées : refusées au lieu de provoquer une panne. Les données refusées ne sont plus écrites dans la sortie du serveur.
+- [ ] Non vérifié : derrière Caddy, et avec plusieurs instances de l’API.
+
 ## Lot 2 : chants et ProPresenter
 
 ### 2.1 Essayer ProPresenter à la main (sans coder)

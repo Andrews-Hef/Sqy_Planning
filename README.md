@@ -46,7 +46,7 @@ Exporter la variable avant les deux commandes. Aucune donnée de démonstration 
 Sur le serveur, dans un clone du dépôt :
 
 ```sh
-cp .env.production.example .env     # puis remplir les mots de passe et secrets (openssl rand -hex 32)
+cp .env.production.example .env     # puis remplir les mots de passe et secrets (openssl rand -hex 32, une fois par secret)
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
