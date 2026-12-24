@@ -1,46 +1,37 @@
 import { CircleCheck, HandCoins } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { byLastName, cn, formatEuroExact, fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { FundId, PaymentMethod } from '@rassemble/shared'
 import { FUNDS, METHODS } from './givingMeta'
 
 const PRESETS = [20, 50, 100, 200]
 
-interface Props {
-  /** Fix the giver (member portal). Otherwise a person picker is shown. */
-  personId?: string
-  compact?: boolean
-}
-
 /** Simulated donation: nothing is charged, the gift is just recorded. */
-export function DonationForm({ personId, compact }: Props) {
+export function DonationForm() {
   const people = useAppStore((s) => s.people)
   const addDonation = useAppStore((s) => s.addDonation)
-  const [giver, setGiver] = useState(personId ?? '')
+  const [giver, setGiver] = useState('')
   const [amount, setAmount] = useState(50)
   const [custom, setCustom] = useState('')
   const [fund, setFund] = useState<FundId>('offrandes')
   const [method, setMethod] = useState<PaymentMethod>('carte')
   const [recurring, setRecurring] = useState(false)
   const [done, setDone] = useState<number | null>(null)
+  const { error, saving, save } = useSave()
 
   const value = custom ? Number(custom.replace(',', '.')) : amount
   const valid = Number.isFinite(value) && value >= 1 && value <= 100_000
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!valid) return
-    addDonation({
-      personId: (personId ?? giver) || undefined,
-      amount: Math.round(value * 100) / 100,
-      fund,
-      method,
-      recurring,
-      date: new Date().toISOString(),
-    })
+    const donation = { personId: giver || undefined, amount: Math.round(value * 100) / 100, fund, method, recurring }
+    if (!(await save((id) => addDonation(donation, id)))) return
     setDone(value)
     setCustom('')
   }
@@ -94,19 +85,17 @@ export function DonationForm({ personId, compact }: Props) {
         {custom && !valid && <p className="mt-1 text-xs text-red-600">Entrez un montant entre 1 € et 100 000 €.</p>}
       </div>
 
-      <div className={cn('grid grid-cols-1 gap-4', !compact && 'sm:grid-cols-2')}>
-        {!personId && (
-          <Field label="Donateur">
-            <Select value={giver} onChange={(e) => setGiver(e.target.value)}>
-              <option value="">Anonyme</option>
-              {sortedPeople.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {fullName(p)}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <Field label="Donateur">
+          <Select value={giver} onChange={(e) => setGiver(e.target.value)}>
+            <option value="">Anonyme</option>
+            {sortedPeople.map((p) => (
+              <option key={p.id} value={p.id}>
+                {fullName(p)}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <Field label="Affectation">
           <Select value={fund} onChange={(e) => setFund(e.target.value as FundId)}>
             {Object.entries(FUNDS).map(([k, v]) => (
@@ -132,7 +121,8 @@ export function DonationForm({ personId, compact }: Props) {
         Don mensuel récurrent
       </label>
 
-      <Button type="submit" disabled={!valid} className="w-full">
+      {error && <ErrorMessage>{error}</ErrorMessage>}
+      <Button type="submit" disabled={!valid || saving} className="w-full">
         <HandCoins className="size-4" /> Donner {valid ? formatEuroExact(value) : ''}
       </Button>
       <p className="text-center text-xs text-ink-soft">Simulation : aucun paiement réel n’est effectué.</p>

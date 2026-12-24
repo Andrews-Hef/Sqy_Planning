@@ -1,4 +1,4 @@
-import type { Account, Announcement, BootstrapData, CalendarEvent, PathwayFollowUp, Plan, Registration, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, Donation, Household, PathwayFollowUp, Plan, Registration, Song, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { EMPTY } from './state'
@@ -208,6 +208,29 @@ describe('annonces', () => {
     vi.spyOn(api.announcements, 'create').mockResolvedValue({ ...saved, title: 'À jour' })
     await useAppStore.getState().proposeAnnouncement(input, 'nouveau')
     expect(useAppStore.getState().announcements).toEqual([{ ...saved, title: 'À jour' }])
+  })
+})
+
+describe('don et foyer', () => {
+  it('un don refusé n’est ni affiché ni compté, un don enregistré l’est une seule fois', async () => {
+    const donation: Donation = { id: 'd', amount: 30, fund: 'offrandes', method: 'especes', recurring: false, date: '2027-01-03T09:30:00.000Z' }
+    const create = vi.spyOn(api.donations, 'create').mockRejectedValueOnce(new Error('Refus d’essai.')).mockResolvedValue(donation)
+    useAppStore.setState({ donations: [] })
+    const { id, date: _date, ...input } = donation
+    await expect(useAppStore.getState().addDonation(input, id)).rejects.toThrow('Refus d’essai.')
+    expect(useAppStore.getState().donations).toEqual([])
+    await useAppStore.getState().addDonation(input, id)
+    await useAppStore.getState().addDonation(input, id)
+    expect(useAppStore.getState().donations).toEqual([donation])
+    expect(create).toHaveBeenLastCalledWith({ ...input, id })
+  })
+
+  it('le refus d’une entrée dans un foyer remonte au formulaire', async () => {
+    const household: Household = { id: 'h', name: 'Foyer', members: [] }
+    vi.spyOn(api.households, 'addMembers').mockRejectedValue(new Error('Refus d’essai.'))
+    useAppStore.setState({ households: [household] })
+    await expect(useAppStore.getState().addHouseholdMembers('h', [{ personId: 'x', role: 'adulte' }])).rejects.toThrow('Refus d’essai.')
+    expect(useAppStore.getState().households).toEqual([household])
   })
 })
 

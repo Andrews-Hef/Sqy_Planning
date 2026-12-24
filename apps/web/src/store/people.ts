@@ -31,7 +31,7 @@ export interface PeopleActions {
   addHousehold: (input: Omit<Household, 'id'>, id: string) => Promise<void>
   renameHousehold: (id: string, patch: Changes<Pick<Household, 'name'>>) => Promise<void>
   removeHousehold: (id: string) => void
-  addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
+  addHouseholdMembers: (id: string, members: HouseholdMember[]) => Promise<void>
   setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
   removeHouseholdMember: (id: string, personId: string) => void
 
@@ -135,9 +135,8 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       set((s) => ({ households: s.households.filter((h) => h.id !== id) }))
       sync(api.households.remove(id))
     },
-    addHouseholdMembers: (id, members) => {
-      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, members: [...h.members, ...members] } : h)) }))
-      sync(api.households.addMembers(id, members), replaceHousehold)
+    addHouseholdMembers: async (id, members) => {
+      replaceHousehold(await api.households.addMembers(id, members))
     },
     setHouseholdRole: (id, personId, role) => {
       set((s) => ({
