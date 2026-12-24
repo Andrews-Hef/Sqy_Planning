@@ -8,7 +8,6 @@ import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import { PrismaPg } from '@prisma/adapter-pg'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { isBusy } from '../common/prisma-exception.filter'
 import { PrismaClient } from '../generated/prisma/client'
 import { startApi } from './live-api'
 
@@ -43,12 +42,12 @@ describe.skipIf(!url)('base très occupée', () => {
     expect(await api.prisma.checkIn.count({ where: { eventId } })).toBe(1)
   })
 
-  it('une attente trop longue est reconnue (texte écrit par Prisma)', async () => {
+  it('une attente trop longue porte le code reconnu par le filtre d’erreurs', async () => {
     const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url!, max: 1 }), transactionOptions: { maxWait: 100 } })
     const busy = prisma.$queryRaw`SELECT 1 FROM (SELECT pg_sleep(0.5)) AS pause`.then(() => {})
     const refusal = await prisma.$transaction((tx) => tx.user.count()).catch((err) => err)
     await busy
     await prisma.$disconnect()
-    expect(isBusy(refusal)).toBe(true)
+    expect(refusal).toMatchObject({ code: 'P2028' })
   })
 })

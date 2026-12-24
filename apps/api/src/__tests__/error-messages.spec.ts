@@ -64,11 +64,10 @@ class ProbeController {
     throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' })
   }
 
-  /** The two reasons Prisma gives this code: no connection free in time, or a transaction that lasted too long. */
-  @Get('transaction/:reason')
-  transaction(@Param('reason') reason: string) {
-    const message = reason === 'busy' ? 'Unable to start a transaction in the given time.' : 'A query cannot be executed on an expired transaction.'
-    throw new Prisma.PrismaClientKnownRequestError(`Transaction API error: ${message}`, { code: 'P2028', clientVersion: 'x' })
+  /** No connection free in time, or a transaction that lasted too long. */
+  @Get('busy')
+  busy() {
+    throw new Prisma.PrismaClientKnownRequestError('Transaction API error', { code: 'P2028', clientVersion: 'x' })
   }
 
   @Get('postgres/:code')
@@ -211,8 +210,7 @@ describe('erreurs de Nest, d’Express et de la base', () => {
   })
 
   it('une base trop occupée n’est pas un changement fait par quelqu’un d’autre', async () => {
-    expect(await call('/transaction/busy')).toEqual({ status: 503, message: 'Le serveur est très occupé. Réessayez dans quelques instants.' })
-    expect((await call('/transaction/expired')).status).toBe(409)
+    expect(await call('/busy')).toEqual({ status: 503, message: 'Le serveur est très occupé. Réessayez dans quelques instants.' })
   })
 
   it('les messages écrits dans l’API ne changent pas', async () => {

@@ -8,9 +8,6 @@ const CONFLICT = { status: HttpStatus.CONFLICT, message: 'Ces données viennent 
 
 const BUSY = { status: HttpStatus.SERVICE_UNAVAILABLE, message: 'Le serveur est très occupé. Réessayez dans quelques instants.' }
 
-/** No connection was free in time: the transaction never started. Same code as one that lasted too long, only the text differs. */
-export const isBusy = (err: Prisma.PrismaClientKnownRequestError) => err.code === 'P2028' && err.message.includes('Unable to start a transaction')
-
 /** What a foreign key points to, by the name of its column. */
 const GONE = {
   songId: 'le chant choisi',
@@ -52,8 +49,8 @@ const KNOWN: Record<string, { status: number; message: string }> = {
   P2003: { status: HttpStatus.BAD_REQUEST, message: 'Rien n’a été enregistré : un élément choisi n’existe plus. Rechargez la page, puis recommencez.' },
   P2025: { status: HttpStatus.NOT_FOUND, message: 'Élément introuvable.' },
   P2034: CONFLICT,
-  // Same, when the wait lasted longer than a transaction may.
-  P2028: CONFLICT,
+  // No connection was free in time, or the transaction lasted too long: either way nothing was written.
+  P2028: BUSY,
 }
 
 /** The other errors only carry the PostgreSQL code: raw queries (locks), values that do not fit. */
@@ -68,7 +65,7 @@ function fromPostgres(err: Prisma.PrismaClientKnownRequestError) {
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class PrismaExceptionFilter extends ApiExceptionFilter {
   override catch(err: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
-    const known = isBusy(err) ? BUSY : KNOWN[err.code] ?? fromPostgres(err)
+    const known = KNOWN[err.code] ?? fromPostgres(err)
     if (!known) return super.catch(err, host)
     host.switchToHttp().getResponse<Response>().status(known.status).json({ statusCode: known.status, message: preciseMessage(err) ?? known.message })
   }
