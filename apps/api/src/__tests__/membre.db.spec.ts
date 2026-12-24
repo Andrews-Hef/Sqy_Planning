@@ -185,4 +185,34 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await api.prisma.user.update({ where: { personId }, data: { accessRoles: { create: { name: `${RUN} ${permission}`, permissions: [permission] } } } })
     expect(await marks(token)).toEqual(READS[permission])
   })
+
+  it('tous les droits réunis ne lisent rien de plus que chacun', async () => {
+    const personId = await api.newPerson('Tous')
+    const token = await api.signIn(personId, 'member')
+    await api.prisma.user.update({ where: { personId }, data: { accessRoles: { create: { name: `${RUN} tous`, permissions: [...PERMISSIONS] } } } })
+    expect(await marks(token)).toEqual([...new Set(Object.values(READS).flat())].sort())
+  })
+
+  it('un envoi répété après la perte du droit ne redonne pas ce qu’il avait créé', async () => {
+    const personId = await api.newPerson('Ancien')
+    const token = await api.signIn(personId, 'admin')
+    const { id } = await make(null, 'POST', '/groups', { name: hidden('groupe'), category: 'maison', access: 'confidential', leaderId: personId })
+    const event = await make(null, 'POST', '/events', { title: RUN, category: 'communaute', start: START, durationMin: 60, checkInEnabled: true, registration: { maxPerSignup: 2, question: 'q' } })
+    const sent: [path: string, body: object, status: number][] = [
+      [`/groups/${id}/messages`, { text: hidden('message') }, 404],
+      [`/groups/${id}/meetings`, { date: DAY, startTime: '10:00', endTime: '11:00', note: hidden('rencontre') }, 404],
+      [`/groups/${id}/links`, { title: hidden('lien'), url: 'https://exemple.fr' }, 404],
+      ['/unavailabilities', { personId: other, startDate: DAY, endDate: DAY, reason: hidden('motif') }, 409],
+      [`/events/${event.id}/registrations`, { personId: api.ids.member, seats: 1, answer: hidden('reponse') }, 409],
+    ]
+    for (const [, body] of sent) Object.assign(body, { id: randomUUID() })
+    for (const [path, body] of sent) await make(token, 'POST', path, body)
+    await api.prisma.user.update({ where: { personId }, data: { role: 'member' } })
+    await make(null, 'DELETE', `/groups/${id}/members/${personId}`)
+    for (const [path, body, status] of sent) {
+      const again = await api.callAs(token, 'POST', path, body)
+      expect(again.status, `${path} ${again.text}`).toBe(status)
+      expect(again.text).not.toContain('cache_')
+    }
+  })
 })
