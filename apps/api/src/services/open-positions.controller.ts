@@ -1,17 +1,24 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
-import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
+import { IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
-import { lockSchedule } from '../common/locks'
+import { lockRow, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
 import { createOnce } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, signUpRefusal } from './rules'
 
 export class SeatsDto {
   @IsInt() @Min(1) @Max(50) seats: number
+}
+
+export class UpdateSeatsDto extends PartialType(SeatsDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 export class CreateOpenPositionDto extends SeatsDto {
@@ -57,8 +64,14 @@ export class OpenPositionsService {
   }
 
   /** Fewer seats than people already there: nobody is removed, the position is simply full. */
-  async setSeats(id: string, seats: number) {
-    return toOpenPosition(await this.prisma.openPosition.update({ where: { id }, data: { seats } }))
+  setSeats(id: string, dto: UpdateSeatsDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'open_positions', id)
+      const current = await tx.openPosition.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException(CLOSED)
+      checkPrevious(dto, toOpenPosition(current))
+      return toOpenPosition(await tx.openPosition.update({ where: { id }, data: { seats: dto.seats } }))
+    })
   }
 
   /** People already signed up stay scheduled. */
@@ -129,8 +142,8 @@ export class OpenPositionsController {
   }
 
   @Roles('admin') @Delegate('planning') @Patch('open-positions/:id')
-  setSeats(@Param('id') id: string, @Body() dto: SeatsDto) {
-    return this.service.setSeats(id, dto.seats)
+  setSeats(@Param('id') id: string, @Body() dto: UpdateSeatsDto) {
+    return this.service.setSeats(id, dto)
   }
 
   @Roles('admin') @Delegate('planning') @Delete('open-positions/:id') @HttpCode(204)

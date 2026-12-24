@@ -181,6 +181,9 @@ export type FormInput = Pick<Form, 'title' | 'intro'> & { deadline: string | nul
 /** What a volunteer wishes, as typed. */
 export type ServicePreferenceInput = Omit<ServicePreference, 'personId'>
 
+/** `teamIds`: the teams that serve on this type. */
+export type ServiceTypeUpdate = Omit<ServiceType, 'id'> & { teamIds: string[] }
+
 /** `revision`: the version of the questions that was changed. `confirmedLoss`: number of answers the admin agrees to lose. */
 export type FormUpdate = Changes<FormInput> & { revision: number; confirmedLoss?: number }
 
@@ -241,7 +244,7 @@ export const api = {
 
   serviceTypes: {
     create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
-    update: (id: string, t: Changes<Omit<ServiceType, 'id'>> & { teamIds?: string[] }) => patch<ServiceType>(`/service-types/${id}`, t),
+    update: (id: string, t: Changes<ServiceTypeUpdate>) => patch<ServiceType>(`/service-types/${id}`, t),
     remove: (id: string) => del(`/service-types/${id}`),
   },
 
@@ -388,7 +391,7 @@ export const api = {
       const { planId, ...rest } = o
       return post<OpenPosition>(`/plans/${planId}/open-positions`, rest)
     },
-    setSeats: (id: string, seats: number) => patch<OpenPosition>(`/open-positions/${id}`, { seats }),
+    setSeats: (id: string, o: Changes<Pick<OpenPosition, 'seats'>>) => patch<OpenPosition>(`/open-positions/${id}`, o),
     remove: (id: string) => del(`/open-positions/${id}`),
     /** Always for the signed-in user; returns the plan with the new assignment. */
     signUp: (id: string, assignmentId: string) => post<Plan>(`/open-positions/${id}/sign-up`, { id: assignmentId }),

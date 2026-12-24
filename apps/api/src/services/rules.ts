@@ -13,6 +13,12 @@ export function preferenceFields(preference: object): object {
   return Object.fromEntries(Object.entries(preference).map(inOrder))
 }
 
+/** A team or a type as `checkPrevious` compares it: the types a team serves on, or the teams of a type, are a set (`field`). It may come from the request. */
+export function servingFields<T extends object>(row: T, field: 'serviceTypeIds' | 'teamIds'): T {
+  const ids = (row as Record<string, unknown>)[field]
+  return Array.isArray(ids) ? { ...row, [field]: ids.map(String).sort() } : row
+}
+
 /** Part of the day a plan starts in, on the church's clock. The only place with these limits: the web app receives the result. */
 export function dayMoment(start: Date): DayMoment {
   const { time } = wallClock(start)

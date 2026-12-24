@@ -13,6 +13,8 @@ import { ListFormModal } from '../modules/people/ListFormModal'
 import { PathwayFormModal } from '../modules/people/pathways/PathwayFormModal'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { ItemEditor } from '../modules/services/OrderOfService'
+import { SeatsForm } from '../modules/services/OpenPositionControl'
+import { TeamForm, TypeForm } from '../modules/services/ServicesSetupPage'
 import { PlanFormModal } from '../modules/services/PlanFormModal'
 import { useAppStore } from '../store/useAppStore'
 import { ResourceForm } from '../modules/calendar/ResourceForm'
@@ -56,6 +58,9 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
     ['salle', <ResourceForm resource={room} kind="room" onDone={nothing} />, () => vi.spyOn(api.resources, 'update')],
     ['groupe', <GroupFormModal open group={group} onClose={nothing} />, () => vi.spyOn(api.groups, 'update')],
     ['lien d’un groupe', <GroupLinkFormModal open groupId="g" link={link} onClose={nothing} />, () => vi.spyOn(api.groups, 'updateLink')],
+    ['équipe', <TeamForm team={{ id: 'q', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['z', 'y'] }} onDone={nothing} />, () => vi.spyOn(api.teams, 'update')],
+    ['type de célébration', <TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, () => vi.spyOn(api.serviceTypes, 'update')],
+    ['places d’un poste ouvert', <SeatsForm current={{ id: 'o', planId: 'p', teamId: 'q', position: 'Chant', seats: 3 }} target={{ planId: 'p', teamId: 'q', position: 'Chant' }} onDone={nothing} />, () => vi.spyOn(api.openPositions, 'setSeats')],
     ['foyer', <RenameHouseholdForm household={household} onDone={nothing} />, () => vi.spyOn(api.households, 'rename')],
   ])('%s : enregistré tel quel, aucun champ', (_, form, spy) => {
     const update = spy()
