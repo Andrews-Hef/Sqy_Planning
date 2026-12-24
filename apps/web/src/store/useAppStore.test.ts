@@ -87,6 +87,8 @@ describe('écritures d’un formulaire', () => {
     ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
     ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', category: 'culte', template: [] }, [], 'nouveau')],
     ['saveTemplate', () => vi.spyOn(api.serviceTypes, 'update'), () => store.saveTemplate('t', [])],
+    ['openPosition', () => vi.spyOn(api.openPositions, 'create'), () => store.openPosition({ planId: 'p', teamId: 'e', position: 'Son', seats: 1 }, 'nouveau')],
+    ['setOpenSeats', () => vi.spyOn(api.openPositions, 'setSeats'), () => store.setOpenSeats('o', { seats: 2 })],
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team, 'nouveau')],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
     ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' }, 'nouveau')],

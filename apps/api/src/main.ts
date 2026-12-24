@@ -7,20 +7,9 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { json, type NextFunction, type Request, type Response } from 'express'
 import { AppModule } from './app.module'
 import { ApiExceptionFilter } from './common/api-exception.filter'
+import { checkEnv } from './common/env'
 import { PrismaExceptionFilter } from './common/prisma-exception.filter'
 import { createValidationPipe } from './common/validation.pipe'
-
-/** Fail fast on missing or placeholder secrets. */
-function checkEnv() {
-  const missing = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'].filter((k) => !process.env[k])
-  if (missing.length) throw new Error(`Variables d'environnement manquantes : ${missing.join(', ')}`)
-  if (process.env.NODE_ENV === 'production') {
-    for (const k of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
-      const v = process.env[k]!
-      if (v.startsWith('change-me') || v.length < 32) throw new Error(`${k} doit être un secret aléatoire d'au moins 32 caractères en production`)
-    }
-  }
-}
 
 async function bootstrap() {
   checkEnv()

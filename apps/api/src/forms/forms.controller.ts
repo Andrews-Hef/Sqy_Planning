@@ -7,7 +7,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
-import { checkLoss } from '../common/loss'
+import { checkLoss, ConfirmedLossDto } from '../common/loss'
 import { FORM_INCLUDE, RESPONSE_INCLUDE, toForm, toFormResponse } from '../common/mappers'
 import { createOnce } from '../common/once'
 import { checkPrevious } from '../common/previous'
@@ -48,9 +48,7 @@ export class UpdateFormDto extends PartialType(OmitType(CreateFormDto, ['id'])) 
   @IsOptional() @IsInt() @Min(0) confirmedLoss?: number
 }
 
-export class RemoveFormDto {
-  @IsOptional() @Type(() => Number) @IsInt() @Min(0) confirmedLoss?: number
-}
+export class RemoveFormDto extends ConfirmedLossDto {}
 
 export class FormAnswerDto implements FormAnswer {
   @IsString() @IsNotEmpty() questionId: string

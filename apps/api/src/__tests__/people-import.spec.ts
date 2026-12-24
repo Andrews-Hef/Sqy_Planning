@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, ForbiddenException, type Execut
 import { Reflector } from '@nestjs/core'
 import type { CustomField, Person, PersonCustomValue } from '@rassemble/shared'
 import { describe, expect, it, vi } from 'vitest'
+import { EMAIL_REFUSED } from '../common/email'
 import { RolesGuard } from '../auth/guards'
 import { decodeCsv, neutralize, parseCsv, toCsv, unneutralize } from '../people/csv'
 import { customColumns, importTargets, toCustomValue } from '../people/custom-fields'
@@ -92,7 +93,7 @@ describe('analyse des lignes', () => {
   it('donne la raison de chaque erreur', () => {
     const rows = analyze('Prénom;Nom;Genre;E-mail;Date de naissance\n;Leroy;F;anne@;31/02/1990\nAnne;Leroy;X;;\nLéa;Roux;F;;01/01/2030\n')
     expect(rows.map((r) => r.status)).toEqual(['error', 'error', 'error'])
-    expect(rows[0].errors).toEqual(['Prénom manquant.', 'E-mail invalide.', 'Date de naissance : cette date n’existe pas.'])
+    expect(rows[0].errors).toEqual(['Prénom manquant.', EMAIL_REFUSED, 'Date de naissance : cette date n’existe pas.'])
     expect(rows[1].errors).toEqual(['Genre non reconnu (F ou M).'])
     expect(rows[2].errors).toEqual(['Date de naissance : date dans le futur.'])
   })
@@ -101,7 +102,7 @@ describe('analyse des lignes', () => {
     const csv = 'Prénom;Nom;Genre;E-mail;Arrivé(e) le\nAnne;Leroy;F;anne@;01/01/2030\nMarc;Durand;M;;05/03/1850\nLéa;Roux;F;lea@;31/02/2030\n'
     const file = read(csv)
     const rows = (keepDoubtful: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, keepDoubtful })
-    expect(rows(false).map((r) => r.errors)).toEqual([['E-mail invalide.', 'Arrivé(e) le : date dans le futur.'], ['Arrivé(e) le : année antérieure à 1900.'], ['E-mail invalide.', 'Arrivé(e) le : cette date n’existe pas.']])
+    expect(rows(false).map((r) => r.errors)).toEqual([[EMAIL_REFUSED, 'Arrivé(e) le : date dans le futur.'], ['Arrivé(e) le : année antérieure à 1900.'], [EMAIL_REFUSED, 'Arrivé(e) le : cette date n’existe pas.']])
     expect(rows(true).map((r) => [r.status, r.data?.email, r.data?.joinedAt, r.errors])).toEqual([
       ['ready', 'anne@', '2030-01-01', []],
       ['ready', '', '1850-03-05', []],

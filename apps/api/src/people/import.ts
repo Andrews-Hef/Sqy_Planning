@@ -3,6 +3,7 @@
  * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
  */
 import type { ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
+import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
 import type { ValueColumns } from './custom-fields'
 
@@ -181,8 +182,6 @@ export function parseTags(value: string): string[] {
 /** Reverse of `parseTags`: only a tag that would be cut, or lose its quotes, is written between quotes. */
 export const tagsText = (tags: string[]) => tags.map((t) => (/[,;|]|^\s*"/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join(', ')
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 /** An imported fiche always has these fields (only the member view of others leaves them out). */
 export type PersonData = Omit<Person, 'id' | 'notes'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>> & { notes?: string }
 
@@ -271,7 +270,7 @@ export function analyzeImport(
     if (!lastName) errors.push('Nom manquant.')
 
     const email = cell('email')
-    if (email && !EMAIL_RE.test(email)) doubt('E-mail invalide.')
+    if (email && !isFicheEmail(email)) doubt(EMAIL_REFUSED)
 
     let gender: 'F' | 'M' | undefined = options.defaultGender
     const rawGender = cell('gender')

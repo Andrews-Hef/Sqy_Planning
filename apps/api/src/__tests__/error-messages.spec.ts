@@ -1,14 +1,16 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Query, type INestApplication } from '@nestjs/common'
+import { Body, Controller, ForbiddenException, Get, Logger, Param, Post, Query, type INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { getMetadataStorage } from 'class-validator'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { inspect } from 'node:util'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../app.module'
 import { CreateEventDto } from '../calendar/calendar.controller'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe, FIELD_LABELS, RULE_MESSAGES } from '../common/validation.pipe'
-import { Prisma } from '../generated/prisma/client'
+import { Prisma, PrismaClient } from '../generated/prisma/client'
 import { CreateServiceTypeDto } from '../services/setup.controller'
 import { CreateSongDto, UpdateSongDto } from '../services/songs.controller'
 
@@ -48,6 +50,13 @@ class ProbeController {
   @Get('database')
   database() {
     throw new Prisma.PrismaClientKnownRequestError('Table "User" does not exist', { code: 'P2021', clientVersion: 'x' })
+  }
+
+  /** Refused by Prisma itself, before any connection. */
+  @Get('refused-query')
+  async refusedQuery() {
+    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: 'postgresql://localhost:1/jamais-ouverte' }) })
+    await prisma.household.create({ data: { name: 'Famille Secret', members: { create: [{ role: 'adulte' } as never] } } })
   }
 
   @Get('duplicate')
@@ -137,6 +146,11 @@ describe('messages de validation', () => {
     expect(await call('/songs', `{"sections":${'['.repeat(20_000)}${']'.repeat(20_000)}}`)).toEqual({ status: 400, message })
   })
 
+  it('refuse une liste à la place d’un élément de liste', async () => {
+    const refused = { status: 400, message: 'Requête invalide : données manquantes ou mal formées.' }
+    for (const sections of [[[]], [[[]]], [[{ type: 'couplet', text: 'Ô joie' }]]]) expect(await post('/songs', { title: 'Été', sections }), JSON.stringify(sections)).toEqual(refused)
+  })
+
   it('résume au-delà de cinq erreurs', async () => {
     const unknown = Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`champ${i}`, i]))
     const { message } = await post('/songs', { title: 'Été', sections: [], ...unknown })
@@ -167,6 +181,16 @@ describe('erreurs de Nest, d’Express et de la base', () => {
     const internal = { status: 500, message: 'Erreur interne. Réessayez dans quelques instants.' }
     expect(await call('/crash')).toEqual(internal)
     expect(await call('/database')).toEqual(internal)
+  })
+
+  it('la sortie du serveur donne la cause d’une panne, pas ce que la requête devait écrire', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+    expect((await call('/refused-query')).status).toBe(500)
+    const logged = error.mock.calls.map((args) => inspect(args)).join()
+    error.mockRestore()
+    expect(logged).toContain('Argument `person` is missing')
+    expect(logged).toContain('refusedQuery')
+    expect(logged).not.toContain('Famille Secret')
   })
 
   it('une valeur refusée par PostgreSQL ou un interblocage n’est pas une panne', async () => {

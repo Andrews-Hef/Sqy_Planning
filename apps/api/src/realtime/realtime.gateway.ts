@@ -12,6 +12,9 @@ import { AUDIENCE, type Audience } from './audience'
 
 const INVALIDATE: RealtimeEvent = 'invalidate'
 
+/** What a connection keeps of the token that opened it. */
+type SocketSession = { userId: string; ver: number }
+
 /**
  * Socket.IO channel. After any successful write the server sends an empty
  * "invalidate" event; clients reload what they are allowed to see. No data
@@ -30,39 +33,46 @@ export class RealtimeGateway implements OnGatewayInit {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** Refused before « connect », so the client knows it must renew its token first. */
+  /** Refused before « connect », so the client knows it must renew its token first. Same rule as JwtAuthGuard: a token of a session cut since is worth nothing. */
   afterInit(server: Server) {
     server.use((socket: Socket, next) => {
-      this.jwt.verifyAsync<TokenPayload>(String(socket.handshake.auth?.token), { secret: process.env.JWT_ACCESS_SECRET }).then(
-        ({ sub }) => {
-          socket.data.userId = sub
-          next()
-        },
+      this.open(socket).then(
+        () => next(),
         () => next(new Error('Session expirée')),
       )
     })
   }
 
-  /** Notify every client except the one that made the change. */
-  invalidate(originSocketId?: string) {
-    if (!this.server) return
-    const target = originSocketId ? this.server.except(originSocketId) : this.server
-    target.emit(INVALIDATE)
-    this.logger.debug(`invalidate (origine ${originSocketId ?? 'inconnue'})`)
+  private async open(socket: Socket) {
+    const { sub, ver } = await this.jwt.verifyAsync<TokenPayload>(String(socket.handshake.auth?.token), { secret: process.env.JWT_ACCESS_SECRET })
+    const user = await this.prisma.user.findUnique({ where: { id: sub }, select: { tokenVersion: true } })
+    if (user?.tokenVersion !== ver) throw new Error('Session coupée')
+    socket.data = { userId: sub, ver } satisfies SocketSession
   }
 
-  /** Notify the open clients of these accounts only. Their rights are read now, not when they connected. Never rejects. */
-  async invalidateFor(audience: Prisma.UserWhereInput, originSocketId?: string) {
+  /**
+   * Notify the open clients, except the one that made the change: all of them, or those of the accounts of
+   * `audience`. Accounts are read now, not when they connected: whoever lost their access, changed role or
+   * password since is told one last time, then disconnected. Never rejects.
+   */
+  async invalidate(originSocketId?: string, audience?: Prisma.UserWhereInput) {
     if (!this.server) return
+    const sockets = [...this.server.sockets.sockets.values()]
+    if (!sockets.length) return
     try {
-      const users = await this.prisma.user.findMany({ where: audience, select: { id: true } })
-      const ids = new Set(users.map((u) => u.id))
-      for (const socket of this.server.sockets.sockets.values()) {
-        if (socket.id !== originSocketId && ids.has(socket.data.userId)) socket.emit(INVALIDATE)
+      const open = { id: { in: [...new Set(sockets.map((s) => (s.data as SocketSession).userId))] } }
+      const accounts = await this.prisma.user.findMany({ where: open, select: { id: true, tokenVersion: true } })
+      const versions = new Map(accounts.map((u) => [u.id, u.tokenVersion]))
+      const concerned = audience && new Set((await this.prisma.user.findMany({ where: { AND: [open, audience] }, select: { id: true } })).map((u) => u.id))
+      for (const socket of sockets) {
+        const { userId, ver } = socket.data as SocketSession
+        const ended = versions.get(userId) !== ver
+        if (ended || (socket.id !== originSocketId && (!concerned || concerned.has(userId)))) socket.emit(INVALIDATE)
+        if (ended) socket.disconnect(true)
       }
     } catch (err) {
-      this.logger.error(`Destinataires introuvables, tout le monde est prévenu : ${(err as Error).message}`)
-      this.invalidate(originSocketId)
+      this.logger.error(`Destinataires introuvables, tout le monde est prévenu : ${(err as Error).name}`)
+      for (const socket of sockets) if (socket.id !== originSocketId) socket.emit(INVALIDATE)
     }
   }
 }
@@ -84,8 +94,7 @@ export class InvalidateInterceptor implements NestInterceptor {
         if (!isWrite || isAuth) return
         const origin = req.headers['x-socket-id']
         const audience = this.reflector.get<Audience | undefined>(AUDIENCE, ctx.getHandler())
-        if (audience) void this.gateway.invalidateFor(audience(result), origin)
-        else this.gateway.invalidate(origin)
+        void this.gateway.invalidate(origin, audience?.(result))
       }),
     )
   }

@@ -13,6 +13,8 @@ import { ListFormModal } from '../modules/people/ListFormModal'
 import { PathwayFormModal } from '../modules/people/pathways/PathwayFormModal'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { ItemEditor } from '../modules/services/OrderOfService'
+import { SeatsForm } from '../modules/services/OpenPositionControl'
+import { TeamForm, TypeForm } from '../modules/services/ServicesSetupPage'
 import { PlanFormModal } from '../modules/services/PlanFormModal'
 import { useAppStore } from '../store/useAppStore'
 import { ResourceForm } from '../modules/calendar/ResourceForm'
@@ -75,6 +77,9 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
   it.each<[string, () => unknown]>([
     ['annonce', () => submitted(<EditAnnouncementForm announcement={announcement} onDone={nothing} />, vi.spyOn(api.announcements, 'update'))],
     ['événement, sans ses places déjà prises', () => submitted(<EventFormModal open event={event} onClose={nothing} />, vi.spyOn(api.events, 'update'))],
+    ['équipe', () => submitted(<TeamForm team={{ id: 'q', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['z', 'y'] }} onDone={nothing} />, vi.spyOn(api.teams, 'update'))],
+    ['type de célébration', () => submitted(<TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, vi.spyOn(api.serviceTypes, 'update'))],
+    ['places d’un poste ouvert', () => submitted(<SeatsForm current={{ id: 'o', planId: 'p', teamId: 'q', position: 'Chant', seats: 3 }} target={{ planId: 'p', teamId: 'q', position: 'Chant' }} onDone={nothing} />, vi.spyOn(api.openPositions, 'setSeats'))],
     ['élément du déroulé', () => submitted(<ItemEditor plan={plan} item={item} onDone={nothing} />, vi.spyOn(api.plans, 'updateItem'))],
     ['rencontre', () => submitted(<MeetingFormModal open group={group} meeting={meeting} onClose={nothing} />, vi.spyOn(api.groups, 'updateMeeting'))],
     ['liste de personnes', () => submitted(<ListFormModal draft={list} onClose={nothing} onSaved={nothing} />, vi.spyOn(api.personLists, 'update'))],

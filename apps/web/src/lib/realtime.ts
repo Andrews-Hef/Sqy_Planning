@@ -50,7 +50,12 @@ export function followChanges(socket: SocketLike, { reload, refresh }: { reload:
     connectedBefore = true
     refusals = 0
   })
-  socket.on('disconnect', () => setSocketId(undefined))
+  socket.on('disconnect', (reason: string) => {
+    setSocketId(undefined)
+    // Cut by the API: the session that opened it is over (new password, new role, access removed). socket.io
+    // does not try again by itself; the current session is accepted, or refused below.
+    if (reason === 'io server disconnect' && !stopped) socket.connect()
+  })
   socket.on('connect_error', () => {
     // Network down: socket.io tries again by itself, further and further apart.
     if (socket.active) return

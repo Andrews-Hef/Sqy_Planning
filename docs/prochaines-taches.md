@@ -90,6 +90,20 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 - [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
 
+### Tests sur une vraie base (mission 66)
+
+- [x] La CI lance les tests qui ont besoin de PostgreSQL, la mise à jour d'une base remplie d'anciennes données et les parcours essentiels. Un seul test ignoré la fait échouer.
+- [ ] Une fois ce contrôle vu au vert, le rendre obligatoire avant d'accepter une proposition (réglage du dépôt).
+- [ ] Avant 2030 : des tests utilisent 2030 et 2031 comme « futur » et finiront par échouer.
+
+### Passe de sécurité (mission 64)
+
+- [x] Les 151 routes de l’API appelées avec chaque type de compte et chaque droit seul : aucun accès de trop. Le contrôle est maintenant un test permanent.
+- [x] Lien d’invitation : une seule utilisation, même ouvert plusieurs fois au même instant.
+- [x] Une connexion en direct est coupée après un changement de mot de passe, de rôle ou un retrait d’accès, au prochain changement fait dans l’application.
+- [x] Requêtes mal formées : refusées au lieu de provoquer une panne. Les données refusées ne sont plus écrites dans la sortie du serveur.
+- [ ] Non vérifié : derrière Caddy, et avec plusieurs instances de l’API.
+
 ## Lot 2 : chants et ProPresenter
 
 ### 2.1 Essayer ProPresenter à la main (sans coder)
@@ -120,6 +134,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
 - [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
 - [x] Préférences d’un bénévole, titre, introduction et date limite d’un formulaire : même règle. L’écrasement a été constaté, puis corrigé.
+- [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
 

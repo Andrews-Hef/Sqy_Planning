@@ -2,12 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { followChanges } from './realtime'
 
 function setup(outcome = 'refreshed') {
-  const handlers: Record<string, () => void> = {}
+  const handlers: Record<string, (reason?: string) => void> = {}
   const socket = { id: 's1', active: false, connect: vi.fn(), disconnect: vi.fn(), on: vi.fn((event: string, handler: () => void) => void (handlers[event] = handler)) }
   const reload = vi.fn()
   const refresh = vi.fn(async () => outcome)
   const stop = followChanges(socket as unknown as Parameters<typeof followChanges>[0], { reload, refresh })
-  return { socket, reload, refresh, stop, emit: (event: string) => handlers[event]() }
+  return { socket, reload, refresh, stop, emit: (event: string, reason?: string) => handlers[event](reason) }
 }
 
 beforeEach(() => {
@@ -63,6 +63,18 @@ describe('followChanges', () => {
     t.emit('connect')
     await vi.advanceTimersByTimeAsync(1_000)
     expect(t.reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('se reconnecte avec la session actuelle quand l’API a coupé l’ancienne, pas après un arrêt voulu', async () => {
+    const t = setup()
+    t.emit('connect')
+    t.emit('disconnect', 'transport close')
+    expect(t.socket.connect).not.toHaveBeenCalled()
+    t.emit('disconnect', 'io server disconnect')
+    expect(t.socket.connect).toHaveBeenCalledTimes(1)
+    t.stop()
+    t.emit('disconnect', 'io server disconnect')
+    expect(t.socket.connect).toHaveBeenCalledTimes(1)
   })
 
   it('renouvelle un jeton refusé, puis se reconnecte et recharge', async () => {

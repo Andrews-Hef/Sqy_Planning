@@ -5,7 +5,7 @@ Les commandes exactes sont dans le [README](../README.md#déployer-sur-un-serveu
 ## Étapes
 
 1. Choisir un serveur Linux avec Docker et Caddy, et un nom de domaine qui pointe vers lui.
-2. Cloner le dépôt, copier `.env.production.example` en `.env`, remplir les trois secrets (le mot de passe de la base et les deux `JWT_…_SECRET`).
+2. Cloner le dépôt, copier `.env.production.example` en `.env`, remplir les trois secrets (le mot de passe de la base et les deux `JWT_…_SECRET`). Les deux secrets JWT doivent être différents, sinon l'API refuse de démarrer : à vérifier avant de mettre à jour un serveur déjà installé.
 3. Démarrer : `docker compose -f docker-compose.prod.yml up -d --build`.
 4. Ajouter le site au Caddy du serveur (modèle : `deploy/Caddyfile.example`), qui obtient le certificat HTTPS.
 5. Créer le premier administrateur, se connecter, renseigner l'église.
