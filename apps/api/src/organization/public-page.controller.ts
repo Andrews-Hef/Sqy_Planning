@@ -7,6 +7,7 @@ import { siteAnnouncementsWhere } from '../announcements/rules'
 import { Public, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockRow } from '../common/locks'
+import { replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
@@ -112,7 +113,8 @@ export class PublicPageService {
     const data = { ...rest, ...(links && { links: links.map(({ label, url }) => ({ label, url })) }) }
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'public_page', 1)
-      checkPrevious(dto, toPublicPageSettings(await tx.publicPage.findUnique({ where: { id: 1 } })))
+      const current = toPublicPageSettings(await tx.publicPage.findUnique({ where: { id: 1 } }))
+      if (checkPrevious(dto, current)) return replayed(current)
       return toPublicPageSettings(await tx.publicPage.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data }))
     })
   }

@@ -8,6 +8,7 @@ import { changesSince } from '../../lib/changes'
 import { fullName } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { PersonForm } from './PersonForm'
+import { PersonNotFound } from './PersonNotFound'
 
 /** No requests for accounts, tasks or attendance history on delegated fiches. */
 export function DelegatedPerson() {
@@ -16,16 +17,19 @@ export function DelegatedPerson() {
   const update = useAppStore((s) => s.updatePerson)
   const navigate = useNavigate()
   const back = () => navigate('/people')
+
+  if (!person) return <PersonNotFound />
+
   return (
     <>
       <BackLink to="/people">Personnes</BackLink>
-      <PageHeader title={person ? fullName(person) : 'Fiche introuvable'} />
-      {person && <Card className="p-5">
+      <PageHeader title={fullName(person)} />
+      <Card className="p-5">
         <EditPerson key={person.id} person={person} onCancel={back} onSubmit={async (initial, draft) => {
           await update(initial.id, changesSince<Omit<Person, 'id'>>(initial, draft))
           back()
         }} />
-      </Card>}
+      </Card>
     </>
   )
 }

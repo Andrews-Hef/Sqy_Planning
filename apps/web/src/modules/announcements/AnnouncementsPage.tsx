@@ -1,31 +1,43 @@
 import type { Announcement } from '@rassemble/shared'
-import { Check, Copy, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { RefuseModal } from '../../components/requests/RefuseModal'
 import { RequestAuthor } from '../../components/requests/RequestAuthor'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, Input, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
 import { todayIn } from '../../lib/churchTime'
 import { downloadBlob } from '../../lib/download'
 import { plural } from '../../lib/format'
+import { useHistory, type History } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
-import { AnnouncementForm } from './AnnouncementForm'
+import { AnnouncementForm, EditAnnouncementForm } from './AnnouncementForm'
 import { announcementText, projectionText } from './announcementUtils'
+import { CopyButton } from './CopyButton'
+import { WeeklyAnnouncements } from './WeeklyAnnouncements'
 
 type Tab = 'pending' | 'current' | 'past' | 'rejected'
 
 /** Admin: requests to review first, then accepted and refused announcements. */
 export function AnnouncementsPage() {
   const announcements = useAppStore((s) => s.announcements)
+  // Without it, the past and refused ones are only the recent ones.
+  const history = useHistory('announcements')
   const addAnnouncement = useAppStore((s) => s.addAnnouncement)
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
+  const [weekly, setWeekly] = useState(false)
   const [creating, setCreating] = useState(false)
+  /** Here and not in its card: when somebody accepts it meanwhile, the card changes tab but the form stays. */
+  const [editing, setEditing] = useState<Announcement | null>(null)
+  /** Also here, with the announcement as it was read. Kept once closed: the reason typed is still there after reading it again. */
+  const [refusal, setRefusal] = useState<{ read: Announcement; open: boolean } | null>(null)
+  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const [preparingProjection, setPreparingProjection] = useState(false)
 
   const lists = useMemo(() => {
@@ -43,8 +55,8 @@ export function AnnouncementsPage() {
   const tabs: TabItem<Tab>[] = [
     { id: 'pending', label: 'À traiter', count: lists.pending.length, urgent: lists.pending.length > 0 },
     { id: 'current', label: 'En cours et à venir', count: lists.current.length },
-    { id: 'past', label: 'Passées', count: lists.past.length },
-    { id: 'rejected', label: 'Refusées', count: lists.rejected.length },
+    { id: 'past', label: 'Passées', count: history.ready ? lists.past.length : undefined },
+    { id: 'rejected', label: 'Refusées', count: history.ready ? lists.rejected.length : undefined },
   ]
   const list = lists[tab]
 
@@ -59,6 +71,9 @@ export function AnnouncementsPage() {
         }
         actions={
           <div className="flex flex-wrap gap-2">
+            <Button variant="secondary" onClick={() => setWeekly(true)}>
+              <CalendarDays className="size-4" /> Préparer la semaine
+            </Button>
             <Button variant="secondary" onClick={() => setPreparingProjection(true)}>
               <Projector className="size-4" /> Préparer la projection
             </Button>
@@ -70,7 +85,11 @@ export function AnnouncementsPage() {
       />
 
       <Tabs label="Annonces" tabs={tabs} value={tab} onChange={setTab}>
-        {list.length === 0 ? (
+        {!history.ready && (tab === 'past' || tab === 'rejected') ? (
+          <Card>
+            <HistoryPending error={history.error} retry={history.retry} />
+          </Card>
+        ) : list.length === 0 ? (
           <Card>
             <EmptyState icon={<Megaphone className="size-6" />} title={tab === 'pending' ? 'Tout est traité' : 'Aucune annonce ici'}>
               {tab === 'pending' && 'Les demandes envoyées depuis le portail apparaîtront ici.'}
@@ -80,12 +99,13 @@ export function AnnouncementsPage() {
           <div className="space-y-3">
             <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
-              <AdminAnnouncement key={a.id} announcement={a} />
+              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} onRefuse={() => setRefusal({ read: a, open: true })} />
             ))}
           </div>
         )}
       </Tabs>
 
+      {weekly && <WeeklyAnnouncements announcements={announcements} timeZone={timeZone} onClose={() => setWeekly(false)} />}
       <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle annonce (acceptée)" size="lg">
         <AnnouncementForm
           submitLabel="Publier l’annonce"
@@ -97,16 +117,30 @@ export function AnnouncementsPage() {
           }}
         />
       </Modal>
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Corriger l’annonce" size="lg">
+        {editing && <EditAnnouncementForm announcement={editing} onDone={() => setEditing(null)} />}
+      </Modal>
+      {refusal && (
+        <RefuseModal
+          key={refusal.read.id}
+          open={refusal.open}
+          title={refusal.read.title}
+          onClose={() => setRefusal({ ...refusal, open: false })}
+          onRefuse={(reason) => rejectAnnouncement(refusal.read, reason)}
+        />
+      )}
       {preparingProjection && (
-        <ProjectionModal announcements={announcements} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
+        <ProjectionModal announcements={announcements} history={history} timeZone={timeZone} onClose={() => setPreparingProjection(false)} />
       )}
     </>
   )
 }
 
-function ProjectionModal({ announcements, timeZone, onClose }: { announcements: Announcement[]; timeZone: string; onClose: () => void }) {
+function ProjectionModal({ announcements, history, timeZone, onClose }: { announcements: Announcement[]; history: History; timeZone: string; onClose: () => void }) {
   const [day, setDay] = useState(() => todayIn(timeZone))
-  const text = projectionText(announcements, day)
+  /** The announcements of a past day may not all be here yet. */
+  const pending = !history.ready && !!day && day < todayIn(timeZone)
+  const text = pending ? '' : projectionText(announcements, day)
 
   const download = () => {
     downloadBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), `annonces-${day}.txt`)
@@ -121,7 +155,9 @@ function ProjectionModal({ announcements, timeZone, onClose }: { announcements: 
         <p className="text-sm text-ink-soft">
           Seules les annonces acceptées pour ce culte sont incluses. Les champs Contact et Lien sont masqués. Vérifiez le texte avant de le projeter.
         </p>
-        {text ? (
+        {pending ? (
+          <HistoryPending error={history.error} retry={history.retry} />
+        ) : text ? (
           <Field label="Aperçu du texte à projeter">
             <Textarea value={text} readOnly rows={12} />
           </Field>
@@ -141,13 +177,9 @@ function ProjectionModal({ announcements, timeZone, onClose }: { announcements: 
   )
 }
 
-function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) {
-  const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
+function AdminAnnouncement({ announcement: a, onEdit, onRefuse }: { announcement: Announcement; onEdit: () => void; onRefuse: () => void }) {
   const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
-  const rejectAnnouncement = useAppStore((s) => s.rejectAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
-  const [editing, setEditing] = useState(false)
-  const [refusing, setRefusing] = useState(false)
 
   return (
     <AnnouncementCard
@@ -157,20 +189,20 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       meta={<RequestAuthor request={a} />}
     >
       {a.status !== 'accepted' && (
-        <Button size="sm" onClick={() => acceptAnnouncement(a.id)}>
+        <Button size="sm" aria-label={`Accepter « ${a.title} »`} onClick={() => acceptAnnouncement(a)}>
           <Check className="size-4" /> Accepter
         </Button>
       )}
       {a.status !== 'rejected' && (
-        <Button size="sm" variant="secondary" onClick={() => setRefusing(true)}>
+        <Button size="sm" variant="secondary" aria-label={`Refuser « ${a.title} »`} onClick={onRefuse}>
           <X className="size-4" /> Refuser
         </Button>
       )}
-      <Button size="sm" variant="secondary" onClick={() => setEditing(true)}>
+      <Button size="sm" variant="secondary" aria-label={`Corriger « ${a.title} »`} onClick={onEdit}>
         <Pencil className="size-4" /> Corriger
       </Button>
-      <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" />
-      <CopyButton text={announcementText(a, 'site')} label="Copier pour le site" />
+      <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" about={a.title} />
+      <CopyButton text={announcementText(a, 'site')} label="Copier pour le site" about={a.title} />
       <Button
         size="sm"
         variant="ghost"
@@ -180,59 +212,6 @@ function AdminAnnouncement({ announcement: a }: { announcement: Announcement }) 
       >
         <Trash2 className="size-4" />
       </Button>
-
-      <Modal open={editing} onClose={() => setEditing(false)} title="Corriger l’annonce" size="lg">
-        <AnnouncementForm
-          announcement={a}
-          submitLabel="Enregistrer"
-          onCancel={() => setEditing(false)}
-          onSubmit={async (input) => {
-            await updateAnnouncement(a.id, input)
-            setEditing(false)
-          }}
-        />
-      </Modal>
-      <RefuseModal open={refusing} title={a.title} onClose={() => setRefusing(false)} onRefuse={(reason) => rejectAnnouncement(a.id, reason)} />
     </AnnouncementCard>
-  )
-}
-
-/** Clipboard API when allowed, else the older selection copy (plain HTTP, embedded views). */
-async function copyText(text: string) {
-  try {
-    await navigator.clipboard.writeText(text)
-    return true
-  } catch {
-    const active = document.activeElement
-    const area = document.createElement('textarea')
-    area.value = text
-    area.setAttribute('readonly', '')
-    area.style.position = 'fixed'
-    area.style.opacity = '0'
-    const container = active?.closest('[role=dialog]') ?? document.body
-    container.appendChild(area)
-    try {
-      area.select()
-      return document.execCommand('copy')
-    } catch {
-      return false
-    } finally {
-      area.remove()
-      if (active instanceof HTMLElement) active.focus({ preventScroll: true })
-    }
-  }
-}
-
-function CopyButton({ text, label, disabled }: { text: string; label: string; disabled?: boolean }) {
-  const [state, setState] = useState<'idle' | 'done' | 'error'>('idle')
-  const copy = async () => {
-    setState((await copyText(text)) ? 'done' : 'error')
-    setTimeout(() => setState('idle'), 2000)
-  }
-  return (
-    <Button size="sm" variant="secondary" onClick={copy} aria-live="polite" disabled={disabled}>
-      {state === 'done' ? <Check className="size-4" /> : <Copy className="size-4" />}
-      {state === 'done' ? 'Copié' : state === 'error' ? 'Copie impossible' : label}
-    </Button>
   )
 }

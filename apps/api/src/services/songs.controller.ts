@@ -5,17 +5,16 @@ import type { AuthUser, SongImportResult } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsBoolean, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, ValidateIf, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { lockRow } from '../common/locks'
+import { lockPlansOf, lockRow } from '../common/locks'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
-import { SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { hasText, SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
+import { createOnce, idWithin, replayed } from '../common/once'
 import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
-
 
 export class SongSectionDto {
   @IsIn(SECTION_TYPES, { message: 'Type de section inconnu.' }) type: (typeof SECTION_TYPES)[number]
@@ -30,8 +29,6 @@ const MAX_SECTIONS = 60
 
 /** Name of the arrangement every new song starts with (as in the migration that created them). */
 export const FIRST_ARRANGEMENT = 'Principal'
-
-const hasText = (s: Section) => s.text.trim() !== ''
 
 /**
  * Sections to store: blank ones are dropped. A new song needs lyrics; an existing song may stay
@@ -88,6 +85,8 @@ export class ImportSongDto extends PickType(CreateSongDto, ['title', 'sections']
   @IsOptional() @IsBoolean() allowDuplicate?: boolean
 }
 export class ImportSongsDto {
+  /** Id of this import: sent again after a lost answer, it creates nothing more. */
+  @IsOptional() @IsUUID() id?: string
   @IsArray({ message: 'Aucun chant à importer.' })
   @ArrayMinSize(1, { message: 'Aucun chant à importer.' })
   @ArrayMaxSize(MAX_IMPORT, { message: `${MAX_IMPORT} chants au maximum par import.` })
@@ -142,7 +141,7 @@ export class SongsService {
       const current = await tx.song.findUnique({ where: { id }, include: SONG_INCLUDE })
       // A song always has an arrangement: without one, it is being deleted.
       if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
-      checkPrevious(dto, toSong(current))
+      if (checkPrevious(dto, toSong(current))) return replayed(toSong(current))
       checkNewLink(link, current.arrangements[0].link, 'http', 'https')
       if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
       const song = await tx.song.update({
@@ -160,13 +159,16 @@ export class SongsService {
   }
 
   /** Creates every song in one transaction, or none. Existing songs are never modified. */
-  async import({ songs }: ImportSongsDto): Promise<SongImportResult> {
-    const data = songs.map(({ title, sections }) => {
+  async import(user: AuthUser, dto: ImportSongsDto): Promise<SongImportResult> {
+    const { id: importId = randomUUID(), songs } = dto
+    const data = songs.map(({ title, sections }, i) => {
       const r = checkSections(sections)
       if ('error' in r) throw new BadRequestException(`« ${title} » : ${r.error} Aucun chant n’a été importé.`)
-      return { id: randomUUID(), title, sections: r.sections as unknown as Prisma.InputJsonValue }
+      return { id: idWithin(importId, i), title, sections: r.sections as unknown as Prisma.InputJsonValue }
     })
-    return this.prisma.$transaction(
+    return createOnce<SongImportResult, ImportSongsDto>(
+      this.prisma,
+      { user, kind: 'song', request: dto },
       async (tx) => {
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
         const library = await tx.song.findMany({ select: { title: true } })
@@ -185,7 +187,10 @@ export class SongsService {
           throw new InternalServerErrorException('L’import a échoué : aucun chant n’a été importé.')
         }
       },
-      { timeout: 30_000 },
+      async (tx) => {
+        const created = await tx.song.count({ where: { id: { in: data.map((s) => s.id) } } })
+        return created ? { created } : null
+      },
     )
   }
 
@@ -198,7 +203,10 @@ export class SongsService {
   /** Plan items keep their title; only the link to the library is removed. */
   async remove(id: string) {
     await this.ensure(id)
-    await this.prisma.song.delete({ where: { id } })
+    await this.prisma.$transaction(async (tx) => {
+      await lockPlansOf(tx, id)
+      await tx.song.delete({ where: { id } })
+    })
   }
 
   private async ensure(id: string) {
@@ -218,8 +226,8 @@ export class SongsController {
   }
 
   @Post('import')
-  importSongs(@Body() dto: ImportSongsDto) {
-    return this.service.import(dto)
+  importSongs(@CurrentUser() user: AuthUser, @Body() dto: ImportSongsDto) {
+    return this.service.import(user, dto)
   }
 
   @Patch(':id')

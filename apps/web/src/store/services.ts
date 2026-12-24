@@ -1,9 +1,9 @@
-import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServicePreference, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
-import { api } from '../lib/api'
+import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
+import { api, type ServicePreferenceInput, type ServiceTypeUpdate } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byDate, nullify, put, uid, type Slice } from './slice'
 
-type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
+export type PlanInput = Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>
 type AssignmentInput = Pick<Assignment, 'personId' | 'teamId' | 'position'>
 
 /** The teams once exactly `teamIds` serve on this type. */
@@ -18,12 +18,13 @@ export interface ServicesActions {
   // Services: plans
   /** Returns its id. */
   addPlan: (input: PlanInput, id: string) => Promise<string>
-  updatePlan: (id: string, patch: Partial<PlanInput>) => Promise<void>
-  removePlan: (id: string) => void
+  updatePlan: (id: string, patch: Changes<PlanInput>) => Promise<void>
+  /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
+  removePlan: (id: string) => Promise<void>
 
   // Services: order of service
   addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>, id: string) => Promise<void>
-  updatePlanItem: (planId: string, itemId: string, patch: Partial<Omit<PlanItem, 'id'>>) => Promise<void>
+  updatePlanItem: (planId: string, itemId: string, patch: Changes<Omit<PlanItem, 'id'>>) => Promise<void>
   removePlanItem: (planId: string, itemId: string) => void
   movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
 
@@ -35,28 +36,29 @@ export interface ServicesActions {
   acceptProposal: (planId: string, lines: AssignmentInput[]) => Promise<void>
 
   // Services: open positions (admins open and close, members sign themselves up)
-  openPosition: (input: Omit<OpenPosition, 'id'>) => void
-  setOpenSeats: (id: string, seats: number) => void
+  openPosition: (input: Omit<OpenPosition, 'id'>, id: string) => Promise<void>
+  setOpenSeats: (id: string, patch: Changes<Pick<OpenPosition, 'seats'>>) => Promise<void>
   closePosition: (id: string) => void
   /** The current user takes a seat (confirmed at once, replacing an earlier refusal on this plan). */
   signUp: (openPositionId: string) => void
 
   // Services: setup (admin)
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[], id: string) => Promise<void>
-  updateServiceType: (id: string, patch: Changes<Omit<ServiceType, 'id'>>, teamIds?: string[]) => Promise<void>
+  updateServiceType: (id: string, patch: Changes<ServiceTypeUpdate>) => Promise<void>
   /** Not optimistic: refused while the type still has plans. */
-  removeServiceType: (id: string) => Promise<void>
+  removeServiceType: (id: string, confirmedLoss?: number) => Promise<void>
   /** Save a plan's order of service as its type's template. */
   saveTemplate: (serviceTypeId: string, items: TemplateItem[]) => Promise<void>
   addTeam: (input: Omit<Team, 'id'>, id: string) => Promise<void>
   updateTeam: (id: string, patch: Changes<Omit<Team, 'id'>>) => Promise<void>
-  removeTeam: (id: string) => void
+  /** Not optimistic: refused while the team has volunteers, to someone who does not manage the planning. */
+  removeTeam: (id: string, confirmedLoss?: number) => Promise<void>
 
   // Unavailabilities (members: their own)
   addUnavailability: (input: Omit<Unavailability, 'id'>, id: string) => Promise<void>
   removeUnavailability: (id: string) => void
-  /** Replaces a volunteer's preferences (members: their own). */
-  saveServicePreference: (preference: ServicePreference) => Promise<void>
+  /** Changes a volunteer's preferences (members: their own). */
+  saveServicePreference: (personId: string, changes: Changes<ServicePreferenceInput>) => Promise<void>
 }
 
 export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
@@ -74,9 +76,9 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     updatePlan: async (id, patch) => {
       replacePlan(await api.plans.update(id, nullify(patch)))
     },
-    removePlan: (id) => {
+    removePlan: async (id) => {
+      await api.plans.remove(id)
       set((s) => ({ plans: s.plans.filter((p) => p.id !== id), openPositions: s.openPositions.filter((o) => o.planId !== id), headcounts: s.headcounts.filter((h) => h.planId !== id) }))
-      sync(api.plans.remove(id))
     },
 
     addPlanItem: async (planId, input, id) => {
@@ -90,6 +92,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       sync(api.plans.removeItem(planId, itemId), replacePlan)
     },
     movePlanItem: (planId, itemId, direction) => {
+      const shown = get().plans.find((p) => p.id === planId)?.items ?? []
+      const past = shown[shown.findIndex((it) => it.id === itemId) + direction]?.id
       patchPlan(planId, (p) => {
         const from = p.items.findIndex((it) => it.id === itemId)
         const to = from + direction
@@ -98,7 +102,7 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
         ;[items[from], items[to]] = [items[to], items[from]]
         return { ...p, items }
       })
-      sync(api.plans.moveItem(planId, itemId, direction), replacePlan)
+      sync(api.plans.moveItem(planId, itemId, direction, past), replacePlan)
     },
 
     assign: (planId, input) => {
@@ -119,14 +123,13 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     },
 
     // ── Open positions ──
-    openPosition: (input) => {
-      const open = { ...input, id: uid() }
-      set((s) => ({ openPositions: [...s.openPositions, open] }))
-      sync(api.openPositions.create(open))
+    openPosition: async (input, id) => {
+      const open = await api.openPositions.create({ ...input, id })
+      set((s) => ({ openPositions: put(s.openPositions, open) }))
     },
-    setOpenSeats: (id, seats) => {
-      set((s) => ({ openPositions: s.openPositions.map((o) => (o.id === id ? { ...o, seats } : o)) }))
-      sync(api.openPositions.setSeats(id, seats))
+    setOpenSeats: async (id, patch) => {
+      const open = await api.openPositions.setSeats(id, patch)
+      set((s) => ({ openPositions: put(s.openPositions, open) }))
     },
     closePosition: (id) => {
       set((s) => ({ openPositions: s.openPositions.filter((o) => o.id !== id) }))
@@ -154,12 +157,13 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const type = await api.serviceTypes.create({ ...input, id, teamIds })
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), teams: servingOn(s.teams, type.id, teamIds) }))
     },
-    updateServiceType: async (id, patch, teamIds) => {
-      const type = await api.serviceTypes.update(id, { ...patch, ...(teamIds && { teamIds }) })
+    updateServiceType: async (id, patch) => {
+      const { teamIds } = patch
+      const type = await api.serviceTypes.update(id, patch)
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), ...(teamIds && { teams: servingOn(s.teams, id, teamIds) }) }))
     },
-    removeServiceType: async (id) => {
-      await api.serviceTypes.remove(id)
+    removeServiceType: async (id, confirmedLoss) => {
+      await api.serviceTypes.remove(id, confirmedLoss)
       set((s) => ({
         serviceTypes: s.serviceTypes.filter((t) => t.id !== id),
         teams: s.teams.map((t) => ({ ...t, serviceTypeIds: t.serviceTypeIds.filter((x) => x !== id) })),
@@ -175,14 +179,14 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const team = await api.teams.update(id, nullify(patch))
       set((s) => ({ teams: put(s.teams, team) }))
     },
-    removeTeam: (id) => {
+    removeTeam: async (id, confirmedLoss) => {
+      await api.teams.remove(id, confirmedLoss)
       // Its assignments are deleted with it (server cascade).
       set((s) => ({
         teams: s.teams.filter((t) => t.id !== id),
         plans: s.plans.map((p) => ({ ...p, assignments: p.assignments.filter((a) => a.teamId !== id) })),
         openPositions: s.openPositions.filter((o) => o.teamId !== id),
       }))
-      sync(api.teams.remove(id))
     },
 
     // ── Unavailabilities ──
@@ -194,8 +198,8 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       set((s) => ({ unavailabilities: s.unavailabilities.filter((u) => u.id !== id) }))
       sync(api.unavailabilities.remove(id))
     },
-    saveServicePreference: async (preference) => {
-      const saved = await api.servicePreferences.save(preference)
+    saveServicePreference: async (personId, changes) => {
+      const saved = await api.servicePreferences.save(personId, nullify(changes))
       set((s) => ({ servicePreferences: [...s.servicePreferences.filter((p) => p.personId !== saved.personId), saved] }))
     },
   }

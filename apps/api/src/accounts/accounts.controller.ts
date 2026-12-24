@@ -1,4 +1,3 @@
-import { isDeepStrictEqual } from 'node:util'
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common'
 import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
@@ -7,6 +6,7 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { INVITE_TTL_MS, newLinkToken, RESET_TTL_MS } from '../auth/tokens'
 import { releaseAssigned } from '../common/assignee'
 import { lockAccessRoles, lockAccount, lockAdmins } from '../common/locks'
+import { replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { updated } from '../common/updated'
 import type * as db from '../generated/prisma/client'
@@ -47,13 +47,16 @@ export const toAccount = (u: db.User & { accessRoles?: { id: string }[] }): Acco
   ...(u.inviteExpiresAt && u.inviteExpiresAt > new Date() && { linkExpiresAt: u.inviteExpiresAt.toISOString() }),
 })
 
+const HAS_ACCESS = 'Cette personne a déjà un accès'
 const EMAIL_TAKEN = 'Cette adresse e-mail est déjà utilisée par un autre compte'
+
+const isDuplicate = (err: unknown): err is Prisma.PrismaClientKnownRequestError => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
 
 /** Maps unique-constraint violations to a readable 409. */
 function rethrowConflict(err: unknown): never {
-  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+  if (isDuplicate(err)) {
     // The database only names the constraint: users_personId_key or users_email_key.
-    throw new ConflictException(JSON.stringify(err.meta)?.includes('personId') ? 'Cette personne a déjà un accès' : EMAIL_TAKEN)
+    throw new ConflictException(JSON.stringify(err.meta)?.includes('personId') ? HAS_ACCESS : EMAIL_TAKEN)
   }
   throw err
 }
@@ -85,25 +88,32 @@ export class AccountsService {
       .create({
         data: { personId: dto.personId, email: dto.email.trim().toLowerCase(), role: dto.role, inviteTokenHash: hash, inviteExpiresAt: expiresAt },
       })
-      .catch(rethrowConflict)
+      .catch(async (err: unknown) => {
+        // The first answer was lost, and the link with it: only its hash is kept.
+        const existing = isDuplicate(err) && (await this.prisma.user.findUnique({ where: { personId: dto.personId }, select: { passwordHash: true } }))
+        if (existing) throw new ConflictException(existing.passwordHash ? HAS_ACCESS : `${HAS_ACCESS}. S’il vous manque son lien d’invitation, rechargez la page, puis créez un nouveau lien depuis sa fiche.`)
+        return rethrowConflict(err)
+      })
     return { account: toAccount(user), link: { token, expiresAt: expiresAt.toISOString() } }
   }
 
   async update(actor: AuthUser, id: string, dto: UpdateAccountDto): Promise<Account> {
-    const saved = await this.prisma
+    return this.prisma
       .$transaction(async (tx) => {
         await lockAdmins(tx)
         await lockAccessRoles(tx)
         await lockAccount(tx, id)
         const user = await this.get(id, tx)
+        const email = dto.email?.trim().toLowerCase()
         const roleChanged = dto.role !== undefined && dto.role !== user.role
         // Admins can't demote themselves: there is always at least one admin left.
         if (roleChanged && user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas retirer vos propres droits d’administrateur')
+        if (!roleChanged && (email ?? user.email) === user.email) return replayed(toAccount(user))
         if (roleChanged && dto.role !== 'admin') await keepAnAdmin(tx, user.personId)
         const row = updated(await tx.user.update({
           where: { id },
           data: {
-            ...(dto.email !== undefined && { email: dto.email.trim().toLowerCase() }),
+            email,
             // A change of base role clears delegated responsibilities and invalidates every session.
             ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 }, accessRoles: { set: [] } }),
           },
@@ -111,10 +121,9 @@ export class AccountsService {
         }))
         // Tasks and pathways are for admins: a member keeps none, and they show up again without anyone in charge.
         if (row.role !== 'admin') await releaseAssigned(tx, id)
-        return row
+        return toAccount(row)
       })
       .catch(rethrowConflict)
-    return toAccount(saved)
   }
 
   /** Replace the delegated roles atomically, on a member account only. */
@@ -128,8 +137,7 @@ export class AccountsService {
       const accessRoleIds = [...dto.accessRoleIds].sort()
       const sent = { accessRoleIds, previous: { accessRoleIds: [...dto.previous.accessRoleIds].sort() } }
       const current = toAccount(user)
-      checkPrevious(sent, current)
-      if (isDeepStrictEqual(accessRoleIds, current.accessRoleIds)) return current
+      if (checkPrevious(sent, current)) return replayed(current)
       const count = await tx.accessRole.count({ where: { id: { in: accessRoleIds } } })
       if (count !== accessRoleIds.length) throw new ConflictException('Un rôle sélectionné n’existe plus. Rechargez la page et choisissez de nouveau les rôles.')
       return toAccount(updated(await tx.user.update({

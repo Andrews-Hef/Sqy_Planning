@@ -37,16 +37,18 @@ async function load(role: 'admin' | 'member') {
 }
 
 describe('GET /bootstrap : chants', () => {
-  it('un membre ne reçoit que les chants des plans où il est affecté, sans les paroles séparées', async () => {
+  it('un membre ne reçoit que les chants des plans reçus où il est affecté, sans les paroles séparées', async () => {
     const { where, songs } = await load('member')
-    expect(where).toEqual({ planItems: { some: { plan: { assignments: { some: { personId: 'p1' } } } } } })
+    expect(where).toMatchObject({ planItems: { some: { plan: { OR: [{ date: {} }, { id: { in: [] } }], assignments: { some: { personId: 'p1' } } } } } })
     expect(songs).toMatchObject([{ id: 's1', key: 'Sol', sections: [], links: [{ label: 'Partition', url: 'https://exemple.fr/p' }], arrangements: [{ chart: 'GRILLE' }] }])
     expect(JSON.stringify(songs)).not.toContain('PAROLES')
+    expect(songs[0]).not.toHaveProperty('hasLyrics')
   })
 
-  it('un admin reçoit toute la bibliothèque, avec les paroles', async () => {
+  it('un admin reçoit toute la bibliothèque : si chaque chant a des paroles, jamais lesquelles', async () => {
     const { where, songs } = await load('admin')
     expect(where).toEqual({})
-    expect(songs[0].sections).toEqual([{ type: 'couplet', text: 'PAROLES' }])
+    expect(songs).toMatchObject([{ hasLyrics: true, sections: [] }])
+    expect(JSON.stringify(songs)).not.toContain('PAROLES')
   })
 })

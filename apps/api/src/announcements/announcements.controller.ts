@@ -1,7 +1,6 @@
 import {
   BadRequestException,
   Body,
-  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -24,6 +23,7 @@ import {
   IsBoolean,
   IsIn,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -35,9 +35,11 @@ import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { isRealDay } from '../common/days'
+import { lockRow } from '../common/locks'
 import { toAnnouncement } from '../common/mappers'
-import { createOnce } from '../common/once'
-import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim, writableWhere } from '../common/requests'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious } from '../common/previous'
+import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -81,10 +83,14 @@ export class CreateAnnouncementDto {
 export class UpdateAnnouncementDto extends PartialType(OmitType(CreateAnnouncementDto, ['link'] as const)) {
   /** Checked in the service: only a changed link has to be valid. */
   @IsOptional() @Transform(trim) @IsString() @MaxLength(LIMITS.link, { message: tooLong }) link?: string
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 export class ReviewAnnouncementDto extends RefusalDto {
   @IsIn(['accepted', 'rejected']) status: 'accepted' | 'rejected'
+  /** The announcement as it was read, its status included: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 type Fields = Omit<CreateAnnouncementDto, 'id' | 'accept'>
@@ -149,33 +155,45 @@ export class AnnouncementsService {
 
   /** Admins correct any announcement. Members change their own while it is still pending. */
   async update(user: AuthUser, id: string, dto: UpdateAnnouncementDto) {
-    const { id: _id, accept, ...fields } = dto
+    const { id: _id, previous: _previous, accept, ...fields } = dto
     if (accept !== undefined) throw new BadRequestException('Utilisez l’acceptation ou le refus pour changer l’état.')
-    const current = await this.prisma.announcement.findUnique({ where: { id } })
-    if (!current) throw new NotFoundException('Annonce introuvable')
-    const managed = can(user, 'announcements')
-    if (!managed) {
-      checkOwnPending(user, current, 'modifiée')
-      if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
-    }
-    checkNewLink(fields.link, current.link, 'https')
-    const data = columns(fields, {
-      startDate: day(current.startDate),
-      endDate: day(current.endDate),
-      eventDate: current.eventDate && day(current.eventDate),
-      eventTime: current.eventTime,
+    return this.prisma.$transaction(async (tx) => {
+      // A review waits until the end: a member never changes a request already accepted or refused.
+      await lockRow(tx, 'announcements', id)
+      const current = await tx.announcement.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Annonce introuvable')
+      if (!can(user, 'announcements')) {
+        checkOwnPending(user, current, 'modifiée')
+        if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
+      }
+      if (checkPrevious(dto, toAnnouncement(current))) return replayed(toAnnouncement(current))
+      checkNewLink(fields.link, current.link, 'https')
+      const data = columns(fields, {
+        startDate: day(current.startDate),
+        endDate: day(current.endDate),
+        eventDate: current.eventDate && day(current.eventDate),
+        eventTime: current.eventTime,
+      })
+      return toAnnouncement(await tx.announcement.update({ where: { id }, data }))
     })
-    // Conditional write: if an admin reviews it meanwhile, the member's change is refused.
-    const { count } = await this.prisma.announcement.updateMany({ where: writableWhere(user, id, managed), data })
-    if (!count) throw new ConflictException('Cette demande vient d’être traitée : elle ne peut plus être modifiée.')
-    return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
   }
 
-  /** Admins accept, or refuse with a reason. */
-  async review(id: string, dto: ReviewAnnouncementDto) {
-    const { count } = await this.prisma.announcement.updateMany({ where: { id }, data: reviewColumns(dto.status, dto.reason) })
-    if (!count) throw new NotFoundException('Annonce introuvable')
-    return toAnnouncement(await this.prisma.announcement.findUniqueOrThrow({ where: { id } }))
+  /** Admins accept, or refuse with a reason. Refused when it is no longer what they read. */
+  async review(id: string, { status, reason, previous }: ReviewAnnouncementDto) {
+    const data = reviewColumns(status, reason)
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'announcements', id)
+      const current = await tx.announcement.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Annonce introuvable')
+      const decision = { status, rejectionReason: data.rejectionReason || null, previous }
+      const decided = checkPrevious(
+        decision,
+        toAnnouncement(current),
+        'Cette annonce a changé depuis que vous l’avez lue. Rien n’a été enregistré : revenez à la liste, relisez-la, puis acceptez-la ou refusez-la.',
+      )
+      if (decided) return replayed(toAnnouncement(current))
+      return toAnnouncement(await tx.announcement.update({ where: { id }, data }))
+    })
   }
 
   /** Admins remove any announcement. Members withdraw their own while it is still pending. */

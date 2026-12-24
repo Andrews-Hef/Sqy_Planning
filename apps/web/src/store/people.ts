@@ -29,16 +29,16 @@ export interface PeopleActions {
 
   // Households (admin). A household without members disappears; fiches are never deleted.
   addHousehold: (input: Omit<Household, 'id'>, id: string) => Promise<void>
-  renameHousehold: (id: string, name: string) => Promise<void>
+  renameHousehold: (id: string, patch: Changes<Pick<Household, 'name'>>) => Promise<void>
   removeHousehold: (id: string) => void
-  addHouseholdMembers: (id: string, members: HouseholdMember[]) => void
+  addHouseholdMembers: (id: string, members: HouseholdMember[]) => Promise<void>
   setHouseholdRole: (id: string, personId: string, role: HouseholdRole) => void
   removeHouseholdMember: (id: string, personId: string) => void
 
   // Saved lists of fiches (admin): criteria only, the server finds the people
   /** Not optimistic: refused if its group or team was deleted. Both return its id. */
   addPersonList: (input: Omit<PersonList, 'id'>, id: string) => Promise<string>
-  updatePersonList: (id: string, input: Omit<PersonList, 'id'>) => Promise<string>
+  updatePersonList: (id: string, patch: Changes<Omit<PersonList, 'id'>>) => Promise<string>
   removePersonList: (id: string) => void
 }
 
@@ -107,7 +107,8 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       set((s) => ({ customFields: s.customFields.map((f) => (f.id === id ? field : f)) }))
     },
     moveCustomField: async (id, direction) => {
-      const customFields = await api.customFields.move(id, direction)
+      const shown = get().customFields
+      const customFields = await api.customFields.move(id, direction, shown[shown.findIndex((f) => f.id === id) + direction]?.id)
       set({ customFields })
     },
     removeCustomField: async (id) => {
@@ -117,7 +118,7 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
 
     // ── Saved lists ──
     addPersonList: async (input, id) => putPersonList(await api.personLists.create({ ...input, id })),
-    updatePersonList: async (id, input) => putPersonList(await api.personLists.update({ ...input, id })),
+    updatePersonList: async (id, patch) => putPersonList(await api.personLists.update(id, patch)),
     removePersonList: (id) => {
       set((s) => ({ personLists: s.personLists.filter((l) => l.id !== id) }))
       sync(api.personLists.remove(id))
@@ -128,16 +129,15 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       const household = await api.households.create({ ...input, id })
       set((s) => ({ households: put(s.households, household) }))
     },
-    renameHousehold: async (id, name) => {
-      replaceHousehold(await api.households.rename(id, name))
+    renameHousehold: async (id, patch) => {
+      replaceHousehold(await api.households.rename(id, patch))
     },
     removeHousehold: (id) => {
       set((s) => ({ households: s.households.filter((h) => h.id !== id) }))
       sync(api.households.remove(id))
     },
-    addHouseholdMembers: (id, members) => {
-      set((s) => ({ households: s.households.map((h) => (h.id === id ? { ...h, members: [...h.members, ...members] } : h)) }))
-      sync(api.households.addMembers(id, members), replaceHousehold)
+    addHouseholdMembers: async (id, members) => {
+      replaceHousehold(await api.households.addMembers(id, members))
     },
     setHouseholdRole: (id, personId, role) => {
       set((s) => ({

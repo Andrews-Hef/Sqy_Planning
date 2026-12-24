@@ -1,5 +1,6 @@
 import type { Pathway, PathwayFollowUp, PathwayOutcome, Task } from '@rassemble/shared'
 import { api, type PathwayInput, type PathwayUpdate, type PlacementInput, type TaskInput } from '../lib/api'
+import type { Changes } from '../lib/changes'
 import { byName } from '../lib/format'
 import { nullify, put, type Slice } from './slice'
 
@@ -17,7 +18,7 @@ export interface FollowUpActions {
 
   // Tasks (admin)
   addTask: (input: TaskInput, id: string) => Promise<void>
-  updateTask: (id: string, patch: Partial<TaskInput>) => Promise<void>
+  updateTask: (id: string, patch: Changes<TaskInput>) => Promise<void>
   setTaskDone: (id: string, done: boolean) => void
   removeTask: (id: string) => void
 }
@@ -56,7 +57,7 @@ export const followUpActions: Slice<FollowUpActions> = ({ set, get, sync, answer
     updatePathway: async (id, input) => {
       putPathway(await answering(api.pathways.update(id, input)))
       // The people of a removed step are now in another one.
-      if (input.removedSteps.length) await get().load()
+      if (input.removedSteps?.length) await get().load()
     },
     removePathway: async (id, confirmedLoss) => {
       await answering(api.pathways.remove(id, confirmedLoss))

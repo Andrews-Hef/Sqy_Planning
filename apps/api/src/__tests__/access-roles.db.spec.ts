@@ -2,9 +2,11 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import { JwtService } from '@nestjs/jwt'
-import type { AccessRole, Account, AuthResponse, AuthUser, Permission, PlanProposal } from '@rassemble/shared'
+import type { AccessRole, Account, AuthResponse, AuthUser, BootstrapData, Permission, PlanProposal, Unavailability } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
+import { saveAdmin } from '../cli/admin'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -157,6 +159,38 @@ describe.skipIf(!url)('rôles délégués, vraie base', () => {
     expect(await call('PATCH', `/accounts/${member.id}`, { role: 'member' })).toMatchObject({ status: 200, data: { role: 'member', accessRoleIds: [] } })
     expect(await version(member.id)).toBe(3)
     expect((await me(await tokenFor(member.id))).data.permissions ?? []).toEqual([])
+  })
+
+  it('promu par la commande create-admin, un compte perd aussi ses rôles délégués', async () => {
+    const role = await makeRole(['songs'])
+    const member = await newAccount()
+    await assign(member.id, [role.id])
+    const held = await tokenFor(member.id)
+    const { email } = await api.prisma.user.findUniqueOrThrow({ where: { id: member.id } })
+    expect(await saveAdmin(api.prisma, { email, firstName: 'Test', lastName: RUN, gender: 'F' }, randomUUID())).toBe('promoted')
+    expect(await me(held)).toMatchObject({ status: 401 })
+    expect(await api.prisma.user.findUnique({ where: { id: member.id }, include: { accessRoles: true } })).toMatchObject({ role: 'admin', accessRoles: [] })
+    // A role left on an admin could be neither withdrawn nor deleted.
+    expect((await call('DELETE', `/access-roles/${role.id}`)).status).toBe(204)
+  })
+
+  it('le planning consulte les indisponibilités des autres sans pouvoir les écrire', async () => {
+    const role = await makeRole(['planning'])
+    const member = await newAccount()
+    await assign(member.id, [role.id])
+    const token = await tokenFor(member.id)
+    const delegated = <T>(method: string, route: string, body?: unknown) => api.callAs<T>(token, method, route, body)
+    const days = { startDate: `${YEAR}-03-01`, endDate: `${YEAR}-03-02` }
+    const theirs = await api.prisma.unavailability.create({ data: { personId: api.ids.member, startDate: new Date(days.startDate), endDate: new Date(days.endDate), reason: RUN } })
+    const { unavailabilities } = (await delegated<BootstrapData>('GET', '/bootstrap')).data
+    expect(unavailabilities).toContainEqual(expect.objectContaining({ id: theirs.id, reason: RUN }))
+    expect((await delegated('DELETE', `/unavailabilities/${theirs.id}`)).status).toBe(403)
+    expect(await api.prisma.unavailability.count({ where: { id: theirs.id } })).toBe(1)
+    // As for any member, whoever is named in the request: their own.
+    const own = await delegated<Unavailability>('POST', '/unavailabilities', { ...days, personId: api.ids.member })
+    expect(own.status).toBe(201)
+    expect(own.data.personId).not.toBe(api.ids.member)
+    expect((await delegated('DELETE', `/unavailabilities/${own.data.id}`)).status).toBe(204)
   })
 
   it('l’agenda ne révèle les pointages qu’avec le droit des présences et les identifiants des plans et événements restent distincts', async () => {

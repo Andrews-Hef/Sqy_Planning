@@ -7,7 +7,7 @@ import { put, uid, type Slice } from './slice'
 /** Church information, public page and accounts. */
 export interface SettingsActions {
   // Church information (admin)
-  updateOrganization: (patch: Partial<Organization>) => Promise<void>
+  updateOrganization: (patch: Changes<Organization>) => Promise<void>
   /** What is public must match what the screen says. */
   updatePublicPage: (patch: Changes<PublicPageSettings>) => Promise<void>
 

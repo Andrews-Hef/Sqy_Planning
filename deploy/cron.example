@@ -1,0 +1,11 @@
+# Sauvegarde automatique : copier ce fichier sur le serveur en /etc/cron.d/rassemble
+# (propriétaire root, droits 644, nom sans point), puis adapter les chemins.
+# Si le chemin du dépôt contient des espaces, le mettre entre guillemets.
+
+PATH=/usr/local/bin:/usr/bin:/bin
+BACKUP_DIR=/var/backups/rassemble
+BACKUP_KEEP_DAYS=14
+
+# Chaque nuit à 3 h 15 : sauvegarder. Le dimanche à 4 h 15 : essayer la dernière sauvegarde.
+15 3 * * * root /srv/rassemble/deploy/sauvegarder.sh >>/var/log/rassemble-sauvegarde.log 2>&1
+15 4 * * 0 root /srv/rassemble/deploy/essayer-sauvegarde.sh >>/var/log/rassemble-sauvegarde.log 2>&1

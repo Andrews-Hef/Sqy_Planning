@@ -1,10 +1,10 @@
-import type { Plan } from '@rassemble/shared'
+import type { CalendarEvent, Plan } from '@rassemble/shared'
 import { ApiError, ConnectionError } from '../lib/http'
 import type { State } from './state'
 
 export type SetState = (change: Partial<State> | ((s: State) => Partial<State>)) => void
 /** `load` reads everything again: any domain may need it. */
-export type GetState<Own = unknown> = () => State & { load: () => Promise<void> } & Own
+export type GetState<Own = unknown> = () => State & { load: () => Promise<void>; loadCount: () => number } & Own
 
 /** What the store hands to each domain. */
 interface Tools<Own> {
@@ -21,7 +21,7 @@ interface Tools<Own> {
  * accepted, and a refusal rejects, so that the form can say why and keep what was typed (see `useSave`).
  * The others (a click: delete, move, tick) are optimistic: see `sync`.
  */
-export type Slice<Own> = (tools: Tools<Own>) => Own
+export type Slice<Own, Dependencies = unknown> = (tools: Tools<Own & Dependencies>) => Own
 
 export const uid = () => crypto.randomUUID()
 
@@ -44,14 +44,20 @@ export const answeringWith = (get: GetState) => async <T>(request: Promise<T>): 
 
 /** The order of the API. */
 export const byDate = (a: Plan, b: Plan) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id)
+export const byStart = (a: CalendarEvent, b: CalendarEvent) => a.start.localeCompare(b.start)
 
 /**
  * The local state is already updated (optimistic). Send the change; adopt the
- * server's version when it returns one; on failure, tell the user and resync.
+ * server's version when it returns one; on failure, tell the user and resync. With nothing to adopt, a `load`
+ * started meanwhile may have read the data before the change: read them again.
  */
 export const syncWith = (set: SetState, get: GetState) => <T>(request: Promise<T>, reconcile?: (result: T) => void) => {
+  const loadsBefore = get().loadCount()
   request.then(
-    (result) => reconcile?.(result),
+    (result) => {
+      if (reconcile) reconcile(result)
+      else if (get().loadCount() !== loadsBefore) void get().load()
+    },
     (err: Error) => {
       const lost = err instanceof ConnectionError
       set({ error: lost ? 'Connexion interrompue : la modification n’est peut-être pas enregistrée.' : err.message || 'La modification n’a pas pu être enregistrée.' })

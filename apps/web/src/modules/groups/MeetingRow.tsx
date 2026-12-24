@@ -33,8 +33,8 @@ export function MeetingRow({ meeting: m, group, canManage, onEdit }: { meeting: 
               <Clock className="size-4" /> {m.startTime} – {m.endTime}
             </span>
             {m.location && (
-              <span className="inline-flex items-center gap-1.5">
-                <MapPin className="size-4 shrink-0" /> {m.location}
+              <span className="inline-flex min-w-0 items-center gap-1.5">
+                <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{m.location}</span>
               </span>
             )}
           </div>

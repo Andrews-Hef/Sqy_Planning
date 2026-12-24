@@ -4,18 +4,18 @@ import { NavLink } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
 const LINKS = [
-  { to: '/services', label: 'Plans', icon: CalendarDays, end: true },
-  { to: '/services/grid', label: 'Grille', icon: Grid3x3, end: false },
-  { to: '/services/songs', label: 'Chants', icon: Music, end: false },
-  { to: '/services/setup', label: 'Équipes et types', icon: Settings2, end: false },
-]
+  { to: '/services', label: 'Plans', icon: CalendarDays, end: true, permission: 'planning' },
+  { to: '/services/grid', label: 'Grille', icon: Grid3x3, end: false, permission: 'planning' },
+  { to: '/services/songs', label: 'Chants', icon: Music, end: false, permission: 'songs' },
+  { to: '/services/setup', label: 'Équipes et types', icon: Settings2, end: false, permission: 'teams' },
+] as const
 
 /** Sub-navigation of the Services module, shown at the top of its pages. */
 export function ServicesNav() {
   const { can } = useAccess()
   return (
     <nav aria-label="Célébrations" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
-      {LINKS.filter(({ to }) => can(to === '/services/songs' ? 'songs' : to === '/services/setup' ? 'teams' : 'planning')).map(({ to, label, icon: Icon, end }) => (
+      {LINKS.filter(({ permission }) => can(permission)).map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}
           to={to}

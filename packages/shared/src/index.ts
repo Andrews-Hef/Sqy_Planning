@@ -3,7 +3,7 @@
 export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
 
 /**
- * A directory entry, for the admins and the person themself. Of the others, a member gets PublicPerson.
+ * A directory entry, for those who manage the fiches and the person themself. Of the others, a member gets PublicPerson.
  */
 export interface Person {
   id: string
@@ -148,7 +148,7 @@ export interface Task {
   doneAt?: string // ISO
 }
 
-/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Admins only, like the tasks. */
+/** Steps someone goes through, one after the other (welcoming a visitor, membership…). Only for those who manage the pathways. */
 export interface Pathway {
   id: string
   name: string
@@ -234,7 +234,7 @@ export interface FormAnswer {
   value: FormValue
 }
 
-/** What one person answered: one per person and form. Seen by them and the admins only. */
+/** What one person answered: one per person and form. Seen by them and those who manage the forms only. */
 export interface FormResponse {
   formId: string
   personId: string
@@ -243,7 +243,7 @@ export interface FormResponse {
   answers: FormAnswer[]
 }
 
-/** Admins only. */
+/** Only for those who manage the forms. */
 export interface FormCount {
   formId: string
   responses: number
@@ -299,6 +299,7 @@ export interface PlanItem {
 /** A plan item without its id or person: what a service type's template stores. */
 export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId'>
 
+/** Without its lyrics: a screen that shows them reads them (`SongLyrics`). */
 export interface Song {
   id: string
   title: string
@@ -311,11 +312,20 @@ export interface Song {
   link: string
   /** Other links (recording, sheet music, video), in order: 10 at most, beside those of the arrangements. */
   links: SongLink[]
-  /** Lyrics, in order. Songs created before sections existed may have none. */
-  sections: SongSection[]
+  /** False for songs created before sections existed and never filled in. Absent for a member, who never receives lyrics. */
+  hasLyrics?: boolean
   /** Never empty. The first one is the default. */
   arrangements: Arrangement[]
 }
+
+/** The lyrics of the song `id`, in order. */
+export interface SongLyrics {
+  id: string
+  sections: SongSection[]
+}
+
+/** What every write of a song returns. */
+export type FullSong = Song & SongLyrics
 
 /** An address only, never a file. */
 export interface SongLink {
@@ -324,7 +334,7 @@ export interface SongLink {
 }
 
 /** What the song form edits: the key and link go to the default arrangement. */
-export type SongInput = Omit<Song, 'id' | 'arrangements'>
+export type SongInput = Omit<FullSong, 'id' | 'arrangements' | 'hasLyrics'>
 
 /** One way of playing a song. */
 export interface Arrangement {
@@ -350,6 +360,12 @@ export interface SongImportInput {
   allowDuplicate?: boolean
 }
 
+export interface SongImportRequest {
+  /** Id of the import, chosen by the app: sent again after a lost answer, it creates nothing more. */
+  id?: string
+  songs: SongImportInput[]
+}
+
 export interface SongImportResult {
   created: number
 }
@@ -371,13 +387,18 @@ export interface Unavailability {
   reason: string
 }
 
-/** What a volunteer wishes, seen by them and the admins only. No entry: no preference. */
+/** Part of the day a plan starts in, on the church's clock: before noon, from noon to 6 pm, from 6 pm. */
+export type DayMoment = 'morning' | 'afternoon' | 'evening'
+
+/** What a volunteer wishes, seen by them, the admins and those in charge of the planning. No entry: no preference. */
 export interface ServicePreference {
   personId: string
   /** At most, per calendar month. Absent: no limit. */
   maxPerMonth?: number
   /** Types of plan they prefer. Empty: all of them. */
   serviceTypeIds: string[]
+  /** Parts of the day they prefer. Empty: all of them. */
+  moments: DayMoment[]
   /** They prefer to serve on the same day as their household. Members are never told who it is. */
   withHousehold: boolean
 }
@@ -398,6 +419,8 @@ export interface Plan {
   title: string
   series?: string
   date: string // ISO datetime of the start
+  /** Worked out by the API from `date`, never sent to it. */
+  moment: DayMoment
   items: PlanItem[]
   assignments: Assignment[]
 }
@@ -412,7 +435,7 @@ export interface OpenPosition {
   seats: number
 }
 
-/** Volunteers the API suggests for the empty seats of a plan (admins only). Nothing is saved until an admin confirms the lines. */
+/** Volunteers the API suggests for the empty seats of a plan, for those in charge of the planning. Nothing is saved until one of them confirms the lines. */
 export interface PlanProposal {
   lines: ProposedAssignment[]
   /** Seats nobody can take, with the reason in French. */
@@ -426,6 +449,8 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   servedCount: number
   /** They prefer other types of plan: only suggested when nobody else can. */
   prefersOtherTypes: boolean
+  /** They prefer other parts of the day: same treatment, after the types. */
+  prefersOtherMoments: boolean
   /**
    * They prefer to serve on the same day as their household, and someone from it already serves that
    * day, or is suggested on this plan too. Absent: no such wish, or nobody from it.
@@ -585,7 +610,7 @@ export interface CheckIn {
 }
 
 /**
- * Number of people present at an event or a service, without any name. Admins only.
+ * Number of people present at an event or a service, without any name. Only for those who manage attendance.
  * Separate from the check-ins (CheckIn), which name people: the two are never added up.
  */
 export interface Headcount {
@@ -615,14 +640,14 @@ export interface Donation {
 
 export type RequestStatus = 'pending' | 'accepted' | 'rejected'
 
-/** What every request reviewed by an admin carries (announcement or event). */
+/** What every request carries (announcement or event). « Managers »: the admins and those in charge of the announcements, or of the events. */
 export interface ReviewedRequest {
   status: RequestStatus
-  /** Only for the author and admins. */
+  /** Only for the author and managers. */
   rejectionReason?: string
-  /** Only for the author and admins. */
+  /** Only for the author and managers. */
   authorId?: string
-  /** Only for the author and admins (ISO datetime). */
+  /** Only for the author and managers (ISO datetime). */
   createdAt?: string
 }
 
@@ -642,7 +667,7 @@ export interface EventRequest extends ReviewedRequest {
 
 export type AnnouncementChannel = 'culte' | 'portail' | 'site'
 
-/** An announcement proposed by a member (or created by an admin). */
+/** An announcement proposed by a member (or created by a manager). */
 export interface Announcement extends ReviewedRequest {
   id: string
   title: string
@@ -802,60 +827,67 @@ export interface BootstrapData {
   teams: Team[]
   serviceTypes: ServiceType[]
   /**
-   * By date. Admins: those from `plansSince` on and those where they are scheduled. Members: those to come, those of the
-   * last day and those where they are scheduled; other people's refusals are left out of the assignments.
+   * By date. Those in charge of the planning: those from `plansSince` on. Members: those to come and those of the last day; other people's
+   * refusals are left out of the assignments. Everyone: also the latest ones where they were scheduled.
    */
   plans: Plan[]
-  /** Admins only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
+  /** Those in charge of the planning only: first day (YYYY-MM-DD) from which `plans` holds every plan, always the first of a month. */
   plansSince?: string
   /** Upcoming plans only. Members: those of the teams they belong to. */
   openPositions: OpenPosition[]
+  /** Those who manage songs or plans: the library. Members: the songs of the plans above where they are scheduled. */
   songs: Song[]
-  /** Admins: everyone's. Members: their own only. */
+  /** Those in charge of the planning: everyone's. Members: their own only. Without those that ended before last month: GET /history/plans has them. */
   unavailabilities: Unavailability[]
-  /** Admins: everyone's. Members: their own only. */
+  /** Those in charge of the planning: everyone's. Members: their own only. */
   servicePreferences: ServicePreference[]
-  /** The user's own. */
+  /** Always empty: only pages that read GET /history show check-ins. Kept so that a tab opened before an update still works. */
   checkIns: CheckIn[]
   groups: Group[]
   /** Only the latest message of each group the user belongs to. */
   groupMessages: GroupMessage[]
   /** Admins only: every group's. */
   messageCounts?: MessageCount[]
-  /** Of the groups the user belongs to. */
+  /** Of the groups the user belongs to, without those over for more than a day: the page of the group reads them. */
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
   groupLinks: GroupLink[]
   /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
   groupRequests: GroupJoinRequest[]
+  /** By start, from the first of last month on, plus the older ones that came from one of `eventRequests`. */
   events: CalendarEvent[]
+  /** Those who manage events or attendance only: first day (YYYY-MM-DD) from which `events` holds every event. */
+  eventsSince?: string
   resources: Resource[]
-  /** The user's own only (events carry the counts). */
+  /** The user's own only, for the events above (which carry the counts). */
   registrations: Registration[]
   /** The user's own. */
   donations: Donation[]
-  /** Admins: all. Members: their own requests and the accepted portal announcements shown today. */
+  /**
+   * Members: their own requests and the accepted portal announcements shown today. Those who manage them: the requests
+   * to review, those whose last day is not before the first of last month and their own; the page reads the others.
+   */
   announcements: Announcement[]
-  /** Admins: all. Members: their own only. */
+  /** Those who manage the events: all. Members: their own only. */
   eventRequests: EventRequest[]
-  /** Admins: all, the latest first. Members: those open today only. */
+  /** Those who manage the forms: all, the latest first. Members: those open today only. */
   forms: Form[]
-  /** The user's own only, for the forms above. Admins read the others' with GET /forms/:id/responses. */
+  /** The user's own only, for the forms above. Those who manage the forms read the others' with GET /forms/:id/responses. */
   formResponses: FormResponse[]
-  /** Admins only. */
+  /** Those who manage the forms only. */
   formCounts?: FormCount[]
   /** Admins only: who can sign in. */
   accounts?: Account[]
   /** Admins only. */
   households?: Household[]
-  /** Admins only. */
+  /** Those who manage attendance only. */
   headcounts?: Headcount[]
   personLists?: PersonList[]
   /** Admins only: open tasks. The full list is available with GET /history/tasks. */
   tasks?: Task[]
-  /** Admins only, by name. */
+  /** Those who manage the pathways only, by name. */
   pathways?: Pathway[]
-  /** Admins only: those over included. */
+  /** Those who manage the pathways only: those going on. The page of a pathway or of a person reads those over. */
   pathwayFollowUps?: PathwayFollowUp[]
   /** Admins only, in display order. */
   customFields?: CustomField[]
@@ -866,13 +898,16 @@ export interface BootstrapData {
 }
 
 /**
- * What grows year after year. /bootstrap gives everyone their own part and admins all open tasks;
+ * What grows year after year. /bootstrap gives everyone what is recent, their own part and admins all open tasks and follow-ups going on;
  * admin pages read more with GET /history/<HistoryScope>. The portal uses GET /groups/:id/messages.
  */
-export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks'>
+export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities' | 'announcements' | 'pathwayFollowUps'> & {
+  /** Never in /bootstrap, whoever asks. */
+  songLyrics?: SongLyrics[]
+}
 
-/** Every donation, every plan, every task, the check-ins and registrations of an event (or check-ins of a plan), the check-ins and the plans of a person, the messages and meetings of a group, or its messages alone in the portal. */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}`
+/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal), the lyrics of a song, those of the songs of a plan. */
+export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}` | `songs/${string}` | `plans/${string}/songs`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
@@ -890,6 +925,8 @@ export type ImportMapping = Partial<Record<ImportTarget, number | null>>
 
 /** What the admin sends to preview or import a file. The file travels as base64, unchanged. */
 export interface ImportRequest {
+  /** Id of the import, chosen by the app: sent again after a lost answer, it creates nothing more. */
+  id?: string
   file: string
   mapping?: ImportMapping
   /** Used for rows without a gender. */
@@ -898,6 +935,8 @@ export interface ImportRequest {
   includeDuplicates?: number[]
   /** The file is an export of the app: keep its dates in the future, badly written e-mails, long lists of tags… */
   keepDoubtful?: boolean
+  /** Give back the first 0, or the +, to phones cut by a spreadsheet: 612345678, 33612345678. */
+  completePhones?: boolean
 }
 
 export interface ImportRow {
@@ -905,6 +944,8 @@ export interface ImportRow {
   line: number
   status: 'ready' | 'error' | 'duplicate'
   errors: string[]
+  /** To check, without preventing the import. */
+  warnings: string[]
   /** For duplicates: who it looks like, and why. */
   duplicateOf?: { name: string; reason: 'email' | 'name'; line?: number }
   person: Pick<Person, 'firstName' | 'lastName' | 'email' | 'phone' | 'city' | 'birthdate'>
@@ -912,12 +953,14 @@ export interface ImportRow {
 
 export interface ImportPreview {
   encoding: 'utf-8' | 'windows-1252' | 'utf-16'
-  delimiter: ',' | ';'
+  delimiter: ',' | ';' | '\t'
   headers: string[]
   mapping: ImportMapping
+  /** About the columns: several possible ones for a field, or left out although they are filled. */
+  notices: string[]
   rows: ImportRow[]
-  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. */
-  counts: { ready: number; error: number; duplicate: number; doubtful: number }
+  /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. `cutPhones`: see `completePhones`. */
+  counts: { ready: number; error: number; duplicate: number; doubtful: number; cutPhones: number }
 }
 
 export interface ImportResult {
@@ -931,6 +974,8 @@ export type JournalAction = 'create' | 'update' | 'delete' | 'export'
 
 /** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
 export type JournalType =
+  | 'departmentRequest'
+  | 'requestSettings'
   | 'accessRole'
   | 'account'
   | 'announcement'
@@ -1032,7 +1077,7 @@ export interface MergePreview {
   blockers: string[]
 }
 
-// ─── Statistiques (admin) ─────────────────────────────────────────────────
+// ─── Statistiques (admin et délégué) ──────────────────────────────────────
 
 /** GET /api/stats?from&to: totals only, never a name or an id. */
 export interface CommunityStats {
@@ -1070,3 +1115,5 @@ export interface StatsMonth {
   attendance: number | null
   averageAttendance: number | null
 }
+
+export type * from './department-requests'

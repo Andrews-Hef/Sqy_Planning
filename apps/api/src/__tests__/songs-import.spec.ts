@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import type { PrismaService } from '../prisma/prisma.service'
 import { ImportSongsDto, SongsController, SongsService, takenTitles } from '../services/songs.controller'
+import { ADMIN } from './users'
 
 const refrain = { type: 'refrain' as const, text: 'Chantons ensemble\nÀ pleine voix' }
 
@@ -20,7 +21,7 @@ function service(titles: string[] = []) {
 describe('import de chants', () => {
   it('crée tous les chants en une seule écriture, chacun avec son arrangement', async () => {
     const { svc, createMany, createArrangements, prisma } = service(['Autre chant'])
-    expect(await svc.import({ songs: [{ title: 'Été clair', sections: [refrain, { type: 'pont', text: ' ' }] }, { title: 'Joie', sections: [refrain] }] })).toEqual({ created: 2 })
+    expect(await svc.import(ADMIN, { songs: [{ title: 'Été clair', sections: [refrain, { type: 'pont', text: ' ' }] }, { title: 'Joie', sections: [refrain] }] })).toEqual({ created: 2 })
     expect(prisma.$transaction).toHaveBeenCalledTimes(1)
     expect(createMany).toHaveBeenCalledTimes(1)
     expect(createMany.mock.calls[0][0].data).toEqual([
@@ -34,8 +35,8 @@ describe('import de chants', () => {
   it('n’écrit rien si un chant n’a pas de paroles ou existe déjà', async () => {
     const { svc, createMany } = service(['Cœur léger'])
     const ok = { title: 'Joie', sections: [refrain] }
-    await expect(svc.import({ songs: [ok, { title: 'Vide', sections: [] }] })).rejects.toThrow('« Vide » : Ajoutez au moins une section')
-    await expect(svc.import({ songs: [ok, { title: 'COEUR  leger !', sections: [refrain] }] })).rejects.toThrow('« COEUR  leger ! »')
+    await expect(svc.import(ADMIN, { songs: [ok, { title: 'Vide', sections: [] }] })).rejects.toThrow('« Vide » : Ajoutez au moins une section')
+    await expect(svc.import(ADMIN, { songs: [ok, { title: 'COEUR  leger !', sections: [refrain] }] })).rejects.toThrow('« COEUR  leger ! »')
     expect(createMany).not.toHaveBeenCalled()
   })
 

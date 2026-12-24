@@ -48,12 +48,17 @@ describe('createOnce', () => {
     expect(rows.size).toBe(2)
   })
 
-  it('identifiant pris par quelqu’un d’autre, par autre chose, ou supprimé depuis : même refus, qui ne dit rien', async () => {
+  it('identifiant pris par quelqu’un d’autre ou par autre chose : même refus, qui ne dit rien', async () => {
     await send({ id: 'a', title: 'secret' })
     const refusals = [send({ id: 'a', title: 'secret' }, { user: other }), send({ id: 'a', title: 'secret' }, { kind: 'song' })]
-    rows.clear()
-    refusals.push(send({ id: 'a', title: 'secret' }))
     for (const r of refusals) await expect(r).rejects.toEqual(new ConflictException('Cet élément existe déjà.'))
+    expect(create).toHaveBeenCalledOnce()
+  })
+
+  it('supprimé depuis : l’auteur apprend que son premier envoi avait marché, rien ne revient', async () => {
+    await send({ id: 'a', title: 'x' })
+    rows.clear()
+    await expect(send({ id: 'a', title: 'x' })).rejects.toThrow('Votre premier envoi a bien été enregistré, mais ce qu’il avait créé a été supprimé')
     expect(create).toHaveBeenCalledOnce()
   })
 

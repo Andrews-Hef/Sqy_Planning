@@ -20,6 +20,40 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Migrations, tests *.db.spec.ts et parcours, sur un vrai PostgreSQL. Échoue si un seul test est ignoré.
+  base:
+    name: tests sur la base
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    services:
+      postgres:
+        # Même version que docker-compose.prod.yml.
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: essai
+          POSTGRES_PASSWORD: mot-de-passe-jetable
+          POSTGRES_DB: rassemble_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U essai -d rassemble_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Les étapes sont dans apps/api/scripts/test-base.mjs : la même commande sert en local.
+      - run: npm run test:base
+        env:
+          TEST_DATABASE_URL: postgresql://essai:mot-de-passe-jetable@localhost:5432/rassemble_test?schema=public
+
   docker:
     name: docker
     runs-on: ubuntu-latest

@@ -1,14 +1,16 @@
-import { Body, Controller, ForbiddenException, Get, Param, Post, Query, type INestApplication } from '@nestjs/common'
+import { Body, Controller, ForbiddenException, Get, Logger, Param, Post, Query, type INestApplication } from '@nestjs/common'
 import { HttpAdapterHost } from '@nestjs/core'
 import { Test } from '@nestjs/testing'
+import { PrismaPg } from '@prisma/adapter-pg'
 import { getMetadataStorage } from 'class-validator'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { inspect } from 'node:util'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AppModule } from '../app.module'
 import { CreateEventDto } from '../calendar/calendar.controller'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe, FIELD_LABELS, RULE_MESSAGES } from '../common/validation.pipe'
-import { Prisma } from '../generated/prisma/client'
+import { Prisma, PrismaClient } from '../generated/prisma/client'
 import { CreateServiceTypeDto } from '../services/setup.controller'
 import { CreateSongDto, UpdateSongDto } from '../services/songs.controller'
 
@@ -50,9 +52,22 @@ class ProbeController {
     throw new Prisma.PrismaClientKnownRequestError('Table "User" does not exist', { code: 'P2021', clientVersion: 'x' })
   }
 
+  /** Refused by Prisma itself, before any connection. */
+  @Get('refused-query')
+  async refusedQuery() {
+    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: 'postgresql://localhost:1/jamais-ouverte' }) })
+    await prisma.household.create({ data: { name: 'Famille Secret', members: { create: [{ role: 'adulte' } as never] } } })
+  }
+
   @Get('duplicate')
   duplicate() {
     throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', { code: 'P2002', clientVersion: 'x' })
+  }
+
+  /** No connection free in time, or a transaction that lasted too long. */
+  @Get('busy')
+  busy() {
+    throw new Prisma.PrismaClientKnownRequestError('Transaction API error', { code: 'P2028', clientVersion: 'x' })
   }
 
   @Get('postgres/:code')
@@ -109,6 +124,10 @@ describe('messages de validation', () => {
     ])
   })
 
+  it('un élément de liste vide ou qui n’est pas un objet', async () => {
+    for (const [item, reason] of [[null, 'champ obligatoire'], ['texte', 'format invalide']]) expect(await post('/songs', { title: 'Été', sections: [item] })).toEqual({ status: 400, message: [`Section 1 : ${reason}.`] })
+  })
+
   it('signale un champ inconnu et une requête qui n’est pas un objet', async () => {
     expect((await post('/songs', { title: 'Été', sections: [], lyrics: 'x' })).message).toEqual(['Champ non reconnu : « lyrics ».'])
     expect(await post('/songs/edit', [])).toEqual({ status: 400, message: ['Requête invalide : données manquantes ou mal formées.'] })
@@ -125,9 +144,9 @@ describe('messages de validation', () => {
 
   it('refuse une date qui n’existe pas', async () => {
     const event = { title: 'Été', category: 'culte', durationMin: 60, checkInEnabled: false }
-    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13'])
+    for (const start of ['2027-02-30', '2027-02-30T10:00:00Z', '2027-W01', '20270101', '2027-400', '+275760-09-13', '9999-12-31T23:59:59-14:00', '0001-01-01T00:00:00+14:00'])
       expect(await post('/events', { ...event, start }), start).toEqual({ status: 400, message: ['Début : date invalide.'] })
-    expect((await post('/events', { ...event, start: '2028-02-29T10:00:00+01:00' })).status).toBe(201)
+    for (const start of ['2028-02-29T10:00:00+01:00', '9999-12-31T23:59:59Z', '0001-01-01']) expect((await post('/events', { ...event, start })).status, start).toBe(201)
     const registration = { maxPerSignup: 1, question: '', deadline: '2027-13-45' }
     expect((await post('/events', { ...event, start: '2028-02-29', registration })).message).toEqual(['Inscriptions : Date limite invalide.'])
   })
@@ -135,6 +154,11 @@ describe('messages de validation', () => {
   it('refuse des données imbriquées sans fin', async () => {
     const message = 'Requête invalide : données manquantes ou mal formées.'
     expect(await call('/songs', `{"sections":${'['.repeat(20_000)}${']'.repeat(20_000)}}`)).toEqual({ status: 400, message })
+  })
+
+  it('refuse une liste à la place d’un élément de liste', async () => {
+    const refused = { status: 400, message: 'Requête invalide : données manquantes ou mal formées.' }
+    for (const sections of [[[]], [[[]]], [[{ type: 'couplet', text: 'Ô joie' }]]]) expect(await post('/songs', { title: 'Été', sections }), JSON.stringify(sections)).toEqual(refused)
   })
 
   it('résume au-delà de cinq erreurs', async () => {
@@ -169,10 +193,24 @@ describe('erreurs de Nest, d’Express et de la base', () => {
     expect(await call('/database')).toEqual(internal)
   })
 
+  it('la sortie du serveur donne la cause d’une panne, pas ce que la requête devait écrire', async () => {
+    const error = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {})
+    expect((await call('/refused-query')).status).toBe(500)
+    const logged = error.mock.calls.map((args) => inspect(args)).join()
+    error.mockRestore()
+    expect(logged).toContain('Argument `person` is missing')
+    expect(logged).toContain('refusedQuery')
+    expect(logged).not.toContain('Famille Secret')
+  })
+
   it('une valeur refusée par PostgreSQL ou un interblocage n’est pas une panne', async () => {
     for (const code of ['22008', '54000']) expect((await call(`/postgres/${code}`)).status, code).toBe(400)
     for (const code of ['40P01', '40001']) expect(await call(`/postgres/${code}`), code).toEqual({ status: 409, message: 'Ces données viennent d’être modifiées par quelqu’un d’autre. Réessayez.' })
     expect((await call('/postgres/42P01')).status).toBe(500)
+  })
+
+  it('une base trop occupée n’est pas un changement fait par quelqu’un d’autre', async () => {
+    expect(await call('/busy')).toEqual({ status: 503, message: 'Le serveur est très occupé. Réessayez dans quelques instants.' })
   })
 
   it('les messages écrits dans l’API ne changent pas', async () => {

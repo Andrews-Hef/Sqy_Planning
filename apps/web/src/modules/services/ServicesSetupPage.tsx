@@ -1,3 +1,4 @@
+import { useAccess } from '../../app/useAccess'
 import type { EventCategory, ServiceType, Team, TemplateItem } from '@rassemble/shared'
 import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
@@ -12,15 +13,18 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useIsAdmin } from '../../store/useAuthStore'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
+import { withLossConfirmed } from '../forms/formUtils'
+import { assignmentCount } from './planUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
-  // How many plans a type has, and what deleting a team takes away, count the past ones.
+  // How many plans a type has, and whether a team has volunteers, count the past ones.
   const { ready, error, retry } = usePastPlans()
   return (
     <>
@@ -52,7 +56,7 @@ function TypesCard() {
     setError('')
     if (!confirm(`Supprimer le type « ${type.name} » ?`)) return
     try {
-      await removeServiceType(type.id)
+      await withLossConfirmed((loss) => removeServiceType(type.id, loss), confirm)
     } catch (err) {
       setError((err as Error).message)
     }
@@ -98,7 +102,7 @@ function TypesCard() {
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id}>{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
+                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id} className="whitespace-normal wrap-anywhere">{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -122,7 +126,7 @@ function TypesCard() {
 }
 
 /** `type`: as it was when the form opened. */
-function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
+export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
   const addServiceType = useAppStore((s) => s.addServiceType)
   const updateServiceType = useAppStore((s) => s.updateServiceType)
@@ -130,7 +134,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
   const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
-  const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id))
+  const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id).sort())
   const [teamIds, setTeamIds] = useState(openedTeamIds)
   const { error, saving, save } = useSave()
 
@@ -138,12 +142,12 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
     const input = { name: name.trim(), defaultTime, category, template }
-    if (await save((id) => (type ? updateServiceType(type.id, changesSince(type, input), teamIds === openedTeamIds ? undefined : teamIds) : addServiceType(input, teamIds, id)))) onDone()
+    if (await save((id) => (type ? updateServiceType(type.id, changesSince({ ...type, teamIds: openedTeamIds }, { ...input, teamIds: [...teamIds].sort() })) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Nom" className="sm:col-span-2">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte du dimanche" />
         </Field>
@@ -214,19 +218,19 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
 // ─── Teams ────────────────────────────────────────────────────────────────
 
 function TeamsCard() {
-  const full = useIsAdmin()
+  const { full, can } = useAccess()
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const plans = useAppStore((s) => s.plans)
   const removeTeam = useAppStore((s) => s.removeTeam)
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState<Team | 'new' | null>(null)
+  const { error, saving, save } = useSave()
   const typeName = new Map(serviceTypes.map((t) => [t.id, t.name]))
 
+  /** Asked again, with their number, when assignments or open positions would go with it. */
   const remove = (team: Team) => {
-    const n = plans.reduce((sum, p) => sum + p.assignments.filter((a) => a.teamId === team.id).length, 0)
-    const warn = n ? ` ${plural(n, 'affectation dans les plans sera aussi supprimée', 'affectations dans les plans seront aussi supprimées')}.` : ''
-    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) removeTeam(team.id)
+    if (confirm(`Supprimer l’équipe « ${team.name} » ?`)) void save(() => withLossConfirmed((loss) => removeTeam(team.id, loss), confirm))
   }
 
   return (
@@ -240,14 +244,17 @@ function TeamsCard() {
           </Button>
         )}
       />
+      {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {teams.length === 0 ? (
         <EmptyState icon={<Users className="size-6" />} title="Aucune équipe">
-          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super administrateur doit créer la première équipe et son étiquette.'}
+          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super-administrateur doit créer la première équipe et son étiquette.'}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {teams.map((team) => {
             const leader = team.leaderId ? peopleById.get(team.leaderId) : undefined
+            // Its volunteers would go with it: refused by the API without the planning.
+            const kept = !can('planning') && assignmentCount(plans, team.id) > 0
             return (
               <li key={team.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
@@ -259,7 +266,7 @@ function TeamsCard() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {team.serviceTypeIds.length ? (
                       team.serviceTypeIds.map((id) => (
-                        <Badge key={id} tone="green">
+                        <Badge key={id} tone="green" className="whitespace-normal wrap-anywhere">
                           {typeName.get(id) ?? id}
                         </Badge>
                       ))
@@ -267,12 +274,13 @@ function TeamsCard() {
                       <span className="text-xs text-amber-700">Ne sert sur aucun type</span>
                     )}
                   </div>
+                  {kept && <p className="mt-2 text-xs text-ink-soft">Des bénévoles y sont affectés : la supprimer demande aussi le droit « {PERMISSION_LABELS.planning} ».</p>}
                 </div>
                 <div className="flex gap-1">
                   <IconButton aria-label={`Modifier ${team.name}`} onClick={() => setEditing(team)}>
                     <Pencil className="size-4" />
                   </IconButton>
-                  <IconButton aria-label={`Supprimer ${team.name}`} className="hover:text-red-600" onClick={() => remove(team)}>
+                  <IconButton aria-label={`Supprimer ${team.name}`} disabled={kept || saving} className="hover:text-red-600" onClick={() => remove(team)}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 </div>
@@ -289,7 +297,7 @@ function TeamsCard() {
 }
 
 /** `team`: as it was when the form opened. */
-function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
+export function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const people = useAppStore((s) => s.people)
   const addTeam = useAppStore((s) => s.addTeam)
@@ -300,7 +308,7 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const [tag, setTag] = useState(team?.tag ?? '')
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
-  const [openedTypeIds] = useState(() => team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
+  const [openedTypeIds] = useState(() => [...(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))].sort())
   const [serviceTypeIds, setServiceTypeIds] = useState(openedTypeIds)
   const { error, setError, saving, save } = useSave()
 
@@ -311,13 +319,13 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
     const clean = positions.map((p) => p.trim()).filter(Boolean)
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
-    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, leaderId: leaderId || undefined }
-    if (await save((id) => (team ? updateTeam(team.id, { ...changesSince<Partial<Team>>(team, input), ...(serviceTypeIds !== openedTypeIds && { serviceTypeIds }) }) : addTeam({ ...input, serviceTypeIds }, id)))) onDone()
+    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, leaderId: leaderId || undefined, serviceTypeIds: [...serviceTypeIds].sort() }
+    if (await save((id) => (team ? updateTeam(team.id, changesSince<Omit<Team, 'id'>>({ ...team, serviceTypeIds: openedTypeIds }, input)) : addTeam(input, id)))) onDone()
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nom">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Louange" />
         </Field>

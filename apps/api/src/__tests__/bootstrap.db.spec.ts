@@ -1,6 +1,6 @@
 /**
  * Ce que GET /bootstrap envoie, contre une vraie base : les célébrations et les fiches, pour un admin et pour un membre.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run bootstrap.db
  */

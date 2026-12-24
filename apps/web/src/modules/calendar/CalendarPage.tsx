@@ -5,12 +5,14 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
 import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
-import { useHistory, usePastPlans } from '../../lib/useHistory'
+import { bothHistories, useHistory, usePastEvents, usePastPlans } from '../../lib/useHistory'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
@@ -24,6 +26,7 @@ export function CalendarPage() {
   const entries = useCalendarEntries()
   const timeZone = useAppStore((s) => s.timeZone)
   const plansSince = useAppStore((s) => s.plansSince)
+  const eventsSince = useAppStore((s) => s.eventsSince)
   const today = todayIn(timeZone)
   /** Any day of the month shown. */
   const [month, setMonth] = useState(today)
@@ -35,7 +38,8 @@ export function CalendarPage() {
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
-  const past = usePastPlans(plansSince === undefined ? can('attendance') : days[0] < plansSince || selectedDay < plansSince)
+  const showsBefore = (since: string | undefined) => since === undefined || days[0] < since || selectedDay < since
+  const past = bothHistories(usePastPlans(showsBefore(plansSince)), usePastEvents(showsBefore(eventsSince)))
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
   const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []
@@ -149,6 +153,7 @@ export function CalendarPage() {
 
       <EventFormModal open={creating} onClose={() => setCreating(false)} defaultDate={selectedDay} />
       <EntryModal
+        key={opened?.id}
         entry={opened}
         onClose={() => setOpened(null)}
         onEdit={(event) => {
@@ -192,6 +197,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
   const headcounts = useAppStore((s) => s.headcounts)
+  const { error, saving, save } = useSave()
   if (!entry) return null
   const booked = (event?.bookings ?? [])
     .map((b) => {
@@ -200,6 +206,10 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
     })
     .filter(Boolean)
   const cat = EVENT_CATEGORIES[entry.category]
+  const remove = async () => {
+    if (!confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) return
+    if (await save(() => removeEvent(entry.id))) onClose()
+  }
 
   return (
     <Modal
@@ -209,16 +219,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
       footer={
         <>
           {can('events') && entry.kind === 'event' && (
-            <Button
-              variant="danger"
-              className="mr-auto"
-              onClick={() => {
-                if (confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) {
-                  removeEvent(entry.id)
-                  onClose()
-                }
-              }}
-            >
+            <Button variant="danger" className="mr-auto" disabled={saving} onClick={remove}>
               <Trash2 className="size-4" /> Supprimer
             </Button>
           )}
@@ -247,12 +248,12 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         </div>
         {entry.location && (
           <div className="flex items-center gap-2">
-            <MapPin className="size-4" /> {entry.location}
+            <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{entry.location}</span>
           </div>
         )}
         {booked.length > 0 && (
           <div className="flex items-center gap-2">
-            <DoorOpen className="size-4" /> {booked.join(', ')}
+            <DoorOpen className="size-4 shrink-0" /> <span className="min-w-0">{booked.join(', ')}</span>
           </div>
         )}
         {can('attendance') && entry.checkInEnabled && (
@@ -270,6 +271,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
         )}
       </div>
       {entry.description && <p className="mt-3 text-sm">{entry.description}</p>}
+      {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
     </Modal>
   )
 }

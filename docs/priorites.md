@@ -8,7 +8,7 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 - **Partiel** : une base existe, il manque quelque chose.
 - **À faire** : pas encore commencé.
 
-[Piste à discuter pour les demandes aux départements](demandes-departements.md) · Parcours conditionnels et agenda de la communication. Aucune priorité arrêtée.
+[Demandes aux départements](demandes-departements.md) · Mission 54. Les circuits sont configurables. Les équipes choisissent leurs destinataires avant activation.
 
 ## Ordre proposé
 
@@ -20,19 +20,30 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 | 4. Rappels et planning | E-mails ou notifications, vue de plusieurs semaines, agenda externe | Évite les relances à la main |
 | 5. Le reste | Page vitrine, calendrier des groupes, formulaires libres | Utile, mais rien ne bloque sans |
 
-Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines-taches.md).
+Le point complet (fait, commencé, reste à faire) est en tête de [prochaines-taches.md](prochaines-taches.md#où-on-en-est-24-décembre-2026).
 
-## 1. Tout de suite (34)
+## Solidité
+
+Contrôlé en décembre 2026, avec des données inventées :
+
+- **Sécurité :** droits vérifiés route par route et par contenu, cinq défauts corrigés.
+- **Vitesse :** avec cinq ans de données et 600 fiches, toutes les lectures de l'API répondent en moins de 0,2 s sur la machine d'essai.
+- **Imports :** 1 000 fiches ou 100 chants d'un coup, dans une base déjà remplie. Un envoi répété après une coupure ne crée rien en double.
+- **Tests :** GitHub lance aussi ceux qui ont besoin d'une base, la mise à jour d'anciennes données et les parcours essentiels.
+- **Écrans :** dix droits délégués, clavier, saisies gardées et petits écrans vérifiés.
+- **Pas encore essayé :** vrai serveur, vrais téléphones, Safari et Firefox, lecteur d'écran.
+
+## 1. Tout de suite (35)
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. Foyers non compris. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
-| Célébrations | Équipes, postes et responsables | Fait | |
+| Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Célébrations | Planning des bénévoles par date | Fait | |
 | Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
-| Célébrations | Dates d'indisponibilité | Fait | |
+| Célébrations | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
 | Célébrations | Réponse accepter ou refuser | Fait | |
 | Célébrations | Rappels automatiques aux bénévoles | À faire | L'application n'envoie aucun message pour l'instant |
 | Célébrations | Alerte sur les postes vides et les conflits | Fait | |
@@ -40,7 +51,7 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
 | Célébrations | Catégorie des types de célébration | Fait | Couleur et nom dans l'agenda |
 | Chants | Bibliothèque de chants | Fait | |
-| Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. À essayer avec de vrais fichiers sortis de ProPresenter |
+| Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. Titres « Refrain (x2) » ou « Couplet 1 (FR) » reconnus. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
 | Chants | Fichiers audio et partitions pour répéter | Partiel | Jusqu'à 10 liens nommés par chant. Aucun fichier déposé dans l'application |
@@ -54,13 +65,15 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | À faire | |
 | Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
-| Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant |
+| Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
+| Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |
+| Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant. Le responsable accepte ou refuse exactement ce qu'il a lu : si l'annonce a changé entre-temps, l'application lui montre la nouvelle version |
 | Portail | Application pour les membres | Fait | S'installe depuis le navigateur, en HTTPS. À essayer sur un vrai iPhone et un vrai Android |
 | Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |
 | Général | Interface en français | Fait | |
 | Général | Rôles et droits d'accès | Fait | [Rôles cumulables configurables dans Réglages](roles-et-permissions.md), dix domaines. L’accès complet et les fonctions sensibles restent réservés aux super-administrateurs |
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre et date d'arrivée ne sont plus envoyés aux autres membres ; le statut l'est encore. L'export des données d'une personne est fait. Manque la durée de conservation, à décider |
-| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde et restauration essayées en local. Reste un vrai serveur ([étapes](mise-en-ligne.md)) |
+| Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
 ## 2. Ensuite (27)
 
@@ -69,13 +82,13 @@ Ce qui reste à faire des lots 1 et 2 est dans [prochaines-taches.md](prochaines
 | Personnes | Champs personnalisés sur les fiches | Fait (admin) : aussi dans l'import, l'export et les critères des listes |
 | Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer, champs personnalisés |
 | Personnes | Fusion des fiches en double | Fait |
-| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins |
+| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins et les responsables « Personnes » |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
-| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin |
-| Célébrations | Préférences (fréquence, horaires, en famille) | Partiel : fréquence, types de célébration et « en famille », pris en compte dans la proposition d'affectations. Les horaires restent à faire |
+| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
+| Célébrations | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de célébration, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
 | Célébrations | Inscription libre sur les postes ouverts | Fait |
 | Célébrations | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |

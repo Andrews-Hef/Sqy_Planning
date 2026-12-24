@@ -1,6 +1,6 @@
 import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { withMessageCount } from '../modules/groups/groupUtils'
-import { byDate } from './slice'
+import { byDate, byStart } from './slice'
 
 /** The rows read, then those already there that were not read: a check-in still being sent stays on screen. */
 const merged = <T extends { id: string }>(read: T[] | undefined, there: T[]): T[] => {
@@ -20,15 +20,24 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
         : all.groupMessages,
       groupMeetings: merged(part.groupMeetings, all.groupMeetings),
       donations: merged(part.donations, all.donations),
+      events: part.events ? merged(part.events, all.events).sort(byStart) : all.events,
+      unavailabilities: merged(part.unavailabilities, all.unavailabilities),
       plans: part.plans ? merged(part.plans, all.plans).sort(byDate) : all.plans,
       // A full list also drops tasks deleted elsewhere, even when it is empty.
       tasks: scope === 'tasks' && part.tasks ? part.tasks : all.tasks,
+      announcements: part.announcements ?? all.announcements,
+      // Same for the follow-ups of a pathway, or of a person.
+      pathwayFollowUps: part.pathwayFollowUps
+        ? [...part.pathwayFollowUps, ...all.pathwayFollowUps.filter((f) => scope !== `pathways/${f.pathwayId}` && scope !== `people/${f.personId}`)]
+        : all.pathwayFollowUps,
+      // A song deleted elsewhere loses its lyrics too.
+      songLyrics: part.songLyrics ? merged(part.songLyrics, all.songLyrics.filter((l) => scope !== `songs/${l.id}`)) : all.songLyrics,
       // The event's full list replaces its previous one, even when everyone has cancelled.
       registrations: part.registrations && scope.startsWith('events/')
         ? [...part.registrations, ...all.registrations.filter((r) => r.eventId !== scope.slice('events/'.length))]
         : all.registrations,
     }),
-    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, tasks: data.tasks ?? [] },
+    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [] },
   )
 
 /** A full discussion can be newer than the count returned with the previews. */

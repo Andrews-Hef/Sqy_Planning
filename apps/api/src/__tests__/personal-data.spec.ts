@@ -27,13 +27,13 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d,
   notes: 'NOTE-PRIVEE',
-  user: { id: 'u1', calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { id: 'u1', accessRoles: [{ id: 'ID-ROLE', name: 'Responsable accueil', permissions: ['attendance'] }, { id: 'ID-ROLE-2', name: 'Responsable louange', permissions: ['songs'] }], calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],
   teamsLed: [{ name: 'M-teamsLed' }],
   unavailabilities: [{ startDate: d, endDate: d, reason: 'M-unavailabilities' }],
-  servicePreference: { maxPerMonth: 2, withHousehold: true, serviceTypes: [{ name: 'M-servicePreference' }] },
+  servicePreference: { maxPerMonth: 2, moments: ['morning', 'evening'], withHousehold: true, serviceTypes: [{ name: 'M-servicePreference' }] },
   groupsLed: [{ name: 'M-groupsLed' }],
   memberships: [{ joinedAt: d, groupId: 'g1', group: { name: 'M-memberships' } }],
   joinRequests: [{ message: 'M-joinRequests', status: 'pending', createdAt: d, reviewedAt: null, group: { id: 'g2', name: 'Groupe', access: 'request' } }],
@@ -119,6 +119,7 @@ describe('données d’une personne : rien n’est oublié', () => {
       arriveeLe: '2026-01-02',
     })
     expect(file.notesDeSuivi).toBe('NOTE-PRIVEE')
+    expect(file.preferencesDeService).toMatchObject({ momentsPreferes: ['matin', 'soir'] })
   })
 
   it('accepte une fiche sans compte, sans foyer et sans activité', () => {
@@ -180,11 +181,21 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
 describe('données d’une personne : droits', () => {
   const asked: string[] = []
   let journalAsked: unknown
-  const prisma = {
+  const db = {
     person: {
       findUnique: async ({ where }: { where: { id: string } }) => {
         asked.push(where.id)
         return where.id === 'p1' ? row : null
+      },
+    },
+    departmentRequest: {
+      findMany: async ({ where }: { where: { authorId: string } }) => {
+        expect(where.authorId).toBe(row.user!.id)
+        return [{ title: 'M-departmentRequest', circuitName: 'Rencontre', eventDate: d, createdAt: d, parts: [{ departmentName: 'Salles', questions: ['Quand ?'], answers: ['Mardi'], state: 'accepted', history: [{ at: d.toISOString(), action: 'submit', text: '' }, { at: d.toISOString(), action: 'accept', text: 'Oui', by: 'ID-DECIDEUR' }] }] }]
+      },
+      count: async ({ where }: { where: { authorId: string } }) => {
+        expect(where.authorId).toBe(row.user!.id)
+        return 3
       },
     },
     journalEntry: {
@@ -193,7 +204,8 @@ describe('données d’une personne : droits', () => {
         return [{ createdAt: d, action: 'update', type: 'song' }]
       },
     },
-  } as unknown as PrismaService
+  }
+  const prisma = { ...db, $transaction: (fn: (tx: typeof db) => unknown) => fn(db) } as unknown as PrismaService
   const controller = new PersonalDataController(new PersonalDataService(prisma))
   const can = (handler: 'forPerson' | 'mine', role: string) =>
     new RolesGuard(new Reflector()).canActivate({
@@ -208,9 +220,16 @@ describe('données d’une personne : droits', () => {
     expect(can('mine', 'member')).toBe(true)
   })
 
+  it('refuse un export personnel si le compte associé à la fiche a changé', async () => {
+    await expect(controller.mine({ id: 'ancien', email: 'x@exemple.fr', role: 'member', personId: 'p1' })).rejects.toThrow(NotFoundException)
+  })
+
   it('un membre reçoit les siennes, d’après sa session, sans les notes mais avec leur mention', async () => {
     const file = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
     expect(asked.at(-1)).toBe('p1')
+    expect(file).toMatchObject({ demandesAuxDepartements: [{ titre: 'M-departmentRequest', volets: [{ historique: [{ action: 'submit' }, { action: 'accept', text: 'Oui' }] }] }] })
+    // Whoever answered did it for the department.
+    expect(JSON.stringify(file)).not.toContain('ID-DECIDEUR')
     expect(file.notesDeSuivi).toBe(NOTES_HIDDEN)
     expect(JSON.stringify(file)).not.toContain('NOTE-PRIVEE')
   })
@@ -223,6 +242,12 @@ describe('données d’une personne : droits', () => {
     const file = await controller.forPerson('p1')
     expect(journalAsked).toEqual({ where: { authorId: 'u1' }, select: { createdAt: true, action: true, type: true } })
     expect(file.journalDeSesActions).toEqual([{ date: d.toISOString(), action: 'modification', objet: 'Chant' }])
+  })
+
+  it('un admin sait que des demandes aux départements existent, et leur nombre, jamais leur contenu', async () => {
+    const file = await controller.forPerson('p1')
+    expect(file).toMatchObject({ demandesAuxDepartements: { nombre: 3, precision: expect.stringContaining('privé') } })
+    expect(JSON.stringify(file)).not.toMatch(/M-departmentRequest|ID-DECIDEUR/)
   })
 
   it('un admin reçoit les tâches sur la personne ; elle-même sait seulement qu’il y en a', () => {
@@ -254,6 +279,13 @@ describe('données d’une personne : droits', () => {
       { nom: 'M-pathwayFollowUps', etat: 'arrêté', etape: null, dansCetteEtapeDepuis: at, finiLe: at, historique: [{ date: at, etape: 'Contact' }, { date: at, etape: 'étape retirée depuis' }, { date: at, fin: 'arrêté' }] },
     ])
     expect(PERSONAL_DATA_SELECT.pathwayFollowUps.select).not.toHaveProperty('assignee')
+  })
+
+  it.each(['admin', 'self'] as const)('les rôles délégués du compte figurent par leur nom, sans identifiant (%s)', (audience) => {
+    const file = personalData(row, [], audience)
+    expect(file.compte).toMatchObject({ rolesDelegues: ['Responsable accueil', 'Responsable louange'] })
+    expect(JSON.stringify(file)).not.toMatch(/ID-ROLE|attendance/)
+    expect(PERSONAL_DATA_SELECT.user.select.accessRoles.select).toEqual({ name: true })
   })
 
   it('compte les tâches confiées au compte, sans dire lesquelles', () => {

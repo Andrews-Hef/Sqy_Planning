@@ -2,6 +2,7 @@ import { Injectable, Logger, type CallHandler, type ExecutionContext, type NestI
 import type { Request } from 'express'
 import { tap, type Observable } from 'rxjs'
 import type { AuthUser } from '@rassemble/shared'
+import { logSafe } from '../common/log-safe'
 import { isReplay } from '../common/once'
 import { PrismaService } from '../prisma/prisma.service'
 import { journalLine, routeOf, type Route } from './routes'
@@ -31,7 +32,7 @@ export class JournalInterceptor implements NestInterceptor {
       if (line) await this.prisma.journalEntry.create({ data: line })
     } catch (err) {
       // The declared address, not the real one: it may hold a token.
-      this.logger.error(`Écriture du journal impossible (${route.method} ${route.path}) : ${(err as Error).message}`)
+      this.logger.error(`Écriture du journal impossible (${route.method} ${route.path}) : ${String(logSafe(err))}`)
     }
   }
 }

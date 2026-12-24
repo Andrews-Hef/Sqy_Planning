@@ -191,6 +191,7 @@ class FakeDb {
   groups = new Map<string, string[]>()
 
   creation = creationTable()
+  $queryRaw = async () => []
   $transaction = <T>(read: (tx: this) => Promise<T>) => read(this)
   personList = {
     create: async ({ data }: { data: { id: string; name: string; criteria: object } }) => {

@@ -1,4 +1,5 @@
 import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
+import type { AnnouncementInput } from '../../lib/api'
 import { formatLongDate } from '../../lib/format'
 
 /** Same limits as the API (CreateAnnouncementDto). */
@@ -10,6 +11,21 @@ export const CHANNELS: { id: AnnouncementChannel; label: string }[] = [
   { id: 'site', label: 'Sur le site' },
 ]
 export const CHANNEL_LABEL: Record<AnnouncementChannel, string> = { culte: 'Culte', portail: 'Portail', site: 'Site' }
+
+/** What its author wrote, without the review. */
+export const announcementInput = (a: Announcement): AnnouncementInput => ({
+  title: a.title,
+  body: a.body,
+  startDate: a.startDate,
+  endDate: a.endDate,
+  contact: a.contact,
+  eventDate: a.eventDate,
+  eventTime: a.eventTime,
+  location: a.location,
+  audience: a.audience,
+  link: a.link,
+  channels: a.channels,
+})
 
 /** Shown on `day`: accepted, for the portal (or another channel), first and last day included (same rule as the API). */
 export const isShownOn = (a: Announcement, day: string, channel: AnnouncementChannel = 'portail') =>
@@ -35,18 +51,38 @@ export function announcementText(a: Announcement, target: 'culte' | 'site') {
   return lines.join('\n')
 }
 
+function publicText(a: Announcement) {
+  const lines = [a.title, a.body]
+  const event = eventLine(a)
+  if (event) lines.push(event)
+  if (a.audience) lines.push(`Pour : ${a.audience}`)
+  return lines.join('\n')
+}
+
 /** Plain text for projection, in presentation order, without contact details or links. */
 export function projectionText(announcements: Announcement[], day: string) {
   if (!day) return ''
   return announcements
     .filter((a) => isShownOn(a, day, 'culte'))
     .sort((a, b) => a.startDate.localeCompare(b.startDate) || a.title.localeCompare(b.title, 'fr'))
-    .map((a) => {
-      const lines = [a.title, a.body]
-      const event = eventLine(a)
-      if (event) lines.push(event)
-      if (a.audience) lines.push(`Pour : ${a.audience}`)
-      return lines.join('\n')
-    })
+    .map(publicText)
     .join('\n\n')
+}
+
+/** One item per announcement, even when a period spans several days or several channels. */
+export function announcementDigest(announcements: Announcement[], start: string, end: string, channel: AnnouncementChannel | '') {
+  const first = (a: Announcement) => a.startDate > start ? a.startDate : start
+  const matching = announcements
+    .filter((a) => a.startDate <= end && a.endDate >= start && (!channel || a.channels.includes(channel)))
+    .sort((a, b) => first(a).localeCompare(first(b)) || a.title.localeCompare(b.title, 'fr'))
+  const pending = matching.filter((a) => a.status === 'pending')
+  const accepted = matching.filter((a) => a.status === 'accepted')
+  const text = accepted.map((a) => {
+    const from = first(a)
+    const to = a.endDate < end ? a.endDate : end
+    const dates = from === to ? formatLongDate(from) : `${formatLongDate(from)} – ${formatLongDate(to)}`
+    const channels = (channel ? [channel] : a.channels).map((id) => CHANNEL_LABEL[id]).join(', ')
+    return [`${dates} · ${channels}`, publicText(a)].join('\n')
+  }).join('\n\n')
+  return { pending, count: accepted.length, text }
 }

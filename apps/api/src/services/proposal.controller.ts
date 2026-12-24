@@ -6,6 +6,7 @@ import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toPlan } from '../common/mappers'
+import { replayed } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { lineProblems, propose, type Situation } from './proposal'
@@ -54,7 +55,7 @@ export class ProposalService {
         tags: true,
         unavailabilities: { where: { startDate: { lte: day }, endDate: { gte: day } }, select: { id: true } },
         assignments: { where: { planId: { not: planId }, status: { not: 'declined' } }, select: { plan: { select: { date: true } } } },
-        servicePreference: { select: { maxPerMonth: true, withHousehold: withHouseholds, serviceTypes: { select: { id: true } } } },
+        servicePreference: { select: { maxPerMonth: true, moments: true, withHousehold: withHouseholds, serviceTypes: { select: { id: true } } } },
         household: withHouseholds && { select: { householdId: true } },
       },
     })
@@ -73,13 +74,15 @@ export class ProposalService {
       people: people.map(({ unavailabilities, assignments, servicePreference, household, ...person }) => ({
         ...person,
         unavailable: unavailabilities.length > 0,
-        services: assignments.map((a) => a.plan.date),
+        // No plan: just deleted (common/snapshot.ts).
+        services: assignments.flatMap((a) => a.plan?.date ?? []),
         maxPerMonth: servicePreference?.maxPerMonth ?? null,
         preferredTypeIds: servicePreference?.serviceTypes.map((t) => t.id) ?? [],
+        preferredMoments: servicePreference?.moments ?? [],
         householdId: withHouseholds ? household?.householdId ?? null : null,
         prefersHousehold: withHouseholds && (servicePreference?.withHousehold ?? false),
       })),
-      servingHouseholds: relatives.filter((a) => today(a.plan.date) === today(plan.date)).flatMap((a) => a.person.household?.householdId ?? []),
+      servingHouseholds: relatives.filter((a) => a.plan && today(a.plan.date) === today(plan.date)).flatMap((a) => a.person?.household?.householdId ?? []),
     }
   }
 
@@ -92,6 +95,11 @@ export class ProposalService {
   async accept(planId: string, { assignments }: ProposalDto): Promise<Plan> {
     return this.prisma.$transaction(async (tx) => {
       await lockSchedule(tx, planId, assignments.map((a) => a.personId))
+      // Already accepted, the answer was lost. Someone who has refused since is no longer scheduled: the rules below say it.
+      const scheduled = await tx.assignment.findMany({ where: { planId, status: { not: 'declined' } } })
+      if (assignments.every((line) => scheduled.some((a) => a.personId === line.personId && a.teamId === line.teamId && a.position === line.position))) {
+        return replayed(toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })))
+      }
       const problems = lineProblems(assignments, await this.situation(tx, planId, false))
       if (problems.length) throw new ConflictException(`Rien n’a été enregistré, la situation a changé. ${problems.join(' ')}`)
       await tx.assignment.createMany({ data: assignments.map(({ personId, teamId, position }) => ({ planId, personId, teamId, position, status: 'pending' as const })) })

@@ -1,4 +1,4 @@
-import type { BootstrapData, CheckIn, Donation, Group, GroupMessage, HistoryData, Registration, Task } from '@rassemble/shared'
+import type { Announcement, BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, HistoryScope, PathwayFollowUp, Registration, SongLyrics, Task, Unavailability } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
@@ -9,7 +9,7 @@ import { useAppStore } from './useAppStore'
 const gift = (id: string, amount = 10): Donation => ({ id, amount, fund: 'offrandes', method: 'cheque', date: '2026-01-04T10:00:00.000Z', recurring: false })
 const arrival = (id: string, eventId = 'e'): CheckIn => ({ id, personId: `p-${id}`, eventId, eventName: 'Culte', date: '2026-01-04T10:00:00.000Z' })
 const signup = (id: string, eventId = 'e', status: Registration['status'] = 'confirmed'): Registration => ({ id, personId: `p-${id}`, eventId, seats: 1, answer: '', status, createdAt: '2026-01-04T10:00:00.000Z' })
-const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [] }
+const nothing: HistoryData = { checkIns: [], groupMessages: [], groupMeetings: [], donations: [], plans: [], registrations: [], events: [], unavailabilities: [], announcements: [] }
 const bootstrap = (more: Partial<BootstrapData> = {}) => ({ timeZone: 'Europe/Paris', people: [], ...nothing, ...more }) as unknown as BootstrapData
 
 /** A request answered when the test says so. */
@@ -39,6 +39,8 @@ describe('withHistory', () => {
     expect(withHistory(data, new Map([['donations', { donations: [gift('b'), gift('a', 2)] }], ['events/e', { checkIns: [arrival('c')] }]]))).toEqual({
       ...nothing,
       tasks: [],
+      pathwayFollowUps: [],
+      songLyrics: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
@@ -50,6 +52,58 @@ describe('withHistory', () => {
     expect(merged.registrations).toEqual([signup('a'), signup('b'), signup('ailleurs', 'f')])
     expect(withHistory(merged, new Map([['events/e', { registrations: [] }]])).registrations).toEqual([signup('ailleurs', 'f')])
   })
+
+  it('complète événements (par date), rencontres et indisponibilités sans doublon ; la version lue l’emporte', () => {
+    const event = (id: string, day: string, title = id) => ({ id, title, start: `${day}T10:00:00.000Z` }) as CalendarEvent
+    const meeting = (id: string) => ({ id, groupId: 'g' }) as GroupMeeting
+    const away = (id: string) => ({ id, personId: 'p' }) as Unavailability
+    const data = { ...nothing, events: [event('récent', '2026-12-01', 'avant'), event('ajouté', '2026-12-05')], groupMeetings: [meeting('à venir')], unavailabilities: [away('récente')] }
+    const merged = withHistory(data, new Map([
+      ['events', { events: [event('ancien', '2021-01-01'), event('récent', '2026-12-01', 'après')] }],
+      ['messages/g', { groupMessages: [], groupMeetings: [meeting('passée'), meeting('à venir')] }],
+      ['plans', { plans: [], unavailabilities: [away('ancienne'), away('récente')] }],
+    ]))
+    expect(merged.events.map((e) => e.title)).toEqual(['ancien', 'après', 'ajouté'])
+    expect(merged.groupMeetings.map((m) => m.id)).toEqual(['passée', 'à venir'])
+    expect(merged.unavailabilities.map((u) => u.id)).toEqual(['ancienne', 'récente'])
+  })
+})
+
+describe('paroles lues à la demande', () => {
+  const lyrics = (id: string, text: string): SongLyrics => ({ id, sections: [{ type: 'couplet', text }] })
+
+  it('un chant ou un plan ne remplace que ce qu’il a lu ; un chant supprimé perd les siennes', () => {
+    const data = { ...nothing, songLyrics: [lyrics('a', 'ancien'), lyrics('b', 'gardé')] }
+    const read = (scope: HistoryScope, songLyrics: SongLyrics[]) => withHistory(data, new Map([[scope, { songLyrics }]])).songLyrics
+    expect(read('songs/a', [lyrics('a', 'nouveau')])).toEqual([lyrics('a', 'nouveau'), lyrics('b', 'gardé')])
+    expect(read('songs/a', [])).toEqual([lyrics('b', 'gardé')])
+    expect(read('plans/p/songs', [lyrics('c', 'lu')])).toEqual([lyrics('c', 'lu'), lyrics('a', 'ancien'), lyrics('b', 'gardé')])
+  })
+
+  it('une réponse partie avant un enregistrement ne ramène pas les anciennes paroles', async () => {
+    const old = later<Partial<HistoryData>>()
+    const read = vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ songLyrics: [lyrics('a', 'nouveau')] })
+    open('songs/a')
+    useAppStore.setState({ songLyrics: [lyrics('a', 'nouveau')] })
+    old.answer({ songLyrics: [lyrics('a', 'ancien')] })
+    await settled()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(state().songLyrics).toEqual([lyrics('a', 'nouveau')])
+  })
+
+  it('un rechargement relit celles du chant ouvert ; s’il échoue, les dernières restent, jamais une liste vide', async () => {
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ songLyrics: [lyrics('a', 'un')] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap())
+    open('songs/a')
+    await settled()
+    read.mockResolvedValue({ songLyrics: [lyrics('a', 'deux')] })
+    await state().load()
+    expect(state().songLyrics).toEqual([lyrics('a', 'deux')])
+    read.mockRejectedValue(new Error('Panne d’essai.'))
+    await state().load()
+    expect(state().songLyrics).toEqual([lyrics('a', 'deux')])
+    expect(state().history['songs/a']).toBe('ready')
+  })
 })
 
 describe('historique d’une page', () => {
@@ -60,6 +114,22 @@ describe('historique d’une page', () => {
     await settled()
     expect(state().history.donations).toBe('ready')
     expect(state().donations).toEqual([gift('a')])
+  })
+
+  it('les anciens événements suivent le temps réel et partent quand la page ferme', async () => {
+    const event = (id: string) => ({ id, start: `${id}T10:00:00.000Z` }) as CalendarEvent
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ events: [event('2021-01-01'), event('2021-02-01'), event('2026-12-01')] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ events: [event('2026-12-01')], eventsSince: '2026-11-01' }))
+    open('events')
+    await settled()
+    expect(state().events).toHaveLength(3)
+    read.mockResolvedValue({ events: [event('2021-02-01'), event('2026-12-01')] })
+    await state().load()
+    expect(state().events.map((e) => e.id)).toEqual(['2021-02-01', '2026-12-01'])
+    expect(state().eventsSince).toBe('2026-11-01')
+    close.pop()!()
+    await state().load()
+    expect(state().events.map((e) => e.id)).toEqual(['2026-12-01'])
   })
 
   it('dit pourquoi il manque, puis se relit à la demande', async () => {
@@ -219,6 +289,29 @@ describe('historique d’une page', () => {
   })
 })
 
+describe('écriture pendant une actualisation', () => {
+  it.each<[string, Partial<BootstrapData>, Partial<BootstrapData>, () => Promise<unknown>]>([
+    ['informations de l’église', { organization: { ...EMPTY.organization, phone: 'ancien' } }, { organization: { ...EMPTY.organization, phone: 'nouveau' } }, () => {
+      vi.spyOn(api.organization, 'update').mockResolvedValue({ ...EMPTY.organization, phone: 'nouveau' })
+      return state().updateOrganization({ phone: 'nouveau' })
+    }],
+    ['pointage', { checkIns: [] }, { checkIns: [arrival('a')] }, async () => {
+      vi.spyOn(api.checkIns, 'create').mockResolvedValue(arrival('a'))
+      state().checkIn({ personId: 'p-a', eventId: 'e', eventName: 'Culte', date: arrival('a').date })
+      await settled()
+    }],
+  ])('%s : la réponse lue avant ne ramène pas l’ancienne valeur', async (_, before, after, write) => {
+    const old = later<BootstrapData>()
+    vi.spyOn(api, 'bootstrap').mockReturnValueOnce(old.promise).mockResolvedValue(bootstrap(after))
+    useAppStore.setState(before as Partial<ReturnType<typeof state>>)
+    const loading = state().load()
+    await write()
+    old.answer(bootstrap(before))
+    await loading
+    expect(state()).toMatchObject(after)
+  })
+})
+
 describe('historique des tâches', () => {
   const todo: Task = { id: 'a', title: 'Rappeler', details: '', createdAt: '2026-01-02T10:00:00Z' }
   const done = { ...todo, id: 'b', doneAt: '2026-01-03T10:00:00Z' }
@@ -367,6 +460,96 @@ describe('historique des tâches', () => {
     await settled()
     expect(state().history.tasks).toBe('ready')
     expect(state().tasks).toEqual([done])
+  })
+})
+
+describe('suivis finis et anciennes annonces', () => {
+  const followUp = (id: string, patch: Partial<PathwayFollowUp> = {}): PathwayFollowUp => ({ id, pathwayId: 'v', personId: 'p', stepId: 'e', enteredAt: '2026-01-02T10:00:00.000Z', events: [], ...patch })
+  const finished = (id: string, patch: Partial<PathwayFollowUp> = {}) => followUp(id, { outcome: 'completed', endedAt: '2026-01-03T10:00:00.000Z', ...patch })
+  const announcement = (id: string, patch: Partial<Announcement> = {}) => ({ id, title: id, status: 'accepted', startDate: '2021-01-01', endDate: '2021-01-05', ...patch }) as Announcement
+  const ids = (rows: { id: string }[]) => rows.map((x) => x.id)
+
+  it('la page d’un parcours ou d’une personne remplace ses suivis, sans toucher à ceux des autres', () => {
+    const data = { ...nothing, pathwayFollowUps: [followUp('en cours'), finished('effacé'), followUp('autre parcours', { pathwayId: 'w' }), followUp('autre personne', { personId: 'q' })] }
+    const read = [finished('fini'), followUp('en cours')]
+    expect(ids(withHistory(data, new Map([['pathways/v', { pathwayFollowUps: read }]])).pathwayFollowUps)).toEqual(['fini', 'en cours', 'autre parcours'])
+    expect(ids(withHistory(data, new Map([['people/p', { pathwayFollowUps: read }]])).pathwayFollowUps)).toEqual(['fini', 'en cours', 'autre personne'])
+    expect(withHistory(data, new Map([['donations', { donations: [] }]])).pathwayFollowUps).toBe(data.pathwayFollowUps)
+  })
+
+  it('les suivis finis suivent le temps réel, et partent quand la page ferme', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ pathwayFollowUps: [followUp('en cours')] }))
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ pathwayFollowUps: [finished('fini'), followUp('en cours')] })
+    open('pathways/v')
+    await settled()
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['fini', 'en cours'])
+    read.mockResolvedValue({ pathwayFollowUps: [followUp('en cours')] })
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['en cours'])
+    read.mockResolvedValue({ pathwayFollowUps: [finished('fini')] })
+    await state().readHistory('pathways/v')
+    expect(ids(state().pathwayFollowUps)).toEqual(['fini'])
+    close.pop()!()
+    await state().load()
+    expect(ids(state().pathwayFollowUps)).toEqual(['en cours'])
+  })
+
+  it.each(['pathways/v', 'people/p'] as const)('un suivi terminé pendant la lecture de %s ne redevient pas en cours', async (scope) => {
+    useAppStore.setState({ pathwayFollowUps: [followUp('a')] })
+    vi.spyOn(api.pathwayFollowUps, 'end').mockResolvedValue(finished('a'))
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ pathwayFollowUps: [finished('a')] })
+    open(scope)
+    await state().endFollowUp('a', 'completed')
+    old.answer({ pathwayFollowUps: [followUp('a')] })
+    await settled()
+    expect(state().pathwayFollowUps).toEqual([finished('a')])
+    expect(state().history[scope]).toBe('ready')
+  })
+
+  it('la page Annonces lit toute la liste, puis le démarrage revient aux récentes', async () => {
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap({ announcements: [announcement('récente')] }))
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('ancienne'), announcement('récente')] })
+    await state().load()
+    expect(read).not.toHaveBeenCalled()
+    open('announcements')
+    await settled()
+    expect(ids(state().announcements)).toEqual(['ancienne', 'récente'])
+    close.pop()!()
+    await state().load()
+    expect(ids(state().announcements)).toEqual(['récente'])
+  })
+
+  it('une annonce supprimée pendant la lecture ne revient pas', async () => {
+    useAppStore.setState({ announcements: [announcement('a')] })
+    const deletion = later<void>()
+    vi.spyOn(api.announcements, 'remove').mockReturnValue(deletion.promise)
+    vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('a')] })
+    open('announcements')
+    state().removeAnnouncement('a')
+    await settled()
+    deletion.answer()
+    await settled()
+    expect(state().announcements).toEqual([])
+  })
+
+  it('une ancienne annonce prolongée juste avant de quitter la page est retrouvée', async () => {
+    const extended = announcement('a', { endDate: '2030-01-01' })
+    const patch = later<Announcement>()
+    vi.spyOn(api.announcements, 'update').mockReturnValue(patch.promise)
+    vi.spyOn(api, 'bootstrap').mockResolvedValueOnce(bootstrap()).mockResolvedValue(bootstrap({ announcements: [extended] }))
+    vi.spyOn(api, 'history').mockResolvedValue({ announcements: [announcement('a')] })
+    open('announcements')
+    await settled()
+    const saving = state().updateAnnouncement('a', { endDate: '2030-01-01' })
+    close.pop()!()
+    await state().load()
+    expect(state().announcements).toEqual([])
+    patch.answer(extended)
+    await saving
+    await settled()
+    expect(state().announcements).toEqual([extended])
   })
 })
 
@@ -520,6 +703,19 @@ describe('discussion d’un groupe', () => {
     old.answer({ groupMessages: [preview] })
     await reload
     expect(state().groupMessages).toEqual([preview, sent, elsewhere])
+  })
+
+  it('garde la réponse à une rencontre donnée pendant la lecture de la discussion', async () => {
+    const meeting = (going: string[]) => ({ id: 'm', groupId: 'g', going }) as unknown as GroupMeeting
+    const old = later<Partial<HistoryData>>()
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...snapshot(), groupMeetings: [meeting([])] })
+    vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ groupMessages: [preview], groupMeetings: [meeting(['p'])] })
+    await state().load()
+    open('messages/g')
+    useAppStore.setState({ groupMeetings: [meeting(['p'])] })
+    old.answer({ groupMessages: [preview], groupMeetings: [meeting([])] })
+    await settled()
+    expect(state().groupMeetings).toEqual([meeting(['p'])])
   })
 
   it('ignore une confirmation d’envoi tardive quand la personne a quitté le groupe', async () => {

@@ -1,11 +1,13 @@
-import type { Account, Announcement, BootstrapData, CalendarEvent, PathwayFollowUp, Plan, Registration, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, Donation, FullSong, Household, PathwayFollowUp, Plan, Registration, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { EMPTY } from './state'
 import { useAppStore } from './useAppStore'
 
-const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', items: [], assignments: [] }
+const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', moment: 'morning', items: [], assignments: [] }
 const event = { id: 'e', title: 'Repas', category: 'communaute', start: '2027-01-10T11:30:00.000Z', durationMin: 60, location: '', description: 'Un plat', checkInEnabled: false, bookings: [] } as CalendarEvent
+
+const announcement: Announcement = { id: 'a', title: 'Repas', body: 'Lu', startDate: '2027-01-01', endDate: '2027-01-05', contact: 'Accueil', location: '', audience: '', link: '', channels: ['portail'], status: 'pending', authorId: 'x', createdAt: '2026-12-01T10:00:00.000Z' }
 
 /** JSON drops undefined: what the API would really receive. */
 const sent = (body: unknown) => JSON.parse(JSON.stringify(body)) as unknown
@@ -36,6 +38,28 @@ describe('champ vidé à l’écran', () => {
   })
 })
 
+describe('annonce acceptée ou refusée', () => {
+  const { id: _id, authorId: _author, createdAt: _date, ...shown } = announcement
+  /** The date and time it has not are sent too: one added since then is a change. */
+  const previous = { ...shown, eventDate: null, eventTime: null, rejectionReason: null }
+
+  it('part avec ce que l’écran montrait', async () => {
+    const review = vi.spyOn(api.announcements, 'review').mockResolvedValue({ ...announcement, status: 'accepted' })
+    useAppStore.setState({ announcements: [announcement] })
+    useAppStore.getState().acceptAnnouncement(announcement)
+    await useAppStore.getState().rejectAnnouncement(announcement, 'Motif')
+    expect(review.mock.calls.map(([, body]) => sent(body))).toEqual([{ status: 'accepted', previous }, { status: 'rejected', reason: 'Motif', previous }])
+  })
+
+  it('changée depuis : le refus s’affiche et le nouveau texte est chargé', async () => {
+    vi.spyOn(api.announcements, 'review').mockRejectedValue(new Error('Refus d’essai.'))
+    vi.spyOn(api, 'bootstrap').mockResolvedValue({ ...EMPTY, currentUserId: 'moi', announcements: [{ ...announcement, body: 'Nouveau' }] })
+    useAppStore.setState({ announcements: [announcement], error: null, status: 'ready' })
+    useAppStore.getState().acceptAnnouncement(announcement)
+    await vi.waitFor(() => expect(useAppStore.getState()).toMatchObject({ error: 'Refus d’essai.', announcements: [{ body: 'Nouveau', status: 'pending' }] }))
+  })
+})
+
 describe('écritures d’un formulaire', () => {
   const refusal = new Error('Refus d’essai.')
   const store = useAppStore.getState()
@@ -51,19 +75,24 @@ describe('écritures d’un formulaire', () => {
     ['addPerson', () => vi.spyOn(api.people, 'create'), () => store.addPerson(person, 'nouveau')],
     ['updatePerson', () => vi.spyOn(api.people, 'update'), () => store.updatePerson('x', { notes: 'N' })],
     ['addHousehold', () => vi.spyOn(api.households, 'create'), () => store.addHousehold({ name: 'F', members: [] }, 'nouveau')],
-    ['renameHousehold', () => vi.spyOn(api.households, 'rename'), () => store.renameHousehold('h', 'F')],
+    ['renameHousehold', () => vi.spyOn(api.households, 'rename'), () => store.renameHousehold('h', { name: 'F' })],
     ['addTask', () => vi.spyOn(api.tasks, 'create'), () => store.addTask({ title: 'T', details: '' }, 'nouveau')],
     ['updateTask', () => vi.spyOn(api.tasks, 'update'), () => store.updateTask('t', { title: 'T' })],
     ['addPlan', () => vi.spyOn(api.plans, 'create'), () => store.addPlan({ serviceTypeId: 't', title: 'P', ...day }, 'nouveau')],
     ['updatePlan', () => vi.spyOn(api.plans, 'update'), () => store.updatePlan('p', { title: 'P' })],
+    ['removePlan', () => vi.spyOn(api.plans, 'remove'), () => store.removePlan('p')],
+    ['removeEvent', () => vi.spyOn(api.events, 'remove'), () => store.removeEvent('e')],
+    ['removeTeam', () => vi.spyOn(api.teams, 'remove'), () => store.removeTeam('e')],
     ['addPlanItem', () => vi.spyOn(api.plans, 'addItem'), () => store.addPlanItem('p', { kind: 'item', title: 'I', durationMin: 5 }, 'nouveau')],
     ['updatePlanItem', () => vi.spyOn(api.plans, 'updateItem'), () => store.updatePlanItem('p', 'i', { title: 'I' })],
     ['addServiceType', () => vi.spyOn(api.serviceTypes, 'create'), () => store.addServiceType({ name: 'T', defaultTime: '10:00', category: 'culte', template: [] }, [], 'nouveau')],
     ['saveTemplate', () => vi.spyOn(api.serviceTypes, 'update'), () => store.saveTemplate('t', [])],
+    ['openPosition', () => vi.spyOn(api.openPositions, 'create'), () => store.openPosition({ planId: 'p', teamId: 'e', position: 'Son', seats: 1 }, 'nouveau')],
+    ['setOpenSeats', () => vi.spyOn(api.openPositions, 'setSeats'), () => store.setOpenSeats('o', { seats: 2 })],
     ['addTeam', () => vi.spyOn(api.teams, 'create'), () => store.addTeam(team, 'nouveau')],
     ['updateTeam', () => vi.spyOn(api.teams, 'update'), () => store.updateTeam('e', team)],
     ['addUnavailability', () => vi.spyOn(api.unavailabilities, 'create'), () => store.addUnavailability({ personId: 'x', startDate: '2027-01-01', endDate: '2027-01-01', reason: 'R' }, 'nouveau')],
-    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference({ personId: 'x', serviceTypeIds: [], withHousehold: false })],
+    ['saveServicePreference', () => vi.spyOn(api.servicePreferences, 'save'), () => store.saveServicePreference('x', { withHousehold: true, previous: { withHousehold: false } })],
     ['addGroup', () => vi.spyOn(api.groups, 'create'), () => store.addGroup(group, 'nouveau')],
     ['updateGroup', () => vi.spyOn(api.groups, 'update'), () => store.updateGroup('g', group)],
     ['sendGroupMessage', () => vi.spyOn(api.groups, 'send'), () => store.sendGroupMessage('g', 'Bonjour', 'nouveau')],
@@ -78,7 +107,7 @@ describe('écritures d’un formulaire', () => {
     ['addGroupLink', () => vi.spyOn(api.groups, 'addLink'), () => store.addGroupLink('g', { title: 'L', url: 'https://exemple.fr', note: '' }, 'nouveau')],
     ['updateResource', () => vi.spyOn(api.resources, 'update'), () => store.updateResource('s', room)],
     ['register', () => vi.spyOn(api.events, 'register'), () => store.register('e', { seats: 1, answer: 'Oui' }, 'nouveau')],
-    ['rejectAnnouncement', () => vi.spyOn(api.announcements, 'review'), () => store.rejectAnnouncement('a', 'Motif')],
+    ['rejectAnnouncement', () => vi.spyOn(api.announcements, 'review'), () => store.rejectAnnouncement(announcement, 'Motif')],
     ['rejectEventRequest', () => vi.spyOn(api.eventRequests, 'reject'), () => store.rejectEventRequest('r', 'Motif')],
   ])('%s : le refus remonte au formulaire et rien ne change à l’écran', async (name, spy, write) => {
     const call = spy()
@@ -182,8 +211,31 @@ describe('annonces', () => {
   })
 })
 
+describe('don et foyer', () => {
+  it('un don refusé n’est ni affiché ni compté, un don enregistré l’est une seule fois', async () => {
+    const donation: Donation = { id: 'd', amount: 30, fund: 'offrandes', method: 'especes', recurring: false, date: '2027-01-03T09:30:00.000Z' }
+    const create = vi.spyOn(api.donations, 'create').mockRejectedValueOnce(new Error('Refus d’essai.')).mockResolvedValue(donation)
+    useAppStore.setState({ donations: [] })
+    const { id, date: _date, ...input } = donation
+    await expect(useAppStore.getState().addDonation(input, id)).rejects.toThrow('Refus d’essai.')
+    expect(useAppStore.getState().donations).toEqual([])
+    await useAppStore.getState().addDonation(input, id)
+    await useAppStore.getState().addDonation(input, id)
+    expect(useAppStore.getState().donations).toEqual([donation])
+    expect(create).toHaveBeenLastCalledWith({ ...input, id })
+  })
+
+  it('le refus d’une entrée dans un foyer remonte au formulaire', async () => {
+    const household: Household = { id: 'h', name: 'Foyer', members: [] }
+    vi.spyOn(api.households, 'addMembers').mockRejectedValue(new Error('Refus d’essai.'))
+    useAppStore.setState({ households: [household] })
+    await expect(useAppStore.getState().addHouseholdMembers('h', [{ personId: 'x', role: 'adulte' }])).rejects.toThrow('Refus d’essai.')
+    expect(useAppStore.getState().households).toEqual([household])
+  })
+})
+
 describe('chants', () => {
-  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
+  const song = (id: string, title: string): FullSong => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
   const songs = [song('a', 'Aube inventée'), song('b', 'Brise inventée')]
 
   it('un refus de l’API remonte au formulaire et ne change rien à l’écran', async () => {
@@ -209,6 +261,16 @@ describe('chants', () => {
     vi.spyOn(api.songs, 'create').mockResolvedValue(song('b', 'Brise inventée'))
     await useAppStore.getState().addSong({ ...songs[1] }, 'nouveau')
     expect(useAppStore.getState().songs.map((s) => s.id)).toEqual(['b', 'a'])
+  })
+
+  it('les paroles rendues par l’API sont rangées à part, et remplacent celles de ce chant seul', async () => {
+    const [before, other, after] = ['Avant', 'Autre', 'Après'].map((text) => [{ type: 'couplet' as const, text }])
+    useAppStore.setState({ songs, songLyrics: [{ id: 'a', sections: before }, { id: 'b', sections: other }] })
+    vi.spyOn(api.songs, 'update').mockResolvedValue({ ...song('a', 'Aube inventée'), hasLyrics: true, sections: after })
+    await useAppStore.getState().updateSong('a', { sections: after })
+    expect(useAppStore.getState().songLyrics).toEqual([{ id: 'a', sections: after }, { id: 'b', sections: other }])
+    expect(useAppStore.getState().songs[0]).toMatchObject({ id: 'a', hasLyrics: true })
+    expect(useAppStore.getState().songs[0]).not.toHaveProperty('sections')
   })
 })
 

@@ -9,13 +9,11 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Select } from '../../components/ui/Field'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { Tabs } from '../../components/ui/Tabs'
-import { byName, fullName } from '../../lib/format'
+import { byName, fullName, plural } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { PermissionSummary, RoleAssignmentEditor, RoleEditor } from './AccessRoleForms'
 import { assignedRoles, effectivePermissions, matchesAccount, matchesRole } from './accessRoles'
-
-const countLabel = (n: number, singular: string, plural: string) => `${n} ${n === 1 ? singular : plural}`
 
 type Tab = 'roles' | 'members'
 
@@ -59,8 +57,8 @@ export function AccessRolesCard() {
       <CardHeader title="Rôles délégués" subtitle="Donnez aux membres les droits de gestion dont ils ont besoin. Un même membre peut cumuler plusieurs rôles." />
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap gap-2 text-sm text-ink-soft">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Shield className="size-4 text-(--accent)" aria-hidden /> {countLabel(roles.length, 'rôle', 'rôles')}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Users className="size-4 text-(--accent)" aria-hidden /> {countLabel(delegated, 'membre avec un rôle', 'membres avec un rôle')}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Shield className="size-4 text-(--accent)" aria-hidden /> {plural(roles.length, 'rôle')}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Users className="size-4 text-(--accent)" aria-hidden /> {plural(delegated, 'membre avec un rôle', 'membres avec un rôle')}</span>
         </div>
         <Tabs<Tab> label="Gestion des rôles délégués" tabs={[{ id: 'roles', label: 'Rôles', count: roles.length }, { id: 'members', label: 'Attributions', count: delegated }]} value={tab} onChange={setTab}>
           {tab === 'roles' ? (
@@ -84,7 +82,7 @@ export function AccessRolesCard() {
                           <p className="font-semibold break-words">{role.name}</p>
                           <PermissionSummary permissions={role.permissions} />
                           <p className="text-xs text-ink-soft">
-                            {count ? <button type="button" className="font-medium text-(--accent) underline underline-offset-2" onClick={() => viewMembers(role.id)} aria-label={`Voir les comptes du rôle ${role.name}`}>{countLabel(count, 'compte', 'comptes')}</button> : 'Aucun compte attribué'}
+                            {count ? <button type="button" className="font-medium text-(--accent) underline underline-offset-2" onClick={() => viewMembers(role.id)} aria-label={`Voir les comptes du rôle ${role.name}`}>{plural(count, 'compte')}</button> : 'Aucun compte attribué'}
                             {count > 0 && ' · Retirez les attributions avant de supprimer ce rôle.'}
                           </p>
                         </div>

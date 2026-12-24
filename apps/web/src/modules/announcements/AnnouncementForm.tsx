@@ -3,12 +3,13 @@ import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Textarea } from '../../components/ui/Field'
+import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { cn } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { CHANNELS, LIMITS } from './announcementUtils'
+import { announcementInput, CHANNELS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
   title: '',
@@ -23,20 +24,6 @@ const EMPTY: AnnouncementInput = {
   link: '',
   channels: [],
 }
-
-const pick = (a: Announcement): AnnouncementInput => ({
-  title: a.title,
-  body: a.body,
-  startDate: a.startDate,
-  endDate: a.endDate,
-  contact: a.contact,
-  eventDate: a.eventDate,
-  eventTime: a.eventTime,
-  location: a.location,
-  audience: a.audience,
-  link: a.link,
-  channels: a.channels,
-})
 
 /** What is wrong with the form, field by field (the API checks the same rules, and the link). */
 function problems(d: AnnouncementInput, member: boolean, today: string) {
@@ -65,7 +52,7 @@ interface Props {
 
 /** The announcement form, for members (proposal) and admins (direct creation or correction). */
 export function AnnouncementForm({ announcement, member = false, submitLabel, onSubmit, onCancel }: Props) {
-  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? pick(announcement) : EMPTY)
+  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? announcementInput(announcement) : EMPTY)
   const [tried, setTried] = useState(false)
   const { error, setError, saving, save } = useSave()
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
@@ -109,7 +96,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink">Période de diffusion * (premier et dernier jour compris)</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Du" error={show('startDate')}>
             <Input type="date" value={draft.startDate} onChange={(e) => set('startDate', e.target.value)} />
           </Field>
@@ -148,7 +135,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       <details className="rounded-xl border border-line px-4 py-3" open={Boolean(announcement?.eventDate || announcement?.location || announcement?.audience || announcement?.link)}>
         <summary className="cursor-pointer text-sm font-medium">Détails facultatifs : événement, public, lien</summary>
         <div className="mt-3 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Field label="Date de l’événement" error={show('eventDate')}>
               <Input type="date" value={draft.eventDate ?? ''} onChange={(e) => set('eventDate', e.target.value || undefined)} />
             </Field>
@@ -177,5 +164,30 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
         <Button type="submit" disabled={saving}>{submitLabel}</Button>
       </div>
     </form>
+  )
+}
+
+/** The first and last day, then the event's day and time: each pair only makes sense together. */
+const LINKED: (keyof AnnouncementInput)[][] = [
+  ['startDate', 'endDate'],
+  ['eventDate', 'eventTime'],
+]
+
+/** Corrects an announcement, by its author or by whoever manages them. */
+export function EditAnnouncementForm({ announcement, member, onDone }: { announcement: Announcement; member?: boolean; onDone: () => void }) {
+  /** As it was when the form opened: `announcement` follows what others save meanwhile. */
+  const [opened] = useState(() => announcementInput(announcement))
+  const updateAnnouncement = useAppStore((s) => s.updateAnnouncement)
+  return (
+    <AnnouncementForm
+      announcement={announcement}
+      member={member}
+      submitLabel="Enregistrer"
+      onCancel={onDone}
+      onSubmit={async (input) => {
+        await updateAnnouncement(announcement.id, changesSince(opened, input, LINKED))
+        onDone()
+      }}
+    />
   )
 }

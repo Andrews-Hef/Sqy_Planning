@@ -6,23 +6,30 @@
  * skip steps, never go back up. Several locks of the same step are taken sorted by id.
  *
  *  Before all of them, the id of what is being created: createOnce (once.ts).
+ *  Before accounts in department requests only: settings, then the author's requests (when sending one), then accounts, then the request.
  *  0. who is an admin: lockAdmins, then delegated roles: lockAccessRoles
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
  *  4. a plan's volunteers, then each volunteer: lockSchedule
+ *     then which teams serve on which types: lockServing, before the row of the team or of the type
  *  5. rows, a parent before its children:
  *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
  *     follow-ups of a pathway, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
+ *     then only, to rewrite the preferences of a fiche: holdTypes
  *
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
  *
- * Taken alone, hence outside this order: one song (arrangements.controller.ts, songs.controller.ts), one type of
- * service (setup.controller.ts), the public page, the proposals of one
- * person (event-requests.controller.ts), the import of songs.
+ * One song (arrangements.controller.ts, songs.controller.ts) comes after the plans that play it when a deletion rewrites
+ * them (lockPlansOf), and before their items.
+ *
+ * Taken alone, hence outside this order: one type of
+ * service (setup.controller.ts), one room or equipment (resources.controller.ts), one announcement, one headcount, one
+ * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
+ * the import of songs.
  */
 import { Prisma } from '../generated/prisma/client'
 
@@ -85,6 +92,10 @@ export async function lockPlan(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
 }
 
+/** Before a song or one of its arrangements is deleted: the database then rewrites every item that plays it. */
+export const lockPlansOf = (tx: Tx, songId: string) =>
+  tx.$queryRaw`SELECT "id" FROM "plans" WHERE "id" IN (SELECT "planId" FROM "plan_items" WHERE "songId" = ${songId}) ORDER BY "id" FOR NO KEY UPDATE`
+
 /** Taken by every write that relies on the steps of a pathway, or changes them. False when it does not exist. */
 export async function lockPathway(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "pathways" WHERE "id" = ${id} FOR NO KEY UPDATE`).length > 0
@@ -118,8 +129,17 @@ export async function lockForm(tx: Tx, id: string) {
   return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "forms" WHERE "id" = ${id} FOR UPDATE`).length > 0
 }
 
+/** Which teams serve on which types is changed from both sides, a team or a type: neither row alone protects it. */
+export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
+
+/**
+ * Before rewriting which types a volunteer prefers. Deleting a type also deletes these links: without this, each
+ * could hold a link or a type that the other one waits for. Nothing waits for a fiche once it holds a type this way.
+ */
+export const holdTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR KEY SHARE`
+
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'public_page', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */
@@ -158,3 +178,17 @@ export async function lockPeople(tx: Tx, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   return { events: events.map((e) => e.id), households: households.map((h) => h.id) }
 }
+
+/** One version of the configured circuits and recipients: changed exclusively, held by submissions and decisions. */
+const DEPARTMENT_REQUESTS = 'department-request-settings'
+export const lockDepartmentRequestSettings = (tx: Tx) => hold(tx, DEPARTMENT_REQUESTS)
+export const holdDepartmentRequestSettings = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${DEPARTMENT_REQUESTS}))) AS l`
+
+/** After the settings: two requests sent together by one person cannot both take their last place. */
+export const lockDepartmentRequestsOf = (tx: Tx, authorId: string) => hold(tx, `department-requests:${authorId}`)
+
+/** After the settings, before a request: keep the accounts active until the write completes. */
+export const holdDepartmentRequestAccounts = (tx: Tx, ids: string[]) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR SHARE`
+
+/** Every decision and withdrawal locks its parent, then reads all the prerequisite states again. */
+export const lockDepartmentRequest = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "department_requests" WHERE "id" = ${id} FOR NO KEY UPDATE`

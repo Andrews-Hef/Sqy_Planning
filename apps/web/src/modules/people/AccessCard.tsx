@@ -121,7 +121,7 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
                     disabled={busy || !tasksReady}
                     onClick={() => {
                       if (!tasksReady) return
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.${givenNotice}`)) void save(() => removeAccount(account.id))
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire. Les demandes envoyées aux départements avec ce compte seront supprimées.${givenNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès

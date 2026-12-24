@@ -1,6 +1,6 @@
 /**
  * Un export réimporté tel quel redonne les mêmes fiches, contre une vraie base et par les routes.
- * Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base). La base doit être migrée ; ce que le test crée est effacé.
+ * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run people-export.db
  */
@@ -78,7 +78,7 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
   it('les mêmes fiches reviennent, à l’identique', async () => {
     const { before, file } = await exported(PLAIN)
     const { mapping, counts, rows } = await preview({ file })
-    expect(counts, JSON.stringify(rows)).toEqual({ ready: 4, error: 0, duplicate: 0, doubtful: 0 })
+    expect(counts, JSON.stringify(rows)).toEqual({ ready: 4, error: 0, duplicate: 0, doubtful: 0, cutPhones: 0 })
     expect((await send('POST', '/people/import', { file, mapping })).status).toBe(201)
     expect(await snapshot()).toEqual(before)
   })
@@ -86,14 +86,28 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
   it('une valeur douteuse est refusée, puis gardée telle quelle si l’admin le demande', async () => {
     const { before, file } = await exported(DOUBTFUL)
     const refused = await preview({ file })
-    expect(refused.counts).toEqual({ ready: 0, error: 6, duplicate: 0, doubtful: 6 })
+    expect(refused.counts).toEqual({ ready: 0, error: 6, duplicate: 0, doubtful: 6, cutPhones: 0 })
     expect((await send('POST', '/people/import', { file, mapping: refused.mapping })).status).toBe(400)
     expect(await snapshot()).toEqual([])
 
     const { mapping, counts } = await preview({ file, keepDoubtful: true })
-    expect(counts).toEqual({ ready: 6, error: 0, duplicate: 0, doubtful: 6 })
+    expect(counts).toEqual({ ready: 6, error: 0, duplicate: 0, doubtful: 6, cutPhones: 0 })
     expect((await send('POST', '/people/import', { file, mapping, keepDoubtful: true })).status).toBe(201)
     expect(await snapshot()).toEqual(before)
+  })
+
+  it('un téléphone à 9 chiffres revient tel quel ; il n’est complété que si l’admin le demande', async () => {
+    const { before, file } = await exported({ Anne: { phone: '612345678' } })
+    const { mapping, counts, rows, notices } = await preview({ file })
+    expect(counts).toEqual({ ready: 1, error: 0, duplicate: 0, doubtful: 0, cutPhones: 1 })
+    expect(rows[0].warnings).toEqual(['Téléphone : 612345678 semble incomplet (0612345678 ?).'])
+    expect(notices).toEqual([])
+    expect((await send('POST', '/people/import', { file, mapping })).status).toBe(201)
+    expect(await snapshot()).toEqual(before)
+
+    await api.prisma.person.deleteMany({ where: mine })
+    expect((await send('POST', '/people/import', { file, mapping, completePhones: true })).status).toBe(201)
+    expect(await snapshot()).toEqual([{ ...before[0], phone: '0612345678' }])
   })
 
   it('même e-mail pour un couple, homonymes : doublons probables, créés si on les coche', async () => {

@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
+import { Send, ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { moduleById } from '../app/modules'
@@ -42,6 +42,19 @@ export function PortalHome() {
         </p>
       </div>
 
+      <Link to="/portal/requests" className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
+        <Card className="flex items-center gap-4 p-4 transition hover:shadow-md">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+            <Send className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-bold">Faire une demande</h2>
+            <p className="text-sm text-ink-soft">Contacter un département, suivre mes demandes et consulter les réponses.</p>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-ink-soft" aria-hidden />
+        </Card>
+      </Link>
+
       <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce" color="#db2777">
         {shown.length === 0 ? (
           <Link to="/portal/announcements">
@@ -77,7 +90,7 @@ export function PortalHome() {
         {myGroups.length === 0 ? (
           <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
         ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {myGroups.slice(0, 4).map((g) => (
               <Link key={g.id} to={`/portal/groups/${g.id}`}>
                 <Card className="p-4 transition hover:shadow-md">
@@ -106,8 +119,8 @@ export function PortalHome() {
                         <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
                       </span>
                       {e.location && (
-                        <span className="inline-flex items-center gap-1">
-                          <MapPin className="size-3.5" /> {e.location}
+                        <span className="inline-flex min-w-0 items-center gap-1">
+                          <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{e.location}</span>
                         </span>
                     )}
                     </div>

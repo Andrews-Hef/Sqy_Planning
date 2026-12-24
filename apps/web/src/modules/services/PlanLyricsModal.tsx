@@ -1,12 +1,13 @@
 import type { Plan } from '@rassemble/shared'
 import { AlertTriangle, Download, FileText } from 'lucide-react'
-import { useMemo } from 'react'
 import { Button } from '../../components/ui/Button'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { downloadBlob } from '../../lib/download'
 import { createZip } from '../../lib/zip'
 import { useAppStore } from '../../store/useAppStore'
-import { planSongs, planZipName } from './planLyrics'
+import { planZipName } from './planLyrics'
+import { usePlanLyrics } from './useSongLyrics'
 
 const PROBLEM = {
   unlinked: 'Pas relié à la bibliothèque de chants : modifiez cet élément du déroulé pour choisir le chant.',
@@ -15,11 +16,10 @@ const PROBLEM = {
 
 /** Lyrics of the plan's songs as numbered text files, after showing what will be missing. */
 export function PlanLyricsModal({ open, onClose, plan }: { open: boolean; onClose: () => void; plan: Plan }) {
-  const songs = useAppStore((s) => s.songs)
   const timeZone = useAppStore((s) => s.timeZone)
-  const list = useMemo(() => planSongs(plan, songs), [plan, songs])
-  const files = list.flatMap((s) => s.file ?? [])
-  const missing = list.length - files.length
+  const { list, error, retry } = usePlanLyrics(plan, open)
+  const files = list?.flatMap((s) => s.file ?? []) ?? []
+  const missing = (list?.length ?? 0) - files.length
 
   const download = () => {
     const zip = createZip(files.map((f) => ({ name: f.name, data: new TextEncoder().encode(f.text) })))
@@ -43,7 +43,9 @@ export function PlanLyricsModal({ open, onClose, plan }: { open: boolean; onClos
         </>
       }
     >
-      {list.length === 0 ? (
+      {!list ? (
+        <HistoryPending error={error} retry={retry} />
+      ) : list.length === 0 ? (
         <p className="text-sm text-ink-soft">Ce déroulé ne contient aucun chant.</p>
       ) : (
         <div className="space-y-4">

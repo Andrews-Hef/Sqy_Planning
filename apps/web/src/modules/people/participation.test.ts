@@ -7,6 +7,7 @@ const plan = (id: string, date: string, status: AssignmentStatus, personId = 'mo
   id,
   title: id,
   date,
+  moment: 'morning',
   serviceTypeId: 'culte',
   items: [],
   assignments: [{ id: `a-${id}`, personId, teamId: team.id, position: 'Chant', status }],

@@ -17,6 +17,13 @@ export class ConnectionError extends Error {
   }
 }
 
+/** The API gave up waiting for its database. Trying again a little later is enough. */
+export const isBusy = (err: unknown) => err instanceof ApiError && err.status === 503
+
+/** Beyond this, a read counts as an interruption: on a phone that changes network, the answer may never come. Never for a write, which may be saved. */
+const READ_LIMIT_MS = 60_000
+export const readLimit = () => AbortSignal.timeout(READ_LIMIT_MS)
+
 const isJson = (res: Response) => res.headers.get('content-type')?.includes('json') ?? false
 
 /** Calls the API. Throws ConnectionError when no answer comes from it, whatever the browser or the proxy says. */
@@ -29,10 +36,14 @@ export async function send(path: string, init: RequestInit): Promise<Response> {
   return res
 }
 
-export const postJson = (path: string, body: unknown) => send(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+export const postJson = (path: string, body: unknown, signal?: AbortSignal) =>
+  send(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
 
-/** CSV downloads come back as text. */
-export const readBody = async <T>(res: Response) => (isJson(res) ? await res.json() : await res.text()) as T
+/** CSV downloads come back as text. Throws ConnectionError when the answer is cut before its end. */
+export const readBody = <T>(res: Response): Promise<T> =>
+  (isJson(res) ? res.json() : res.text()).catch(() => {
+    throw new ConnectionError()
+  })
 
 export async function toApiError(res: Response): Promise<ApiError> {
   const data = (await res.json().catch(() => ({}))) as { message?: string | string[]; loss?: number }

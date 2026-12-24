@@ -5,11 +5,13 @@ import { Button } from '../../../components/ui/Button'
 import { ErrorMessage } from '../../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../../components/ui/Field'
 import { Modal } from '../../../components/ui/Modal'
+import type { PathwayInput } from '../../../lib/api'
+import { changesSince } from '../../../lib/changes'
 import { plural } from '../../../lib/format'
 import { useSave } from '../../../lib/useSave'
 import { useAppStore } from '../../../store/useAppStore'
 import { moved } from '../../forms/formUtils'
-import { draftError, LIMITS, newStep, removedSteps, targetOf, toInput, toStepDrafts, type Targets } from './pathwayUtils'
+import { draftError, LIMITS, newStep, removedSteps, targetOf, toInput, toRemoved, toStepDrafts, type Targets } from './pathwayUtils'
 import { StepEditor } from './StepEditor'
 
 interface Props {
@@ -46,10 +48,12 @@ function PathwayForm({ current, onClose, onSaved }: Omit<Props, 'draft'> & { cur
     const problem = draftError(name, steps, removed, targets)
     setError(problem)
     if (problem) return
-    const input = toInput(name, steps, removed, targets)
+    const input = toInput(name, steps)
     await save(async (id) => {
-      if (pathway) await updatePathway(pathway.id, input)
-      else await addPathway({ name: input.name, steps: input.steps }, id)
+      if (pathway) {
+        const changes = changesSince<PathwayInput>(pathway, input)
+        await updatePathway(pathway.id, { ...changes, ...(changes.steps && { removedSteps: toRemoved(removed, targets, steps) }) })
+      } else await addPathway(input, id)
       onSaved(pathway?.id ?? id)
     })
   }

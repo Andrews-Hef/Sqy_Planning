@@ -1,7 +1,7 @@
 import type { Form, FormQuestion, FormResponse } from '@rassemble/shared'
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError } from '../../lib/http'
-import { answerErrors, answerText, draftError, draftInput, isOpen, moved, newQuestion, removalQuestion, statusOf, toAnswers, toDraft, totalsOf, valuesOf, withLossConfirmed } from './formUtils'
+import { answerErrors, answerText, draftError, draftInput, formChanges, isOpen, moved, newQuestion, removalQuestion, statusOf, toAnswers, toDraft, totalsOf, valuesOf, withLossConfirmed } from './formUtils'
 
 const question = (id: string, patch: Partial<FormQuestion> = {}): FormQuestion => ({ id, title: `Titre ${id}`, help: '', type: 'text', required: false, options: [], ...patch })
 const DAYS = [{ id: 'sam', name: 'Samedi' }, { id: 'dim', name: 'Dimanche' }]
@@ -23,6 +23,14 @@ describe('édition', () => {
   it('repart du formulaire, garde les identifiants et envoie null sans date limite', () => {
     expect(draftInput(toDraft(form))).toEqual({ title: 'Repas', intro: '', deadline: null, questions: QUESTIONS })
     expect(draftInput(toDraft()).questions).toEqual([])
+  })
+
+  it('seul ce qui a changé part, les questions sans valeur d’ouverture', () => {
+    const input = draftInput(toDraft(form))
+    expect(formChanges(form, input)).toEqual({ previous: {}, revision: 1 })
+    expect(formChanges(form, { ...input, title: 'Fête', deadline: '2027-01-05' })).toEqual({ title: 'Fête', deadline: '2027-01-05', previous: { title: 'Repas', deadline: null }, revision: 1 })
+    const questions = [...input.questions].reverse()
+    expect(formChanges({ ...form, revision: 4 }, { ...input, questions })).toEqual({ questions, previous: {}, revision: 4 })
   })
 
   it('une question qui n’est plus à choix perd ses choix ; une ligne vide est ignorée', () => {

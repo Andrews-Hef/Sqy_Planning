@@ -87,6 +87,7 @@ export function FollowUpRow({ followUp: f, pathway, title, label, showStep }: Pr
       ) : (
         <label className="flex max-w-xs items-center gap-2 text-xs text-ink-soft">
           Responsable
+          <span className="sr-only"> : {label}</span>
           <AssigneeSelect className="min-w-0 flex-1 py-1 text-xs" value={f.assigneeId ?? ''} disabled={saving} onChange={(id) => void save(() => assignFollowUp(f.id, id || null))} />
         </label>
       ))}

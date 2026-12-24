@@ -1,26 +1,30 @@
 import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
-import type { ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
-import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, MaxLength } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import type { AuthUser, ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
+import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
+import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { holdFields } from '../common/locks'
 import { toPerson } from '../common/mappers'
+import { createOnce, idWithin } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { customColumns, importTargets } from './custom-fields'
 import { listFields, loadCustomData } from './custom-values'
-import { FIELDS, FIELD_LABEL, MAX_BYTES, analyzeImport, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
+import { FIELDS, FIELD_LABEL, MAX_BYTES, TOO_BIG, analyzeImport, columnCount, columnNotices, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
 import { PersonListsService } from './lists.controller'
 
 export class ImportDto {
+  /** Id of this import: sent again after a lost answer, it creates nothing more. Unused by the preview. */
+  @IsOptional() @IsUUID() id?: string
   /** The CSV file, base64-encoded (1 MB at most once decoded). */
-  @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: 'Le fichier dépasse 1 Mo.' }) file: string
+  @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: TOO_BIG }) file: string
   @IsOptional() @IsObject() mapping?: ImportMapping
   @IsOptional() @IsIn(['F', 'M']) defaultGender?: 'F' | 'M'
   @IsOptional() @IsArray() @IsInt({ each: true }) includeDuplicates?: number[]
   @IsOptional() @IsBoolean() keepDoubtful?: boolean
+  @IsOptional() @IsBoolean() completePhones?: boolean
 }
 
 export class ExportQueryDto {
@@ -59,7 +63,7 @@ export class PeopleImportService {
   private mappingErrors(file: ReadFile, mapping: ImportMapping, custom: CustomTarget[]): string[] {
     const known = new Set<string>(custom.map((c) => c.key))
     if (Object.entries(mapping).some(([key, index]) => key.startsWith('custom:') && index !== null && !known.has(key))) throw new ConflictException(FIELD_DELETED)
-    return mappingErrors(mapping, Math.max(file.headers.length, ...file.rows.map((r) => r.length)), custom)
+    return mappingErrors(mapping, columnCount(file), custom)
   }
 
   async preview(dto: ImportDto): Promise<ImportPreview> {
@@ -69,18 +73,20 @@ export class PeopleImportService {
     const problems = this.mappingErrors(file, mapping, custom).filter((e) => !e.startsWith('Associez'))
     if (problems.length) throw new BadRequestException(problems.join(' '))
     const ready = mapping.firstName != null && mapping.lastName != null
-    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful }) : []
+    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones }) : []
     return {
       encoding: file.encoding,
       delimiter: file.delimiter,
       headers: file.headers,
       mapping,
-      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, ...row }) => row),
+      notices: columnNotices(file, mapping),
+      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, cutPhone: _cutPhone, ...row }) => row),
       counts: {
         ready: rows.filter((r) => r.status === 'ready').length,
         error: rows.filter((r) => r.status === 'error').length,
         duplicate: rows.filter((r) => r.status === 'duplicate').length,
         doubtful: rows.filter((r) => r.doubtful).length,
+        cutPhones: rows.filter((r) => r.cutPhone).length,
       },
     }
   }
@@ -90,27 +96,30 @@ export class PeopleImportService {
    * Creates no account and sends no invitation. Probable duplicates are skipped unless
    * listed in includeDuplicates; an existing fiche is never modified, a custom field or a choice never created.
    */
-  async import(dto: ImportDto): Promise<ImportResult> {
+  async import(user: AuthUser, dto: ImportDto): Promise<ImportResult> {
     const file = this.read(dto.file)
     const { mapping } = dto
     if (!mapping) throw new BadRequestException('Indiquez la correspondance des colonnes.')
     const include = new Set(dto.includeDuplicates ?? [])
+    const importId = dto.id ?? randomUUID()
 
-    return this.prisma.$transaction(
+    return createOnce<ImportResult, ImportDto>(
+      this.prisma,
+      { user, kind: 'person', request: dto },
       async (tx) => {
         await holdFields(tx)
         const custom = importTargets(await listFields(tx))
         const problems = this.mappingErrors(file, mapping, custom)
         if (problems.length) throw new BadRequestException(problems.join(' '))
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
-        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful })
+        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones })
         const errors = rows.filter((r) => r.status === 'error')
         if (errors.length) {
           const lines = errors.slice(0, 10).map((r) => r.line).join(', ')
           throw new BadRequestException(`${errors.length} ligne${errors.length > 1 ? 's' : ''} en erreur (ligne${errors.length > 1 ? 's' : ''} ${lines}${errors.length > 10 ? '…' : ''}) : aucune fiche n’a été créée.`)
         }
-        const toCreate = rows.filter((r) => r.status === 'ready' || (r.status === 'duplicate' && include.has(r.line))).map((r) => ({ ...r, id: randomUUID() }))
-        if (!toCreate.length) throw new BadRequestException('Aucune fiche à créer.')
+        const toCreate = rows.filter((r) => r.status === 'ready' || (r.status === 'duplicate' && include.has(r.line))).map((r) => ({ ...r, id: idWithin(importId, r.line) }))
+        if (!toCreate.length) throw new BadRequestException('Aucune fiche à créer : toutes les lignes sont des doublons probables.')
         try {
           await tx.person.createMany({
             data: toCreate.map(({ id, data }) => ({ ...data!, id, birthdate: data!.birthdate ? new Date(data!.birthdate) : null, joinedAt: new Date(data!.joinedAt) })),
@@ -123,7 +132,10 @@ export class PeopleImportService {
         }
         return { created: toCreate.length, skippedDuplicates: rows.length - toCreate.length }
       },
-      { timeout: 30_000 },
+      async (tx) => {
+        const created = await tx.person.count({ where: { id: { in: file.lines.map((line) => idWithin(importId, line)) } } })
+        return created ? { created, skippedDuplicates: file.rows.length - created } : null
+      },
     )
   }
 
@@ -167,7 +179,7 @@ export class PeopleImportController {
   }
 
   @Post('import')
-  importPeople(@Body() dto: ImportDto) {
-    return this.service.import(dto)
+  importPeople(@CurrentUser() user: AuthUser, @Body() dto: ImportDto) {
+    return this.service.import(user, dto)
   }
 }

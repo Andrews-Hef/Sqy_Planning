@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { create } from 'zustand'
 import { announcementsActions, type AnnouncementsActions } from './announcements'
 import { calendarActions, type CalendarActions } from './calendar'
+import { departmentRequestActions, type DepartmentRequestActions } from './departmentRequests'
 import { followUpActions, type FollowUpActions } from './followUp'
 import { formsActions, type FormsActions } from './forms'
 import { givingActions, type GivingActions } from './giving'
@@ -17,7 +18,7 @@ import { EMPTY, type State } from './state'
 export type { EventInput } from './calendar'
 
 /** An interface: TypeScript then refuses two domains whose actions share a name with different types. */
-interface Actions extends LoadActions, SettingsActions, PeopleActions, FollowUpActions, FormsActions, ServicesActions, SongsActions, GroupsActions, CalendarActions, GivingActions, AnnouncementsActions {}
+interface Actions extends LoadActions, DepartmentRequestActions, SettingsActions, PeopleActions, FollowUpActions, FormsActions, ServicesActions, SongsActions, GroupsActions, CalendarActions, GivingActions, AnnouncementsActions {}
 
 export type AppState = State & Actions
 
@@ -30,6 +31,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     error: null,
     history: {},
     ...loadActions(tools),
+    ...departmentRequestActions(tools),
     ...settingsActions(tools),
     ...peopleActions(tools),
     ...followUpActions(tools),

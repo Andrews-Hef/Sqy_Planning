@@ -5,6 +5,9 @@ import type { AssignmentStatus, OpenPosition, Person, Plan, Team, Unavailability
 /** As in the API's scheduling rules, both confirmed and pending assignments count as services. */
 export const countsAsService = (status: AssignmentStatus) => status !== 'declined'
 
+/** What deleting a team takes away from the plans. */
+export const assignmentCount = (plans: Plan[], teamId: string) => plans.reduce((n, p) => n + p.assignments.filter((a) => a.teamId === teamId).length, 0)
+
 /**
  * Teams shown on a plan: those serving on its service type, plus any team that
  * still has someone scheduled on it (so no assignment is ever hidden).
@@ -93,14 +96,28 @@ export interface Conflict {
   otherPlan?: { plan: Plan; position: string }
 }
 
+const HOUR_MS = 3_600_000
+
+/**
+ * The plans that start at most `hours` from this one, itself left out. Cheap: finding the church's day of a plan is slow,
+ * and the screens that compare days do it for each volunteer, with years of plans.
+ */
+export function plansAround(plan: Plan, plans: Plan[], hours: number) {
+  const start = Date.parse(plan.date)
+  return plans.filter((p) => p.id !== plan.id && Math.abs(Date.parse(p.date) - start) <= hours * HOUR_MS)
+}
+
+/** The longest day, when the clocks go back. */
+const DAY_HOURS = 25
+
 /** Why someone might not be able to serve on `plan` (empty object when free). Days are those of the church, as in the API. */
 export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavailabilities: Unavailability[], timeZone: string): Conflict {
   const dayOf = dayFormatter(timeZone)
   const day = dayOf(plan.date)
   const unavailable = unavailabilities.find((u) => u.personId === personId && u.startDate <= day && day <= u.endDate)
   let otherPlan: Conflict['otherPlan']
-  for (const p of plans) {
-    if (p.id === plan.id || dayOf(p.date) !== day) continue
+  for (const p of plansAround(plan, plans, DAY_HOURS)) {
+    if (dayOf(p.date) !== day) continue
     const a = p.assignments.find((x) => x.personId === personId && countsAsService(x.status))
     if (a) {
       otherPlan = { plan: p, position: a.position }

@@ -1,16 +1,18 @@
 import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser, Group, GroupMessage } from '@rassemble/shared'
+import type { AuthUser, Group, HistoryData } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
-import { toGroupMessage, toJoinRequest } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { MEETING_INCLUDE, toGroupMeetingFor, toGroupMessage, toJoinRequest } from '../common/mappers'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { Concerns, messageAudience } from '../realtime/audience'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
@@ -28,7 +30,10 @@ class CreateGroupDto {
   @IsOptional() @IsString() @MaxLength(200) location?: string
   @IsOptional() @IsIn(ACCESS) access?: (typeof ACCESS)[number]
 }
-class UpdateGroupDto extends PartialType(CreateGroupDto) {}
+class UpdateGroupDto extends PartialType(CreateGroupDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 class AddMembersDto {
   @IsArray() @ArrayMaxSize(500) @IsString({ each: true }) personIds: string[]
@@ -55,6 +60,10 @@ export class ReviewRequestDto {
 
 type Tx = Prisma.TransactionClient
 
+const ALREADY_IN = 'Vous faites déjà partie de ce groupe.'
+const REQUEST_REFUSED = 'Cette demande a déjà été refusée.'
+const REQUEST_GONE = 'Cette demande n’est plus en attente : elle a déjà été acceptée, ou retirée par son auteur.'
+
 /** The database allows one request per person and group. */
 function rethrowPending(err: unknown): never {
   if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') throw new ConflictException('Vous avez déjà une demande en attente pour ce groupe.')
@@ -74,11 +83,12 @@ export class GroupsService {
     return this.prisma.$transaction(async (tx) => fn(tx, await lockVisibleGroup(tx, user, id)))
   }
 
-  /** New members no longer have a request. */
+  /** New members no longer have a request. False when they were all there already. */
   private async addTo(tx: Tx, groupId: string, personIds: string[]) {
     await holdPeople(tx, personIds)
-    await tx.groupMember.createMany({ data: personIds.map((personId) => ({ groupId, personId })), skipDuplicates: true })
-    await tx.groupJoinRequest.deleteMany({ where: { groupId, personId: { in: personIds } } })
+    const added = await tx.groupMember.createMany({ data: personIds.map((personId) => ({ groupId, personId })), skipDuplicates: true })
+    const answered = await tx.groupJoinRequest.deleteMany({ where: { groupId, personId: { in: personIds } } })
+    return added.count + answered.count > 0
   }
 
   /** The leader is always a member. */
@@ -93,8 +103,9 @@ export class GroupsService {
 
   /** A group that becomes confidential forgets its requests: their authors must no longer see it. */
   update(user: AuthUser, id: string, dto: UpdateGroupDto) {
-    return this.locked(user, id, async (tx) => {
-      const { id: _id, leaderId, ...rest } = dto
+    return this.locked(user, id, async (tx, group) => {
+      const { id: _id, previous: _previous, leaderId, ...rest } = dto
+      if (checkPrevious(dto, group)) return replayed(group)
       await tx.group.update({ where: { id }, data: { ...rest, ...(leaderId !== undefined && { leaderId: leaderId || null }) } })
       if (leaderId) await this.addTo(tx, id, [leaderId])
       if (dto.access === 'confidential') await tx.groupJoinRequest.deleteMany({ where: { groupId: id } })
@@ -112,8 +123,9 @@ export class GroupsService {
     return this.locked(user, id, async (tx, group) => {
       if (group.access === 'confidential') checkGroupManager(user, group)
       else if (!isAdmin(user)) throw new ForbiddenException('Action réservée aux administrateurs')
-      await this.addTo(tx, id, personIds)
-      return findVisibleGroup(tx, user, id)
+      const changed = await this.addTo(tx, id, personIds)
+      const saved = await findVisibleGroup(tx, user, id)
+      return changed ? saved : replayed(saved)
     })
   }
 
@@ -121,8 +133,9 @@ export class GroupsService {
     return this.locked(user, id, async (tx, group) => {
       if (group.access === 'request') throw new ForbiddenException('Ce groupe se rejoint sur demande.')
       if (group.access === 'confidential') throw new ForbiddenException('Seuls le responsable et les administrateurs ajoutent des membres à ce groupe.')
-      await this.addTo(tx, id, [user.personId])
-      return findVisibleGroup(tx, user, id)
+      const changed = await this.addTo(tx, id, [user.personId])
+      const saved = await findVisibleGroup(tx, user, id)
+      return changed ? saved : replayed(saved)
     })
   }
 
@@ -131,13 +144,15 @@ export class GroupsService {
     const { personId } = user
     const create = async (tx: Tx) => {
       const group = await lockVisibleGroup(tx, user, groupId)
-      if (group.memberIds.includes(personId)) throw new ConflictException('Vous faites déjà partie de ce groupe.')
+      if (group.memberIds.includes(personId)) throw new ConflictException(ALREADY_IN)
       if (group.access !== 'request') throw new ConflictException('Ce groupe ne prend pas de demandes.')
       await tx.groupJoinRequest.deleteMany({ where: { groupId, personId, status: 'rejected' } })
       return toJoinRequest(await tx.groupJoinRequest.create({ data: { id: dto.id, groupId, personId, message: dto.message ?? '' } }))
     }
     return createOnce(this.prisma, { user, kind: 'group', request: { ...dto, groupId } }, create, async (tx, id) => {
       const row = await tx.groupJoinRequest.findUnique({ where: { id } })
+      // Accepted before this second sending: the request is gone.
+      if (!row && (await tx.groupMember.count({ where: { groupId, personId } }))) throw new ConflictException(ALREADY_IN)
       return row && toJoinRequest(row)
     }).catch(rethrowPending)
   }
@@ -152,15 +167,16 @@ export class GroupsService {
   reviewRequest(user: AuthUser, groupId: string, id: string, status: ReviewRequestDto['status']) {
     return this.locked(user, groupId, async (tx, group) => {
       checkGroupManager(user, group)
-      const request = await tx.groupJoinRequest.findFirst({ where: { id, groupId, status: 'pending' } })
-      if (!request) throw new ConflictException('Cette demande a déjà été traitée ou retirée.')
+      const request = await tx.groupJoinRequest.findFirst({ where: { id, groupId } })
+      if (!request) throw new ConflictException(REQUEST_GONE)
+      if (request.status !== 'pending') throw new ConflictException(REQUEST_REFUSED)
       // A withdrawal does not take the group's lock: write only if the request is still there.
       const pending = { id, status: 'pending' } as const
       const { count } =
         status === 'accepted'
           ? await tx.groupJoinRequest.deleteMany({ where: pending })
           : await tx.groupJoinRequest.updateMany({ where: pending, data: { status, reviewedAt: new Date() } })
-      if (!count) throw new ConflictException('Cette demande a déjà été traitée ou retirée.')
+      if (!count) throw new ConflictException(REQUEST_GONE)
       if (status === 'accepted') await this.addTo(tx, groupId, [request.personId])
       return findVisibleGroup(tx, user, groupId)
     })
@@ -170,21 +186,23 @@ export class GroupsService {
   removeMember(user: AuthUser, id: string, personId: string) {
     return this.locked(user, id, async (tx, group) => {
       if (!isAdmin(user) && personId !== user.personId) throw new ForbiddenException('Action réservée aux administrateurs')
-      await tx.groupMember.deleteMany({ where: { groupId: id, personId } })
+      const { count } = await tx.groupMember.deleteMany({ where: { groupId: id, personId } })
       await tx.groupMeetingResponse.deleteMany({ where: { personId, meeting: { groupId: id, start: { gt: new Date() } } } })
       if (group.leaderId === personId) await tx.group.update({ where: { id }, data: { leaderId: null } })
+      else if (!count) return replayed({})
     })
   }
 
-  /** The portal discussion is only for members of the group, including admins. */
-  async messages(user: AuthUser, groupId: string): Promise<{ groupMessages: GroupMessage[] }> {
+  /** What the portal page of a group shows: its discussion and all its meetings, past ones included. Only for members of the group, admins too. */
+  async messages(user: AuthUser, groupId: string): Promise<Pick<HistoryData, 'groupMessages' | 'groupMeetings'>> {
     await findVisibleGroup(this.prisma, user, groupId)
-    // Check membership in the message query itself: it may have changed since the visibility check.
-    const messages = await this.prisma.groupMessage.findMany({
-      where: { groupId, group: { members: { some: { personId: user.personId } } } },
-      orderBy: [{ sentAt: 'asc' }, { id: 'asc' }],
-    })
-    return { groupMessages: messages.map(toGroupMessage) }
+    // Check membership in the queries themselves: it may have changed since the visibility check.
+    const where = { groupId, group: { members: { some: { personId: user.personId } } } }
+    const [messages, meetings] = await Promise.all([
+      this.prisma.groupMessage.findMany({ where, orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] }),
+      this.prisma.groupMeeting.findMany({ where, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
+    ])
+    return { groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }
   }
 
   async send(user: AuthUser, groupId: string, dto: MessageDto) {
@@ -260,6 +278,7 @@ export class GroupsController {
     return this.service.messages(user, id)
   }
 
+  @Concerns(messageAudience)
   @Post(':id/messages')
   send(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: MessageDto) {
     return this.service.send(user, id, dto)

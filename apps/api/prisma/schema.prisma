@@ -39,6 +39,7 @@ model User {
   tasks                Task[]
   pathwayFollowUps     PathwayFollowUp[]
   accessRoles          AccessRole[]
+  departmentRequests   DepartmentRequest[]
 
   @@map("users")
 }
@@ -929,7 +930,14 @@ model Unavailability {
   @@map("unavailabilities")
 }
 
-/// Ce qu'un bénévole souhaite, visible de lui et des admins seulement. Pas de ligne : aucune préférence.
+/// Moment de la journée où commence une célébration : avant 12 h, de 12 h à 18 h, à partir de 18 h.
+enum DayMoment {
+  morning
+  afternoon
+  evening
+}
+
+/// Ce qu'un bénévole souhaite, visible de lui, des admins et des responsables du planning. Pas de ligne : aucune préférence.
 model ServicePreference {
   personId     String        @id
   person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
@@ -937,6 +945,8 @@ model ServicePreference {
   maxPerMonth  Int?
   /// Types de célébration préférés. Vide : tous.
   serviceTypes ServiceType[]
+  /// Moments de la journée préférés. Vide : tous.
+  moments      DayMoment[]   @default([])
   /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
   withHousehold Boolean      @default(false)
 
@@ -1063,4 +1073,62 @@ model EventRequest {
 
   @@index([authorId, status])
   @@map("event_requests")
+}
+
+// ─── Demandes aux départements ────────────────────────────────────────────
+
+/// Réglages uniques, versionnés. Aucun destinataire ni circuit n'est activé par défaut.
+model DepartmentRequestSettings {
+  id          Int  @id @default(1)
+  revision    Int  @default(0)
+  departments Json @default("[]")
+  circuits    Json @default("[]")
+
+  @@map("department_request_settings")
+}
+
+enum DepartmentRequestState {
+  pending
+  clarify
+  accepted
+  rejected
+  withdrawn
+}
+
+/// Demande privée, attachée au compte qui l'a envoyée. Elle est supprimée avec ce compte.
+model DepartmentRequest {
+  id          String                  @id @default(uuid())
+  authorId    String
+  author      User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  circuitName String
+  title       String
+  eventDate   DateTime?               @db.Date
+  createdAt   DateTime                @default(now())
+  parts       DepartmentRequestPart[]
+
+  @@index([authorId])
+  @@map("department_requests")
+}
+
+/// Copie d'un volet consenti par l'auteur. Les personnes désignées ensuite n'y ont pas accès.
+model DepartmentRequestPart {
+  id             String                 @id @default(uuid())
+  requestId      String
+  request        DepartmentRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  position       Int
+  departmentId   String
+  departmentName String
+  recipientIds   String[]
+  questions      String[]
+  answers        String[]
+  requires       String[]
+  state          DepartmentRequestState @default(pending)
+  revision       Int                    @default(0)
+  history        Json                   @default("[]")
+
+  @@unique([requestId, position])
+  @@unique([requestId, departmentId])
+  @@index([departmentId])
+  @@index([recipientIds], type: Gin)
+  @@map("department_request_parts")
 }

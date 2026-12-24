@@ -34,8 +34,10 @@ import type {
   ReviewedRequest,
   ServicePreference,
   ServiceType,
+  FullSong,
   Song,
   SongLink,
+  SongLyrics,
   SongSection,
   Task,
   Team,
@@ -46,7 +48,7 @@ import { can } from '../auth/decorators'
 import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
 import { wallClock } from '../groups/rules'
-import { memberPlansSince } from '../services/rules'
+import { dayMoment, memberPlansSince } from '../services/rules'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
@@ -197,6 +199,8 @@ export function toSections(json: unknown): SongSection[] {
     }))
 }
 
+export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
+
 /** Links are JSON in the database: keep only well-formed ones, in order. */
 export function toSongLinks(json: unknown): SongLink[] {
   if (!Array.isArray(json)) return []
@@ -207,23 +211,36 @@ export function toSongLinks(json: unknown): SongLink[] {
 
 export const toArrangement = (a: db.Arrangement): Arrangement => ({ id: a.id, name: a.name, key: a.key, tempo: opt(a.tempo), link: a.link, chart: a.chart })
 
+export const toSongLyrics = (s: Pick<db.Song, 'id' | 'sections'>): SongLyrics => ({ id: s.id, sections: toSections(s.sections) })
+
 /** Loads a song in the shape toSong expects: the default arrangement comes first. */
 export const SONG_INCLUDE = { arrangements: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } } satisfies db.Prisma.SongInclude
 
-export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): Song => ({
-  id: s.id,
-  title: s.title,
-  author: s.author,
-  key: s.arrangements[0]?.key ?? '',
-  ccli: s.ccli,
-  link: s.arrangements[0]?.link ?? '',
-  links: toSongLinks(s.links),
-  sections: toSections(s.sections),
-  arrangements: s.arrangements.map(toArrangement),
-})
+export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): FullSong => {
+  const { sections } = toSongLyrics(s)
+  return {
+    id: s.id,
+    title: s.title,
+    author: s.author,
+    key: s.arrangements[0]?.key ?? '',
+    ccli: s.ccli,
+    link: s.arrangements[0]?.link ?? '',
+    links: toSongLinks(s.links),
+    hasLyrics: sections.some(hasText),
+    sections,
+    arrangements: s.arrangements.map(toArrangement),
+  }
+}
 
-/** Separate lyrics are available to library and planning managers only. */
-export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song => (can(user, 'songs') || can(user, 'planning') ? toSong(s) : { ...toSong(s), sections: [] })
+/**
+ * For /bootstrap, without the lyrics. Only library and planning managers learn whether a song has any.
+ * `sections` stays, always empty: a tab opened before an update still reads it, and what it saves over lyrics it
+ * does not have is refused (see checkPrevious).
+ */
+export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song & { sections: never[] } => {
+  const { hasLyrics, ...song } = toSong(s)
+  return { ...song, sections: [], ...((can(user, 'songs') || can(user, 'planning')) && { hasLyrics }) }
+}
 
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
@@ -239,6 +256,7 @@ export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { 
   personId: p.personId,
   maxPerMonth: opt(p.maxPerMonth),
   serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  moments: p.moments,
   withHousehold: p.withHousehold,
 })
 
@@ -268,6 +286,7 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   title: p.title,
   series: opt(p.series),
   date: p.date.toISOString(),
+  moment: dayMoment(p.date),
   items: [...p.items].sort((a, b) => a.position - b.position).map(toPlanItem),
   assignments: p.assignments.map(toAssignment),
 })
@@ -346,7 +365,8 @@ export const toGroupMeetingFor = (user: AuthUser) => (m: MeetingRow): GroupMeeti
     cancelled: m.cancelled,
     counts: { yes: count('yes'), no: count('no'), maybe: count('maybe') },
     myAnswer: m.responses.find((r) => r.personId === user.personId)?.answer,
-    ...((user.role === 'admin' || m.group.leaderId === user.personId) && {
+    // No group: just deleted (snapshot.ts).
+    ...((user.role === 'admin' || m.group?.leaderId === user.personId) && {
       responses: m.responses.map((r) => ({ personId: r.personId, answer: r.answer })),
     }),
   }

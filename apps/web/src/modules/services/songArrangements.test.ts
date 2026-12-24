@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { arrangementLabel, dayKeys, isWebLink, playedAs, withArrangements } from './songArrangements'
 
 const arrangement = (id: string, key: string): Arrangement => ({ id, name: id, key, link: `https://exemple.fr/${id}`, chart: '' })
-const song: Song = { id: 's', title: 'Chant inventé', author: '', ccli: '', sections: [], key: 'Sol', link: 'https://exemple.fr/a', links: [], arrangements: [arrangement('a', 'Sol'), arrangement('b', 'Mi')] }
+const song: Song = { id: 's', title: 'Chant inventé', author: '', ccli: '', key: 'Sol', link: 'https://exemple.fr/a', links: [], arrangements: [arrangement('a', 'Sol'), arrangement('b', 'Mi')] }
 
 describe('playedAs', () => {
   it('suit l’arrangement par défaut, sauf choix pour ce jour-là', () => {

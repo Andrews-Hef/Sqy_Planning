@@ -1,5 +1,5 @@
 import type { Organization } from '@rassemble/shared'
-import { Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
+import { Workflow, Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -12,6 +12,7 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
+import { useOpenForm } from '../../lib/useOpenForm'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -29,6 +30,14 @@ export function SettingsPage() {
       <CustomFieldsCard />
       <AdminsCard />
       <AccessRolesCard />
+      <Card>
+        <CardHeader title="Demandes aux départements" subtitle="Choisissez les destinataires, les questions et l’ordre des validations dans le portail membre." />
+        <div className="p-5">
+          <ButtonLink to="/settings/requests" variant="secondary">
+            <Workflow className="size-4" aria-hidden /> Configurer les circuits
+          </ButtonLink>
+        </div>
+      </Card>
       <JournalCard />
     </div>
   )
@@ -58,7 +67,10 @@ function ChurchCard() {
     setDraft((d) => ({ ...d, [key]: value }))
     setSaved(false)
   }
-  const dirty = (Object.keys(draft) as (keyof Organization)[]).some((k) => draft[k].trim() !== organization[k])
+  const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
+  const { changes, dirty, settle } = useOpenForm(organization, trimmed, (waiting) =>
+    setDraft((d) => ({ ...organization, ...Object.fromEntries(waiting.map((field) => [field, d[field]])) })),
+  )
   const nameMissing = !draft.name.trim()
   // The API checks it too; this only explains the problem before saving.
   const donationUrlInvalid = draft.donationUrl.trim() !== '' && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(draft.donationUrl.trim())
@@ -66,16 +78,15 @@ function ChurchCard() {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (nameMissing || donationUrlInvalid || !dirty) return
-    const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
-    if (!(await save(() => updateOrganization(trimmed)))) return
-    setDraft(trimmed)
+    if (!(await save(() => updateOrganization(changes)))) return
+    settle()
     setSaved(true)
   }
 
   return (
     <Card>
       <CardHeader title="Informations de l’église" subtitle="Le nom et la ville s’affichent dans la barre latérale et sur la page de connexion." />
-      <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
         <Field label="Nom de l’église" error={nameMissing ? 'Le nom est obligatoire.' : undefined}>
           <Input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={120} required placeholder="Église Saint-Jean" />
         </Field>
@@ -176,7 +187,7 @@ function AdminsCard() {
               <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
                 {person && <Avatar person={person} size="sm" />}
                 <div className="min-w-0 flex-1">
-                  <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
+                  <Link to={`/people/${a.personId}`} className="block truncate text-sm font-semibold hover:underline">
                     {label(a.personId)}
                   </Link>
                   <p className="text-xs break-all text-ink-soft">{a.email}</p>

@@ -44,7 +44,7 @@ function OfferCard({ offer: { open, plan, team, left } }: { offer: Offer }) {
           {open.position} ({team.name})
         </div>
         <div className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
-          <Clock aria-hidden className="size-3.5 shrink-0" /> {formatTime(plan.date)} · {plan.title} · {seatsLeftLabel(left)}
+          <Clock aria-hidden className="size-3.5 shrink-0" /> <span className="min-w-0">{formatTime(plan.date)} · {plan.title} · {seatsLeftLabel(left)}</span>
         </div>
         {warning && (
           <div className="mt-1 flex items-center gap-1 text-xs text-amber-700">

@@ -43,11 +43,11 @@ export function PortalGroups() {
               <Card className="flex items-center gap-3 p-4 transition hover:shadow-md">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 font-semibold">
-                    {g.name} <GroupBadges group={g} />
+                    <span className="min-w-0">{g.name}</span> <GroupBadges group={g} />
                   </div>
                   <div className="truncate text-sm text-ink-soft">{last ? `${formatRelative(last.sentAt)} · ${last.text}` : g.schedule}</div>
                 </div>
-                <ChevronRight className="size-4 text-slate-300" />
+                <ChevronRight className="size-4 shrink-0 text-slate-300" />
               </Card>
             </Link>
           )
@@ -58,7 +58,7 @@ export function PortalGroups() {
       {others.length > 0 && (
         <section>
           <h2 className="mb-3 font-semibold">Découvrir d’autres groupes</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {others.map((g) => (
               <Card key={g.id} className="p-4">
                 <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', GROUP_CATEGORIES[g.category].className)}>{GROUP_CATEGORIES[g.category].label}</span>
@@ -110,11 +110,11 @@ export function PortalGroup() {
       <Card className="p-4">
         <h1 className="text-xl font-bold">{group.name}</h1>
         <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-soft">
-          <span className="inline-flex items-center gap-1">
-            <Clock className="size-3.5" /> {group.schedule}
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <Clock className="size-3.5 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
           </span>
-          <span className="inline-flex items-center gap-1">
-            <MapPin className="size-3.5" /> {group.location}
+          <span className="inline-flex min-w-0 items-center gap-1">
+            <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{group.location}</span>
           </span>
         </div>
         <div className="mt-3 flex -space-x-2">
@@ -133,7 +133,7 @@ export function PortalGroup() {
         )}
       </Card>
       <GroupRequests group={group} />
-      {isMember && <GroupMeetings group={group} />}
+      {isMember && <GroupMeetings group={group} history={discussion} />}
       {isMember && <GroupLinks group={group} />}
       {isMember ? (
         <Card className="flex h-[60vh] min-h-96 flex-col">

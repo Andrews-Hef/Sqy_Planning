@@ -4,6 +4,8 @@ import { Button, ButtonLink } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import type { PlanInput } from '../../store/services'
+import { changesSince } from '../../lib/changes'
 import { addDays, editedInstant, mondayOf, todayIn, wallClock } from '../../lib/churchTime'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
@@ -48,7 +50,9 @@ function PlanForm(props: Omit<Props, 'open'>) {
   return <PlanFields {...props} />
 }
 
-function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
+function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
+  /** The plan as it was when the form opened: `current` follows what others save meanwhile. */
+  const [plan] = useState(current)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const timeZone = useAppStore((s) => s.timeZone)
   const addPlan = useAppStore((s) => s.addPlan)
@@ -81,7 +85,7 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
     }
     const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: start }
     const saved = await save(async (newId) => {
-      if (plan) await updatePlan(plan.id, input)
+      if (plan) await updatePlan(plan.id, changesSince<PlanInput>(plan, input))
       const id = plan?.id ?? (await addPlan(input, newId))
       onSaved?.(id)
     })

@@ -5,10 +5,12 @@ import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
 import { PeoplePicker } from '../../components/ui/PeoplePicker'
 import { todayIn } from '../../lib/churchTime'
 import { fullName } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { HouseholdRoleSelect } from './HouseholdFields'
 import { householdMembers, suggestedRole } from './householdUtils'
@@ -65,7 +67,7 @@ function CurrentHousehold({ household, person }: { household: Household; person:
       />
       <MemberList household={household} currentId={person.id} />
       <div className="border-t border-line px-5 py-3">
-        <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+        <Button size="sm" variant="secondary" aria-label="Ajouter au foyer" onClick={() => setAdding(true)}>
           <UserPlus className="size-4" /> Ajouter
         </Button>
       </div>
@@ -125,6 +127,14 @@ function AddMembers({ household, onDone }: { household: Household; onDone: () =>
   const addHouseholdMembers = useAppStore((s) => s.addHouseholdMembers)
   const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
+  const { error, saving, save } = useSave()
+
+  const add = async (ids: string[]) => {
+    if (saving) return
+    const today = todayIn(timeZone)
+    const members = ids.map((personId) => ({ personId, role: suggestedRole(peopleById.get(personId)?.birthdate, today) }))
+    if (await save(() => addHouseholdMembers(household.id, members))) onDone()
+  }
 
   return (
     <>
@@ -132,15 +142,9 @@ function AddMembers({ household, onDone }: { household: Household; onDone: () =>
       <PeoplePicker
         excludeIds={households.flatMap((h) => h.members.map((m) => m.personId))}
         onCancel={onDone}
-        onConfirm={(ids) => {
-          const today = todayIn(timeZone)
-          addHouseholdMembers(
-            household.id,
-            ids.map((personId) => ({ personId, role: suggestedRole(peopleById.get(personId)?.birthdate, today) })),
-          )
-          onDone()
-        }}
+        onConfirm={(ids) => void add(ids)}
       />
+      {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
     </>
   )
 }

@@ -4,6 +4,19 @@ import { isClearable } from './clearable'
 
 /** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
 export const FIELD_LABELS: Record<string, string> = {
+  action: 'Action',
+  departments: 'Départements',
+  circuits: 'Circuits de validation',
+  recipientIds: 'Destinataires',
+  departmentId: 'Département',
+  optional: 'Étape facultative',
+  requires: 'Accords préalables',
+  circuitId: 'Circuit de validation',
+  parts: 'Volets de la demande',
+  removedDepartments: 'Départements retirés',
+  removedCircuits: 'Circuits retirés',
+  week: 'Semaine',
+  at: 'Page',
   absorbedId: 'Fiche à fusionner',
   accept: 'Acceptation',
   access: 'Entrée dans le groupe',
@@ -50,6 +63,7 @@ export const FIELD_LABELS: Record<string, string> = {
   description: 'Description',
   details: 'Détail',
   direction: 'Sens du déplacement',
+  past: 'Élément à dépasser',
   done: 'Tâche faite',
   donationUrl: 'Lien de don',
   dueDate: 'Date limite',
@@ -78,6 +92,7 @@ export const FIELD_LABELS: Record<string, string> = {
   id: 'Identifiant',
   includeDuplicates: 'Doublons à créer',
   keepDoubtful: 'Garder les valeurs douteuses',
+  completePhones: 'Compléter les téléphones',
   intro: 'Présentation',
   isDefault: 'Arrangement par défaut',
   joinedAt: 'Date d’arrivée',
@@ -101,6 +116,7 @@ export const FIELD_LABELS: Record<string, string> = {
   method: 'Moyen de paiement',
   min: 'Âge minimum',
   missing: 'Coordonnée manquante',
+  moments: 'Moments de la journée préférés',
   name: 'Nom',
   note: 'Note',
   notes: 'Notes',
@@ -233,8 +249,8 @@ function describe(error: ValidationError, parents: string[]): string[] {
   if ('whitelistValidation' in error.constraints) return [`Champ non reconnu : « ${error.property.slice(0, 40)} ».`]
 
   const [rule, custom] = Object.entries(error.constraints).sort(([a], [b]) => rank(a) - rank(b))[0]
-  // The rules' default messages are switched off: a text here was written in the DTO, in French.
-  if (custom) return [parents.length ? `${describePath(parents)} : ${custom}` : custom, ...nested]
+  // The rules' default messages are switched off: a text here was written in the DTO, in French. Except this one, of class-validator.
+  if (custom && !/^(each value in )?nested property /.test(custom)) return [parents.length ? `${describePath(parents)} : ${custom}` : custom, ...nested]
   const missing = error.value === undefined || error.value === null || error.value === ''
   const message = missing ? 'champ obligatoire' : (RULE_MESSAGES[rule]?.(ruleLimit(error.target, error.property, rule)) ?? 'valeur invalide')
   return [`${describePath(path)} : ${message}.`, ...nested]
@@ -247,10 +263,18 @@ export function validationMessages(errors: ValidationError[]): string[] {
   return [...messages.slice(0, MAX_MESSAGES), others > 1 ? `Et ${others} autres erreurs.` : 'Et une autre erreur.']
 }
 
-/** `2027-02-30`, `2027-W01` or `20270101` pass @IsDateString(), then become an invalid date or silently another day. */
+/** What the database and the answers can write: it has no year 0. */
+const FIRST_INSTANT = Date.parse('0001-01-01T00:00:00Z')
+const LAST_INSTANT = Date.parse('9999-12-31T23:59:59.999Z')
+
+/**
+ * `2027-02-30`, `2027-W01` or `20270101` pass @IsDateString(), then become an invalid date or silently another day.
+ * A real day may also become, once in UTC, an instant that a four-digit year cannot write: `9999-12-31T23:00:00-05:00`.
+ */
 function isRealDate(value: string) {
   const day = value.slice(0, 10)
-  return /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(value)) && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
+  const instant = new Date(value)
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) && instant.getTime() >= FIRST_INSTANT && instant.getTime() <= LAST_INSTANT && !Number.isNaN(Date.parse(day)) && new Date(day).toISOString().startsWith(day)
 }
 
 /**
@@ -286,12 +310,14 @@ const MAX_DEPTH = 20
 /**
  * Refuses, in any text of the request, what PostgreSQL cannot store: the NUL character, and half of
  * a two-part character (an emoji cut in the middle). Runs before the DTO rules, on addresses too.
+ * Also refuses a list directly inside a list: no field expects one, and class-validator checks the items
+ * of the inner list instead of refusing it, so an empty one would pass as an item without any field.
  */
 function checkReadable(value: unknown, depth = 0) {
   if (typeof value === 'string') {
     if (value.includes('\0') || /\p{Surrogate}/u.test(value)) throw new BadRequestException('Un texte contient un caractère illisible : effacez-le et retapez-le.')
   } else if (typeof value === 'object' && value !== null) {
-    if (depth === MAX_DEPTH) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
+    if (depth === MAX_DEPTH || (Array.isArray(value) && value.some(Array.isArray))) throw new BadRequestException('Requête invalide : données manquantes ou mal formées.')
     for (const item of Object.values(value)) checkReadable(item, depth + 1)
   }
 }

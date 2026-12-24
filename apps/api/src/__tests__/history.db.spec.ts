@@ -1,6 +1,6 @@
 /**
  * L'historique lu page par page par un admin (GET /history/…), contre une vraie base : exactement les lignes que
- * /bootstrap envoyait en entier, donc les mêmes totaux. Ignoré sans TEST_DATABASE_URL (la CI n'a pas de base).
+ * /bootstrap envoyait en entier, donc les mêmes totaux. Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run history.db
  */
@@ -120,7 +120,8 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     expect(all.filter((p) => p.title === RUN).map((p) => [p.items.length, p.assignments.length])).toEqual(expect.arrayContaining([[2, 1], [2, 2]]))
     const { plans, plansSince } = await load('admin')
     const since = zonedInstant(plansSince!, '00:00').toISOString()
-    expect(plans).toEqual(all.filter((p) => p.date >= since || p.assignments.some((a) => a.personId === api.ids.admin)))
+    const served = all.filter((p) => new Date(p.date) < new Date() && p.assignments.some((a) => a.personId === api.ids.admin)).slice(-6)
+    expect(plans).toEqual(all.filter((p) => p.date >= since || served.some((x) => x.id === p.id)))
     expect(plans.length).toBeLessThan(all.length)
     expect((await read(`people/${other}`)).plans).toEqual(all.filter((p) => p.title === RUN))
     expect((await read(`people/${api.ids.member}`)).plans).toHaveLength(3)
@@ -128,26 +129,25 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
 
   it('un identifiant inconnu rend une liste vide', async () => {
     expect(await read(`groups/${randomUUID()}`)).toEqual({ groupMessages: [], groupMeetings: [] })
-    expect(await read(`events/${randomUUID()}`)).toEqual({ checkIns: [], registrations: [] })
-    expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [] })
+    expect(await read(`events/${randomUUID()}`)).toEqual({ events: [], checkIns: [], registrations: [] })
+    expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [], pathwayFollowUps: [] })
   })
 
   it('un membre n’y a pas accès, même pour lui-même', async () => {
-    for (const scope of ['donations', 'plans', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
+    for (const scope of ['donations', 'plans', 'events', `events/${event}`, `people/${api.ids.member}`, `groups/${groups.ours}`]) expect((await api.call('member', 'GET', `/history/${scope}`)).status).toBe(403)
   })
 
   it('/bootstrap : chacun, admin compris, reçoit sa part et le dernier message de ses groupes', async () => {
     for (const who of ['admin', 'member'] as const) {
       const data = await load(who)
       const me = api.ids[who]
-      expect(data.checkIns.map((c) => c.personId)).toEqual([me, me])
-      const mine = (await api.prisma.registration.findMany({ where: { personId: me }, orderBy: { createdAt: 'asc' } })).map(toRegistration)
-      expect(data.registrations).toEqual(sent(mine))
-      expect(data.registrations.map((r) => r.personId)).toEqual([me, me])
+      // Nothing shows them without GET /history: see bootstrap-recent.db.spec.ts for the events and sign-ups given.
+      expect(data.checkIns).toEqual([])
+      expect(data.registrations).toEqual([])
       expect(data.donations.map((d) => d.personId)).toEqual([me, me, me])
       const latest = await api.prisma.groupMessage.findFirstOrThrow({ where: { groupId: groups.ours }, orderBy: [{ sentAt: 'desc' }, { id: 'desc' }] })
       expect(data.groupMessages).toEqual(sent([toGroupMessage(latest)]))
-      expect(data.groupMeetings.map((m) => m.groupId)).toEqual(Array(3).fill(groups.ours))
+      expect(data.groupMeetings.map((m) => m.groupId)).toEqual([groups.ours])
     }
   })
 
@@ -170,11 +170,11 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
       expect(expected.map((m) => m.id)).toEqual(messageIds)
       const result = await readMessages('member', visible)
       expect(result.status).toBe(200)
-      expect(result.data).toEqual({ groupMessages: expected })
+      expect(result.data).toEqual({ groupMessages: expected, groupMeetings: [] })
       const bootstrap = await load('member')
       expect(bootstrap.groupMessages.filter((m) => m.groupId === visible)).toEqual([expected[2]])
       // Even an admin must belong to the group to read its messages through the portal.
-      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: [] })
+      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: [], groupMeetings: [] })
       expect((await readMessages('member', secret)).status).toBe(404)
       expect((await readMessages('member', randomUUID())).status).toBe(404)
       await api.prisma.groupMember.create({ data: { groupId: secret, personId: api.ids.member } })
@@ -186,21 +186,22 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
       expect((await load('member')).groupMessages.some((m) => m.groupId === secret)).toBe(false)
       await api.prisma.groupMember.create({ data: { groupId: visible, personId: api.ids.admin } })
       expect((await load('admin')).groupMessages.filter((m) => m.groupId === visible)).toEqual([expected[2]])
-      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: expected })
+      expect((await readMessages('admin', visible)).data).toEqual({ groupMessages: expected, groupMeetings: [] })
       const departure = await api.call('member', 'DELETE', `/groups/${visible}/members/${api.ids.member}`)
       expect(departure.status).toBe(204)
-      expect((await readMessages('member', visible)).data).toEqual({ groupMessages: [] })
+      expect((await readMessages('member', visible)).data).toEqual({ groupMessages: [], groupMeetings: [] })
       expect((await load('member')).groupMessages.some((m) => m.groupId === visible)).toBe(false)
     } finally {
       await api.prisma.group.deleteMany({ where: { id: { in: [visible, secret] } } })
     }
   })
 
-  it('/bootstrap : le total des places confirmées et en attente reste global pour chacun', async () => {
-    for (const who of ['admin', 'member'] as const) {
-      const { events } = await load(who)
+  it('le total des places confirmées et en attente reste global, dans la liste entière comme pour un seul événement', async () => {
+    for (const scope of ['events', `events/${event}`] as const) {
+      const { events = [] } = await read(scope)
       expect(events.find((e) => e.id === event)?.registration).toMatchObject({ confirmedSeats: 5, waitlistSeats: 3 })
-      expect(events.find((e) => e.id === otherEvent)?.registration).toMatchObject({ confirmedSeats: 5, waitlistSeats: 0 })
+      if (scope === 'events') expect(events.find((e) => e.id === otherEvent)?.registration).toMatchObject({ confirmedSeats: 5, waitlistSeats: 0 })
+      else expect(events).toHaveLength(1)
     }
   })
 

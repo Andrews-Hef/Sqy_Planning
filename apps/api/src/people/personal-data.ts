@@ -2,7 +2,7 @@
  * Tout ce que l'application conserve sur une personne, en JSON lisible (clés en français).
  * Règles pures : la lecture en base est dans personal-data.controller.ts.
  */
-import type { JournalType } from '@rassemble/shared'
+import type { JournalType, RequestMessage } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
 import { TYPE_LABEL } from '../journal/routes'
 
@@ -33,7 +33,7 @@ export const PERSONAL_DATA_SELECT = {
   joinedAt: true,
   notes: true,
   // The id only serves to find the lines of the journal; the address of the subscription is a secret.
-  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
+  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, accessRoles: { select: { name: true }, orderBy: { name: 'asc' } }, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -42,7 +42,7 @@ export const PERSONAL_DATA_SELECT = {
   planItems: { select: { title: true, plan: { select: { title: true, date: true } } }, orderBy: { plan: { date: 'asc' } } },
   teamsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   unavailabilities: { select: { startDate: true, endDate: true, reason: true }, orderBy: { startDate: 'asc' } },
-  servicePreference: { select: { maxPerMonth: true, withHousehold: true, serviceTypes: { select: { name: true }, orderBy: { name: 'asc' } } } },
+  servicePreference: { select: { maxPerMonth: true, moments: true, withHousehold: true, serviceTypes: { select: { name: true }, orderBy: { name: 'asc' } } } },
   groupsLed: { select: { name: true }, orderBy: { name: 'asc' } },
   memberships: { select: { joinedAt: true, groupId: true, group: { select: { name: true } } }, orderBy: { joinedAt: 'asc' } },
   joinRequests: { select: { message: true, status: true, createdAt: true, reviewedAt: true, group: { select: GROUP } }, orderBy: { createdAt: 'asc' } },
@@ -122,6 +122,29 @@ export const JOURNAL_SELECT = { createdAt: true, action: true, type: true } as c
 
 export type JournalRow = Prisma.JournalEntryGetPayload<{ select: typeof JOURNAL_SELECT }>
 
+/** Requests sent to departments. */
+export const REQUESTS_SELECT = {
+  title: true, circuitName: true, eventDate: true, createdAt: true,
+  parts: { orderBy: { position: 'asc' }, select: { departmentName: true, questions: true, answers: true, state: true, history: true } },
+} as const satisfies Prisma.DepartmentRequestSelect
+
+export type RequestDataRow = Prisma.DepartmentRequestGetPayload<{ select: typeof REQUESTS_SELECT }>
+
+/** For their author, who only knows the department: a line of the history also holds the account that wrote it, left out here. */
+export const requestData = (r: RequestDataRow) => ({
+  titre: r.title, circuit: r.circuitName, envoyeeLe: r.createdAt.toISOString(), dateSouhaitee: r.eventDate?.toISOString().slice(0, 10),
+  volets: r.parts.map((p) => ({
+    departement: p.departmentName, questions: p.questions, reponses: p.answers, etat: p.state,
+    historique: (p.history as unknown as RequestMessage[]).map(({ at, action, text }) => ({ at, action, text })),
+  })),
+})
+
+/** For an admin: how many there are, never what they say. */
+export const requestsHidden = (count: number) => ({
+  nombre: count,
+  precision: count ? 'Leur contenu est privé et ne figure pas dans ce fichier : la personne le trouve dans son propre fichier de données.' : 'Aucune demande envoyée à un département.',
+})
+
 /** What a custom field or a question of a form holds. */
 const valueText = (v: { text: string | null; date: Date | null; flag: boolean | null; option: { name: string } | null }) => v.option?.name ?? v.text ?? day(v.date) ?? (v.flag ? 'oui' : 'non')
 
@@ -130,6 +153,7 @@ const ASSIGNMENT = { confirmed: 'confirmé', pending: 'en attente', declined: 'r
 const MEETING = { yes: 'présent', no: 'absent', maybe: 'peut-être' } as const
 const REGISTRATION = { confirmed: 'confirmée', waitlist: 'liste d’attente' } as const
 const REQUEST = { pending: 'en attente', accepted: 'acceptée', rejected: 'refusée' } as const
+const MOMENT = { morning: 'matin', afternoon: 'après-midi', evening: 'soir' } as const
 const PATHWAY = { completed: 'terminé', stopped: 'arrêté' } as const
 const ACTION = { create: 'création', update: 'modification', delete: 'suppression', export: 'export' } as const
 const ROLE = { admin: 'administrateur', member: 'membre' } as const
@@ -173,6 +197,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     compte: p.user && {
       email: p.user.email,
       role: ROLE[p.user.role],
+      rolesDelegues: p.user.accessRoles.map((r) => r.name),
       creeLe: instant(p.user.createdAt),
       derniereConnexion: instant(p.user.lastLoginAt),
       lienEnCoursValableJusquAu: instant(p.user.inviteExpiresAt),
@@ -192,7 +217,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     elementsDeDeroule: p.planItems.map((it) => ({ celebration: it.plan.title, date: instant(it.plan.date), element: it.title })),
     equipesDirigees: p.teamsLed.map((t) => t.name),
     indisponibilites: p.unavailabilities.map((u) => ({ du: day(u.startDate), au: day(u.endDate), motif: u.reason })),
-    preferencesDeService: p.servicePreference && { foisParMoisAuPlus: p.servicePreference.maxPerMonth, typesPreferes: p.servicePreference.serviceTypes.map((t) => t.name), servirEnFamille: p.servicePreference.withHousehold },
+    preferencesDeService: p.servicePreference && { foisParMoisAuPlus: p.servicePreference.maxPerMonth, typesPreferes: p.servicePreference.serviceTypes.map((t) => t.name), momentsPreferes: p.servicePreference.moments.map((m) => MOMENT[m]), servirEnFamille: p.servicePreference.withHousehold },
     parcours: p.pathwayFollowUps.map((f) => ({
       nom: f.pathway.name,
       etat: f.outcome ? PATHWAY[f.outcome] : 'en cours',

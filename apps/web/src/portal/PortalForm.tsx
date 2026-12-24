@@ -84,7 +84,7 @@ function AnswerForm({ form, response }: { form: Form; response?: FormResponse })
       <h1 className="text-xl font-bold break-words">{form.title}</h1>
       {form.intro && <p className="mt-2 text-sm break-words whitespace-pre-line">{form.intro}</p>}
       <p className="mt-2 text-sm text-ink-soft">
-        {response ? `Vous avez répondu. Vous pouvez modifier ou retirer votre réponse ${until}.` : `Vous pouvez répondre ${until}.`} Les administrateurs lisent les réponses, avec votre nom.
+        {response ? `Vous avez répondu. Vous pouvez modifier ou retirer votre réponse ${until}.` : `Vous pouvez répondre ${until}.`} Les administrateurs et les responsables des formulaires lisent les réponses, avec votre nom.
       </p>
       <form ref={element} onSubmit={submit} noValidate className="mt-5 space-y-5">
         {form.questions.map((q) => (

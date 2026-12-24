@@ -3,6 +3,7 @@ import type { INestApplication } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import { Test } from '@nestjs/testing'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PERMISSIONS } from '../access-roles/rules'
 import { AppModule } from '../app.module'
 import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
 import { routeOf } from '../journal/routes'
@@ -28,6 +29,12 @@ const ROUTES = {
     'GET public-page',
   ],
   member: [
+    'GET department-requests',
+    'GET department-requests/past/inbox',
+    'GET department-requests/past/mine',
+    'POST department-requests',
+    'POST department-requests/:id/withdraw',
+    'POST department-requests/parts/:id/decision',
     'POST announcements',
     'DELETE announcements/:id',
     'PATCH announcements/:id',
@@ -68,6 +75,8 @@ const ROUTES = {
     'POST groups/:id/requests/:requestId/review',
   ],
   admin: [
+    'GET department-requests/settings',
+    'PATCH department-requests/settings',
     'POST access-roles',
     'PATCH access-roles/:id',
     'DELETE access-roles/:id',
@@ -103,11 +112,16 @@ const ROUTES = {
     'DELETE headcounts/:id',
     'PUT headcounts/:id',
     'GET headcounts/export',
+    'GET history/announcements',
     'GET history/donations',
+    'GET history/events',
     'GET history/events/:id',
     'GET history/groups/:id',
+    'GET history/pathways/:id',
     'GET history/people/:id',
     'GET history/plans',
+    'GET history/plans/:id/songs',
+    'GET history/songs/:id',
     'GET history/tasks',
     'POST households',
     'DELETE households/:id',
@@ -199,6 +213,8 @@ describe('droits de chaque route', () => {
   let app: INestApplication
   let url: string
   let token: string
+  /** Rights of the only account, a member. */
+  let permissions: string[] = []
 
   beforeAll(async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
@@ -207,7 +223,7 @@ describe('droits de chaque route', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
-        user: { findUnique: async () => member },
+        user: { findUnique: async () => ({ ...member, accessRoles: [{ permissions }] }) },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -241,22 +257,22 @@ describe('droits de chaque route', () => {
     const allow = (permission: string, ...routes: string[]) => {
       for (const route of routes) expected[route] = [...(expected[route] ?? []), permission].sort()
     }
-    allow('announcements', 'POST announcements/:id/review')
+    allow('announcements', 'POST announcements/:id/review', 'GET history/announcements')
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
-      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume')
+      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
     allow('attendance', 'POST check-ins', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
-      'GET headcounts/export', 'GET history/plans', 'GET history/events/:id')
+      'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
-      'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/events/:id')
+      'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
     allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/arrangements',
-      'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans')
+      'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
     allow('planning', 'POST plans', 'PATCH plans/:id', 'DELETE plans/:id', 'POST plans/:id/assignments', 'DELETE plans/:id/assignments/:assignmentId',
       'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move',
-      'GET plans/:id/proposal', 'POST plans/:id/proposal', 'POST plans/:planId/open-positions', 'PATCH open-positions/:id', 'DELETE open-positions/:id', 'GET history/plans')
+      'GET plans/:id/proposal', 'POST plans/:id/proposal', 'POST plans/:planId/open-positions', 'PATCH open-positions/:id', 'DELETE open-positions/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
     expect(delegations).toEqual(expected)
   })
 
@@ -266,5 +282,12 @@ describe('droits de chaque route', () => {
 
   it('un membre est refusé sur toutes les routes admin', async () => {
     expect(await others(ROUTES.admin, 403, { authorization: `Bearer ${token}` })).toEqual([])
+  })
+
+  it.each(PERMISSIONS)('le droit « %s » seul n’ouvre que ses routes admin', async (permission) => {
+    permissions = [permission]
+    const closed = ROUTES.admin.filter((route) => !delegations[route]?.includes(permission))
+    expect(await others(closed, 403, { authorization: `Bearer ${token}` })).toEqual([])
+    permissions = []
   })
 })

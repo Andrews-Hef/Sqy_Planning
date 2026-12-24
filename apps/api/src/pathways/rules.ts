@@ -1,10 +1,14 @@
 /** Parcours de suivi : règles pures. La lecture et l'écriture en base sont dans pathways.controller.ts. */
 import type { PathwayStep } from '@rassemble/shared'
+import type { Prisma } from '../generated/prisma/client'
 import { nameKey } from '../people/custom-fields'
 
 export const STEPS_MAX = 20
 export const NAME_MAX = 60
 export const DAYS_MAX = 365
+
+/** Order of /bootstrap and /history. */
+export const FOLLOW_UPS_ORDER = [{ enteredAt: 'asc' }, { id: 'asc' }] satisfies Prisma.PathwayFollowUpOrderByWithRelationInput[]
 
 /** Why these steps cannot be saved, or null. */
 export function stepsRefusal(steps: { id?: string; name: string }[]): string | null {

@@ -31,7 +31,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
       <Field label="Titre *" error={errors.title}>
         <Input autoFocus value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={REQUEST_LIMITS.title} />
       </Field>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <Field label="Date *" error={errors.date}>
           <Input type="date" value={draft.date} onChange={(e) => set('date', e.target.value)} />
         </Field>

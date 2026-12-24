@@ -46,7 +46,11 @@ function setup() {
     },
     groupMember: {
       findUnique: async ({ where: { groupId_personId: k } }: any) => (isMember(k.groupId, k.personId) ? k : null),
-      deleteMany: async ({ where }: any) => void (members = members.filter(([g, p]) => !(g === where.groupId && p === where.personId))),
+      deleteMany: async ({ where }: any) => {
+        const before = members.length
+        members = members.filter(([g, p]) => !(g === where.groupId && p === where.personId))
+        return { count: before - members.length }
+      },
     },
     groupMeeting: {
       createManyAndReturn: async ({ data }: any) => {

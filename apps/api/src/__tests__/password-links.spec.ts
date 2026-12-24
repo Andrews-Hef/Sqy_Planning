@@ -10,15 +10,20 @@ import type { PrismaService } from '../prisma/prisma.service'
 let user: db.User & { accessRoles: { permissions: string[] }[] }
 const LINK = 'jeton-de-test'
 
+type Changes = Omit<Partial<db.User>, 'tokenVersion'> & { tokenVersion?: { increment: number } }
+const save = ({ tokenVersion, ...rest }: Changes) => (user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) })
+
 const prisma = {
   user: {
     findUnique: async ({ where }: { where: { id?: string; email?: string; inviteTokenHash?: string } }) =>
       where.id === user.id || where.email === user.email || (where.inviteTokenHash && where.inviteTokenHash === user.inviteTokenHash) ? { ...user, person: { firstName: 'Léa' } } : null,
-    update: async ({ data }: { data: Omit<Partial<db.User>, 'tokenVersion'> & { tokenVersion?: { increment: number } } }) => {
-      const { tokenVersion, ...rest } = data
-      user = { ...user, ...rest, tokenVersion: user.tokenVersion + (tokenVersion?.increment ?? 0) }
-      return user
+    update: async ({ data }: { data: Changes }) => save(data),
+    updateMany: async ({ where, data }: { where: { inviteTokenHash: string }; data: Changes }) => {
+      if (where.inviteTokenHash !== user.inviteTokenHash) return { count: 0 }
+      save(data)
+      return { count: 1 }
     },
+    findUniqueOrThrow: async () => user,
   },
 }
 const database = { ...prisma, $transaction: (read: (tx: typeof prisma) => unknown) => read(prisma) }
@@ -61,6 +66,14 @@ describe('lien en attente', () => {
     await auth.acceptLink(LINK, 'nouveau-passe')
     expect(user.tokenVersion).toBe(1)
     await expect(auth.acceptLink(LINK, 'encore-un-passe')).rejects.toThrow('Ce lien n’est plus valide')
+  })
+
+  it('ne sert qu’une fois, même ouvert par plusieurs personnes au même moment', async () => {
+    const passwords = ['premier-passe', 'deuxieme-passe', 'troisieme-passe']
+    const answers = await Promise.allSettled(passwords.map((password) => auth.acceptLink(LINK, password)))
+    expect(answers.map((a) => a.status).sort()).toEqual(['fulfilled', 'rejected', 'rejected'])
+    expect(user.tokenVersion).toBe(1)
+    expect(await argon2.verify(user.passwordHash!, passwords[answers.findIndex((a) => a.status === 'fulfilled')])).toBe(true)
   })
 })
 

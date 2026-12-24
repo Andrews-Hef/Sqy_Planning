@@ -231,7 +231,7 @@ describe('fusion : aucune relation oubliée', () => {
     registrations: { eventId: 'e1', seats: 1, answer: '', status: 'confirmed', createdAt: d(2) },
     checkIns: { eventId: 'e1', checkedInAt: d(2) },
     unavailabilities: {},
-    servicePreference: { maxPerMonth: 2, serviceTypes: [], withHousehold: false },
+    servicePreference: { maxPerMonth: 2, serviceTypes: [], moments: [], withHousehold: false },
     announcements: {},
     eventRequests: {},
     tasks: {},
@@ -418,11 +418,11 @@ describe('fusion : conflits d’unicité', () => {
 
   it('deux préférences de service : la limite la plus basse et tous les types, avec un avertissement', async () => {
     const types = (...ids: string[]) => ids.map((id) => ({ id }))
-    put('servicePreference', { personId: 'k', maxPerMonth: null, serviceTypes: types('t1'), withHousehold: false }, { personId: 'a', maxPerMonth: 2, serviceTypes: types('t1', 't2'), withHousehold: true })
+    put('servicePreference', { personId: 'k', maxPerMonth: null, serviceTypes: types('t1'), moments: ['evening'], withHousehold: false }, { personId: 'a', maxPerMonth: 2, serviceTypes: types('t1', 't2'), moments: ['morning', 'evening'], withHousehold: true })
     expect(await preview()).toMatchObject({ relations: [{ key: 'servicePreference', moved: 0, merged: 1 }], warnings: [expect.stringContaining('la plus basse')] })
     await merge()
-    expect(rows('servicePreference')).toEqual([{ personId: 'k', maxPerMonth: 2, serviceTypes: { set: types('t1', 't2') }, withHousehold: true }])
-    expect(combinePreferences({ maxPerMonth: 3, serviceTypes: [], withHousehold: false }, { maxPerMonth: 1, serviceTypes: [], withHousehold: false })).toEqual({ maxPerMonth: 1, serviceTypes: [], withHousehold: false })
+    expect(rows('servicePreference')).toEqual([{ personId: 'k', maxPerMonth: 2, serviceTypes: { set: types('t1', 't2') }, moments: ['morning', 'evening'], withHousehold: true }])
+    expect(combinePreferences({ maxPerMonth: 3, serviceTypes: [], moments: [], withHousehold: false }, { maxPerMonth: 1, serviceTypes: [], moments: [], withHousehold: false })).toEqual({ maxPerMonth: 1, serviceTypes: [], moments: [], withHousehold: false })
   })
 
   it('même foyer : une seule place, sans avertissement', async () => {
@@ -590,7 +590,8 @@ describe('fusion : demande et droits', () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
     expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
-    expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
+    expect(db.sql.at(-2)).toMatch(/FOR UPDATE k,a/)
+    expect(db.sql.at(-1)).toMatch(/"service_types" .*FOR KEY SHARE/)
   })
 
   it('exige un choix valable pour chaque champ', async () => {

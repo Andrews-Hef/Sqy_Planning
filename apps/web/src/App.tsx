@@ -12,6 +12,7 @@ import { PortalHome } from './portal/PortalHome'
 import { PortalLayout } from './portal/PortalLayout'
 import { PortalAnnouncements } from './portal/PortalAnnouncements'
 import { PortalEvents } from './portal/PortalEvents'
+import { RequestDeskPage } from './portal/RequestDeskPage'
 import { PortalSchedule } from './portal/PortalSchedule'
 import { PublicPage } from './public/PublicPage'
 import { sessionKey } from './lib/sessionKey'
@@ -62,6 +63,7 @@ export default function App() {
           <Route path="groups/:groupId" element={<PortalGroup />} />
           <Route path="give" element={<PortalGive />} />
           <Route path="forms/:formId" element={<PortalForm />} />
+          <Route path="requests" element={<RequestDeskPage />} />
           <Route path="announcements" element={<PortalAnnouncements />} />
         </Route>
         {/* Everything else is the back office: members are sent to their portal. */}

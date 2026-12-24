@@ -4,6 +4,59 @@
 
 **Sensible** : le responsable du dépôt relit le code, même si tout semble marcher.
 
+## Où on en est (24 décembre 2026)
+
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 8 partielles et 7 à faire**. Tout ce qui est coché ci-dessous est réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58), qui attend l'accord du groupe avant d'entrer dans `dev`.
+
+### Fait
+
+- [x] Personnes : fiches, foyers, import et export, champs personnalisés, listes, fusion des doublons, parcours, statistiques.
+- [x] Célébrations : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
+- [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
+- [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
+- [x] Annonces : proposition, validation, portail, page publique, synthèse de la semaine.
+- [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
+- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
+- [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
+- [x] Mise en ligne : installation, mise à jour, sauvegarde et restauration essayées en local.
+
+### Commencé, à compléter
+
+- [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
+- [ ] Fichiers audio, partitions et documents des groupes : liens seulement, aucun fichier déposé dans l'application.
+- [ ] Données personnelles : la durée de conservation n'est pas décidée.
+- [ ] Notes de suivi pastoral : un seul champ, lu par tous les admins et les responsables « Personnes ».
+- [ ] API pour d'autres outils : documentée, sans clé d'accès dédiée.
+
+### Reste à faire
+
+**1. Le groupe**
+
+- [ ] Essayer puis accepter la proposition 58. Elle contient toutes les autres propositions ouvertes (30 à 57) : fermer à la main celles qui resteraient ouvertes, dont la 38.
+- [ ] Répondre aux 17 questions de [Décisions pour le groupe](#décisions-pour-le-groupe).
+- [ ] Choisir les responsables réels et leurs droits.
+- [ ] Rendre obligatoires les tests sur la base avant d'accepter une proposition.
+
+**2. Les essais en vrai**
+
+- [ ] Installer un [serveur de test](mise-en-ligne.md#reste-à-essayer-sur-un-vrai-serveur), avec HTTPS et sauvegarde programmée, copiée ailleurs.
+- [ ] Vrai iPhone, vrai Android, Safari, Firefox et lecteur d'écran.
+- [ ] ProPresenter, lien SumUp, vrai tableur du groupe, agendas Google, Apple et Outlook.
+
+**3. Le développement**
+
+- [ ] Design des écrans, gardé pour la fin.
+- [ ] Rappels aux bénévoles, e-mails et notifications, une fois le canal choisi.
+- [ ] Ajustements qui dépendent des réponses du groupe.
+- [ ] Plus tard : automatisations, annuaire pour les membres, sortie sécurisée des enfants, assistant IA.
+
+**4. Avant l'ouverture**
+
+- [ ] Faire essayer 3 ou 4 personnes avec des données fictives.
+- [ ] Restaurer une sauvegarde sur le serveur, puis seulement entrer les vrais membres.
+
+Le détail de chaque point est dans la suite de ce fichier.
+
 ## Suivi du chargement des pages
 
 **Mission 44.** La fiche ne compte plus les services refusés. Une erreur de lecture de l’historique s’affiche dans la page qui attend les données. Si la page montre déjà le dernier résultat complet, une notification signale que l’actualisation a échoué.
@@ -68,6 +121,16 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 
 **À vérifier en cas de modification.** Ouvrir deux groupes successivement, envoyer un message pendant une actualisation et vérifier l’aperçu au retour. Vérifier qu’un départ retire la discussion, y compris si la page se ferme pendant la lecture. Un ancien message ne doit ni réapparaître après suppression, ni être compté deux fois après confirmation d’envoi.
 
+### Mission 68 — Cinq ans d’usage pour 600 fiches
+
+Essai sur données inventées : 600 fiches, 300 comptes, 107 000 présences, 30 000 messages, 15 000 dons, 167 000 lignes de journal.
+
+- [x] Proposition d’affectations : environ 1,8 s avant, 0,06 s après, avec les mêmes réponses. La création répétée d’un format de date prenait l’essentiel du temps.
+- [x] Toutes les autres lectures de l’API répondent en moins de 0,2 s sur la machine d’essai. Aucun index ajouté : le plus utile gagnait 2 ms.
+- [x] Démarrage d’un admin (mission 69) : les suivis finis et les anciennes annonces se lisent à la demande. 2 750 Ko avant, 1 214 Ko après sur un autre jeu inventé de même taille (240 puis 77 Ko compressés).
+- [x] Paroles des chants (mission 71) : lues à l’ouverture d’un chant ou des paroles d’un plan. Avec 308 chants inventés, 526 Ko de moins au démarrage. Un membre n’en recevait déjà pas.
+- [x] Démarrage d’un membre (mission 75) : 40 Ko compressés avec 300 fiches et deux ans d’usage. Retirer tout le passé restant ne gagnerait que 14 à 18 %. Ne pas découper davantage sans nouvelle mesure.
+
 ## Lot 1 : avant d'entrer de vrais membres
 
 ### 1.3 Donner des droits par responsabilité (sensible)
@@ -76,6 +139,7 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 
 - [x] Configurer les responsabilités parmi dix domaines, puis afficher les droits cumulés avant validation.
 - [x] Limiter les données, écrans et opérations aux domaines autorisés. Contrôler les droits côté API et tester la révocation.
+- [x] Attendre l’accord de l’API avant de retirer un plan, un événement ou une équipe. Dire à l’écran qui lit les réponses, préférences et parcours.
 - [ ] En équipe, choisir les responsables réels et vérifier les accès aux notes et aux réponses de formulaires avant toute attribution.
 
 ### 1.5 Essayer la mise en ligne (sensible)
@@ -83,8 +147,28 @@ Chaque réponse contient **5 messages au lieu de 2 400**. Les autres données so
 Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.md](mise-en-ligne.md).
 
 - [ ] Vrai serveur de test, avec les données de démonstration.
-- [ ] Sauvegarde faite, puis restaurée avec succès sur ce serveur.
+- [x] Scripts de sauvegarde automatique et d’essai de restauration, essayés en local.
+- [x] Mise à jour de `88ee698` vers l’ensemble des propositions ouvertes, essayée en local avec Docker (mission 63).
+- [ ] Sauvegarde automatique programmée, puis restaurée avec succès sur ce serveur.
+- [ ] Copie des sauvegardes hors du serveur, et alerte en cas d’échec.
 - [ ] Coût mensuel noté.
+
+### Tests sur une vraie base (mission 66)
+
+- [x] La CI lance les tests qui ont besoin de PostgreSQL, la mise à jour d'une base remplie d'anciennes données et les parcours essentiels. Un seul test ignoré la fait échouer.
+- [x] Premier passage sur GitHub réussi le 24/12/2026, en 1 min 20.
+- [ ] Rendre ce contrôle obligatoire avant d'accepter une proposition (réglage du dépôt).
+- [x] Avant 2030 : des tests utilisaient 2030 et 2031 comme « futur » et auraient fini par échouer. Une date qui doit rester à venir s'écrit avec `YEAR` (`apps/api/src/__tests__/future.ts`).
+
+### Passe de sécurité (mission 64)
+
+- [x] Les 151 routes de l’API appelées avec chaque type de compte et chaque droit seul : aucun accès de trop. Le contrôle est maintenant un test permanent.
+- [x] Lien d’invitation : une seule utilisation, même ouvert plusieurs fois au même instant.
+- [x] Une connexion en direct est coupée après un changement de mot de passe, de rôle ou un retrait d’accès, au prochain changement fait dans l’application.
+- [x] Requêtes mal formées : refusées au lieu de provoquer une panne. Les données refusées ne sont plus écrites dans la sortie du serveur.
+- [ ] Non vérifié : derrière Caddy, et avec plusieurs instances de l’API.
+- [x] Seconde passe sur l’ensemble réuni (mission 80) : aucune fuite ni élévation de droits trouvée. Deux défauts corrigés : un import aux très nombreux éléments pouvait bloquer l’API une dizaine de secondes, et une page de demandes terminées mal demandée donnait une erreur 500.
+- [ ] À suivre : une alerte de sécurité sur `mysql2`, amené par l’outil Prisma. L’application utilise PostgreSQL et ne semble pas concernée ; le correctif proposé demande Prisma 8.
 
 ## Lot 2 : chants et ProPresenter
 
@@ -108,9 +192,36 @@ Déjà essayé en local, sauvegarde et restauration comprises : [mise-en-ligne.m
 
 Le protocole d’essai proposé utilise une copie de la bibliothèque. La compatibilité avec la version de l’équipe reste à vérifier. Aucune connexion à ProPresenter n’a été ajoutée à Rassemble.
 
+## Plusieurs personnes en même temps
+
+- [x] Un pointage ou un message ne fait recharger que les comptes concernés, et les rechargements sont répartis dans le temps.
+- [x] Connexion : toute la salle peut se connecter derrière une même adresse IP. Dix essais par minute sur un même compte.
+- [x] Une modification croisée est refusée au lieu d’être écrasée : tâches, salles, groupes, liens, foyers, informations de l’église, annonces, événements, célébrations et leur déroulé, rencontres, comptages, listes et parcours.
+- [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
+- [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
+- [x] Préférences d’un bénévole, titre, introduction et date limite d’un formulaire : même règle. L’écrasement a été constaté, puis corrigé.
+- [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
+- [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
+- [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
+- [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
+- [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
+- [x] Dimanche matin simulé avec 300 téléphones : aucune donnée fausse, perdue ou en double ; un petit serveur ne s’engorge plus et ne refuse plus à tort (mission 76).
+- [x] Un téléphone attend la fin d’un chargement avant d’en demander un autre, réessaie seul quand le serveur est trop occupé et ne manque plus un changement survenu pendant son démarrage (mission 78).
+
 ## Propositions en discussion
 
-- [Faire une demande à un département](demandes-departements.md). Point d’entrée commun, questions selon le besoin, circuits de validation et vue hebdomadaire pour la communication. Les destinataires et les règles de confidentialité restent à définir.
+Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvrir.
+
+### Mission 54 — Demandes aux départements
+
+[Guide de configuration et essai en équipe](demandes-departements.md). Les réglages permettent de créer ou renommer les départements et de combiner leurs interventions. Les 23 départements et les 24 circuits proposés sont facultatifs, désactivés et sans attribution. Une nouvelle migration crée les tables de configuration, des demandes et de leurs volets.
+
+- [x] Vérifier avec des comptes fictifs une demande commune, les réponses séparées, l’ordre des accords et l’absence de réservation ou de publication automatique.
+- [x] Vérifier sur PostgreSQL les envois répétés, deux décisions concurrentes et le changement de destinataire sans transfert des échanges passés.
+- [x] Dans Annonces, préparer une semaine par jour et support en séparant les textes validés de ceux à relire.
+- [x] Relecture (mission 79) : plus de demande en double après une coupure, avertissement avant de laisser un volet sans destinataire, 20 demandes en cours au plus, demandes terminées lues à la demande, réglages modifiables à plusieurs, réponses qui suivent leur question.
+- [ ] En équipe, valider les intitulés, les destinataires, les circuits et la conservation des données avant ouverture. Conserver les circuits sensibles en brouillon en attendant cette décision.
+- [ ] Choisir le canal de rappel et les appareils à essayer. Aucun envoi de notification mobile n’a été ajouté.
 
 ## Décisions pour le groupe
 
@@ -118,5 +229,16 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - Dons : le module reste-t-il visible pour les admins ?
 - Annonces : une personne sans compte peut-elle en proposer une ?
 - Envoi des rappels : e-mail, notification ou les deux ? L'e-mail demande un service d'envoi.
-- Données : combien de temps les garder, et qui répond à une demande de suppression ?
+- Données : combien de temps les garder (journal et sauvegardes compris), et qui répond à une demande de suppression ?
+- Sauvegardes : qui garde la copie hors du serveur, et qui lit le journal des sauvegardes chaque semaine ?
+- Préférences : les limites « matin avant 12 h, soir à partir de 18 h » conviennent-elles ?
 - Droits : la licence de chants couvre-t-elle le stockage des paroles pour l'équipe ?
+- Foyers dans l'import et l'export : comment distinguer deux « Famille Martin », et rejoindre un foyer déjà présent ou en créer un autre ?
+- Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
+- Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
+- Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?
+- Lien d’invitation déjà utilisé : la page dit seulement « Ce lien n’est plus valide ». Ajouter « Si vous venez de choisir votre mot de passe, connectez-vous avec lui » ?
+- Limite de 100 connexions par minute et par adresse IP : si 300 personnes se connectent ensemble sur le même Wi-Fi, 207 sont refusées au moins une fois et tout le monde entre en 3 min 20. Passer à 400 (tous entrés en 14 à 40 s, 10 essais par compte conservés) ? En contrepartie, une même adresse peut essayer quatre fois plus de comptes.
+- Demandes aux départements : les autres destinataires d’un volet voient le nom de la personne qui a répondu, jamais l’auteur de la demande. Cela convient-il ?
+- Demandes aux départements : la limite de 20 demandes en cours par personne convient-elle ?
+- Demandes aux départements : dans l’export de la fiche d’une personne, un admin voit le nombre de ses demandes, jamais leur contenu. Cela convient-il ?

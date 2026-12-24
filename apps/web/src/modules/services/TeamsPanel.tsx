@@ -89,6 +89,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                 {!removed && <button
                   type="button"
                   onClick={() => onAdd(position)}
+                  aria-label={`Assigner : ${position} (${team.name})`}
                   className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-semibold text-(--accent) transition hover:bg-(--accent)/10"
                 >
                   <UserPlus className="size-3.5" /> Assigner
@@ -209,7 +210,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 {already ? (
                   <span className="ml-11 text-xs text-ink-soft sm:ml-0">Déjà sur ce plan ({already})</span>
                 ) : (
-                  p.tags?.includes(team.tag) && <Badge tone="green">Équipe {team.name}</Badge>
+                  p.tags?.includes(team.tag) && <Badge tone="green" className="whitespace-normal wrap-anywhere">Équipe {team.name}</Badge>
                 )}
               </button>
             </li>

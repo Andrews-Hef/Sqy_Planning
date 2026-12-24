@@ -7,7 +7,7 @@ import type { PrismaService } from '../prisma/prisma.service'
 import type { OpenPositionsService } from '../services/open-positions.controller'
 import { PlansService } from '../services/plans.controller'
 import { SetupService } from '../services/setup.controller'
-import { plansWhere, songsWhere } from '../services/rules'
+import { pastPlansWhere, plansWhere, songsWhere } from '../services/rules'
 
 const member = (...permissions: Permission[]): AuthUser => ({ id: 'm', email: 'm@example.fr', role: 'member', personId: 'p', permissions })
 const now = new Date('2027-01-15T10:00:00Z')
@@ -50,11 +50,13 @@ describe('lecture des célébrations par délégation', () => {
   })
 
   it('n’étend la lecture de la bibliothèque et des plans qu’aux permissions concernées', () => {
-    expect(songsWhere(member('songs'))).toEqual({})
-    expect(songsWhere(member('planning'))).toEqual({})
-    expect(songsWhere(member('teams'))).not.toEqual({})
-    expect(plansWhere(member('songs'), now)).toEqual(plansWhere(member(), now))
-    expect(plansWhere(member('planning'), now)).not.toEqual(plansWhere(member(), now))
+    expect(songsWhere(member('songs'), [])).toEqual({})
+    expect(songsWhere(member('planning'), [])).toEqual({})
+    expect(songsWhere(member('teams'), [])).not.toEqual({})
+    expect(plansWhere(member('songs'), [], now)).toEqual(plansWhere(member(), [], now))
+    expect(plansWhere(member('planning'), [], now)).not.toEqual(plansWhere(member(), [], now))
+    for (const permission of ['planning', 'songs', 'teams', 'attendance'] as const) expect(pastPlansWhere(member(permission, 'events'))).toEqual({})
+    expect(pastPlansWhere(member('events'))).toEqual({ assignments: { some: { personId: 'p' } } })
   })
 })
 
@@ -74,9 +76,9 @@ describe('suppression d’une équipe ou d’un plan', () => {
   it('un responsable des équipes ne peut supprimer des affectations sans le droit Planning', async () => {
     const { db, del } = mockDb(true)
     const service = new SetupService(db)
-    await expect(service.removeTeam(member('teams'), 'team')).rejects.toThrow(ForbiddenException)
+    await expect(service.removeTeam(member('teams'), 'team', { confirmedLoss: 2 })).rejects.toThrow(ForbiddenException)
     expect(del).not.toHaveBeenCalled()
-    await service.removeTeam(member('teams', 'planning'), 'team')
+    await service.removeTeam(member('teams', 'planning'), 'team', { confirmedLoss: 2 })
     expect(del).toHaveBeenCalledOnce()
   })
 
@@ -91,7 +93,7 @@ describe('suppression d’une équipe ou d’un plan', () => {
 
   it('les suppressions sans données liées restent possibles avec le seul droit métier', async () => {
     const { db, del } = mockDb(false)
-    await new SetupService(db).removeTeam(member('teams'), 'team')
+    await new SetupService(db).removeTeam(member('teams'), 'team', {})
     await new PlansService(db, {} as OpenPositionsService).remove(member('planning'), 'plan')
     expect(del).toHaveBeenCalledTimes(2)
   })

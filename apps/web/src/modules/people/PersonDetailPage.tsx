@@ -1,4 +1,4 @@
-import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2, UserX } from 'lucide-react'
+import { Cake, CalendarCheck, HandHeart, Mail, MapPin, Merge, Pencil, Phone, StickyNote, Trash2 } from 'lucide-react'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
@@ -8,7 +8,6 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
-import { EmptyState } from '../../components/ui/PageHeader'
 import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatLongDate, fullName } from '../../lib/format'
@@ -28,6 +27,7 @@ import { participation, participationSummary } from './participation'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
+import { PersonNotFound } from './PersonNotFound'
 
 export function PersonDetailPage() {
   const { personId } = useParams()
@@ -41,7 +41,8 @@ export function PersonDetailPage() {
   const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
-  const { ready, error, retry } = useHistory(person && `people/${person.id}`)
+  const personHistory = useHistory(person && `people/${person.id}`)
+  const { ready, error, retry } = personHistory
   const tasksHistory = useHistory(person && 'tasks')
   /** The fiche as it was when the form opened. */
   const [editing, setEditing] = useState<Person | null>(null)
@@ -49,24 +50,17 @@ export function PersonDetailPage() {
 
   const history = useMemo(() => (personId ? participation(personId, plans, teams, checkIns) : []), [plans, teams, checkIns, personId])
 
-  if (!person) {
-    return (
-      <Card>
-        <EmptyState icon={<UserX className="size-6" />} title="Personne introuvable" page>
-          <Link to="/people" className="font-semibold text-(--accent) hover:underline">
-            Retour à l’annuaire
-          </Link>
-        </EmptyState>
-      </Card>
-    )
-  }
+  if (!person) return <PersonNotFound />
 
   const groups = allGroups.filter((g) => g.memberIds.includes(person.id))
   const { upcoming, past, servedCount, attendedCount } = participationSummary(history)
 
+  /** The question asked first counts all the tasks and follow-ups. */
+  const canRemove = tasksHistory.ready && ready
+
   const remove = () => {
-    if (!tasksHistory.ready) return
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
+    if (!canRemove) return
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées et ses demandes aux départements seront supprimées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }
@@ -99,7 +93,7 @@ export function PersonDetailPage() {
             </Button>
             {/* Deleting their own fiche would remove their access: refused by the API. */}
             {!isMe && (
-              <Button variant="danger" disabled={!tasksHistory.ready} onClick={remove} aria-label="Supprimer">
+              <Button variant="danger" disabled={!canRemove} onClick={remove} aria-label="Supprimer">
                 <Trash2 className="size-4" />
               </Button>
             )}
@@ -171,7 +165,7 @@ export function PersonDetailPage() {
                 {groups.map((g) => (
                   <li key={g.id}>
                     <Link to={`/groups/${g.id}`} className="flex items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-slate-50">
-                      <span className="font-medium">{g.name}</span>
+                      <span className="min-w-0 font-medium">{g.name}</span>
                       {g.leaderId === person.id && <Badge tone="violet">Responsable</Badge>}
                     </Link>
                   </li>
@@ -201,7 +195,7 @@ export function PersonDetailPage() {
 
           <PersonTasksCard key={`taches-${person.id}`} person={person} history={tasksHistory} />
 
-          <PersonPathwaysCard key={`parcours-${person.id}`} person={person} />
+          <PersonPathwaysCard key={`parcours-${person.id}`} person={person} history={personHistory} />
 
           {upcoming.length > 0 && (
             <Card>
@@ -210,7 +204,7 @@ export function PersonDetailPage() {
                 {upcoming.map((h, i) =>
                   h.kind === 'serve' ? (
                     <li key={i} className="flex items-center gap-3 px-5 py-3 text-sm">
-                      <div className="flex-1">
+                      <div className="min-w-0 flex-1">
                         <Link to={`/services/plans/${h.planId}`} className="font-semibold hover:underline">
                           {h.planTitle}
                         </Link>
@@ -246,7 +240,7 @@ export function PersonDetailPage() {
                     >
                       {h.kind === 'serve' ? <HandHeart className="size-4" /> : <CalendarCheck className="size-4" />}
                     </span>
-                    <div className="pt-1 text-sm">
+                    <div className="min-w-0 pt-1 text-sm">
                       {h.kind === 'serve' ? (
                         <>
                           <span className="font-semibold">A servi</span> — {h.label}
@@ -294,7 +288,7 @@ function Info({ icon, label, children }: { icon: ReactNode; label: string; child
   return (
     <div className="flex gap-3">
       <span className="mt-0.5 text-slate-400 [&>svg]:size-4">{icon}</span>
-      <div>
+      <div className="min-w-0">
         <dt className="text-xs text-ink-soft">{label}</dt>
         <dd className="text-ink">{children}</dd>
       </div>

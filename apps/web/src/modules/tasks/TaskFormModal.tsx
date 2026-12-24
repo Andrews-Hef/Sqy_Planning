@@ -4,7 +4,9 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
 import { fullName } from '../../lib/format'
+import type { TaskInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { AssigneeSelect } from './AssigneeSelect'
@@ -31,7 +33,8 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
   const people = useAppStore((s) => s.people)
   const addTask = useAppStore((s) => s.addTask)
   const updateTask = useAppStore((s) => s.updateTask)
-  const initial = draft.id ? draft : undefined
+  /** The task as it was when the form opened. */
+  const [initial] = useState(draft.id ? draft : undefined)
   const [title, setTitle] = useState(initial?.title ?? '')
   const [details, setDetails] = useState(initial?.details ?? '')
   const [dueDate, setDueDate] = useState(initial?.dueDate ?? '')
@@ -48,7 +51,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
       assigneeId: assigneeId || undefined,
       personId: personId || undefined,
     }
-    if (await save((id) => (draft.id ? updateTask(draft.id, input) : addTask(input, id)))) onClose()
+    if (await save((id) => (initial ? updateTask(initial.id, changesSince<TaskInput>(initial, input)) : addTask(input, id)))) onClose()
   }
 
   return (
@@ -60,7 +63,7 @@ function TaskForm({ draft, onClose }: { draft: TaskDraft; onClose: () => void })
         <Textarea maxLength={TASK_LIMITS.details} value={details} onChange={(e) => setDetails(e.target.value)} />
         <span className="mt-1 block text-xs text-ink-soft">Visible des administrateurs seulement. Il figure dans le fichier de données de la personne concernée quand un administrateur le télécharge.</span>
       </Field>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Date limite">
           <Input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
         </Field>

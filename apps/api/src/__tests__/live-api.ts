@@ -7,8 +7,10 @@ import * as argon2 from 'argon2'
 import { vi } from 'vitest'
 import { AppModule } from '../app.module'
 import { ApiExceptionFilter } from '../common/api-exception.filter'
+import { acceptImports } from '../common/import-body'
 import { PrismaExceptionFilter } from '../common/prisma-exception.filter'
 import { createValidationPipe } from '../common/validation.pipe'
+import { JournalInterceptor } from '../journal/journal.interceptor'
 import { PrismaService } from '../prisma/prisma.service'
 
 const SECRET = 'acces-de-test'
@@ -20,9 +22,13 @@ export async function startApi(databaseUrl: string, run: string) {
   vi.stubEnv('DATABASE_URL', databaseUrl)
   vi.stubEnv('JWT_ACCESS_SECRET', SECRET)
   vi.stubEnv('JWT_REFRESH_SECRET', 'rafraichissement-de-test')
+  const record = vi.spyOn(JournalInterceptor.prototype as unknown as { record: () => Promise<void> }, 'record')
+  /** The journal is written after the answer: to wait for before reading it, or a slow machine would miss its last lines. */
+  const journalWritten = () => Promise.all(record.mock.results.map((r) => r.value as Promise<void>))
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile()
   const app = module.createNestApplication({ logger: false })
   app.setGlobalPrefix('api')
+  acceptImports(app)
   app.useGlobalPipes(createValidationPipe())
   const { httpAdapter } = app.get(HttpAdapterHost)
   app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))
@@ -52,13 +58,17 @@ export async function startApi(databaseUrl: string, run: string) {
   }
 
   async function stop() {
+    await journalWritten()
     const people = { lastName: run }
     const users = await prisma.user.findMany({ where: { person: people }, select: { id: true } })
-    await prisma.journalEntry.deleteMany({ where: { authorId: { in: users.map((u) => u.id) } } })
+    const theirs = { authorId: { in: users.map((u) => u.id) } }
+    await prisma.journalEntry.deleteMany({ where: theirs })
+    await prisma.creation.deleteMany({ where: theirs })
     await prisma.person.deleteMany({ where: people })
     await app.close()
+    record.mockRestore()
     vi.unstubAllEnvs()
   }
 
-  return { prisma, ids, newPerson, signIn, callAs, call: <T = unknown>(who: Who, method: string, path: string, body?: unknown) => callAs<T>(tokens[who], method, path, body), stop }
+  return { prisma, ids, newPerson, signIn, journalWritten, callAs, call: <T = unknown>(who: Who, method: string, path: string, body?: unknown) => callAs<T>(tokens[who], method, path, body), stop }
 }

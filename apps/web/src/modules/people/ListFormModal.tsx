@@ -5,6 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import { changesSince } from '../../lib/changes'
 import { useAppStore } from '../../store/useAppStore'
 import { ListCriteriaFields } from './ListCriteriaFields'
 import { toCriteria, toListForm } from './listUtils'
@@ -27,7 +28,9 @@ export function ListFormModal({ draft, onClose, onSaved }: Props) {
   )
 }
 
-function ListForm({ draft, onClose, onSaved }: Props & { draft: ListDraft }) {
+function ListForm({ draft: current, onClose, onSaved }: Props & { draft: ListDraft }) {
+  /** As it was when the form opened. */
+  const [draft] = useState(current)
   const addPersonList = useAppStore((s) => s.addPersonList)
   const updatePersonList = useAppStore((s) => s.updatePersonList)
   const [name, setName] = useState(draft.name ?? '')
@@ -37,7 +40,7 @@ function ListForm({ draft, onClose, onSaved }: Props & { draft: ListDraft }) {
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     const input = { name: name.trim(), criteria: toCriteria(form) }
-    await save(async (id) => onSaved(await (draft.id ? updatePersonList(draft.id, input) : addPersonList(input, id))))
+    await save(async (id) => onSaved(await (draft.id ? updatePersonList(draft.id, changesSince<typeof input>(draft, input)) : addPersonList(input, id))))
   }
 
   return (

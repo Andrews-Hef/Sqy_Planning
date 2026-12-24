@@ -6,14 +6,12 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { lockAccessRoles, lockRoleAccounts } from '../common/locks'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { ONE_LINE } from '../people/custom-fields'
 import { PrismaService } from '../prisma/prisma.service'
 import { PERMISSIONS, toAccessRole } from './rules'
-
-export { PERMISSIONS, toAccessRole } from './rules'
 
 class AccessRoleFieldsDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(100) @Matches(ONE_LINE) name: string
@@ -63,7 +61,7 @@ export class AccessRolesService {
       await lockAccessRoles(tx)
       const row = await tx.accessRole.findUnique({ where: { id } })
       if (!row) throw new NotFoundException(NOT_FOUND)
-      checkPrevious(sent, toAccessRole(row))
+      if (checkPrevious(sent, toAccessRole(row))) return replayed(toAccessRole(row))
       if (permissions && !isDeepStrictEqual(permissions, [...row.permissions].sort())) {
         // A permission change invalidates every session of every account holding the role.
         await lockRoleAccounts(tx, id)

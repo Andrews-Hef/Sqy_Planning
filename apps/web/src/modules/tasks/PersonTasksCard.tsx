@@ -27,14 +27,14 @@ export function PersonTasksCard({ person, history }: { person: Person; history: 
         title="Tâches"
         subtitle="Visibles des administrateurs seulement"
         action={
-          <Button size="sm" variant="secondary" className="shrink-0" disabled={!history.ready} onClick={() => setDraft({ personId: person.id })}>
+          <Button size="sm" variant="secondary" className="shrink-0" aria-label="Ajouter une tâche" disabled={!history.ready} onClick={() => setDraft({ personId: person.id })}>
             <Plus className="size-4" /> Ajouter
           </Button>
         }
       />
       {!history.ready && <HistoryPending error={history.error} retry={history.retry} />}
       {open.length || completed.length ? (
-        <TaskList key={person.id} tasks={open} doneTasks={completed} today={today} />
+        <TaskList key={person.id} tasks={open} doneTasks={completed} today={today} onEdit={setDraft} />
       ) : history.ready && (
         <p className="px-5 py-6 text-center text-sm text-ink-soft">Aucune tâche à son sujet.</p>
       )}

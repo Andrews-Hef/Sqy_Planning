@@ -1,5 +1,5 @@
-import * as argon2 from 'argon2'
 import { createHash, randomBytes } from 'node:crypto'
+import { hashPassword } from './passwords'
 
 export const MIN_PASSWORD_LENGTH = 8
 
@@ -17,7 +17,7 @@ export const hashToken = (token: string) => createHash('sha256').update(token).d
 
 /** Columns of an account whose password is replaced: sessions are signed out and a link not used yet stops working. */
 export const passwordColumns = async (password: string) => ({
-  passwordHash: await argon2.hash(password),
+  passwordHash: await hashPassword(password),
   tokenVersion: { increment: 1 },
   inviteTokenHash: null,
   inviteExpiresAt: null,

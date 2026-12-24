@@ -34,14 +34,21 @@ class ChangePasswordDto extends NewPasswordDto {
   currentPassword: string
 }
 
-/** Rate-limited per client IP: protects against password guessing. */
+const MINUTE = 60_000
+/** Everyone in the hall comes out with the same IP address: a Sunday morning must fit in these limits. */
+const HALL = { limit: 100, ttl: MINUTE }
+
+/**
+ * Rate-limited per client IP. Password guessing is held back by a second, stricter limit on each
+ * account (`account`, see auth.module.ts); a session or a link cannot be guessed.
+ */
 @UseGuards(ThrottlerGuard)
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: HALL })
   @Post('login')
   @HttpCode(200)
   login(@Body() dto: LoginDto) {
@@ -49,7 +56,7 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  @Throttle({ default: { limit: 600, ttl: MINUTE } })
   @Post('refresh')
   @HttpCode(200)
   refresh(@Body() dto: RefreshDto) {
@@ -61,7 +68,7 @@ export class AuthController {
     return user
   }
 
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: { limit: 10, ttl: MINUTE } })
   @Post('password')
   @HttpCode(200)
   changePassword(@CurrentUser() user: AuthUser, @Body() dto: ChangePasswordDto) {
@@ -69,14 +76,14 @@ export class AuthController {
   }
 
   @Public()
-  @Throttle({ default: { limit: 20, ttl: 60_000 } })
+  @Throttle({ default: HALL })
   @Get('links/:token')
   linkInfo(@Param('token') token: string) {
     return this.auth.linkInfo(token)
   }
 
   @Public()
-  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @Throttle({ default: HALL })
   @Post('links/:token')
   @HttpCode(200)
   acceptLink(@Param('token') token: string, @Body() dto: NewPasswordDto) {

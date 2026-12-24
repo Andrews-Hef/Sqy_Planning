@@ -1,4 +1,4 @@
-import type { AuthUser } from '@rassemble/shared'
+import type { AuthUser, DayMoment } from '@rassemble/shared'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ROLES } from '../auth/decorators'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
@@ -7,6 +7,7 @@ import type { OrganizationService } from '../organization/organization.controlle
 import type { PrismaService } from '../prisma/prisma.service'
 import { emptySeats, lineProblems, obstacle, propose, ranked, type ProposalTeam, type Situation, type Volunteer } from '../services/proposal'
 import { ProposalController, ProposalDto, ProposalService } from '../services/proposal.controller'
+import { dayMoment } from '../services/rules'
 import { PreferencesService, ServicePreferenceDto } from '../services/preferences.controller'
 
 const at = (day: string, time = '09:00') => new Date(`${day}T${time}:00Z`)
@@ -21,6 +22,7 @@ const person = (id: string, tags: string[], over: Partial<Volunteer> = {}): Volu
   services: [],
   maxPerMonth: null,
   preferredTypeIds: [],
+  preferredMoments: [],
   householdId: null,
   prefersHousehold: false,
   ...over,
@@ -33,6 +35,17 @@ const situation = (people: Volunteer[], over: Partial<Situation['plan']> = {}, t
   servingHouseholds,
 })
 const who = (s: Situation) => propose(s).lines.map((l) => `${l.position}:${l.personId}`)
+
+describe('moment de la journée', () => {
+  it('avant 12 h, de 12 h à 18 h, à partir de 18 h, à l’heure de l’église', () => {
+    const moments = (day: string, ...times: string[]) => times.map((time) => dayMoment(at(day, time)))
+    // One hour ahead of UTC in winter, two in summer.
+    expect(moments('2027-01-15', '10:59', '11:00', '16:59', '17:00')).toEqual(['morning', 'afternoon', 'afternoon', 'evening'])
+    expect(moments('2027-07-15', '09:59', '10:00', '15:59', '16:00')).toEqual(['morning', 'afternoon', 'afternoon', 'evening'])
+    // Midnight at the church opens the morning of the next day.
+    expect(moments('2027-01-15', '22:59', '23:00')).toEqual(['evening', 'morning'])
+  })
+})
 
 describe('places à pourvoir', () => {
   it('un poste vide ou seulement refusé, jamais un poste pris', () => {
@@ -103,6 +116,25 @@ describe('ordre', () => {
     expect(propose(situation([{ ...other, tags: ['son'] }])).lines).toMatchObject([{ personId: 'a', prefersOtherTypes: true, servedCount: 0 }])
   })
 
+  it('après les autres, qui préfère un autre moment ; les types préférés comptent d’abord', () => {
+    // The plan starts at 10:00 at the church.
+    const evening = person('a', [], { preferredMoments: ['evening'] })
+    const morning = person('b', [], { preferredMoments: ['afternoon', 'morning'], services: [at('2027-03-07')] })
+    const otherType = person('c', [], { preferredTypeIds: ['jeunes'], preferredMoments: ['morning'] })
+    const relative = person('d', [], { preferredMoments: ['evening'], householdId: 'f1', prefersHousehold: true })
+    expect(order(otherType, evening, morning)).toEqual(['b', 'a', 'c'])
+    expect(ranked([relative, evening, morning], situation([]).plan, new Set(['f1'])).map((r) => r.person.id)).toEqual(['b', 'd', 'a'])
+  })
+
+  it('un autre moment préféré n’empêche jamais de proposer, ni d’enregistrer', () => {
+    const s = situation([person('a', ['son'], { preferredMoments: ['evening'] })])
+    expect(obstacle(s.people[0], s.plan)).toBeNull()
+    const { lines, empty } = propose(s)
+    expect([lines, empty]).toMatchObject([[{ personId: 'a', prefersOtherTypes: false, prefersOtherMoments: true }], []])
+    expect(lineProblems(lines, s)).toEqual([])
+    expect(propose({ ...s, plan: { ...s.plan, date: at('2027-03-14', '19:00') } }).lines).toMatchObject([{ prefersOtherMoments: false }])
+  })
+
   it('à égalité, nom, prénom puis identifiant, quel que soit l’ordre reçu', () => {
     const people = [person('3', [], { lastName: 'B' }), person('2', [], { lastName: 'A' }), person('1', [], { lastName: 'A' }), person('4', [], { lastName: 'A', firstName: 'Ada' })]
     expect(order(...people)).toEqual(['4', '1', '2', '3'])
@@ -127,7 +159,7 @@ describe('proposition', () => {
 
   it('donne la date et le nombre de services de l’année', () => {
     const s = situation([person('a', ['son'], { services: [at('2025-01-05'), at('2027-01-03'), at('2027-02-07')] })])
-    expect(propose(s).lines).toEqual([{ personId: 'a', teamId: 'son', position: 'Console', lastServedOn: '2027-02-07', servedCount: 2, prefersOtherTypes: false }])
+    expect(propose(s).lines).toEqual([{ personId: 'a', teamId: 'son', position: 'Console', lastServedOn: '2027-02-07', servedCount: 2, prefersOtherTypes: false, prefersOtherMoments: false }])
   })
 
   it('dit pourquoi un poste reste vide', () => {
@@ -174,8 +206,8 @@ describe('servir en famille', () => {
     expect(lines(situation([z, person('y', ['accueil'], { ...wishes })], {}, both))).toEqual([['z', undefined]])
   })
 
-  it('reste une préférence : indisponibilité, conflit, limite, refus et types préférés passent avant', () => {
-    for (const over of [{ unavailable: true }, { services: [at('2027-03-14')] }, { maxPerMonth: 1 }, { preferredTypeIds: ['jeunes'] }, { status: 'inactif' }]) {
+  it('reste une préférence : indisponibilité, conflit, limite, refus et types et moments préférés passent avant', () => {
+    for (const over of [{ unavailable: true }, { services: [at('2027-03-14')] }, { maxPerMonth: 1 }, { preferredTypeIds: ['jeunes'] }, { preferredMoments: ['evening' as const] }, { status: 'inactif' }]) {
       expect(lines(situation([a, { ...z, ...over }], {}, son, ['f1'])), JSON.stringify(over)).toEqual([['a', undefined]])
     }
     expect(lines(situation([a, z], { assignments: [taken('z', 'Console', 'declined')] }, son, ['f1']))).toEqual([['a', undefined]])
@@ -282,15 +314,17 @@ describe('ProposalService', () => {
 })
 
 describe('PreferencesService', () => {
-  const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null; withHousehold: boolean } }) => ({ ...create, serviceTypes: [{ id: 'culte' }] }))
+  const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null; moments?: DayMoment[]; withHousehold: boolean } }) => ({ ...create, moments: create.moments ?? [], serviceTypes: [{ id: 'culte' }] }))
   const deleteMany = vi.fn()
-  const prisma = { person: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === 'inconnue' ? null : where) }, servicePreference: { upsert, deleteMany } }
+  const findUnique = vi.fn(async (): Promise<unknown> => null)
+  const tx = { $queryRaw: async (_sql: TemplateStringsArray, ids: string[] = []) => ids.filter((id) => id !== 'inconnue').map((id) => ({ id })), servicePreference: { findUnique, upsert, deleteMany }, serviceType: { count: async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.length } }
+  const prisma = { $transaction: async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx) }
   const service = new PreferencesService(prisma as unknown as PrismaService)
   const wish = { maxPerMonth: 2, serviceTypeIds: ['culte'] }
   beforeEach(() => void vi.clearAllMocks())
 
   it('un membre change les siennes, jamais celles d’un autre ; un admin, celles de tous', async () => {
-    expect(await service.save(member, 'sophie', wish)).toEqual({ personId: 'sophie', ...wish, withHousehold: false })
+    expect(await service.save(member, 'sophie', wish)).toEqual({ personId: 'sophie', ...wish, moments: [], withHousehold: false })
     await expect(service.save(member, 'marc', wish)).rejects.toMatchObject({ status: 403 })
     await expect(service.save({ ...member, permissions: ['planning'] }, 'marc', wish)).rejects.toMatchObject({ status: 403 })
     expect(upsert).toHaveBeenCalledTimes(1)
@@ -298,15 +332,24 @@ describe('PreferencesService', () => {
     await expect(service.save(admin, 'inconnue', wish)).rejects.toMatchObject({ status: 404 })
   })
 
-  it('ne garde rien quand il n’y a plus de préférence', async () => {
-    expect(await service.save(member, 'sophie', { maxPerMonth: null, serviceTypeIds: [] })).toEqual({ personId: 'sophie', serviceTypeIds: [], withHousehold: false })
-    expect(deleteMany).toHaveBeenCalledWith({ where: { personId: 'sophie' } })
-    expect(upsert).not.toHaveBeenCalled()
+  it('n’efface la ligne que si elle ne contient plus aucune préférence', async () => {
+    await service.save(member, 'sophie', { maxPerMonth: null, serviceTypeIds: [] })
+    expect(deleteMany).toHaveBeenCalledWith({ where: { personId: 'sophie', maxPerMonth: null, serviceTypes: { none: {} }, moments: { isEmpty: true }, withHousehold: false } })
+  })
+
+  it('range les moments dans l’ordre du jour ; sans ce champ, ceux déjà enregistrés restent', async () => {
+    expect(await service.save(member, 'sophie', { ...wish, moments: ['evening', 'morning'] })).toMatchObject({ moments: ['morning', 'evening'] })
+    findUnique.mockResolvedValueOnce({ personId: 'sophie', maxPerMonth: null, moments: ['evening'], withHousehold: true, serviceTypes: [] })
+    expect(await service.save(member, 'sophie', wish)).toMatchObject({ moments: ['evening'], withHousehold: false })
+    for (const moments of [[], ['afternoon']]) expect(await refusal(ServicePreferenceDto, { ...wish, moments })).toBeUndefined()
+    for (const moments of [null, 'morning', ['nuit'], [null], ['morning', 'morning']]) {
+      const messages = await refusal(ServicePreferenceDto, { ...wish, moments })
+      expect(messages, JSON.stringify(moments)).toEqual([expect.stringContaining('Moments de la journée préférés')])
+    }
   })
 
   it('servir en famille est une préférence à elle seule', async () => {
     expect(await service.save(member, 'sophie', { serviceTypeIds: [], withHousehold: true })).toMatchObject({ withHousehold: true })
-    expect(deleteMany).not.toHaveBeenCalled()
     expect(await refusal(ServicePreferenceDto, { ...wish, withHousehold: 'oui' })).toEqual(['Servir en famille : oui ou non attendu.'])
     expect(await refusal(ServicePreferenceDto, { ...wish, withHousehold: null })).toHaveLength(1)
   })
@@ -327,6 +370,9 @@ describe('PreferencesService', () => {
   it('exige un nombre entier de 1 à 31, sans champ libre', async () => {
     for (const maxPerMonth of [1, 31, null]) expect(await refusal(ServicePreferenceDto, { ...wish, maxPerMonth })).toBeUndefined()
     for (const maxPerMonth of [0, 32, 1.5, '2']) expect(await refusal(ServicePreferenceDto, { ...wish, maxPerMonth })).toHaveLength(1)
+    // Only what was changed: the types may be left out.
+    expect(await refusal(ServicePreferenceDto, { maxPerMonth: 2 })).toHaveLength(1)
+    expect(await refusal(ServicePreferenceDto, { maxPerMonth: 2, previous: { maxPerMonth: null } })).toBeUndefined()
     expect(await refusal(ServicePreferenceDto, { ...wish, comment: 'texte' })).toEqual(['Champ non reconnu : « comment ».'])
   })
 })

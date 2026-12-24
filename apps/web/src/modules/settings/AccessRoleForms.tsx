@@ -6,7 +6,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { changesSince } from '../../lib/changes'
-import { byName, cn } from '../../lib/format'
+import { byName, cn, plural } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
@@ -73,7 +73,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
           <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             {assignedCount > 0
-              ? `Modifier ces droits coupe les sessions de ${assignedCount === 1 ? '1 compte' : `${assignedCount} comptes`}. Les membres concernés devront se reconnecter.`
+              ? `Modifier ces droits coupe les sessions de ${plural(assignedCount, 'compte')}. Les membres concernés devront se reconnecter.`
               : 'Si ce rôle est attribué, modifier ses droits coupe les sessions des membres concernés. Ils devront se reconnecter.'}
           </p>
         )}

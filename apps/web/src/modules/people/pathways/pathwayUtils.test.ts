@@ -1,6 +1,6 @@
 import type { Pathway, PathwayFollowUp } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { around, draftError, dueDay, going, isLate, over, removedSteps, toInput, toStepDrafts } from './pathwayUtils'
+import { around, draftError, dueDay, going, isLate, over, removedSteps, toInput, toRemoved, toStepDrafts } from './pathwayUtils'
 
 const pathway: Pathway = { id: 'v', name: 'Accueil', steps: [{ id: 'a', name: 'Contact', days: 7 }, { id: 'b', name: 'Repas' }, { id: 'c', name: 'Bilan', days: 1 }] }
 const followUp = (id: string, patch: Partial<PathwayFollowUp> = {}): PathwayFollowUp => ({ id, pathwayId: 'v', personId: id, stepId: 'a', enteredAt: '2026-12-01T10:00:00.000Z', events: [], ...patch })
@@ -52,7 +52,8 @@ describe('modifier les étapes', () => {
     // Chosen, then removed as well.
     expect(draftError('Accueil', left, removed, { b: 'gone' })).toMatch('Choisissez')
     expect(draftError('Accueil', left, removed, { b: 'a' })).toBe('')
-    expect(toInput(' Accueil ', left, removed, { b: 'a' })).toEqual({ name: 'Accueil', steps: [pathway.steps[0], pathway.steps[2]], removedSteps: [{ stepId: 'b', toStepId: 'a' }] })
+    expect(toInput(' Accueil ', left)).toEqual({ name: 'Accueil', steps: [pathway.steps[0], pathway.steps[2]] })
+    expect(toRemoved(removed, { b: 'a' }, left)).toEqual([{ stepId: 'b', toStepId: 'a' }])
   })
 
   it('une étape vide part sans question', () => {

@@ -3,8 +3,10 @@ import type { Pathway, PathwayFollowUp } from '@rassemble/shared'
 import { useState } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { Card, CardHeader } from '../../../components/ui/Card'
+import { HistoryPending } from '../../../components/ui/HistoryPending'
 import { todayIn } from '../../../lib/churchTime'
 import { fullName, plural } from '../../../lib/format'
+import { useHistory } from '../../../lib/useHistory'
 import { useAppStore, usePeopleById } from '../../../store/useAppStore'
 import { FollowUpRow } from './FollowUpRow'
 import { going, isLate, over } from './pathwayUtils'
@@ -15,6 +17,7 @@ const OVER_SHOWN = 10
 /** The people of a pathway, step by step, then those who have finished or stopped. */
 export function PathwaySteps({ pathway }: { pathway: Pathway }) {
   const all = useAppStore((s) => s.pathwayFollowUps)
+  const history = useHistory(`pathways/${pathway.id}`)
   const timeZone = useAppStore((s) => s.timeZone)
   const [lateOnly, setLateOnly] = useState(false)
   const [allOver, setAllOver] = useState(false)
@@ -50,7 +53,13 @@ export function PathwaySteps({ pathway }: { pathway: Pathway }) {
         )
       })}
 
-      {!filtering && finished.length > 0 && (
+      {!filtering && !history.ready && (
+        <Card>
+          <CardHeader title="Terminés ou arrêtés" />
+          <HistoryPending error={history.error} retry={history.retry} />
+        </Card>
+      )}
+      {!filtering && history.ready && finished.length > 0 && (
         <Card>
           <CardHeader title={`Terminés ou arrêtés (${finished.length})`} />
           <Rows followUps={allOver ? finished : finished.slice(0, OVER_SHOWN)} pathway={pathway} />

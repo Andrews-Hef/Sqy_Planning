@@ -5,10 +5,10 @@ import { buildSongReport, defaultPeriod, songReportCsv } from './songReport'
 const PARIS = 'Europe/Paris'
 const YEAR = { from: '2026-01-01', to: '2026-12-31' }
 
-const song = (id: string, ccli = '', extra: Partial<Song> = {}): Song => ({ id, title: id, author: 'Autrice', key: '', ccli, link: '', links: [], sections: [], arrangements: [], ...extra })
+const song = (id: string, ccli = '', extra: Partial<Song> = {}): Song => ({ id, title: id, author: 'Autrice', key: '', ccli, link: '', links: [], arrangements: [], ...extra })
 let seq = 0
 const item = (songId?: string, title = songId ?? '', kind: PlanItem['kind'] = 'song'): PlanItem => ({ id: `i${++seq}`, kind, title, durationMin: 4, songId })
-const plan = (id: string, date: string, items: PlanItem[]): Plan => ({ id, serviceTypeId: 'culte', title: id, date, items, assignments: [] })
+const plan = (id: string, date: string, items: PlanItem[]): Plan => ({ id, serviceTypeId: 'culte', title: id, date, moment: 'morning', items, assignments: [] })
 
 beforeEach(() => {
   vi.useFakeTimers()
@@ -78,10 +78,10 @@ describe('buildSongReport', () => {
 })
 
 describe('songReportCsv', () => {
-  const secret = song('=Titre', '123', {
+  const secret = {
+    ...song('=Titre', '123', { arrangements: [{ id: 'x', name: 'Principal', key: 'Sol', link: '', chart: '[Sol]grille inventée' }] }),
     sections: [{ type: 'couplet', text: 'paroles inventées' }],
-    arrangements: [{ id: 'x', name: 'Principal', key: 'Sol', link: '', chart: '[Sol]grille inventée' }],
-  })
+  }
   const plans = [plan('p', '2026-01-04T09:00:00Z', [item('=Titre'), item('=Titre'), item('b'), item(undefined, 'Libre')])]
   const csv = songReportCsv(buildSongReport(plans, [secret, song('b')], YEAR, PARIS))
 

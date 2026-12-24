@@ -1,5 +1,6 @@
 import type { Group, GroupJoinRequest, GroupLink, GroupMeeting, MeetingAnswer } from '@rassemble/shared'
 import { api, type GroupLinkInput, type MeetingInput, type NewMeetingInput } from '../lib/api'
+import type { Changes } from '../lib/changes'
 import { withMessageCount, withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer } from '../modules/groups/meetingUtils'
 import { nullify, put, type Slice } from './slice'
@@ -9,7 +10,7 @@ export interface GroupsActions {
   // Groups
   /** Returns its id. */
   addGroup: (input: Omit<Group, 'id' | 'memberIds'>, id: string) => Promise<string>
-  updateGroup: (id: string, patch: Partial<Omit<Group, 'id' | 'memberIds'>>) => Promise<void>
+  updateGroup: (id: string, patch: Changes<Omit<Group, 'id' | 'memberIds'>>) => Promise<void>
   removeGroup: (id: string) => void
   addGroupMembers: (groupId: string, personIds: string[]) => void
   /** The current user joins an open group. */
@@ -27,7 +28,7 @@ export interface GroupsActions {
   /** Not optimistic: the server computes the dates of the series. */
   addGroupMeetings: (groupId: string, input: NewMeetingInput, id: string) => Promise<void>
   /** Not optimistic: the server checks the new time. */
-  updateGroupMeeting: (meeting: GroupMeeting, patch: MeetingInput) => Promise<void>
+  updateGroupMeeting: (meeting: GroupMeeting, patch: Changes<MeetingInput>) => Promise<void>
   cancelGroupMeeting: (meeting: GroupMeeting, cancelled: boolean) => void
   removeGroupMeeting: (meeting: GroupMeeting) => void
   answerGroupMeeting: (meeting: GroupMeeting, answer: MeetingAnswer) => void
@@ -35,7 +36,7 @@ export interface GroupsActions {
   // Links of a group, managed by its leader and admins
   /** Not optimistic: the server checks the address and the number of links. */
   addGroupLink: (groupId: string, input: GroupLinkInput, id: string) => Promise<void>
-  updateGroupLink: (link: GroupLink, input: GroupLinkInput) => Promise<void>
+  updateGroupLink: (link: GroupLink, input: Changes<GroupLinkInput>) => Promise<void>
   removeGroupLink: (link: GroupLink) => void
 }
 

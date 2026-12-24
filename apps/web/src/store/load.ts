@@ -1,7 +1,8 @@
 import type { BootstrapData, HistoryData, HistoryScope } from '@rassemble/shared'
 import { api } from '../lib/api'
 import { setDisplayZone } from '../lib/format'
-import { ApiError, ConnectionError } from '../lib/http'
+import { ApiError, ConnectionError, isBusy } from '../lib/http'
+import type { DepartmentRequestActions } from './departmentRequests'
 import { pageData } from './history'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
@@ -11,7 +12,16 @@ import { useConnectionStore } from './useConnectionStore'
 /** A member receives nothing of the others' fiches but their names. */
 const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
 
-const isDiscussion = (scope: HistoryScope) => scope.startsWith('groups/') || scope.startsWith('messages/')
+const DATA = Object.keys(EMPTY) as (keyof typeof EMPTY)[]
+
+/** Read in full: the answer replaces these lists. One changed here meanwhile means the answer may be too old. */
+function fullLists(scope: HistoryScope): (keyof HistoryData)[] {
+  if (scope === 'tasks' || scope === 'announcements') return [scope]
+  if (scope.startsWith('groups/') || scope.startsWith('messages/')) return ['groupMessages', 'groupMeetings']
+  if (scope.startsWith('pathways/') || scope.startsWith('people/')) return ['pathwayFollowUps']
+  if (scope.startsWith('songs/') || scope.startsWith('plans/')) return ['songLyrics']
+  return []
+}
 const forbidden = (err: unknown) => err instanceof ApiError && err.status === 403
 const missingGroup = (scope: HistoryScope, err: unknown) => scope.startsWith('messages/') && err instanceof ApiError && err.status === 404
 
@@ -44,7 +54,7 @@ function snapshot(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<
     accounts: data.accounts ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
     households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [],
     customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [],
-    pathways: data.pathways ?? [], pathwayFollowUps: data.pathwayFollowUps ?? [],
+    pathways: data.pathways ?? [],
   }
 }
 
@@ -55,11 +65,13 @@ export interface LoadActions {
   openHistory: (scope: HistoryScope) => () => void
   /** Reads it again after a failure. */
   readHistory: (scope: HistoryScope) => Promise<void>
+  /** Number of `load` started. */
+  loadCount: () => number
   clear: () => void
   dismissError: () => void
 }
 
-export const loadActions: Slice<LoadActions> = ({ set, get }) => {
+export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'refreshRequests'>> = ({ set, get }) => {
   /** What the open pages show, one entry per page. */
   let opened: HistoryScope[] = []
   /** Number of `load` started: each one reads the history of the open pages again. */
@@ -79,13 +91,16 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
   return {
     load: async () => {
       const userId = useAuthStore.getState().session?.user.id
+      if (get().requestPage) void get().refreshRequests()
       let loadId = ++loads
       let baseline = get()
-      const writesOvertook = () => get().tasks !== baseline.tasks || get().groupMessages !== baseline.groupMessages || get().accounts !== baseline.accounts || get().accessRoles !== baseline.accessRoles
+      // Whatever was saved here meanwhile: the answer may have been read before it, and this screen is not told of its own changes.
+      const writesOvertook = () => DATA.some((key) => get()[key] !== baseline[key])
       // Only the latest refresh for this session can replace the snapshot.
       const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
-      if (get().status !== 'ready' && !useConnectionStore.getState().interrupted) set({ status: 'loading' })
+      const { interrupted, busy, setBusy } = useConnectionStore.getState()
+      if (get().status !== 'ready' && !interrupted && !busy) set({ status: 'loading' })
       try {
         let data = await api.bootstrap()
         if (outdated()) return
@@ -115,7 +130,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         // Again for the pages opened meanwhile: nothing they show may be missing from what is set below.
         for (let left = opened; left.length > 0 && !outdated(); left = opened.filter((x) => !read.has(x) && !failures.has(x))) {
           await Promise.all([...new Set(left)].map(async (scope) => {
-            if (scope === 'tasks' || isDiscussion(scope)) latestRead.set(scope, loadId)
+            if (fullLists(scope).length) latestRead.set(scope, loadId)
             try {
               read.set(scope, await readPart(scope, data))
             } catch (err) {
@@ -128,7 +143,8 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         }
         if (outdated()) return
         // A confirmed write or a newer page may have overtaken a full-list read.
-        const superseded = opened.some((scope) => (scope === 'tasks' || isDiscussion(scope)) && latestRead.get(scope) !== loadId)
+        setBusy([...failures.values()].some(isBusy))
+        const superseded = opened.some((scope) => fullLists(scope).length > 0 && latestRead.get(scope) !== loadId)
         if (writesOvertook() || superseded) return get().load()
         // The group may have disappeared while its page was closing.
         if (hidden.size) data = { ...data, ...withoutGroups(data, hidden) }
@@ -163,7 +179,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
             set({ history, ...withoutGroups(current, lost), groups: data.groups, groupRequests: data.groupRequests, groupLinks: data.groupLinks })
           } else set({ history })
           if (current.status !== 'ready') set({ status: 'error', error: failed[0][1].message })
-          else if (toast) set({ error: toast.message })
+          else if (toast && !(busy && isBusy(toast))) set({ error: toast.message })
           return
         }
         setDisplayZone(data.timeZone)
@@ -171,13 +187,14 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         set({ ...snapshot(data, new Map(parts)), history: Object.fromEntries(opened.map((x) => [x, 'ready'])), status: 'ready', ...(get().status !== 'ready' && { error: null }) })
       } catch (err) {
         if (outdated()) return
+        setBusy(isBusy(err))
         const message = (err as Error).message
         // The pages still waiting for their history say why; the others keep what they show.
         const current = get().history
         set({ history: Object.fromEntries(opened.map((x) => [x, x === 'tasks' ? failedTasks('La liste des tâches doit être actualisée.') : current[x] ?? { error: message }])) })
         if (get().status !== 'ready') set({ status: 'error', error: message })
-        // An interruption has its own notice (DataGate) and the reload is automatic.
-        else if (!(err instanceof ConnectionError)) set({ error: message })
+        // An interruption has its own notice (DataGate) and the reload is automatic. Too busy: said once, not at each new try.
+        else if (!(err instanceof ConnectionError) && !(busy && isBusy(err))) set({ error: message })
       }
     },
     openHistory: (scope) => {
@@ -196,7 +213,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
     readHistory: async (scope) => {
       if (retryTogether.has(scope)) return get().load()
       const before = loads
-      const { tasks, groupMessages } = get()
+      const start = get()
       const request = Symbol()
       latestRead.set(scope, request)
       // A `load` started since reads it too, and more recently; a closed page no longer needs it.
@@ -205,9 +222,7 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
       try {
         const part = await readPart(scope, get())
         if (superseded() || !opened.includes(scope)) return
-        if ((scope === 'tasks' && get().tasks !== tasks) || (isDiscussion(scope) && get().groupMessages !== groupMessages)) {
-          return get().readHistory(scope)
-        }
+        if (fullLists(scope).some((list) => get()[list] !== start[list])) return get().readHistory(scope)
         set((s) => ({ ...pageData(s, new Map([[scope, part]])), history: { ...s.history, [scope]: 'ready' } }))
       } catch (err) {
         if (superseded()) return
@@ -226,11 +241,13 @@ export const loadActions: Slice<LoadActions> = ({ set, get }) => {
         if (latestRead.get(scope) === request) latestRead.delete(scope)
       }
     },
+    loadCount: () => loads,
     clear: () => {
       loads++
+      useConnectionStore.getState().setBusy(false)
       latestRead.clear()
       retryTogether.clear()
-      set({ ...EMPTY, status: 'idle', error: null, history: {} })
+      set({ ...EMPTY, status: 'idle', error: null, history: {}, requestDesk: undefined, requestSettings: undefined, requestError: undefined, requestPage: undefined, requestRead: undefined })
     },
     dismissError: () => set({ error: null }),
   }
