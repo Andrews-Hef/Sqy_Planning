@@ -7,7 +7,6 @@ import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
-import { Prisma } from '../generated/prisma/client'
 import type { RegistrationsService } from '../calendar/registrations.controller'
 import type { OrganizationService } from '../organization/organization.controller'
 import { CreateHouseholdDto, HouseholdsController, HouseholdsService } from '../people/households.controller'
@@ -29,7 +28,7 @@ class FakeDb {
 
   private add(rows: Member[]) {
     for (const m of rows) {
-      if (this.members.some((x) => x.personId === m.personId)) throw new Prisma.PrismaClientKnownRequestError('Unique', { code: 'P2002', clientVersion: 'test' })
+      if (this.members.some((x) => x.personId === m.personId)) throw new Error('household_members_pkey')
       this.members.push(m)
     }
   }
@@ -56,6 +55,7 @@ class FakeDb {
       this.households.set(where.id, data.name)
       return this.row(where.id)
     },
+    findUnique: async ({ where }: { where: { id: string } }) => (this.households.has(where.id) ? this.row(where.id) : null),
     findUniqueOrThrow: async ({ where }: { where: { id: string } }) => this.row(where.id),
     deleteMany: async ({ where }: { where: { id: string; members?: { none: object } } }) => {
       if (!this.households.has(where.id) || (where.members && this.members.some((m) => m.householdId === where.id))) return { count: 0 }
@@ -66,6 +66,8 @@ class FakeDb {
   }
   householdMember = {
     count: async ({ where }: { where: { personId: string; householdId: { notIn: string[] } } }) => this.members.filter((m) => m.personId === where.personId && !where.householdId.notIn.includes(m.householdId)).length,
+    findMany: async ({ where }: { where: { personId: { in: string[] } } }) =>
+      this.members.filter((m) => where.personId.in.includes(m.personId)).map((m) => ({ ...m, person: { firstName: m.personId.toUpperCase(), lastName: 'Essai' }, household: { name: this.households.get(m.householdId) } })),
     createMany: async ({ data }: { data: Member[] }) => this.add(data),
     updateMany: async ({ where, data }: { where: Omit<Member, 'role'>; data: Pick<Member, 'role'> }) => {
       const found = this.members.filter((m) => m.personId === where.personId && m.householdId === where.householdId)
@@ -123,7 +125,7 @@ describe('foyers', () => {
   it('refuse une personne qui a déjà un foyer', async () => {
     await expect(service.create(admin, { id: 'f3', name: 'Autre', members: [{ personId: 'a', role: 'adulte' }] })).rejects.toThrow(ConflictException)
     await service.create(admin, { id: 'f2', name: 'Autre', members: [{ personId: 'c', role: 'adulte' }] })
-    await expect(service.addMembers('f2', { members: [{ personId: 'b', role: 'adulte' }] })).rejects.toThrow('fait déjà partie d’un foyer')
+    await expect(service.addMembers('f2', { members: [{ personId: 'b', role: 'adulte' }] })).rejects.toThrow('B Essai fait déjà partie d’un autre foyer (« Foyer Test »).')
   })
 
   it('supprimer un foyer garde les fiches', async () => {

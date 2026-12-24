@@ -11,7 +11,7 @@ import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { hasText, SECTION_TYPES, SONG_INCLUDE, toSections, toSong, toSongLinks } from '../common/mappers'
-import { createOnce, idWithin } from '../common/once'
+import { createOnce, idWithin, replayed } from '../common/once'
 import { checkNewLink, checkNewLinks, IsWebLink } from '../common/web-link'
 import { fold } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
@@ -141,7 +141,7 @@ export class SongsService {
       const current = await tx.song.findUnique({ where: { id }, include: SONG_INCLUDE })
       // A song always has an arrangement: without one, it is being deleted.
       if (!current?.arrangements.length) throw new NotFoundException('Chant introuvable')
-      checkPrevious(dto, toSong(current))
+      if (checkPrevious(dto, toSong(current))) return replayed(toSong(current))
       checkNewLink(link, current.arrangements[0].link, 'http', 'https')
       if (links) checkNewLinks(links, toSongLinks(current.links), 'http', 'https')
       const song = await tx.song.update({

@@ -5,7 +5,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockRow } from '../common/locks'
 import { toHeadcount } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -76,7 +76,7 @@ export class HeadcountsService {
       await lockRow(tx, 'headcounts', id)
       const current = await tx.headcount.findUnique({ where: { id } })
       if (!current) throw new NotFoundException('Comptage introuvable')
-      checkPrevious({ ...data, previous: dto.previous }, toHeadcount(current))
+      if (checkPrevious({ ...data, previous: dto.previous }, toHeadcount(current))) return replayed(toHeadcount(current))
       return toHeadcount(await tx.headcount.update({ where: { id }, data }))
     })
   }

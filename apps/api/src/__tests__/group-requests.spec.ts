@@ -52,9 +52,15 @@ class FakeDb {
   }
   groupMember = {
     createMany: async ({ data }: any) => {
-      for (const m of data) if (!this.members.some((x) => matches(x, m))) this.members.push(m)
+      const added = data.filter((m: any) => !this.members.some((x) => matches(x, m)))
+      this.members.push(...added)
+      return { count: added.length }
     },
-    deleteMany: async ({ where }: any) => void (this.members = this.members.filter((m) => !matches(m, where))),
+    deleteMany: async ({ where }: any) => {
+      const before = this.members.length
+      this.members = this.members.filter((m) => !matches(m, where))
+      return { count: before - this.members.length }
+    },
   }
   groupMessage = {
     groupBy: async () => [],

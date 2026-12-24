@@ -7,7 +7,7 @@ import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockRow } from '../common/locks'
 import { toPerson, toPersonList } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -102,7 +102,8 @@ export class PersonListsService {
   update(id: string, dto: UpdatePersonListDto) {
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'person_lists', id)
-      checkPrevious(dto, await this.find(id, tx))
+      const current = await this.find(id, tx)
+      if (checkPrevious(dto, current)) return replayed(current)
       return toPersonList(await tx.personList.update({ where: { id }, data: { name: dto.name, ...(dto.criteria && { criteria: await this.criteria(dto.criteria, tx) }) } }))
     })
   }

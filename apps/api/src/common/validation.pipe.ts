@@ -50,6 +50,7 @@ export const FIELD_LABELS: Record<string, string> = {
   description: 'Description',
   details: 'Détail',
   direction: 'Sens du déplacement',
+  past: 'Élément à dépasser',
   done: 'Tâche faite',
   donationUrl: 'Lien de don',
   dueDate: 'Date limite',

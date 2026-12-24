@@ -166,7 +166,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     expect(changed).toMatchObject({ status: 409, text: expect.stringContaining('sans vos derniers changements') })
     expect(await prisma.task.findUniqueOrThrow({ where: { id } })).toMatchObject({ details: '' })
     await api.call('admin', 'DELETE', `/tasks/${id}`)
-    expect(await api.call('admin', 'POST', '/tasks', { id, title: RUN })).toMatchObject({ status: 409, data: { message: TAKEN } })
+    expect(await api.call('admin', 'POST', '/tasks', { id, title: RUN })).toMatchObject({ status: 409, text: expect.stringContaining('Votre premier envoi a bien été enregistré, mais') })
     expect(await prisma.task.count({ where: { id } })).toBe(0)
   })
 

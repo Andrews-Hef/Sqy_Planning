@@ -7,7 +7,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockBookings, lockRow } from '../common/locks'
 import { toResource } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
@@ -57,7 +57,7 @@ export class ResourcesService {
       await lockRow(tx, 'resources', id)
       const current = await tx.resource.findUnique({ where: { id } })
       if (!current) throw new NotFoundException('Salle ou matériel introuvable')
-      checkPrevious(dto, toResource(current))
+      if (checkPrevious(dto, toResource(current))) return replayed(toResource(current))
       const kind = dto.kind ?? current.kind
       const row = await tx.resource.update({
         where: { id },

@@ -6,7 +6,8 @@ import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { MoveDto, moved } from '../common/move'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
@@ -49,10 +50,6 @@ export class CreateItemDto {
 export class UpdateItemDto extends PartialType(CreateItemDto) {
   /** What the changed fields held when the form opened: see checkPrevious. */
   @IsOptional() @IsObject() previous?: object
-}
-
-class MoveItemDto {
-  @IsIn([-1, 1]) direction: -1 | 1
 }
 
 class CreateAssignmentDto {
@@ -126,7 +123,8 @@ export class PlansService {
     const { id: _id, previous: _previous, date, series, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
       await lockPlan(tx, id)
-      checkPrevious(dto, await this.get(id, tx))
+      const current = await this.get(id, tx)
+      if (checkPrevious(dto, current)) return replayed(current)
       const plan = await tx.plan.update({
         where: { id },
         data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
@@ -157,7 +155,7 @@ export class PlansService {
       const song = await this.songChoice(dto, undefined, tx)
       if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
       const last = await tx.planItem.aggregate({ where: { planId }, _max: { position: true } })
-      await tx.planItem.create({ data: { ...dto, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
+      await tx.planItem.create({ data: { ...dto, personId: dto.personId || null, songId: dto.songId || null, description: dto.description || null, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
       return this.get(planId, tx)
     }
     return createOnce(this.prisma, { user, kind: 'planItem', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.planItem.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
@@ -168,7 +166,7 @@ export class PlansService {
     return this.prisma.$transaction(async (tx) => {
       await lockPlan(tx, planId)
       const current = await this.ensureItem(planId, itemId, tx)
-      checkPrevious(dto, toPlanItem(current))
+      if (checkPrevious(dto, toPlanItem(current))) return replayed(await this.get(planId, tx))
       await tx.planItem.update({
         where: { id: itemId },
         data: {
@@ -193,21 +191,21 @@ export class PlansService {
     return this.get(planId)
   }
 
-  async moveItem(planId: string, itemId: string, direction: -1 | 1) {
+  async moveItem(planId: string, itemId: string, move: MoveDto) {
     await this.ensureItem(planId, itemId)
-    await this.reorder(planId, async (_tx, ids) => {
-      const from = ids.indexOf(itemId)
-      if (from < 0) throw new NotFoundException('Élément introuvable')
-      const to = from + direction
-      if (to >= 0 && to < ids.length) [ids[from], ids[to]] = [ids[to], ids[from]]
-      return ids
+    const changed = await this.reorder(planId, async (_tx, ids) => {
+      if (!ids.includes(itemId)) throw new NotFoundException('Élément introuvable')
+      const items = ids.map((id) => ({ id }))
+      return moved(items, itemId, move).map((it) => it.id)
     })
-    return this.get(planId)
+    const plan = await this.get(planId)
+    return changed ? plan : replayed(plan)
   }
 
   /**
    * Gives every item its place, 0 to n, in the order `change` returns. One change at a time per plan:
    * two quick clicks would otherwise read the same order, and leave two items at the same place.
+   * False when nothing moved.
    */
   private reorder(planId: string, change: (tx: Prisma.TransactionClient, ids: string[]) => Promise<string[]>) {
     return this.prisma.$transaction(async (tx) => {
@@ -215,7 +213,9 @@ export class PlansService {
       const items = await tx.planItem.findMany({ where: { planId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, position: true } })
       const places = new Map(items.map((it) => [it.id, it.position]))
       const ids = await change(tx, items.map((it) => it.id))
-      for (const [position, id] of ids.entries()) if (places.get(id) !== position) await tx.planItem.update({ where: { id }, data: { position } })
+      const wrong = [...ids.entries()].filter(([position, id]) => places.get(id) !== position)
+      for (const [position, id] of wrong) await tx.planItem.update({ where: { id }, data: { position } })
+      return wrong.length > 0
     })
   }
 
@@ -273,14 +273,16 @@ export class PlansService {
 
   /** Admins change any status; a member may only answer for themselves. */
   async setStatus(user: AuthUser, planId: string, assignmentId: string, status: (typeof STATUSES)[number]) {
-    const plan = await this.prisma.$transaction(async (tx) => {
+    const { plan, same } = await this.prisma.$transaction(async (tx) => {
+      const read = () => tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
       const a = await this.lockAssignment(tx, planId, assignmentId)
       if (!can(user, 'planning') && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
+      if (a.status === status) return { plan: await read(), same: true }
       if (!can(user, 'planning') && status !== 'declined') await this.openPositions.checkReturn(tx, a)
       await tx.assignment.update({ where: { id: assignmentId }, data: { status } })
-      return tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
+      return { plan: await read(), same: false }
     })
-    return toPlanFor(user)(plan)
+    return same ? replayed(toPlanFor(user)(plan)) : toPlanFor(user)(plan)
   }
 
   async unassign(planId: string, assignmentId: string) {
@@ -322,8 +324,8 @@ export class PlansController {
   }
 
   @Roles('admin') @Delegate('planning') @Post(':id/items/:itemId/move') @HttpCode(200)
-  moveItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: MoveItemDto) {
-    return this.service.moveItem(id, itemId, dto.direction)
+  moveItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: MoveDto) {
+    return this.service.moveItem(id, itemId, dto)
   }
 
   @Roles('admin') @Delegate('planning') @Delete(':id/items/:itemId')

@@ -4,6 +4,7 @@ import { Transform } from 'class-transformer'
 import { IsEmail, IsNotEmpty, IsObject, IsOptional, IsString, MaxLength, ValidateIf } from 'class-validator'
 import { Public, Roles } from '../auth/decorators'
 import { lockRow } from '../common/locks'
+import { replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
@@ -55,7 +56,7 @@ export class OrganizationService {
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, 'organization', 1)
       const current = await tx.organization.findUnique({ where: { id: 1 } })
-      if (current) checkPrevious(dto, toOrganization(current))
+      if (current && checkPrevious(dto, toOrganization(current))) return replayed(toOrganization(current))
       return toOrganization(await tx.organization.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data }))
     })
   }

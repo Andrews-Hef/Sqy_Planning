@@ -37,7 +37,7 @@ import { Clearable } from '../common/clearable'
 import { isRealDay } from '../common/days'
 import { lockRow } from '../common/locks'
 import { toAnnouncement } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
@@ -166,7 +166,7 @@ export class AnnouncementsService {
         checkOwnPending(user, current, 'modifiée')
         if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
       }
-      checkPrevious(dto, toAnnouncement(current))
+      if (checkPrevious(dto, toAnnouncement(current))) return replayed(toAnnouncement(current))
       checkNewLink(fields.link, current.link, 'https')
       const data = columns(fields, {
         startDate: day(current.startDate),
@@ -185,11 +185,13 @@ export class AnnouncementsService {
       await lockRow(tx, 'announcements', id)
       const current = await tx.announcement.findUnique({ where: { id } })
       if (!current) throw new NotFoundException('Annonce introuvable')
-      checkPrevious(
-        { ...data, previous },
+      const decision = { status, rejectionReason: data.rejectionReason || null, previous }
+      const decided = checkPrevious(
+        decision,
         toAnnouncement(current),
         'Cette annonce a changé depuis que vous l’avez lue. Rien n’a été enregistré : revenez à la liste, relisez-la, puis acceptez-la ou refusez-la.',
       )
+      if (decided) return replayed(toAnnouncement(current))
       return toAnnouncement(await tx.announcement.update({ where: { id }, data }))
     })
   }

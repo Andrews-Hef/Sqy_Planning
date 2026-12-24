@@ -25,12 +25,14 @@ import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
 import { lockRow, lockServing } from '../common/locks'
 import { checkLoss, ConfirmedLossDto } from '../common/loss'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
+import { goneMessage } from '../common/prisma-exception.filter'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { checkTypes } from './preferences.controller'
 import { servingFields, teamLossText, typeLossText } from './rules'
 
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value)
@@ -92,12 +94,19 @@ export class SetupService {
     return (agg._max.sortOrder ?? -1) + 1
   }
 
+  /** A form left open may still offer a team or a type deleted since. Call it under lockServing. */
+  private async checkServing(tx: Prisma.TransactionClient, { teamIds, serviceTypeIds }: { teamIds?: string[]; serviceTypeIds?: string[] }) {
+    if (teamIds && (await tx.team.count({ where: { id: { in: teamIds } } })) < new Set(teamIds).size) throw new ConflictException(goneMessage('teamId'))
+    if (serviceTypeIds) await checkTypes(tx, serviceTypeIds)
+  }
+
   // ── Service types ──
 
   createType(user: AuthUser, dto: CreateServiceTypeDto) {
     const { teamIds, template, ...rest } = dto
     const create = async (tx: Prisma.TransactionClient) => {
       await lockServing(tx)
+      await this.checkServing(tx, { teamIds })
       const type = await tx.serviceType.create({
         data: {
           ...rest,
@@ -122,7 +131,8 @@ export class SetupService {
       const current = await tx.serviceType.findUnique({ where: { id }, include: { teams: { select: { id: true } } } })
       if (!current) throw new NotFoundException(TYPE_NOT_FOUND)
       const now = { ...toServiceType(current), teamIds: current.teams.map((t) => t.id) }
-      checkPrevious({ ...servingFields(dto, 'teamIds'), previous: dto.previous && servingFields(dto.previous, 'teamIds') }, servingFields(now, 'teamIds'))
+      if (checkPrevious({ ...servingFields(dto, 'teamIds'), previous: dto.previous && servingFields(dto.previous, 'teamIds') }, servingFields(now, 'teamIds'))) return replayed(toServiceType(current))
+      await this.checkServing(tx, { teamIds })
       const type = await tx.serviceType.update({
         where: { id },
         data: {
@@ -164,6 +174,7 @@ export class SetupService {
     const create = async (tx: Prisma.TransactionClient) => {
       await this.checkTeamTag(tx, user, tag || rest.name)
       await lockServing(tx)
+      await this.checkServing(tx, { serviceTypeIds })
       const team = await tx.team.create({
         data: {
           ...rest,
@@ -189,7 +200,8 @@ export class SetupService {
       await lockRow(tx, 'teams', id)
       const current = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
       if (!current) throw new NotFoundException(TEAM_NOT_FOUND)
-      checkPrevious({ ...servingFields(dto, 'serviceTypeIds'), previous: dto.previous && servingFields(dto.previous, 'serviceTypeIds') }, servingFields(toTeam(current), 'serviceTypeIds'))
+      if (checkPrevious({ ...servingFields(dto, 'serviceTypeIds'), previous: dto.previous && servingFields(dto.previous, 'serviceTypeIds') }, servingFields(toTeam(current), 'serviceTypeIds'))) return replayed(toTeam(current))
+      await this.checkServing(tx, { serviceTypeIds })
       const newTag = tag === undefined ? undefined : tag || rest.name || undefined
       if (newTag !== undefined && newTag !== current.tag) await this.checkTeamTag(tx, user, newTag)
       const team = await tx.team.update({

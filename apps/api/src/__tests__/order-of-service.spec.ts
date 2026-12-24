@@ -53,17 +53,17 @@ function setup(...ids: string[]) {
 describe('ordre du déroulé', () => {
   it('déplace un élément d’une place, sans sortir du déroulé', async () => {
     const { svc, order } = setup('a', 'b', 'c')
-    await svc.moveItem('p1', 'a', 1)
+    await svc.moveItem('p1', 'a', { direction: 1 })
     expect(order()).toBe('bac')
-    await svc.moveItem('p1', 'b', -1)
-    await svc.moveItem('p1', 'c', 1)
+    await svc.moveItem('p1', 'b', { direction: -1 })
+    await svc.moveItem('p1', 'c', { direction: 1 })
     expect(order()).toBe('bac')
   })
 
   it('des changements au même instant s’appliquent l’un après l’autre, sans place en double', async () => {
     const { svc, order } = setup('a', 'b', 'c', 'd')
     const added = (title: string) => svc.addItem(ADMIN, 'p1', { kind: 'item', title, durationMin: 1 })
-    await Promise.all([svc.moveItem('p1', 'a', 1), svc.moveItem('p1', 'a', 1), svc.removeItem('p1', 'd'), added('e'), added('f')])
+    await Promise.all([svc.moveItem('p1', 'a', { direction: 1 }), svc.moveItem('p1', 'a', { direction: 1 }), svc.removeItem('p1', 'd'), added('e'), added('f')])
     expect(order()).toBe('bcaef')
   })
 })

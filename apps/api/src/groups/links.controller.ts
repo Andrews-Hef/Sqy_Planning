@@ -5,7 +5,7 @@ import { Transform } from 'class-transformer'
 import { IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
 import { toGroupLink } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { IsWebLink } from '../common/web-link'
@@ -62,7 +62,7 @@ export class GroupLinksService {
       const { previous: _previous, ...data } = dto
       const current = await tx.groupLink.findFirst({ where: { id, groupId } })
       if (!current) throw new NotFoundException('Lien introuvable')
-      checkPrevious(dto, toGroupLink(current))
+      if (checkPrevious(dto, toGroupLink(current))) return replayed(toGroupLink(current))
       return toGroupLink(await tx.groupLink.update({ where: { id }, data }))
     })
   }

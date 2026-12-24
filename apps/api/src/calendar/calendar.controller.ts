@@ -24,7 +24,7 @@ import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockBookings, lockEvent, lockRow } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
@@ -180,7 +180,7 @@ export class CalendarService {
       await lockRow(tx, 'events', id)
       const current = await tx.calendarEvent.findUnique({ where: { id }, include: EVENT_INCLUDE })
       if (!current) throw new NotFoundException('Événement introuvable')
-      checkPrevious({ ...eventFields(dto), previous: eventFields(previous) }, eventFields({ registration: null, ...toEvent(current) }))
+      if (checkPrevious({ ...eventFields(dto), previous: eventFields(previous) }, eventFields({ registration: null, ...toEvent(current) }))) return replayed(await this.load(tx, id))
       const startDate = start ? new Date(start) : current.start
       const durationMin = dto.durationMin ?? current.durationMin
       // New time or new bookings: check the bookings that will apply.

@@ -6,7 +6,7 @@ import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { lockRow, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toOpenPosition, toPlanFor } from '../common/mappers'
-import { createOnce } from '../common/once'
+import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import type { Assignment, Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -69,14 +69,15 @@ export class OpenPositionsService {
       await lockRow(tx, 'open_positions', id)
       const current = await tx.openPosition.findUnique({ where: { id } })
       if (!current) throw new NotFoundException(CLOSED)
-      checkPrevious(dto, toOpenPosition(current))
+      if (checkPrevious(dto, toOpenPosition(current))) return replayed(toOpenPosition(current))
       return toOpenPosition(await tx.openPosition.update({ where: { id }, data: { seats: dto.seats } }))
     })
   }
 
   /** People already signed up stay scheduled. */
   async close(id: string) {
-    await this.prisma.openPosition.delete({ where: { id } })
+    const { count } = await this.prisma.openPosition.deleteMany({ where: { id } })
+    if (!count) throw new NotFoundException(CLOSED)
   }
 
   async signUp(user: AuthUser, id: string, dto: SignUpDto) {

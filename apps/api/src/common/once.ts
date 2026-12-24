@@ -11,6 +11,7 @@ const KEPT_MS = 2 * 24 * 3_600_000
 
 /** Same words as a duplicate refused by the database: says nothing about what has this id. */
 const TAKEN = 'Cet élément existe déjà.'
+const DELETED = 'Votre premier envoi a bien été enregistré, mais ce qu’il avait créé a été supprimé ou traité depuis. Rechargez la page pour voir où en sont les choses.'
 const CHANGED = 'Votre premier envoi a bien été enregistré, sans vos derniers changements. Modifiez plutôt ce qui est enregistré : envoyer de nouveau créerait un doublon.'
 
 // A form of 30 questions of 30 choices, an import of 1 000 fiches, or a long wait for the first request.
@@ -20,6 +21,15 @@ const replays = new WeakSet<object>()
 
 /** True for an answer given a second time: nothing was written, so nothing goes in the journal. */
 export const isReplay = (result: unknown) => typeof result === 'object' && result !== null && replays.has(result)
+
+/**
+ * Marks an answer as given a second time. Any write that finds the state it was asked for already in
+ * place, read under its lock, writes nothing and returns this: no second line in the journal.
+ */
+export function replayed<T extends object>(result: T): T {
+  replays.add(result)
+  return result
+}
 
 /** The same fields give the same text, whatever their order. */
 const sorted = (_key: string, value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value)
@@ -52,20 +62,20 @@ export async function createOnce<T extends object, R extends { id?: string }>(pr
   if (!id) return prisma.$transaction(create, OPTIONS)
 
   const contentHash = hashOf(content)
-  const { result, replayed } = await prisma.$transaction(async (tx) => {
+  const { result, again } = await prisma.$transaction(async (tx) => {
     const { count } = await tx.creation.createMany({ data: [{ id, kind, authorId: user.id, contentHash }], skipDuplicates: true })
-    if (count) return { result: await create(tx), replayed: false }
+    if (count) return { result: await create(tx), again: false }
 
     const first = await tx.creation.findUnique({ where: { id } })
     if (first?.authorId !== user.id || first.kind !== kind) throw new ConflictException(TAKEN)
     if (first.contentHash !== contentHash) throw new ConflictException(CHANGED)
     const existing = await read(tx, id)
     // Deleted since: sending the form again must not bring it back.
-    if (!existing) throw new ConflictException(TAKEN)
-    return { result: existing, replayed: true }
+    if (!existing) throw new ConflictException(DELETED)
+    return { result: existing, again: true }
   }, OPTIONS)
-  if (replayed) replays.add(result)
-  else void forgetOld(prisma)
+  if (again) return replayed(result)
+  void forgetOld(prisma)
   return result
 }
 

@@ -43,9 +43,11 @@ export async function writeCustomValues(tx: Tx, personId: string, inputs: Custom
   const current = await tx.customValue.findMany({ where: { personId, fieldId: { in: writes.map((w) => w.fieldId) } } })
   const sent = Object.fromEntries(writes.map((w) => [w.fieldId, w.columns && toCustomValue(w.columns)]))
   const opened = Object.fromEntries(writes.flatMap((w) => (w.previous === undefined ? [] : [[w.fieldId, w.previous]])))
-  checkPrevious({ ...sent, previous: opened }, Object.fromEntries(current.map((v) => [v.fieldId, toCustomValue(v)])))
+  const same = checkPrevious({ ...sent, previous: opened }, Object.fromEntries(current.map((v) => [v.fieldId, toCustomValue(v)])))
+  if (same) return false
   for (const { fieldId, columns } of writes) {
     if (columns) await tx.customValue.upsert({ where: { personId_fieldId: { personId, fieldId } }, create: { personId, fieldId, ...columns }, update: columns })
     else await tx.customValue.deleteMany({ where: { personId, fieldId } })
   }
+  return true
 }

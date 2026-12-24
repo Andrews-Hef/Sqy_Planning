@@ -3,6 +3,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler'
 import type { AuthUser, CalendarSubscription, CalendarSubscriptionLink } from '@rassemble/shared'
 import { CurrentUser, Public } from '../auth/decorators'
 import { hashToken, newLinkToken } from '../auth/tokens'
+import { replayed } from '../common/once'
 import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
 import { type IcalEvent, toIcal } from './ical'
@@ -41,7 +42,8 @@ export class SubscriptionService {
   }
 
   async remove(user: AuthUser) {
-    await this.prisma.calendarSubscription.deleteMany({ where: { userId: user.id } })
+    const { count } = await this.prisma.calendarSubscription.deleteMany({ where: { userId: user.id } })
+    if (!count) return replayed({})
   }
 
   /**

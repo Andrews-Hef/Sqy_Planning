@@ -59,12 +59,15 @@ export class MergeService {
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {
     if (kept === absorbed) throw new BadRequestException('Choisissez deux fiches différentes.')
     const people = await tx.person.findMany({ where: { id: { in: [kept, absorbed] } } })
-    const find = (id: string) => {
+    const find = (id: string, gone: string) => {
       const person = people.find((p) => p.id === id)
-      if (!person) throw new NotFoundException('Personne introuvable')
+      if (!person) throw new NotFoundException(gone)
       return person
     }
-    return { kept: find(kept), absorbed: find(absorbed) }
+    return {
+      kept: find(kept, 'La fiche à garder n’existe plus : elle a été supprimée ou fusionnée. Rechargez la page.'),
+      absorbed: find(absorbed, 'L’autre fiche n’existe plus : la fusion a déjà été faite, ou la fiche a été supprimée. Rechargez la page.'),
+    }
   }
 
   /** Read-only. */

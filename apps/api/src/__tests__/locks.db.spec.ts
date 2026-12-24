@@ -233,7 +233,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
 
   it('déroulé changé par plusieurs personnes : aucune place en double', async () => {
     const { id: planId, items } = await plan(Array.from({ length: 10 }, () => ({})))
-    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, i % 2 ? 1 : -1)), plans.removeItem(planId, items[8].id), plans.addItem(admin, planId, { kind: 'item', title: RUN, durationMin: 1 }))
+    await together(...items.slice(0, 6).map((it, i) => plans.moveItem(planId, it.id, { direction: i % 2 ? 1 : -1 })), plans.removeItem(planId, items[8].id), plans.addItem(admin, planId, { kind: 'item', title: RUN, durationMin: 1 }))
     const places = await prisma.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { position: true } })
     expect(places.map((p) => p.position)).toEqual([...Array(10).keys()])
   })
@@ -291,7 +291,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
           ...[
             () => [songs.remove(song.id)],
             () => [arrangements.remove(song.id, song.arrangements[1].id)],
-            () => [plans.remove(admin, planId), plans.moveItem(planId, items[2].id, -1), plans.removeItem(planId, items[4].id)],
+            () => [plans.remove(admin, planId), plans.moveItem(planId, items[2].id, { direction: -1 }), plans.removeItem(planId, items[4].id)],
           ][i % 3](),
         )
       }
@@ -311,8 +311,8 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         arrangements.remove(song.id, song.arrangements[1].id),
         ...(i % 2 ? [songs.remove(song.id)] : []),
         plans.remove(admin, first.id),
-        plans.moveItem(second.id, second.items[5].id, -1),
-        plans.moveItem(second.id, second.items[1].id, 1),
+        plans.moveItem(second.id, second.items[5].id, { direction: -1 }),
+        plans.moveItem(second.id, second.items[1].id, { direction: 1 }),
         plans.removeItem(second.id, second.items[0].id),
         plans.updateItem(second.id, second.items[3].id, { kind: 'song', songId: song.id, arrangementId: song.arrangements[0].id }),
       )
