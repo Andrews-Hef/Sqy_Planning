@@ -317,7 +317,7 @@ describe('PreferencesService', () => {
   const upsert = vi.fn(async ({ create }: { create: { personId: string; maxPerMonth: number | null; moments?: DayMoment[]; withHousehold: boolean } }) => ({ ...create, moments: create.moments ?? [], serviceTypes: [{ id: 'culte' }] }))
   const deleteMany = vi.fn()
   const findUnique = vi.fn(async (): Promise<unknown> => null)
-  const tx = { $queryRaw: async (_sql: TemplateStringsArray, ids: string[]) => ids.filter((id) => id !== 'inconnue').map((id) => ({ id })), servicePreference: { findUnique, upsert, deleteMany } }
+  const tx = { $queryRaw: async (_sql: TemplateStringsArray, ids: string[] = []) => ids.filter((id) => id !== 'inconnue').map((id) => ({ id })), servicePreference: { findUnique, upsert, deleteMany } }
   const prisma = { $transaction: async <T>(fn: (t: typeof tx) => Promise<T>) => fn(tx) }
   const service = new PreferencesService(prisma as unknown as PrismaService)
   const wish = { maxPerMonth: 2, serviceTypeIds: ['culte'] }

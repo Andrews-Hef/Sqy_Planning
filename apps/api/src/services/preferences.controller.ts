@@ -3,7 +3,7 @@ import type { AuthUser, DayMoment, ServicePreference } from '@rassemble/shared'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, Max, Min, ValidateIf } from 'class-validator'
 import { CurrentUser, isAdmin } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { holdPeople } from '../common/locks'
+import { holdPeople, holdTypes } from '../common/locks'
 import { PREFERENCE_INCLUDE, toServicePreference } from '../common/mappers'
 import { checkPrevious } from '../common/previous'
 import { PrismaService } from '../prisma/prisma.service'
@@ -33,6 +33,7 @@ export class PreferencesService {
     return this.prisma.$transaction(async (tx) => {
       // The fiche, not the preference: the first time, there is no row to lock yet.
       if (!(await holdPeople(tx, [personId])).length) throw new NotFoundException('Personne introuvable')
+      await holdTypes(tx)
       const { previous, ...sent } = dto
       const row = await tx.servicePreference.findUnique({ where: { personId }, include: PREFERENCE_INCLUDE })
       const current: Omit<ServicePreference, 'personId'> = row ? toServicePreference(row) : { serviceTypeIds: [], moments: [], withHousehold: false }

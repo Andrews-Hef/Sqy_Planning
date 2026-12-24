@@ -590,7 +590,8 @@ describe('fusion : demande et droits', () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
     expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
-    expect(db.sql.at(-1)).toMatch(/FOR UPDATE k,a/)
+    expect(db.sql.at(-2)).toMatch(/FOR UPDATE k,a/)
+    expect(db.sql.at(-1)).toMatch(/"service_types" .*FOR KEY SHARE/)
   })
 
   it('exige un choix valable pour chaque champ', async () => {

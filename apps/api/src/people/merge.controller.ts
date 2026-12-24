@@ -4,7 +4,7 @@ import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { RegistrationsService } from '../calendar/registrations.controller'
-import { holdFields, lockPeople } from '../common/locks'
+import { holdFields, holdTypes, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
@@ -93,6 +93,7 @@ export class MergeService {
     await holdFields(tx)
     const held = await this.shared(tx, ids)
     await lockPeople(tx, [ids.kept, ids.absorbed])
+    await holdTypes(tx)
     const now = await this.shared(tx, ids)
     if (now.events.some((id) => !held.events.includes(id)) || now.households.some((id) => !held.households.includes(id))) throw new ConflictException('Ces fiches viennent d’être modifiées par quelqu’un d’autre. Réessayez.')
   }

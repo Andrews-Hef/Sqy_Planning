@@ -6,6 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
+import { setTimeout } from 'node:timers/promises'
 import type { AuthUser } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { AnnouncementsService } from '../announcements/announcements.controller'
@@ -167,6 +168,33 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
       )
       expect(await prisma.servicePreference.count({ where: { personId: absorbed } })).toBe(0)
       expect(await prisma.servicePreference.count({ where: { personId: kept } })).toBe(1)
+    }
+  })
+
+  it('type supprimé pendant que des préférences qui le citent sont enregistrées ou fusionnées', async () => {
+    const [preferences, setup] = [new PreferencesService(prisma), new SetupService(prisma)]
+    for (const merged of [false, true]) {
+      // Whichever type the database looks at first.
+      for (const waitsFirst of [0, 1]) {
+        const types = await Promise.all([0, 1].map((n) => prisma.serviceType.create({ data: { name: `${RUN} préféré ${n}`, defaultTime: '10:00', sortOrder: 999, template: [] } })))
+        const typeIds = types.map((t) => t.id)
+        const [kept, absorbed] = [await person(), await person()]
+        for (const id of merged ? [kept, absorbed] : [kept]) await preferences.save(admin, id, { serviceTypeIds: typeIds })
+        let writes: Promise<unknown>[] = []
+        // Stops the preference half-way, on the other type, long enough for the deletion to start.
+        await prisma.$transaction(async (tx) => {
+          await tx.$queryRaw`SELECT "id" FROM "service_types" WHERE "id" = ${typeIds[waitsFirst]} FOR UPDATE`
+          writes = [merged ? merge.merge(admin, kept, { absorbedId: absorbed, choices: KEEP }) : preferences.save(admin, kept, { serviceTypeIds: typeIds, maxPerMonth: 2 })]
+          await setTimeout(200)
+          writes.push(setup.removeType(typeIds[1 - waitsFirst], { confirmedLoss: merged ? 2 : 1 }))
+          await setTimeout(200)
+        })
+        try {
+          await together(...writes)
+        } finally {
+          await prisma.serviceType.deleteMany({ where: { id: { in: typeIds } } })
+        }
+      }
     }
   })
 

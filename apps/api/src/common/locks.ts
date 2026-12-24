@@ -17,6 +17,7 @@
  *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
  *     follow-ups of a pathway, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
+ *     then only, to rewrite the preferences of a fiche: holdTypes
  *
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
@@ -129,6 +130,12 @@ export async function lockForm(tx: Tx, id: string) {
 
 /** Which teams serve on which types is changed from both sides, a team or a type: neither row alone protects it. */
 export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
+
+/**
+ * Before rewriting which types a volunteer prefers. Deleting a type also deletes these links: without this, each
+ * could hold a link or a type that the other one waits for. Nothing waits for a fiche once it holds a type this way.
+ */
+export const holdTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR KEY SHARE`
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
 export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
