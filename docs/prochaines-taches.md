@@ -74,7 +74,8 @@ Essai sur données inventées : 600 fiches, 300 comptes, 107 000 présences, 30 
 
 - [x] Proposition d’affectations : environ 1,8 s avant, 0,06 s après, avec les mêmes réponses. La création répétée d’un format de date prenait l’essentiel du temps.
 - [x] Toutes les autres lectures de l’API répondent en moins de 0,2 s sur la machine d’essai. Aucun index ajouté : le plus utile gagnait 2 ms.
-- [ ] Le démarrage d’un admin pèse 3 Mo (493 Ko compressés). Les suivis de parcours terminés, les paroles des chants, les champs personnalisés et les anciennes annonces en font l’essentiel : à lire à la demande si le démarrage devient lent.
+- [x] Démarrage d’un admin (mission 69) : les suivis finis et les anciennes annonces se lisent à la demande. 2 750 Ko avant, 1 214 Ko après sur un autre jeu inventé de même taille (240 puis 77 Ko compressés).
+- [ ] Reste possible : les paroles des chants, environ 535 Ko non compressés. Elles servent à plusieurs écrans, donc une mission à part.
 
 ## Lot 1 : avant d'entrer de vrais membres
 
