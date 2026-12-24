@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common'
 import { JwtService } from '@nestjs/jwt'
 import type { AuthResponse, InvitationInfo } from '@rassemble/shared'
-import * as argon2 from 'argon2'
 import { PrismaService } from '../prisma/prisma.service'
 import { findSessionUser, SESSION_SELECT, toAuthUser, type TokenPayload } from './guards'
+import { hashPassword, verifyPassword } from './passwords'
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
@@ -12,7 +12,7 @@ const LINK_INVALID = 'Ce lien n’est plus valide. Demandez-en un nouveau à un 
 @Injectable()
 export class AuthService {
   /** Verified against when the e-mail is unknown, so both cases take the same time. */
-  private readonly dummyHash = argon2.hash('rassemble-dummy-password')
+  private readonly dummyHash = hashPassword('rassemble-dummy-password')
 
   constructor(
     private readonly prisma: PrismaService,
@@ -24,7 +24,7 @@ export class AuthService {
       (tx) => tx.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { ...SESSION_SELECT, passwordHash: true } }),
       { isolationLevel: 'RepeatableRead' },
     )
-    const ok = await argon2.verify(user?.passwordHash ?? (await this.dummyHash), password)
+    const ok = await verifyPassword(user?.passwordHash ?? (await this.dummyHash), password)
     // Same error whether the e-mail exists, the invitation is pending or the password is wrong.
     if (!user?.passwordHash || !ok) throw new UnauthorizedException(INVALID)
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
@@ -47,7 +47,7 @@ export class AuthService {
   /** Change one's own password; other sessions are signed out and a pending link is cancelled. */
   async changePassword(userId: string, current: string, next: string): Promise<AuthResponse> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } })
-    if (!user?.passwordHash || !(await argon2.verify(user.passwordHash, current))) throw new BadRequestException('Mot de passe actuel incorrect')
+    if (!user?.passwordHash || !(await verifyPassword(user.passwordHash, current))) throw new BadRequestException('Mot de passe actuel incorrect')
     if (current === next) throw new BadRequestException('Le nouveau mot de passe doit être différent de l’actuel')
     const updated = await this.prisma.user.update({ where: { id: userId }, data: await passwordColumns(next), select: SESSION_SELECT })
     return this.issue(updated)
