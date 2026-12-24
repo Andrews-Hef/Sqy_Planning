@@ -13,8 +13,8 @@ const KEPT_MS = 2 * 24 * 3_600_000
 const TAKEN = 'Cet élément existe déjà.'
 const CHANGED = 'Votre premier envoi a bien été enregistré, sans vos derniers changements. Modifiez plutôt ce qui est enregistré : envoyer de nouveau créerait un doublon.'
 
-// A form of 30 questions of 30 choices, or a long wait for the first request.
-const OPTIONS = { timeout: 20_000 }
+// A form of 30 questions of 30 choices, an import of 1 000 fiches, or a long wait for the first request.
+const OPTIONS = { timeout: 30_000 }
 
 const replays = new WeakSet<object>()
 
@@ -24,6 +24,13 @@ export const isReplay = (result: unknown) => typeof result === 'object' && resul
 /** The same fields give the same text, whatever their order. */
 const sorted = (_key: string, value: unknown) => (value && typeof value === 'object' && !Array.isArray(value) ? Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : 1))) : value)
 const hashOf = (content: object) => createHash('sha256').update(JSON.stringify(content, sorted)).digest('hex')
+
+/** Id of the nth element made by one creation (an import): the same when it is sent again, which tells what already exists. */
+export function idWithin(id: string, n: number) {
+  const hex = createHash('sha256').update(`${id}:${n}`).digest('hex')
+  // Written as a UUID of version 8: made by the application.
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-8${hex.slice(13, 16)}-a${hex.slice(17, 20)}-${hex.slice(20, 32)}`
+}
 
 export interface Sent<R extends { id?: string }> {
   user: AuthUser

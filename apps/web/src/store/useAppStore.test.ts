@@ -1,4 +1,4 @@
-import type { Account, Announcement, BootstrapData, CalendarEvent, Donation, Household, PathwayFollowUp, Plan, Registration, Song, Task } from '@rassemble/shared'
+import type { Account, Announcement, BootstrapData, CalendarEvent, Donation, FullSong, Household, PathwayFollowUp, Plan, Registration, Task } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { EMPTY } from './state'
@@ -235,7 +235,7 @@ describe('don et foyer', () => {
 })
 
 describe('chants', () => {
-  const song = (id: string, title: string): Song => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
+  const song = (id: string, title: string): FullSong => ({ id, title, author: '', key: '', ccli: '', link: '', links: [], sections: [], arrangements: [{ id: `${id}-1`, name: 'Principal', key: '', link: '', chart: '' }] })
   const songs = [song('a', 'Aube inventée'), song('b', 'Brise inventée')]
 
   it('un refus de l’API remonte au formulaire et ne change rien à l’écran', async () => {
@@ -261,6 +261,16 @@ describe('chants', () => {
     vi.spyOn(api.songs, 'create').mockResolvedValue(song('b', 'Brise inventée'))
     await useAppStore.getState().addSong({ ...songs[1] }, 'nouveau')
     expect(useAppStore.getState().songs.map((s) => s.id)).toEqual(['b', 'a'])
+  })
+
+  it('les paroles rendues par l’API sont rangées à part, et remplacent celles de ce chant seul', async () => {
+    const [before, other, after] = ['Avant', 'Autre', 'Après'].map((text) => [{ type: 'couplet' as const, text }])
+    useAppStore.setState({ songs, songLyrics: [{ id: 'a', sections: before }, { id: 'b', sections: other }] })
+    vi.spyOn(api.songs, 'update').mockResolvedValue({ ...song('a', 'Aube inventée'), hasLyrics: true, sections: after })
+    await useAppStore.getState().updateSong('a', { sections: after })
+    expect(useAppStore.getState().songLyrics).toEqual([{ id: 'a', sections: after }, { id: 'b', sections: other }])
+    expect(useAppStore.getState().songs[0]).toMatchObject({ id: 'a', hasLyrics: true })
+    expect(useAppStore.getState().songs[0]).not.toHaveProperty('sections')
   })
 })
 

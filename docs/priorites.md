@@ -28,7 +28,9 @@ Contrôlé en décembre 2026, avec des données inventées :
 
 - **Sécurité :** droits vérifiés route par route et par contenu, cinq défauts corrigés.
 - **Vitesse :** avec cinq ans de données et 600 fiches, toutes les lectures de l'API répondent en moins de 0,2 s sur la machine d'essai.
+- **Imports :** 1 000 fiches ou 100 chants d'un coup, dans une base déjà remplie. Un envoi répété après une coupure ne crée rien en double.
 - **Tests :** GitHub lance aussi ceux qui ont besoin d'une base, la mise à jour d'anciennes données et les parcours essentiels.
+- **Écrans :** dix droits délégués, clavier, saisies gardées et petits écrans vérifiés. Reste la page Chants à 320 px avec de très longs mots.
 - **Pas encore essayé :** vrai serveur, vrais téléphones, Safari et Firefox, lecteur d'écran.
 
 ## 1. Tout de suite (35)
@@ -36,7 +38,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. Foyers non compris. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Célébrations | Planning des bénévoles par date | Fait | |
@@ -49,7 +51,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
 | Célébrations | Catégorie des types de célébration | Fait | Couleur et nom dans l'agenda |
 | Chants | Bibliothèque de chants | Fait | |
-| Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. À essayer avec de vrais fichiers sortis de ProPresenter |
+| Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. Titres « Refrain (x2) » ou « Couplet 1 (FR) » reconnus. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
 | Chants | Fichiers audio et partitions pour répéter | Partiel | Jusqu'à 10 liens nommés par chant. Aucun fichier déposé dans l'application |

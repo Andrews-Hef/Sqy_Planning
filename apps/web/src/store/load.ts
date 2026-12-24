@@ -18,6 +18,7 @@ function fullLists(scope: HistoryScope): (keyof HistoryData)[] {
   if (scope === 'tasks' || scope === 'announcements') return [scope]
   if (scope.startsWith('groups/') || scope.startsWith('messages/')) return ['groupMessages', 'groupMeetings']
   if (scope.startsWith('pathways/') || scope.startsWith('people/')) return ['pathwayFollowUps']
+  if (scope.startsWith('songs/') || scope.startsWith('plans/')) return ['songLyrics']
   return []
 }
 const forbidden = (err: unknown) => err instanceof ApiError && err.status === 403

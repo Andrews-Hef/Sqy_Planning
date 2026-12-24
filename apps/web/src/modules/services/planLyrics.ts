@@ -1,6 +1,6 @@
-import type { Plan, Song } from '@rassemble/shared'
+import type { Plan, Song, SongLyrics } from '@rassemble/shared'
 import { dayFormatter } from '../../lib/churchTime'
-import { hasLyrics, lyricsFileName, songToText } from './songText'
+import { hasText, lyricsFileName, songToText } from './songText'
 
 const MAX_NAME = 80
 
@@ -32,21 +32,25 @@ export interface PlanSong {
 
 /**
  * Songs of a plan in order. A song sung twice appears twice. A song without a file keeps its
- * number, so the files always carry the song's rank in the order of service.
+ * number, so the files always carry the song's rank in the order of service. Undefined when the
+ * lyrics of one of them were not received: never a list that looks complete and is not.
  */
-export function planSongs(plan: Pick<Plan, 'items'>, songs: Song[]): PlanSong[] {
+export function planSongs(plan: Pick<Plan, 'items'>, songs: Song[], lyrics: SongLyrics[]): PlanSong[] | undefined {
   const byId = new Map(songs.map((s) => [s.id, s]))
+  const lyricsById = new Map(lyrics.map((l) => [l.id, l]))
   const items = plan.items.filter((it) => it.kind === 'song')
+  if (items.some((it) => it.songId && byId.has(it.songId) && !lyricsById.has(it.songId))) return undefined
   const width = Math.max(2, String(items.length).length)
   return items.map((it, i) => {
     const position = i + 1
     const song = it.songId ? byId.get(it.songId) : undefined
+    const sections = lyricsById.get(it.songId ?? '')?.sections ?? []
     if (!song) return { position, title: it.title, problem: 'unlinked' }
-    if (!hasLyrics(song)) return { position, title: song.title, problem: 'no-lyrics' }
+    if (!sections.some(hasText)) return { position, title: song.title, problem: 'no-lyrics' }
     return {
       position,
       title: song.title,
-      file: { name: `${String(position).padStart(width, '0')} - ${safeFileTitle(song.title)}.txt`, text: songToText(song) + '\n' },
+      file: { name: `${String(position).padStart(width, '0')} - ${safeFileTitle(song.title)}.txt`, text: songToText({ sections }) + '\n' },
     }
   })
 }

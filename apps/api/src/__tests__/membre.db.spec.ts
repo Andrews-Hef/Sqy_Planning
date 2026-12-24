@@ -9,14 +9,15 @@ import { randomUUID } from 'node:crypto'
 import type { CalendarEvent, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 /** Marks what only the other person, their group or the admins may read. */
 const hidden = (what: string) => `cache_${what}_${RUN}`
-const START = '2030-01-06T09:00:00.000Z'
-const DAY = '2030-01-06'
+const START = `${YEAR}-01-06T09:00:00.000Z`
+const DAY = `${YEAR}-01-06`
 
 describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
@@ -45,7 +46,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
 
     const type = await make(null, 'POST', '/service-types', { name: RUN, defaultTime: '10:00' })
     const team = await make(null, 'POST', '/teams', { name: RUN, positions: ['a', 'b'], serviceTypeIds: [type.id] })
-    const song = await make(null, 'POST', '/songs', { title: hidden('chant'), sections: [{ type: 'couplet', text: 'Texte inventé' }] })
+    const song = await make(null, 'POST', '/songs', { title: hidden('chant'), sections: [{ type: 'couplet', text: hidden('paroles') }] })
     const plan = await make(null, 'POST', '/plans', { serviceTypeId: type.id, title: RUN, date: START })
     await make(null, 'POST', `/plans/${plan.id}/items`, { kind: 'song', title: RUN, durationMin: 3, songId: song.id })
     const { assignments } = await make<Plan>(null, 'POST', `/plans/${plan.id}/assignments`, { personId: other, teamId: team.id, position: 'a' })
@@ -90,7 +91,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await make(null, 'POST', `/forms/${form.id}/open`)
     await make(asOther, 'PUT', `/forms/${form.id}/response`, { revision: form.revision, answers: [{ questionId: form.questions[0].id, value: hidden('formulaire') }] })
 
-    reads.push(`/history/events/${event.id}`, `/history/pathways/${pathway.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
+    reads.push(`/history/songs/${song.id}`, `/history/plans/${plan.id}/songs`, `/history/events/${event.id}`, `/history/pathways/${pathway.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
     writes = [
       ...groups,
       ['PATCH', `/plans/${plan.id}/assignments/${assignments[0].id}`, { status: 'declined' }, 403],
@@ -141,9 +142,9 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
 
   /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
   const READS: Record<Permission, string[]> = {
-    songs: ['chant'],
+    songs: ['chant', 'paroles'],
     teams: [],
-    planning: ['chant', 'motif'],
+    planning: ['chant', 'motif', 'paroles'],
     announcements: ['annonce', 'archive'],
     attendance: ['reponse'],
     people: ['adresse', 'etiquette', 'mail', 'note', 'suivi', 'tel', 'ville'],

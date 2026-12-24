@@ -1,4 +1,4 @@
-import type { Announcement, BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, PathwayFollowUp, Registration, Task, Unavailability } from '@rassemble/shared'
+import type { Announcement, BootstrapData, CalendarEvent, CheckIn, Donation, Group, GroupMeeting, GroupMessage, HistoryData, HistoryScope, PathwayFollowUp, Registration, SongLyrics, Task, Unavailability } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { ApiError } from '../lib/http'
@@ -40,6 +40,7 @@ describe('withHistory', () => {
       ...nothing,
       tasks: [],
       pathwayFollowUps: [],
+      songLyrics: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
@@ -65,6 +66,43 @@ describe('withHistory', () => {
     expect(merged.events.map((e) => e.title)).toEqual(['ancien', 'après', 'ajouté'])
     expect(merged.groupMeetings.map((m) => m.id)).toEqual(['passée', 'à venir'])
     expect(merged.unavailabilities.map((u) => u.id)).toEqual(['ancienne', 'récente'])
+  })
+})
+
+describe('paroles lues à la demande', () => {
+  const lyrics = (id: string, text: string): SongLyrics => ({ id, sections: [{ type: 'couplet', text }] })
+
+  it('un chant ou un plan ne remplace que ce qu’il a lu ; un chant supprimé perd les siennes', () => {
+    const data = { ...nothing, songLyrics: [lyrics('a', 'ancien'), lyrics('b', 'gardé')] }
+    const read = (scope: HistoryScope, songLyrics: SongLyrics[]) => withHistory(data, new Map([[scope, { songLyrics }]])).songLyrics
+    expect(read('songs/a', [lyrics('a', 'nouveau')])).toEqual([lyrics('a', 'nouveau'), lyrics('b', 'gardé')])
+    expect(read('songs/a', [])).toEqual([lyrics('b', 'gardé')])
+    expect(read('plans/p/songs', [lyrics('c', 'lu')])).toEqual([lyrics('c', 'lu'), lyrics('a', 'ancien'), lyrics('b', 'gardé')])
+  })
+
+  it('une réponse partie avant un enregistrement ne ramène pas les anciennes paroles', async () => {
+    const old = later<Partial<HistoryData>>()
+    const read = vi.spyOn(api, 'history').mockReturnValueOnce(old.promise).mockResolvedValue({ songLyrics: [lyrics('a', 'nouveau')] })
+    open('songs/a')
+    useAppStore.setState({ songLyrics: [lyrics('a', 'nouveau')] })
+    old.answer({ songLyrics: [lyrics('a', 'ancien')] })
+    await settled()
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(state().songLyrics).toEqual([lyrics('a', 'nouveau')])
+  })
+
+  it('un rechargement relit celles du chant ouvert ; s’il échoue, les dernières restent, jamais une liste vide', async () => {
+    const read = vi.spyOn(api, 'history').mockResolvedValue({ songLyrics: [lyrics('a', 'un')] })
+    vi.spyOn(api, 'bootstrap').mockResolvedValue(bootstrap())
+    open('songs/a')
+    await settled()
+    read.mockResolvedValue({ songLyrics: [lyrics('a', 'deux')] })
+    await state().load()
+    expect(state().songLyrics).toEqual([lyrics('a', 'deux')])
+    read.mockRejectedValue(new Error('Panne d’essai.'))
+    await state().load()
+    expect(state().songLyrics).toEqual([lyrics('a', 'deux')])
+    expect(state().history['songs/a']).toBe('ready')
   })
 })
 

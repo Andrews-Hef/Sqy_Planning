@@ -1,9 +1,12 @@
+import type { Song } from '@rassemble/shared'
 import { CheckCircle2, FileUp, Info } from 'lucide-react'
 import { useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
 import { plural } from '../../lib/format'
+import { ConnectionError } from '../../lib/http'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportSongRow } from './ImportSongRow'
 import { checkImport, fitsInRequest, importPayload, MAX_FILE_BYTES, MAX_FILES, readSongFile, toFileDraft, type FileDraft } from './songImport'
@@ -16,23 +19,30 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
   const [drafts, setDrafts] = useState<FileDraft[]>([])
   const [unreadable, setUnreadable] = useState<{ id: string; fileName: string; error: string }[]>([])
   const [expanded, setExpanded] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const [reading, setReading] = useState(false)
+  const { error, setError, saving, save, renew } = useSave()
+  /** The library when an import was sent without an answer: compared with it, the same songs are sent again, even if they are saved by now. */
+  const [unanswered, setUnanswered] = useState<Song[] | null>(null)
   const [created, setCreated] = useState<number | null>(null)
 
-  const checks = useMemo(() => checkImport(drafts, songs), [drafts, songs])
+  const busy = reading || saving
+  const library = unanswered ?? songs
+  const checks = useMemo(() => checkImport(drafts, library), [drafts, library])
   const count = checks.filter((c) => c.included).length
   const failed = checks.filter((c) => c.errors.length).length + unreadable.length
   const skipped = checks.filter((c) => !c.errors.length && !c.included).length
 
   const close = () => {
     if (busy) return
-    if (drafts.length && created === null && !confirm('Abandonner l’import ? Aucun chant n’a été enregistré.')) return
+    const saved = unanswered ? 'Le dernier envoi est resté sans réponse : des chants sont peut-être enregistrés.' : 'Aucun chant n’a été enregistré.'
+    if (drafts.length && created === null && !confirm(`Abandonner l’import ? ${saved}`)) return
     setDrafts([])
     setUnreadable([])
     setExpanded(null)
     setError('')
     setCreated(null)
+    setUnanswered(null)
+    renew()
     onClose()
   }
 
@@ -42,7 +52,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
     setError('')
     if (drafts.length + files.length > MAX_FILES) return setError(`${MAX_FILES} fichiers au maximum par import. Aucun fichier n’a été ajouté.`)
     files.sort((a, b) => a.name.localeCompare(b.name, 'fr', { numeric: true }))
-    setBusy(true)
+    setReading(true)
     const read = await Promise.all(
       files.map(async (f) => {
         const meta = { id: crypto.randomUUID(), fileName: f.name.normalize('NFC') }
@@ -59,23 +69,24 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
       ...d,
       ...read.flatMap((r) => ('error' in r ? [] : toFileDraft(r))),
     ])
-    setBusy(false)
+    setReading(false)
   }
 
   const update = (id: string, patch: Partial<FileDraft>) => setDrafts((d) => d.map((x) => (x.id === id ? { ...x, ...patch } : x)))
 
   const submit = async () => {
     const payload = importPayload(drafts, checks)
-    if (!fitsInRequest(payload)) return setError('Ces chants dépassent 2 Mo au total. Importez-les en plusieurs fois.')
-    setBusy(true)
-    setError('')
-    try {
-      setCreated((await importSongs(payload)).created)
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
+    await save(async (id) => {
+      const request = { id, songs: payload }
+      if (!fitsInRequest(request)) throw new Error('Ces chants dépassent 2 Mo au total. Importez-les en plusieurs fois.')
+      try {
+        setCreated((await importSongs(request)).created)
+        setUnanswered(null)
+      } catch (err) {
+        setUnanswered(err instanceof ConnectionError ? library : null)
+        throw err
+      }
+    })
   }
 
   const footer =
@@ -107,7 +118,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
               Un fichier texte (.txt) par chant, {MAX_FILES} fichiers et {MAX_FILE_BYTES / 1024} Ko chacun au maximum. Le nom du fichier donne le titre. Une ligne « Couplet 1 », « Refrain » ou « Pont »
-              (ou « Verse », « Chorus », « Bridge ») commence une section ; sans ces lignes, le texte est découpé aux lignes vides. Rien n’est enregistré avant la confirmation.
+              (ou « Verse », « Chorus », « Bridge »), même suivie de « (x2) » ou « (FR) », commence une section ; sans ces lignes, le texte est découpé aux lignes vides. Rien n’est enregistré avant la confirmation.
             </p>
           </div>
 

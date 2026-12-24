@@ -27,6 +27,7 @@ import { PlansService } from '../services/plans.controller'
 import { PreferencesService } from '../services/preferences.controller'
 import { SetupService } from '../services/setup.controller'
 import { SongsService } from '../services/songs.controller'
+import { YEAR } from './future'
 
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
@@ -47,7 +48,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     (await prisma.person.create({ data: { firstName: 'Test', lastName: RUN, gender: 'F', status: 'membre', tags: [], joinedAt: new Date('2026-01-01'), ...(role && { user: { create: { email: `${randomUUID()}@exemple.fr`, role, passwordHash: 'x' } } }) } })).id
   const plan = async (items: { personId?: string }[] = []) =>
     prisma.plan.create({
-      data: { serviceTypeId: typeId, title: RUN, date: new Date('2030-01-06T09:00:00Z'), items: { create: items.map((it, position) => ({ ...it, position, kind: 'item' as const, title: RUN, durationMin: 1 })) } },
+      data: { serviceTypeId: typeId, title: RUN, date: new Date(`${YEAR}-01-06T09:00:00Z`), items: { create: items.map((it, position) => ({ ...it, position, kind: 'item' as const, title: RUN, durationMin: 1 })) } },
       include: { items: true },
     })
   /** Runs them together. Refusals are expected (a fiche is gone…), a deadlock never is. */
@@ -112,7 +113,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
-  const event = () => prisma.calendarEvent.create({ data: { title: RUN, category: 'communaute', start: new Date('2030-01-06T09:00:00Z'), durationMin: 60, checkInEnabled: false, registrationEnabled: true, capacity: 2, maxPerSignup: 2 } })
+  const event = () => prisma.calendarEvent.create({ data: { title: RUN, category: 'communaute', start: new Date(`${YEAR}-01-06T09:00:00Z`), durationMin: 60, checkInEnabled: false, registrationEnabled: true, capacity: 2, maxPerSignup: 2 } })
   const signUp = (eventId: string, personId: string, seats = 1) => registrations.register(admin, eventId, { personId, seats })
   const statuses = async (eventId: string) => (await prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } })).map((r) => [r.personId, r.status])
 
@@ -192,9 +193,9 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     const meetings = new GroupMeetingsService(prisma)
     for (let i = 0; i < ROUNDS; i++) {
       const member: AuthUser = { ...admin, role: 'member', personId: await person() }
-      const start = new Date('2030-01-06T09:00:00Z')
+      const start = new Date(`${YEAR}-01-06T09:00:00Z`)
       const { id, meetings: rows } = await prisma.group.create({
-        data: { name: RUN, category: 'maison', members: { create: { personId: member.personId } }, meetings: { create: Array.from({ length: 4 }, () => ({ start, end: new Date('2030-01-06T10:00:00Z') })) } },
+        data: { name: RUN, category: 'maison', members: { create: { personId: member.personId } }, meetings: { create: Array.from({ length: 4 }, () => ({ start, end: new Date(`${YEAR}-01-06T10:00:00Z`) })) } },
         include: { meetings: true },
       })
       await together(...rows.map((m) => meetings.respond(member, id, m.id, 'yes')), groups.removeMember(member, id, member.personId))
@@ -253,7 +254,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
         const { id: assigned } = (await plans.assign(admin, planId, { teamId: team.id, position: 'a', personId: leaving })).assignments[0]
         const played = { kind: 'song' as const, songId: song.id }
         await together(
-          plans.update(planId, { date: '2030-01-13T09:00:00.000Z', previous: { date: '2030-01-06T09:00:00.000Z' } }),
+          plans.update(planId, { date: `${YEAR}-01-13T09:00:00.000Z`, previous: { date: `${YEAR}-01-06T09:00:00.000Z` } }),
           ...items.slice(1).map((it, n) => plans.updateItem(planId, it.id, { ...played, arrangementId: song.arrangements[n % 2].id, previous: { ...played, arrangementId: null } })),
           plans.updateItem(planId, items[0].id, { personId: staying, previous: { personId: leaving } }),
           plans.setStatus(admin, planId, assigned, 'confirmed'),
@@ -320,20 +321,20 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     const meetings = new GroupMeetingsService(prisma)
     for (let i = 0; i < ROUNDS; i++) {
       const members = await Promise.all([person(), person(), person(), person()])
-      const old = { date: '2030-01-06', startTime: '19:00', endTime: '21:00' }
+      const old = { date: `${YEAR}-01-06`, startTime: '19:00', endTime: '21:00' }
       const group = await prisma.group.create({ data: { name: RUN, category: 'maison', members: { create: members.map((personId) => ({ personId })) } } })
       const [{ id }] = await meetings.create(admin, group.id, old)
       const answer = (personId: string) => meetings.respond({ ...admin, role: 'member', personId }, group.id, id, 'yes')
       const given: { date: string; personId: string }[] = []
       await together(
         ...members.map(async (personId) => given.push({ personId, date: (await answer(personId)).date })),
-        meetings.update(admin, group.id, id, { ...old, date: '2030-01-08', previous: old }),
+        meetings.update(admin, group.id, id, { ...old, date: `${YEAR}-01-08`, previous: old }),
         people.remove(admin, members[0]),
         groups.update(admin, group.id, { leaderId: members[1] }),
         ...(i % 3 === 2 ? [meetings.remove(admin, group.id, id)] : []),
       )
       const kept = (await prisma.groupMeetingResponse.findMany({ where: { meetingId: id } })).map((r) => r.personId)
-      for (const personId of kept) expect(given.find((g) => g.personId === personId)?.date).toBe('2030-01-08')
+      for (const personId of kept) expect(given.find((g) => g.personId === personId)?.date).toBe(`${YEAR}-01-08`)
     }
   })
 
@@ -341,7 +342,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     const [announcements, headcounts, calendar, pathways, followUps] = [new AnnouncementsService(prisma), new HeadcountsService(prisma), new CalendarService(prisma, registrations), new PathwaysService(prisma), new FollowUpsService(prisma)]
     for (let i = 0; i < ROUNDS; i++) {
       const [author, kept] = [await person(), await person()]
-      const { id } = await prisma.announcement.create({ data: { title: RUN, body: 'Texte', contact: 'c', startDate: new Date('2030-01-01'), endDate: new Date('2030-01-02'), channels: ['portail'], authorId: author } })
+      const { id } = await prisma.announcement.create({ data: { title: RUN, body: 'Texte', contact: 'c', startDate: new Date(`${YEAR}-01-01`), endDate: new Date(`${YEAR}-01-02`), channels: ['portail'], authorId: author } })
       const counted = await prisma.calendarEvent.create({ data: { title: RUN, category: 'communaute', start: new Date('2026-01-06T09:00:00Z'), durationMin: 60, checkInEnabled: false, headcount: { create: { total: 3 } } }, include: { headcount: true } })
       const pathway = await pathways.create(admin, { name: `${RUN} ${i}`, steps: [{ name: 'Un' }, { name: 'Deux' }] })
       const followUp = await followUps.place(admin, pathway.id, { personId: author, stepId: pathway.steps[0].id })

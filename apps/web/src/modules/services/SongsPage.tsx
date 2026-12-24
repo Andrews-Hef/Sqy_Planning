@@ -1,5 +1,5 @@
 import { ReferenceLink } from '../../app/ReferenceLink'
-import type { Song, SongInput } from '@rassemble/shared'
+import type { FullSong, Song, SongInput, SongSection } from '@rassemble/shared'
 import { AlertTriangle, ClipboardList, Download, ExternalLink, FileUp, Music, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
@@ -25,8 +25,9 @@ import { ServicesNav } from './ServicesNav'
 import { isWebLink, MAX_SONG_LINKS } from './songArrangements'
 import { SongLinks } from './SongLinks'
 import { SongSectionsEditor } from './SongSectionsEditor'
-import { fromDraft, hasLyrics, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
+import { fromDraft, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
 import { songUsage, type Usage } from './songUsage'
+import { useSongLyrics } from './useSongLyrics'
 
 type Draft = Omit<SongInput, 'sections' | 'links'> & { sections: DraftSection[]; links: LinkDraft[] }
 
@@ -45,9 +46,10 @@ export function SongsPage() {
   const history = usePastPlans()
   const usage = useMemo(() => songUsage(plans), [plans])
   const [query, setQuery] = useState('')
-  // The song sheet opens on reading; `edit` switches it to the form.
-  const [open, setOpen] = useState<{ id: string | 'new'; edit: boolean } | null>(null)
+  // The song sheet opens on reading; `edit`, the whole song as it is then, switches it to the form.
+  const [open, setOpen] = useState<{ id: string | 'new'; edit?: FullSong } | null>(null)
   const current = open && open.id !== 'new' ? songs.find((x) => x.id === open.id) : undefined
+  const lyrics = useSongLyrics(current?.id)
   const close = () => setOpen(null)
   const [importing, setImporting] = useState(false)
 
@@ -70,7 +72,7 @@ export function SongsPage() {
             <Button variant="secondary" onClick={() => setImporting(true)}>
               <FileUp className="size-4" /> Importer
             </Button>
-            <Button onClick={() => setOpen({ id: 'new', edit: true })}>
+            <Button onClick={() => setOpen({ id: 'new' })}>
               <Plus className="size-4" /> Nouveau chant
             </Button>
           </div>
@@ -101,15 +103,15 @@ export function SongsPage() {
                 const last = uses.find((u) => !isUpcoming(u.plan.date))
                 const next = [...uses].reverse().find((u) => isUpcoming(u.plan.date))
                 return (
-                  <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpen({ id: song.id, edit: false })}>
+                  <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpen({ id: song.id })}>
                     <td className="px-5 py-3">
-                      <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen({ id: song.id, edit: false })}>
+                      <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen({ id: song.id })}>
                         {song.title}
                       </button>
-                      {(song.author || !hasLyrics(song)) && (
+                      {(song.author || !song.hasLyrics) && (
                         <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
                           {song.author}
-                          {!hasLyrics(song) && <MissingLyrics />}
+                          {!song.hasLyrics && <MissingLyrics />}
                         </div>
                       )}
                     </td>
@@ -134,8 +136,8 @@ export function SongsPage() {
         size="lg"
       >
         {open?.id === 'new' && <SongForm songs={songs} uses={[]} onDone={close} />}
-        {current && open?.edit && <SongForm song={current} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id, edit: false })} onRemoved={history.ready ? close : undefined} />}
-        {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} history={history} onEdit={() => setOpen({ id: current.id, edit: true })} />}
+        {current && open?.edit && <SongForm song={current} opened={open.edit} songs={songs} uses={usage.get(current.id) ?? []} onDone={() => setOpen({ id: current.id })} onRemoved={history.ready ? close : undefined} />}
+        {current && !open?.edit && <SongSheet song={current} uses={usage.get(current.id) ?? []} history={history} lyrics={lyrics} onEdit={(sections) => setOpen({ id: current.id, edit: { ...current, sections } })} />}
       </Modal>
 
       <ImportSongsModal open={importing} onClose={() => setImporting(false)} />
@@ -143,8 +145,8 @@ export function SongsPage() {
   )
 }
 
-function downloadLyrics(song: Song) {
-  downloadBlob(new Blob([songToText(song) + '\n'], { type: 'text/plain;charset=utf-8' }), lyricsFileName(song.title))
+function downloadLyrics(title: string, sections: SongSection[]) {
+  downloadBlob(new Blob([songToText({ sections }) + '\n'], { type: 'text/plain;charset=utf-8' }), lyricsFileName(title))
 }
 
 function History({ uses, history }: { uses: Usage[]; history: ReturnType<typeof usePastPlans> }) {
@@ -175,10 +177,19 @@ function History({ uses, history }: { uses: Usage[]; history: ReturnType<typeof 
   )
 }
 
-/** Song sheet: details, lyrics by section, arrangements, download, history. */
-function SongSheet({ song, uses, history, onEdit }: { song: Song; uses: Usage[]; history: ReturnType<typeof usePastPlans>; onEdit: () => void }) {
+interface SongSheetProps {
+  song: Song
+  uses: Usage[]
+  history: ReturnType<typeof usePastPlans>
+  lyrics: ReturnType<typeof useSongLyrics>
+  onEdit: (sections: SongSection[]) => void
+}
+
+/** Song sheet: details, lyrics by section, arrangements, download, history. Neither form nor file before the lyrics are there. */
+export function SongSheet({ song, uses, history, lyrics, onEdit }: SongSheetProps) {
   const details = [song.author, song.ccli && `CCLI ${song.ccli}`].filter(Boolean)
-  const sections = song.sections.filter(hasText)
+  const { sections } = lyrics
+  const shown = sections?.filter(hasText) ?? []
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
@@ -189,14 +200,16 @@ function SongSheet({ song, uses, history, onEdit }: { song: Song; uses: Usage[];
 
       <SongLinks song={song} />
 
-      {sections.length === 0 ? (
+      {!sections ? (
+        <HistoryPending error={lyrics.error} retry={lyrics.retry} />
+      ) : shown.length === 0 ? (
         <div className="space-y-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-4 text-sm">
           <MissingLyrics />
           <p className="text-ink-soft">Ce chant a été enregistré sans paroles. Modifiez-le pour les ajouter.</p>
         </div>
       ) : (
         <div className="space-y-4">
-          {sections.map((s, i) => (
+          {shown.map((s, i) => (
             <section key={i}>
               <h3 className="mb-1 text-xs font-semibold tracking-wide text-(--accent) uppercase">{sectionLabel(s)}</h3>
               <p className="text-sm whitespace-pre-wrap">{s.text}</p>
@@ -210,10 +223,10 @@ function SongSheet({ song, uses, history, onEdit }: { song: Song; uses: Usage[];
       <History uses={uses} history={history} />
 
       <div className="flex flex-wrap items-center justify-end gap-2 border-t border-line pt-4">
-        <Button variant="secondary" onClick={() => downloadLyrics(song)} disabled={sections.length === 0}>
+        <Button variant="secondary" onClick={() => downloadLyrics(song.title, shown)} disabled={shown.length === 0}>
           <Download className="size-4" /> Télécharger les paroles
         </Button>
-        <Button onClick={onEdit}>
+        <Button onClick={() => sections && onEdit(sections)} disabled={!sections}>
           <Pencil className="size-4" /> Modifier
         </Button>
       </div>
@@ -221,18 +234,30 @@ function SongSheet({ song, uses, history, onEdit }: { song: Song; uses: Usage[];
   )
 }
 
-/** The main link is checked by the API only, whose message is shown here. Without `onRemoved`, the song cannot be deleted (yet). */
-function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs: Song[]; uses: Usage[]; onDone: () => void; onRemoved?: () => void }) {
+/**
+ * To change a song: `song` follows what others save meanwhile, `opened` is the same as it was when the form opened,
+ * with its lyrics, and what is sent is compared with it. Neither for a new song.
+ */
+type Edited = { song: Song; opened: FullSong } | { song?: undefined; opened?: undefined }
+
+type SongFormProps = Edited & {
+  songs: Song[]
+  uses: Usage[]
+  onDone: () => void
+  /** Without it, the song cannot be deleted (yet). */
+  onRemoved?: () => void
+}
+
+/** The main link is checked by the API only, whose message is shown here. */
+export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongFormProps) {
   const addSong = useAppStore((s) => s.addSong)
   const updateSong = useAppStore((s) => s.updateSong)
   const removeSong = useAppStore((s) => s.removeSong)
-  const [draft, setDraft] = useState<Draft>(() => (song ? { ...song, sections: song.sections.map(toDraft), links: song.links.map(newLink) } : emptyDraft()))
-  /** As it was when the form opened: `song` follows what others save meanwhile. */
-  const [opened] = useState(song)
+  const [draft, setDraft] = useState<Draft>(() => (opened ? { ...opened, sections: opened.sections.map(toDraft), links: opened.links.map(newLink) } : emptyDraft()))
   const { error, setError, saving, save } = useSave()
   const set = (k: keyof Omit<Draft, 'sections' | 'links'>, v: string) => setDraft((d) => ({ ...d, [k]: v }))
   // A song saved before sections existed may stay without lyrics; any other song needs some (the API checks it too).
-  const lyricsRequired = !song || hasLyrics(song)
+  const lyricsRequired = !song || song.hasLyrics
   // The key and the link are those of the default arrangement.
   const several = song !== undefined && song.arrangements.length > 1
   const similar = useMemo(() => similarTitles(draft.title, songs, song?.id), [draft.title, songs, song?.id])
@@ -294,7 +319,7 @@ function SongForm({ song, songs, uses, onDone, onRemoved }: { song?: Song; songs
       </Field>
       <LinksEditor legend="Autres liens" links={draft.links} onChange={(links) => setDraft((d) => ({ ...d, links }))} max={MAX_SONG_LINKS} placeholder="Partition, vidéo…" />
 
-      {song && !hasLyrics(song) && (
+      {song && !song.hasLyrics && (
         <p className="flex items-center gap-2 text-sm text-ink-soft">
           <MissingLyrics /> Vous pouvez enregistrer ce chant sans paroles, ou les ajouter ci-dessous.
         </p>

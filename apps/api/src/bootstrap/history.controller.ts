@@ -2,7 +2,7 @@ import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { ANNOUNCEMENTS_ORDER } from '../announcements/rules'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncement, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toTask, toUnavailability } from '../common/mappers'
+import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncement, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -81,6 +81,24 @@ export class HistoryController {
 
   private async readFollowUps(where: Prisma.PathwayFollowUpWhereInput) {
     return (await this.prisma.pathwayFollowUp.findMany({ where, include: FOLLOW_UP_INCLUDE, orderBy: FOLLOW_UPS_ORDER })).map(toFollowUp)
+  }
+
+  /** The lyrics /bootstrap leaves out, for those who may read the whole library. */
+  @Delegate('songs', 'planning')
+  @Get('songs/:id')
+  async song(@Param('id') id: string): Promise<Partial<HistoryData>> {
+    return { songLyrics: await this.readLyrics({ id }) }
+  }
+
+  /** The same for every song of a plan, in one request. */
+  @Delegate('songs', 'planning')
+  @Get('plans/:id/songs')
+  async planSongs(@Param('id') planId: string): Promise<Partial<HistoryData>> {
+    return { songLyrics: await this.readLyrics({ planItems: { some: { planId } } }) }
+  }
+
+  private async readLyrics(where: Prisma.SongWhereInput) {
+    return (await this.prisma.song.findMany({ where, select: { id: true, sections: true }, orderBy: { title: 'asc' } })).map(toSongLyrics)
   }
 
   @Get('people/:id')

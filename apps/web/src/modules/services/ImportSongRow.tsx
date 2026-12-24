@@ -63,6 +63,9 @@ export function ImportSongRow({
               </span>
             </p>
           )}
+          {draft.mentions.length > 0 && (
+            <p className="text-sm text-amber-800">Répétitions et langues non gardées, à noter au besoin : {draft.mentions.map((m) => `« ${m} »`).join(', ')}.</p>
+          )}
           <button type="button" onClick={onToggle} aria-expanded={expanded} className="flex w-full items-start gap-1.5 py-1 text-left text-sm text-(--accent) hover:underline">
             <ChevronDown className={cn('mt-0.5 size-4 shrink-0 transition', expanded && 'rotate-180')} />
             <span>
