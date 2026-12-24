@@ -1,6 +1,11 @@
-import type { BootstrapData, HistoryScope, Person, SongLyrics } from '@rassemble/shared'
+import type { BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics } from '@rassemble/shared'
 
 interface Status {
+  requestDesk?: RequestDesk
+  requestSettings?: RequestSettings
+  requestError?: string
+  requestPage?: 'settings' | 'desk'
+  requestRead?: symbol
   status: 'idle' | 'loading' | 'ready' | 'error'
   /** Last error shown to the user (toast). */
   error: string | null

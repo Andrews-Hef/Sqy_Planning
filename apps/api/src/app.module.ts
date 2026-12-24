@@ -6,6 +6,7 @@ import { AuthModule } from './auth/auth.module'
 import { Public } from './auth/decorators'
 import { BootstrapModule } from './bootstrap/bootstrap.controller'
 import { CalendarModule } from './calendar/calendar.controller'
+import { DepartmentRequestsModule } from './department-requests/department-requests.controller'
 import { EventRequestsModule } from './event-requests/event-requests.controller'
 import { FormsModule } from './forms/forms.controller'
 import { GivingModule } from './giving/giving.controller'
@@ -35,7 +36,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, TasksModule, FormsModule, PathwaysModule, JournalModule, StatsModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, FormsModule, PathwaysModule, JournalModule, StatsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

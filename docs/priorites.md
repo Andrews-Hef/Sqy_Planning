@@ -8,7 +8,7 @@ Liste établie par le groupe en décembre 2026, à partir d'une comparaison de P
 - **Partiel** : une base existe, il manque quelque chose.
 - **À faire** : pas encore commencé.
 
-[Piste à discuter pour les demandes aux départements](demandes-departements.md) · Parcours conditionnels et agenda de la communication. Aucune priorité arrêtée.
+[Demandes aux départements](demandes-departements.md) · Mission 54. Les circuits sont configurables. Les équipes choisissent leurs destinataires avant activation.
 
 ## Ordre proposé
 
@@ -65,6 +65,8 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | À faire | |
 | Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
+| Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
+| Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |
 | Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant. Le responsable accepte ou refuse exactement ce qu'il a lu : si l'annonce a changé entre-temps, l'application lui montre la nouvelle version |
 | Portail | Application pour les membres | Fait | S'installe depuis le navigateur, en HTTPS. À essayer sur un vrai iPhone et un vrai Android |
 | Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |

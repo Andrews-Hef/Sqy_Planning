@@ -60,7 +60,7 @@ export function PersonDetailPage() {
 
   const remove = () => {
     if (!canRemove) return
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées et ses demandes aux départements seront supprimées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }

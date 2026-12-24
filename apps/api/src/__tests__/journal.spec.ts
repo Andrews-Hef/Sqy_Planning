@@ -56,6 +56,14 @@ describe('journalLine', () => {
   const line = (method: string, path: string, rest: Partial<Parameters<typeof journalLine>[1]> = {}) =>
     journalLine({ method, path }, { params: {}, body: undefined, result: undefined, user: admin, ...rest })
 
+  it('consigne les réglages sans révéler les demandes privées ni leurs réponses', () => {
+    const body = { title: 'Confidentiel', text: 'Confidentiel' }
+    expect(line('PUT', 'department-requests/settings', { body })).toEqual({ authorId: 'u-admin', type: 'requestSettings', action: 'update', objectId: null })
+    for (const path of ['department-requests', 'department-requests/:id/withdraw', 'department-requests/parts/:id/decision']) {
+      expect(line('POST', path, { body })).toBeNull()
+    }
+  })
+
   it('création, modification et suppression', () => {
     expect(line('POST', 'people', { result: { id: 'p-1', lastName: 'Secret' } })).toEqual({ authorId: 'u-admin', action: 'create', type: 'person', objectId: 'p-1' })
     expect(line('PATCH', 'people/:id', { params: { id: 'p-1' } })).toMatchObject({ action: 'update', type: 'person', objectId: 'p-1' })

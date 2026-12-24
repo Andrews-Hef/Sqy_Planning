@@ -154,7 +154,17 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 ## Propositions en discussion
 
-- [Faire une demande à un département](demandes-departements.md). Point d’entrée commun, questions selon le besoin, circuits de validation et vue hebdomadaire pour la communication. Les destinataires et les règles de confidentialité restent à définir.
+Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvrir.
+
+### Mission 54 — Demandes aux départements
+
+[Guide de configuration et essai en équipe](demandes-departements.md). Les réglages permettent de créer ou renommer les départements et de combiner leurs interventions. Les 23 départements et les 24 circuits proposés sont facultatifs, désactivés et sans attribution. Une nouvelle migration crée les tables de configuration, des demandes et de leurs volets.
+
+- [x] Vérifier avec des comptes fictifs une demande commune, les réponses séparées, l’ordre des accords et l’absence de réservation ou de publication automatique.
+- [x] Vérifier sur PostgreSQL les envois répétés, deux décisions concurrentes et le changement de destinataire sans transfert des échanges passés.
+- [x] Dans Annonces, préparer une semaine par jour et support en séparant les textes validés de ceux à relire.
+- [ ] En équipe, valider les intitulés, les destinataires, les circuits et la conservation des données avant ouverture. Conserver les circuits sensibles en brouillon en attendant cette décision.
+- [ ] Choisir le canal de rappel et les appareils à essayer. Aucun envoi de notification mobile n’a été ajouté.
 
 ## Décisions pour le groupe
 

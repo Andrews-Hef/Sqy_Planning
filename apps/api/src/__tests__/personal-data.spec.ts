@@ -188,6 +188,12 @@ describe('données d’une personne : droits', () => {
         return where.id === 'p1' ? row : null
       },
     },
+    departmentRequest: {
+      findMany: async ({ where }: { where: { authorId: string } }) => {
+        expect(where.authorId).toBe(row.user!.id)
+        return []
+      },
+    },
     journalEntry: {
       findMany: async ({ where, select }: { where: { authorId: string }; select: unknown }) => {
         journalAsked = { where, select }
@@ -210,9 +216,14 @@ describe('données d’une personne : droits', () => {
     expect(can('mine', 'member')).toBe(true)
   })
 
+  it('refuse un export personnel si le compte associé à la fiche a changé', async () => {
+    await expect(controller.mine({ id: 'ancien', email: 'x@exemple.fr', role: 'member', personId: 'p1' })).rejects.toThrow(NotFoundException)
+  })
+
   it('un membre reçoit les siennes, d’après sa session, sans les notes mais avec leur mention', async () => {
     const file = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
     expect(asked.at(-1)).toBe('p1')
+    expect(file).toMatchObject({ demandesAuxDepartements: [] })
     expect(file.notesDeSuivi).toBe(NOTES_HIDDEN)
     expect(JSON.stringify(file)).not.toContain('NOTE-PRIVEE')
   })

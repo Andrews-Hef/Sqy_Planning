@@ -1,3 +1,4 @@
+import type { DepartmentPart, DepartmentRequest, RequestDecision, RequestDesk, RequestSettings, RequestSubmission } from '@rassemble/shared'
 import type {
   Announcement,
   Arrangement,
@@ -103,6 +104,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
   const { setInterrupted } = useConnectionStore.getState()
   const res = await send(path, {
     method,
+    ...(path.startsWith('/department-requests') && { cache: 'no-store' as const }),
     headers: {
       ...(body !== undefined && { 'content-type': 'application/json' }),
       ...(token && { authorization: `Bearer ${token}` }),
@@ -197,6 +199,14 @@ export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'perso
 /** Typed client for the REST API. */
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
+  departmentRequests: {
+    desk: () => get<RequestDesk>('/department-requests'),
+    settings: () => get<RequestSettings>('/department-requests/settings'),
+    save: (input: RequestSettings) => request<RequestSettings>('PUT', '/department-requests/settings', input),
+    submit: (input: RequestSubmission) => post<DepartmentRequest>('/department-requests', input),
+    withdraw: (id: string) => post<DepartmentRequest>(`/department-requests/${id}/withdraw`),
+    decide: (id: string, input: RequestDecision) => post<DepartmentPart>(`/department-requests/parts/${id}/decision`, input),
+  },
   /** Portal discussions are read as a group member, separately from the admin history. */
   history: (scope: HistoryScope) => get<Partial<HistoryData>>(
     scope.startsWith('messages/') ? `/groups/${encodeURIComponent(scope.slice('messages/'.length))}/messages` : `/history/${scope}`,

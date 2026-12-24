@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
+import { Send, ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { moduleById } from '../app/modules'
@@ -41,6 +41,19 @@ export function PortalHome() {
             : 'Heureux de vous retrouver !'}
         </p>
       </div>
+
+      <Link to="/portal/requests" className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
+        <Card className="flex items-center gap-4 p-4 transition hover:shadow-md">
+          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
+            <Send className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="font-bold">Faire une demande</h2>
+            <p className="text-sm text-ink-soft">Contacter un département, suivre mes demandes et consulter les réponses.</p>
+          </div>
+          <ArrowRight className="size-4 shrink-0 text-ink-soft" aria-hidden />
+        </Card>
+      </Link>
 
       <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce" color="#db2777">
         {shown.length === 0 ? (

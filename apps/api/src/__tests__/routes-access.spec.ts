@@ -29,6 +29,10 @@ const ROUTES = {
     'GET public-page',
   ],
   member: [
+    'GET department-requests',
+    'POST department-requests',
+    'POST department-requests/:id/withdraw',
+    'POST department-requests/parts/:id/decision',
     'POST announcements',
     'DELETE announcements/:id',
     'PATCH announcements/:id',
@@ -69,6 +73,8 @@ const ROUTES = {
     'POST groups/:id/requests/:requestId/review',
   ],
   admin: [
+    'GET department-requests/settings',
+    'PUT department-requests/settings',
     'POST access-roles',
     'PATCH access-roles/:id',
     'DELETE access-roles/:id',

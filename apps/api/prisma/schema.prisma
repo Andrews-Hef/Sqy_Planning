@@ -39,6 +39,7 @@ model User {
   tasks                Task[]
   pathwayFollowUps     PathwayFollowUp[]
   accessRoles          AccessRole[]
+  departmentRequests   DepartmentRequest[]
 
   @@map("users")
 }
@@ -1072,4 +1073,62 @@ model EventRequest {
 
   @@index([authorId, status])
   @@map("event_requests")
+}
+
+// ─── Demandes aux départements ────────────────────────────────────────────
+
+/// Réglages uniques, versionnés. Aucun destinataire ni circuit n'est activé par défaut.
+model DepartmentRequestSettings {
+  id          Int  @id @default(1)
+  revision    Int  @default(0)
+  departments Json @default("[]")
+  circuits    Json @default("[]")
+
+  @@map("department_request_settings")
+}
+
+enum DepartmentRequestState {
+  pending
+  clarify
+  accepted
+  rejected
+  withdrawn
+}
+
+/// Demande privée, attachée au compte qui l'a envoyée. Elle est supprimée avec ce compte.
+model DepartmentRequest {
+  id          String                  @id @default(uuid())
+  authorId    String
+  author      User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  circuitName String
+  title       String
+  eventDate   DateTime?               @db.Date
+  createdAt   DateTime                @default(now())
+  parts       DepartmentRequestPart[]
+
+  @@index([authorId])
+  @@map("department_requests")
+}
+
+/// Copie d'un volet consenti par l'auteur. Les personnes désignées ensuite n'y ont pas accès.
+model DepartmentRequestPart {
+  id             String                 @id @default(uuid())
+  requestId      String
+  request        DepartmentRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  position       Int
+  departmentId   String
+  departmentName String
+  recipientIds   String[]
+  questions      String[]
+  answers        String[]
+  requires       String[]
+  state          DepartmentRequestState @default(pending)
+  revision       Int                    @default(0)
+  history        Json                   @default("[]")
+
+  @@unique([requestId, position])
+  @@unique([requestId, departmentId])
+  @@index([departmentId])
+  @@index([recipientIds], type: Gin)
+  @@map("department_request_parts")
 }

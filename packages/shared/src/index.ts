@@ -974,6 +974,8 @@ export type JournalAction = 'create' | 'update' | 'delete' | 'export'
 
 /** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
 export type JournalType =
+  | 'departmentRequest'
+  | 'requestSettings'
   | 'accessRole'
   | 'account'
   | 'announcement'
@@ -1113,3 +1115,5 @@ export interface StatsMonth {
   attendance: number | null
   averageAttendance: number | null
 }
+
+export type * from './department-requests'

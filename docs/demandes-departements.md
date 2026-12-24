@@ -1,63 +1,58 @@
 # Faire une demande à un département
 
-**Proposition à discuter en équipe · 23 décembre 2026**
-Ce document décrit un parcours envisagé pour le portail membre. La répartition des demandes, les destinataires et les règles de validation restent à décider. Aucune nouvelle fonction n’est activée.
+**Mission 54 · Guide pour les équipes · 24 décembre 2026**
 
-## Un seul point d’entrée pour les membres
+Un membre peut solliciter plusieurs départements en une seule demande et suivre chaque réponse. L’équipe choisit les circuits à ouvrir. **Au départ, personne ne reçoit de demande et aucun circuit n’est actif.**
 
-Dans le portail, **Faire une demande** ouvre deux chemins. La personne peut choisir directement un département ou décrire son besoin à partir d’une liste. Les questions suivantes dépendent de ses réponses. Avant l’envoi, un récapitulatif indique qui recevra chaque partie de la demande, quelles informations seront transmises et ce qui pourra être publié.
+## Préparer les départements
 
-Depuis **Mes demandes**, la personne retrouve l’avancement de chaque volet, les précisions demandées et la réponse de chaque service. Elle peut compléter ou retirer sa demande. Un refus de prêt de matériel, par exemple, ne vaut pas automatiquement refus de la rencontre.
+Un super-administrateur ouvre **Réglages → Demandes aux départements**. Si la liste est vide, il peut **Ajouter les modèles proposés** ou partir de zéro. Les modèles créent 23 départements et 24 circuits en brouillon. Rien n’est enregistré avant le clic sur **Enregistrer les réglages**.
 
-## Exemple de parcours pour une rencontre
+| Besoin | Action dans les réglages |
+|---|---|
+| Garder une équipe d’année en année | Conserver le département et mettre à jour ses destinataires. |
+| Changer un intitulé | Renommer le département. Les demandes antérieures gardent leur libellé d’origine. |
+| Ajouter une nouvelle équipe | Dans **Départements**, choisir **Ajouter un département**, le nommer et chercher les comptes actifs à désigner. Créer ensuite un circuit ou ajouter une étape à un circuit existant. |
+| Réunir plusieurs équipes autour d’un projet | Créer un circuit avec un volet par équipe. Choisir les questions, les volets facultatifs et les accords nécessaires avant chaque validation. |
+| Suspendre les nouveaux envois | Désactiver le circuit. Les destinataires encore habilités peuvent terminer les dossiers déjà reçus. |
+| Retirer un département | Retirer d’abord ses étapes des circuits. Vérifier les demandes en cours avant de confirmer la suppression des accès. |
 
-1. **Quel est ton besoin ?** Organiser une rencontre. Renseigner un titre, la date, les horaires et le nombre de participants prévu.
-2. **Faut-il réserver une salle ou du matériel ?** Si oui, préciser la capacité, les tables et le matériel. Les diacres reçoivent ce volet. L’agenda permet de vérifier les disponibilités.
-3. **Y aura-t-il du son, de la vidéo ou une projection ?** Si oui, la technique reçoit les besoins et les heures de montage.
-4. **Prévois-tu une intervention pendant le culte ?** Si oui, la liturgie reçoit le créneau souhaité et la durée.
-5. **Souhaites-tu faire une annonce ?** Si oui, saisir le texte public, les dates de diffusion et les supports souhaités. La communication peut préparer le texte pendant que les autres équipes étudient la demande.
-6. **Qui valide avant diffusion ?** Si une salle est indispensable, sa confirmation peut conditionner la publication. Le comité intervient seulement si une règle décidée par l’équipe le prévoit. La communication relit et valide le texte public avant sa diffusion.
+Les modèles proposent l’Anciennat, le Secrétariat, la Trésorerie, la Communication, EDS Adultes, l’Évangélisation, Musique et Liturgie, Technique et son/vidéo, le Diaconat, EDS Enfants, MBS, JA, MAE, MIFEM, Santé, le Secours Adventiste, le Ministère des Hommes, le Ministère des Séniors, l’Éducation Chrétienne, Prière et Famille. Le Comité et le Pasteur sont également proposés. Chaque intitulé reste modifiable.
 
-Si la date change, signaler les volets à revalider et suspendre toute diffusion devenue inexacte. Garder la demande d’origine pour que le membre n’ait pas à tout ressaisir.
+**Un changement de responsable ne transfère aucun ancien dossier.** Une personne retirée perd l’accès aux volets du département, même si elle est ensuite ajoutée de nouveau. Son remplaçant reçoit les nouvelles demandes. Si aucun destinataire d’origine ne peut encore traiter un volet, le membre voit **Sans destinataire** et peut refaire une demande après avoir vérifié les nouveaux destinataires.
 
-## Exemples de destinations à configurer
+## Essayer avec une rencontre
 
-| Besoin choisi | Destinataire proposé | Questions propres à ce parcours |
-|---|---|---|
-| Soumettre un projet ou demander une décision | Comité | Quelle décision est attendue et pour quelle échéance ? |
-| Demander un entretien privé | Pasteur | Comment et quand être rappelé ? Aucun motif détaillé obligatoire. |
-| Demander un accompagnement | Anciens | Qui peut prendre contact et par quel moyen ? |
-| Réserver une salle ou emprunter du matériel | Diacres | Quand, combien de places, quelles quantités et quelle date de retour ? |
-| Faire passer une annonce | Communication | Quel texte, quels supports et quelle période de diffusion ? |
-| Intervenir pendant un culte | Liturgie | À quelle date, pour quelle durée et avec quels intervenants ? |
-| Préparer le son, la vidéo ou la projection | Technique | Quel équipement et à quelle heure faut-il commencer les essais ? |
+1. Dans les modèles, choisir un compte de test pour le Diaconat et un autre pour la Communication. Activer **Organiser une rencontre** dans **Circuits**, puis enregistrer.
+2. Avec un troisième compte, ouvrir **Faire une demande** depuis l’accueil du portail, puis choisir l’onglet du même nom. Choisir le besoin ou filtrer par département. Renseigner un titre neutre et, si elle est connue, la date souhaitée.
+3. Décrire la salle au Diaconat et cocher la Communication pour lui proposer un texte. Laisser la Technique et la Liturgie décochées si elles ne sont pas concernées.
+4. Cliquer sur **Vérifier ma demande**. Le nom de l’auteur, le type, le titre et la date sont communs. Chaque destinataire reçoit uniquement les réponses et les échanges de son volet. Contrôler les noms affichés avant l’envoi.
+5. Ouvrir la **Boîte de réception** du compte Communication. Le volet se trouve **En attente**. L’équipe peut demander une précision ou refuser avec un motif. Elle pourra accepter dès que le Diaconat aura donné son accord.
+6. Accepter le volet du Diaconat. Vérifier le résultat sous **Mes demandes** et, pour le destinataire, dans **Agenda** à la semaine choisie.
 
-Les équipes pourraient ajouter d’autres départements et types de demandes depuis les réglages. Si le membre hésite, proposer une demande d’orientation sans détail privé, avec un destinataire identifié avant l’envoi.
+Cet ordre est un exemple modifiable. Déplacer une étape change son ordre d’affichage. Seuls les accords explicitement demandés bloquent une acceptation. Une étape facultative non choisie ne bloque rien. Les dépendances circulaires sont refusées. Si une équipe refuse, les autres volets restent indépendants, sauf ceux qui exigent son accord.
 
-## Ce que chaque équipe verrait
+## Suivre ou corriger une demande
 
-- **À traiter** regroupe les nouvelles demandes du service, les échéances et la personne chargée du suivi.
-- **En attente** distingue les précisions demandées au membre et les décisions attendues d’une autre équipe.
-- **Agenda** affiche les demandes confirmées et les réservations à vérifier. Une demande en cours ne vaut pas réservation.
-- **Terminées** rassemble les demandes acceptées, refusées ou retirées avec la réponse communiquée au membre.
+- **Mes demandes** permet de consulter les échanges, répondre à une demande de précision et retirer l’ensemble de la demande. Le retrait reste visible dans l’historique.
+- **Boîte de réception** permet de chercher par titre, auteur ou type de demande, de filtrer par département et de distinguer les volets à traiter, en attente ou terminés. L’agenda présente les volets acceptés et datés.
+- Si la date change, prévenir les équipes, retirer la demande et en refaire une. Vérifier séparément les réservations et annonces déjà créées. L’accord sur un volet ne réserve aucune salle et ne publie aucun texte.
 
-### Pour la communication, une vue « Cette semaine »
+## Préparer les annonces de la semaine
 
-Choisir la semaine pour retrouver les annonces à relire et celles dont la période de diffusion chevauche la semaine, y compris celles acceptées le mois précédent. Prévoir des filtres par support et par jour. Une même annonce figure une seule fois dans la synthèse, avec ses différents supports.
+Pour échanger avec l’équipe, utiliser le volet **Communication**. Pour proposer directement un texte à diffuser, suivre le lien vers le **formulaire d’annonce**. Seules les annonces saisies dans l’outil Annonces alimentent la synthèse. Aucun échange privé n’y est recopié automatiquement.
 
-Le bouton **Préparer la semaine** réunirait les textes validés par jour et par support. L’équipe pourrait relire la synthèse, copier le texte du culte et prévisualiser ce que verront les membres. Une annonce expirée ou retirée disparaîtrait de la sélection. La publication sur le site public demanderait un choix explicite. Les coordonnées privées et les échanges internes resteraient hors des textes à diffuser.
+Dans **Annonces → Préparer la semaine**, choisir une semaine du lundi au dimanche, éventuellement un jour et un support. Les annonces encore à relire sont séparées. La synthèse retient une seule fois chaque annonce acceptée dont la période de diffusion recoupe la sélection, même si elle a commencé le mois précédent. Elle exclut les champs Contact et Lien. Relire le contenu libre avant de le copier. La copie ne déclenche aucun envoi.
 
-## Règles à valider avant de développer
+## Avant d’ouvrir les circuits
 
-- **Destinataires.** Pour chaque type de demande, désigner les personnes habilitées, leurs remplaçants et les champs qu’elles peuvent lire. Si aucune personne habilitée n’est disponible, le signaler avant l’envoi.
-- **Confidentialité.** Une demande au pasteur reste dans son circuit privé. Les autres équipes n’en voient ni le texte ni l’existence. Décider séparément de la conservation des données et des accès exceptionnels avant d’ouvrir les parcours sensibles.
-- **Ordre des décisions.** Indiquer les étapes en parallèle, celles qui doivent attendre un accord et l’effet d’un refus. Refuser les circuits qui reviennent à leur point de départ.
-- **Suivi.** Distinguer réponse au membre et commentaire interne. Prévoir un historique des changements d’état sans recopier le contenu privé. Ne faire apparaître aucun détail sensible dans une notification.
+- Désigner les destinataires autorisés et vérifier avec des comptes fictifs les décisions qui doivent se faire en parallèle ou dans l’ordre. Le demandeur ne peut pas traiter sa propre demande. Un volet sans autre destinataire actif empêche l’envoi.
+- Garder les circuits sensibles en brouillon jusqu’à accord sur les personnes habilitées, la durée de conservation et le traitement des suppressions. Pour un entretien, demander uniquement un moyen de rappel et des disponibilités. Tous les messages d’un volet sont visibles de l’auteur.
+- Le rôle administrateur seul ne donne pas accès aux échanges. L’export personnel de l’auteur inclut ses demandes. L’export administratif d’une fiche les exclut. Supprimer le compte de l’auteur efface les demandes associées.
+- Les limites actuelles sont de 64 départements, 100 circuits, 32 étapes par circuit, 20 destinataires par département et 20 questions par étape. La configuration complète et chaque envoi sont limités séparément à 100 Kio.
 
-## Par où commencer
+## Pistes pour la suite
 
-Rassemble permet déjà de [proposer et suivre une annonce](../apps/web/src/portal/PortalAnnouncements.tsx), de [la relire et de préparer la projection pour une date](../apps/web/src/modules/announcements/AnnouncementsPage.tsx), de demander un événement et de gérer les réservations. Les formulaires existent aussi. Le routage entre départements et la synthèse hebdomadaire restent à construire.
-
-**Premier essai proposé** avec deux parcours fictifs, « Faire une annonce » et « Organiser une rencontre ». Vérifier qu’une annonce seule ne part qu’à la communication, qu’une rencontre avec salle et son crée deux suivis distincts et qu’aucun texte ne paraît avant validation. Ajouter les parcours confidentiels après accord sur les accès et la conservation.
+L’attribution d’un dossier à une personne de l’équipe, les commentaires internes, la reprise automatique après changement de date et la liaison directe avec les réservations ou les annonces restent à étudier.
 
 **Notifications mobiles, piste à étudier.** Le portail est déjà installable. Le [Web Push](https://web.dev/articles/push-notifications-overview) permettrait de prévenir un membre qui le souhaite. Sur [iPhone et iPad à partir de la version 16.4](https://webkit.org/blog/13878/web-push-for-web-apps-on-ios-and-ipados/), l’application web doit être ajoutée à l’écran d’accueil et la personne doit accepter les notifications. Prévoir un essai sur iPhone et Android, la désactivation par appareil et la prévention des envois en double. Le choix du canal de rappel reste ouvert.

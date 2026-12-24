@@ -4,6 +4,15 @@ import { isClearable } from './clearable'
 
 /** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
 export const FIELD_LABELS: Record<string, string> = {
+  action: 'Action',
+  departments: 'Départements',
+  circuits: 'Circuits de validation',
+  recipientIds: 'Destinataires',
+  departmentId: 'Département',
+  optional: 'Étape facultative',
+  requires: 'Accords préalables',
+  circuitId: 'Circuit de validation',
+  parts: 'Volets de la demande',
   absorbedId: 'Fiche à fusionner',
   accept: 'Acceptation',
   access: 'Entrée dans le groupe',
