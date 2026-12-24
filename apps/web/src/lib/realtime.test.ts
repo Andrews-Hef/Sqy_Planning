@@ -4,7 +4,7 @@ import { followChanges } from './realtime'
 function setup(outcome = 'refreshed') {
   const handlers: Record<string, (reason?: string) => void> = {}
   const socket = { id: 's1', active: false, connect: vi.fn(), disconnect: vi.fn(), on: vi.fn((event: string, handler: () => void) => void (handlers[event] = handler)) }
-  const reload = vi.fn()
+  const reload = vi.fn(async () => true)
   const refresh = vi.fn(async () => outcome)
   const stop = followChanges(socket as unknown as Parameters<typeof followChanges>[0], { reload, refresh })
   return { socket, reload, refresh, stop, emit: (event: string, reason?: string) => handlers[event](reason) }
@@ -42,6 +42,47 @@ describe('followChanges', () => {
     // The last change is never left out.
     await vi.advanceTimersByTimeAsync(4_000)
     expect(t.reload).toHaveBeenCalledTimes(4)
+  })
+
+  it('attend la fin du chargement en cours, puis en refait un seul pour ce qui a changé entre-temps', async () => {
+    const t = setup()
+    let answer = (_done: boolean) => {}
+    t.reload.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    for (let i = 0; i < 50; i++) {
+      t.emit('invalidate')
+      await vi.advanceTimersByTimeAsync(200)
+    }
+    expect(t.reload).toHaveBeenCalledTimes(1)
+    answer(true)
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(t.reload).toHaveBeenCalledTimes(2)
+    // Nothing has changed since: no third one.
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reload).toHaveBeenCalledTimes(2)
+  })
+
+  it('recommence de plus en plus rarement quand le serveur est trop occupé : le changement n’est pas perdu', async () => {
+    const t = setup()
+    t.reload.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    t.emit('invalidate')
+    // At 0.8, 2.8 and 6.8 s.
+    await vi.advanceTimersByTimeAsync(6_000)
+    expect(t.reload).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reload).toHaveBeenCalledTimes(3)
+  })
+
+  it('arrêté pendant un chargement, ne recharge plus', async () => {
+    const t = setup()
+    let answer = (_done: boolean) => {}
+    t.reload.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    t.emit('invalidate')
+    await vi.advanceTimersByTimeAsync(1_000)
+    t.emit('invalidate')
+    t.stop()
+    answer(true)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(t.reload).toHaveBeenCalledTimes(1)
   })
 
   it('n’appelle pas l’API au même instant que les autres écrans', async () => {
