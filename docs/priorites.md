@@ -38,7 +38,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. Foyers non compris. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Célébrations | Planning des bénévoles par date | Fait | |
@@ -64,7 +64,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète se charge à l’ouverture de l’événement dans l’administration. [Mesure sur cinq ans de données fictives](prochaines-taches.md#mission-49--inscriptions-au-démarrage) |
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | En partie | Seulement les rappels de service |
-| Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
+| Communication | Annonces dans le portail et sur le site | Fait | Portail : en cours, à venir, et passées sur demande, avec les nouveautés signalées. Page publique : entre les dates choisies, si l'option est cochée |
 | Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
 | Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |
 | Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant. Le responsable accepte ou refuse exactement ce qu'il a lu : si l'annonce a changé entre-temps, l'application lui montre la nouvelle version |
@@ -72,7 +72,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |
 | Général | Interface en français | Fait | |
 | Général | Rôles et droits d'accès | Fait | [Rôles cumulables configurables dans Réglages](roles-et-permissions.md), dix domaines. L’accès complet et les fonctions sensibles restent réservés aux super-administrateurs |
-| Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre et date d'arrivée ne sont plus envoyés aux autres membres ; le statut l'est encore. L'export des données d'une personne est fait. Manque la durée de conservation, à décider |
+| Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre, date d'arrivée et statut ne sont plus envoyés aux simples membres. L'export des données d'une personne est fait. Les fiches sans activité depuis 3 ans sont signalées, jamais effacées toutes seules. Manque la durée de conservation du journal et des sauvegardes, à décider |
 | Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
 ## 2. Ensuite (27)

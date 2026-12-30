@@ -14,13 +14,13 @@ const text = (announcements: Announcement[], events: CalendarEntry[]) =>
     </MemoryRouter>,
   ).replace(/<[^>]+>/g, ' ')
 
-it('montre trois annonces et trois dates, et dit combien il y a d’annonces en tout', () => {
+it('montre trois annonces et trois dates, et mène aux autres', () => {
   const shown = text([1, 2, 3, 4].map(announcement), [1, 2, 3, 4].map(event))
-  for (const seen of ['Annonce 1', 'Annonce 3', 'Date 1', 'Date 3', 'Lire les 4 annonces']) expect(shown).toContain(seen)
+  for (const seen of ['Annonce 1', 'Annonce 3', 'Date 1', 'Date 3', 'Toutes les annonces']) expect(shown).toContain(seen)
   for (const hidden of ['Annonce 4', 'Date 4']) expect(shown).not.toContain(hidden)
 })
 
 it('reste utile quand il n’y a rien', () => {
   const shown = text([], [])
-  for (const seen of ['Aucune annonce en ce moment.', 'Proposer une annonce', 'Aucun événement à venir.']) expect(shown).toContain(seen)
+  for (const seen of ['Aucune annonce en ce moment.', 'Toutes les annonces', 'Aucun événement à venir.']) expect(shown).toContain(seen)
 })

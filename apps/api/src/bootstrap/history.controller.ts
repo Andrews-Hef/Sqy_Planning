@@ -1,8 +1,9 @@
 import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
-import { ANNOUNCEMENTS_ORDER } from '../announcements/rules'
+import { allAnnouncementsWhere, ANNOUNCEMENTS_ORDER, isOver } from '../announcements/rules'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
-import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncement, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
+import { today } from '../calendar/rules'
+import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -46,10 +47,14 @@ export class HistoryController {
     return { tasks: (await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } })).map(toTask) }
   }
 
-  @Delegate('announcements')
+  /** Open to every account (no role asked): members read those of the portal, without the contact (often a name and a number) once over. */
+  @Roles()
   @Get('announcements')
-  async announcements(): Promise<Partial<HistoryData>> {
-    return { announcements: (await this.prisma.announcement.findMany({ orderBy: ANNOUNCEMENTS_ORDER })).map(toAnnouncement) }
+  async announcements(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
+    const rows = await this.prisma.announcement.findMany({ where: allAnnouncementsWhere(user), orderBy: ANNOUNCEMENTS_ORDER })
+    const day = today()
+    const full = (authorId?: string | null) => can(user, 'announcements') || authorId === user.personId
+    return { announcements: rows.map(toAnnouncementFor(user)).map((a) => (full(a.authorId) || !isOver(a, day) ? a : { ...a, contact: '' })) }
   }
 
   /** The follow-ups of one pathway, those over included. */

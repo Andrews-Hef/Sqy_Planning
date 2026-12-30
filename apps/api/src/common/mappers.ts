@@ -490,6 +490,8 @@ export const toAnnouncement = (a: db.Announcement): Announcement => ({
   audience: a.audience,
   link: a.link,
   channels: a.channels,
+  publishedAt: a.status === 'accepted' ? a.reviewedAt?.toISOString() : undefined,
+  changedAt: a.status === 'accepted' ? a.changedAt?.toISOString() : undefined,
   ...reviewFields(a),
 })
 

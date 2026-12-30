@@ -31,6 +31,25 @@ export const announcementInput = (a: Announcement): AnnouncementInput => ({
 export const isShownOn = (a: Announcement, day: string, channel: AnnouncementChannel = 'portail') =>
   a.status === 'accepted' && a.channels.includes(channel) && a.startDate <= day && day <= a.endDate
 
+/** For the portal: shown today, still to come, or over. Only accepted announcements of the portal. */
+export function announcementsByPhase(announcements: Announcement[], day: string) {
+  const date = (a: Announcement) => a.eventDate ?? a.startDate
+  const all = announcements.filter((a) => a.status === 'accepted' && a.channels.includes('portail')).sort((a, b) => date(a).localeCompare(date(b)) || a.title.localeCompare(b.title, 'fr'))
+  const current = all.filter((a) => isShownOn(a, day))
+  // One may stop being shown a little before it takes place.
+  const upcoming = all.filter((a) => a.startDate > day || (a.endDate < day && (a.eventDate ?? '') >= day))
+  const past = all.filter((a) => a.endDate < day && (a.eventDate ?? '') < day).reverse()
+  return { current, upcoming, past }
+}
+
+const NEWS_DAYS = 7
+
+/** What to point out to whoever came last week: a change counts more than a first publication. */
+export function newsOf(a: Pick<Announcement, 'publishedAt' | 'changedAt'>, now = Date.now()): 'new' | 'changed' | undefined {
+  const recent = (iso?: string) => iso !== undefined && now - Date.parse(iso) < NEWS_DAYS * 24 * 3_600_000
+  return recent(a.changedAt) ? 'changed' : recent(a.publishedAt) ? 'new' : undefined
+}
+
 /** "Dimanche 4 janvier à 12:30 · Salle 2" */
 export function eventLine(a: Pick<Announcement, 'eventDate' | 'eventTime' | 'location'>) {
   const when = a.eventDate ? `${formatLongDate(a.eventDate)}${a.eventTime ? ` à ${a.eventTime}` : ''}` : ''

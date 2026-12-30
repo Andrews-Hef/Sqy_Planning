@@ -222,8 +222,9 @@ async function main() {
 
   console.log('Annonces et événements proposés…')
   await prisma.announcement.createMany({
-    data: data.announcements.map((a) => ({
+    data: data.announcements.map(({ publishedAt: _published, changedAt, ...a }) => ({
       ...a,
+      changedAt: changedAt ? date(changedAt) : null,
       startDate: date(a.startDate),
       endDate: date(a.endDate),
       eventDate: a.eventDate ? date(a.eventDate) : null,

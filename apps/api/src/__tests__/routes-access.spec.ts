@@ -35,6 +35,7 @@ const ROUTES = {
     'POST department-requests',
     'POST department-requests/:id/withdraw',
     'POST department-requests/parts/:id/decision',
+    'GET history/announcements',
     'POST announcements',
     'DELETE announcements/:id',
     'PATCH announcements/:id',
@@ -116,7 +117,6 @@ const ROUTES = {
     'DELETE headcounts/:id',
     'PUT headcounts/:id',
     'GET headcounts/export',
-    'GET history/announcements',
     'GET history/donations',
     'GET history/events',
     'GET history/events/:id',
@@ -265,7 +265,7 @@ describe('droits de chaque route', () => {
     const allow = (permission: string, ...routes: string[]) => {
       for (const route of routes) expected[route] = [...(expected[route] ?? []), permission].sort()
     }
-    allow('announcements', 'POST announcements/:id/review', 'GET history/announcements')
+    allow('announcements', 'POST announcements/:id/review')
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
     allow('giving', 'POST donations', 'GET history/donations')

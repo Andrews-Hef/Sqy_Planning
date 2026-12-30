@@ -688,6 +688,10 @@ export interface Announcement extends ReviewedRequest {
   /** https:// link, or empty. */
   link: string
   channels: AnnouncementChannel[]
+  /** When it was accepted (ISO datetime). */
+  publishedAt?: string
+  /** Last change of what members read, since it was accepted (ISO datetime). */
+  changedAt?: string
 }
 
 // ─── API ──────────────────────────────────────────────────────────────────
