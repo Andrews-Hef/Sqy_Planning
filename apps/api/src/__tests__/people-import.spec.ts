@@ -352,6 +352,16 @@ describe('export', () => {
   })
 })
 
+describe('foyers', () => {
+  it('lit le nom et le rôle ; sans rôle, enfant avant 18 ans', () => {
+    const minor = `${Number(TODAY.slice(0, 4)) - 10}-01-01`
+    const rows = analyze(`Prénom;Nom;Nom du foyer;Rôle dans le foyer;Date de naissance\nAnne;Leroy;Famille Leroy;;\nZoé;Leroy;famille leroy;;${minor}\nMarc;Leroy;Famille Leroy;Enfant;\nLéa;Roux;;Adulte;\nPaul;Roux;Roux;cousin;\n`)
+    expect(rows.map((r) => r.household)).toEqual([{ name: 'Famille Leroy', role: 'adulte' }, { name: 'famille leroy', role: 'enfant' }, { name: 'Famille Leroy', role: 'enfant' }, undefined, undefined])
+    expect(rows[3].warnings).toEqual(['Rôle dans le foyer ignoré : le nom du foyer est vide.'])
+    expect(rows[4].errors).toEqual(['Rôle dans le foyer non reconnu (Adulte ou Enfant).'])
+  })
+})
+
 describe('écriture', () => {
   function service(existing: ExistingPerson[] = []) {
     const createMany = vi.fn(async ({ data }: { data: { id: string }[] }) => ({ count: data.length }))

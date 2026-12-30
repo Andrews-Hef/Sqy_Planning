@@ -2,10 +2,11 @@
  * Règles de l'import et de l'export des fiches. Fonctions pures : l'aperçu et
  * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
  */
-import type { ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
+import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
 import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
 import type { ValueColumns } from './custom-fields'
+import { ageOn } from './lists'
 
 export const MAX_ROWS = 1000
 export const MAX_BYTES = 1024 * 1024
@@ -14,7 +15,7 @@ export const TOO_BIG = 'Le fichier dépasse 1 Mo. Découpez-le en plusieurs fich
 /** "1 000", without breaking the line. */
 const thousands = (n: number) => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0')
 
-export const FIELDS: ImportField[] = ['firstName', 'lastName', 'gender', 'email', 'phone', 'address', 'city', 'birthdate', 'status', 'tags', 'joinedAt', 'notes']
+export const FIELDS: ImportField[] = ['firstName', 'lastName', 'gender', 'email', 'phone', 'address', 'city', 'birthdate', 'status', 'tags', 'joinedAt', 'notes', 'household', 'householdRole']
 
 /** Column titles of the template and of the export. */
 export const FIELD_LABEL: Record<ImportField, string> = {
@@ -30,10 +31,12 @@ export const FIELD_LABEL: Record<ImportField, string> = {
   tags: 'Tags',
   joinedAt: 'Arrivé(e) le',
   notes: 'Notes',
+  household: 'Nom du foyer',
+  householdRole: 'Rôle dans le foyer',
 }
 
 /** Same limits as the person form (CreatePersonDto). */
-const MAX_LENGTH: Partial<Record<ImportField, number>> = { firstName: 80, lastName: 80, email: 200, phone: 40, address: 200, city: 100, notes: 2000 }
+const MAX_LENGTH: Partial<Record<ImportField, number>> = { firstName: 80, lastName: 80, email: 200, phone: 40, address: 200, city: 100, notes: 2000, household: 80 }
 
 const STATUS_LABEL: Record<MembershipStatus, string> = { membre: 'Membre', participant: 'Participant régulier', visiteur: 'Visiteur', inactif: 'Inactif' }
 
@@ -66,6 +69,8 @@ const SYNONYMS: Record<ImportField, string[]> = {
   tags: ['tags', 'tag', 'etiquettes', 'etiquette', 'roles', 'tags roles'],
   joinedAt: ['arrive e le', 'arrive le', 'arrivee le', 'date d arrivee', 'date arrivee', 'arrivee', 'membre depuis', 'joined', 'date d inscription'],
   notes: ['notes', 'note', 'remarques', 'remarque', 'commentaire', 'commentaires', 'observation', 'observations'],
+  household: ['nom du foyer', 'foyer', 'household'],
+  householdRole: ['role dans le foyer', 'role foyer', 'household role'],
 }
 
 /** A custom field a column can be mapped to. Built by importTargets() in custom-fields.ts, with the rules of the form. */
@@ -220,6 +225,16 @@ export function parseStatus(value: string): MembershipStatus | null {
   return null
 }
 
+export function parseHouseholdRole(value: string): HouseholdRole | null {
+  const v = fold(value)
+  if (['adulte', 'adultes', 'parent', 'adult'].includes(v)) return 'adulte'
+  if (['enfant', 'enfants', 'child'].includes(v)) return 'enfant'
+  return null
+}
+
+/** Names that differ only by case, accents or punctuation are the same household. */
+export const householdKey = (name: string) => fold(name) || name
+
 /** A number shortened by a spreadsheet ("6,12E+08"): its digits are lost. */
 const SCIENTIFIC = /^\d([.,]\d+)?E\+?\d+$/i
 
@@ -259,6 +274,7 @@ export interface AnalyzedRow extends ImportRow {
   data?: PersonData
   /** Custom fields filled in on this row. */
   custom?: { fieldId: string; columns: ValueColumns }[]
+  household?: { name: string; role: HouseholdRole }
   /** Holds a value a file should not, but a fiche may: refused, unless `keepDoubtful`. */
   doubtful: boolean
   /** The phone looks cut by a spreadsheet, see completePhone(). */
@@ -381,6 +397,13 @@ export function analyzeImport(
     const birthdate = date('birthdate')
     const joinedAt = date('joinedAt') ?? options.today
 
+    const householdName = cell('household')
+    const rawRole = cell('householdRole')
+    const role = rawRole ? parseHouseholdRole(rawRole) : birthdate && ageOn(options.today, birthdate) < 18 ? 'enfant' : 'adulte'
+    if (!role) errors.push('Rôle dans le foyer non reconnu (Adulte ou Enfant).')
+    if (rawRole && !householdName) warnings.push('Rôle dans le foyer ignoré : le nom du foyer est vide.')
+    const household = householdName && role ? { name: householdName, role } : undefined
+
     const tags = parseTags(cell('tags'))
     if (tags.length > 20) doubt('Tags : 20 au maximum.')
     if (tags.some((t) => t.length > 50)) doubt('Tags : 50 caractères au maximum chacun.')
@@ -415,9 +438,9 @@ export function analyzeImport(
     if (email && !sameEmail) byEmail.set(emailKey, { name: `${firstName} ${lastName}`, line })
     if (!sameName) byName.set(key, { name: `${firstName} ${lastName}`, line })
 
-    if (sameEmail) return { ...common, status: 'duplicate' as const, data, custom, duplicateOf: { ...sameEmail, reason: 'email' as const } }
-    if (sameName) return { ...common, status: 'duplicate' as const, data, custom, duplicateOf: { ...sameName, reason: 'name' as const } }
-    return { ...common, status: 'ready' as const, data, custom }
+    if (sameEmail) return { ...common, status: 'duplicate' as const, data, custom, household, duplicateOf: { ...sameEmail, reason: 'email' as const } }
+    if (sameName) return { ...common, status: 'duplicate' as const, data, custom, household, duplicateOf: { ...sameName, reason: 'name' as const } }
+    return { ...common, status: 'ready' as const, data, custom, household }
   })
 }
 
@@ -430,7 +453,7 @@ export interface ExtraColumns {
 }
 
 /** The fiches as CSV: an import recognises every column. */
-export function peopleCsv(people: Person[], extra: ExtraColumns): string {
+export function peopleCsv(people: Person[], extra: ExtraColumns, householdOf: Map<string, { name: string; role: HouseholdRole }> = new Map()): string {
   const header = [...FIELDS.map((f) => FIELD_LABEL[f]), ...extra.headers]
   const rows = people.map((p) => [
     p.firstName,
@@ -445,6 +468,8 @@ export function peopleCsv(people: Person[], extra: ExtraColumns): string {
     tagsText(p.tags ?? []),
     frDate(p.joinedAt),
     p.notes ?? '',
+    householdOf.get(p.id)?.name ?? '',
+    { adulte: 'Adulte', enfant: 'Enfant', '': '' }[householdOf.get(p.id)?.role ?? ''],
     ...extra.cellsOf(p.id),
   ])
   return toCsv([header, ...rows])

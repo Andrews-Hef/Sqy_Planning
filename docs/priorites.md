@@ -38,7 +38,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. Foyers non compris. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. Foyers non compris. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Célébrations | Planning des bénévoles par date | Fait | |

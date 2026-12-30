@@ -11,6 +11,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Modifié
 
+- Import et export des foyers. Si un foyer porte déjà le même nom, l'aperçu montre ses membres et demande de le rejoindre ou d'en créer un autre.
 - **Dons : un droit à part.** Il se donne compte par compte dans les Réglages. **Après la mise à jour, plus personne ne voit les dons** tant qu'un super-administrateur n'a pas donné ce droit.
 - Nouveau style : une couleur par rubrique. (#60, #62)
 - Le genre d'une fiche est facultatif.

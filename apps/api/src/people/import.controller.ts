@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { BadRequestException, Body, ConflictException, Controller, Get, Header, HttpCode, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Get, Header, HttpCode, HttpException, Injectable, InternalServerErrorException, Logger, Post, Query } from '@nestjs/common'
 import type { AuthUser, ImportMapping, ImportPreview, ImportResult } from '@rassemble/shared'
 import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
@@ -7,12 +7,14 @@ import { today } from '../calendar/rules'
 import { holdFields } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { createOnce, idWithin } from '../common/once'
+import { snapshot } from '../common/snapshot'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { customColumns, importTargets } from './custom-fields'
 import { listFields, loadCustomData } from './custom-values'
 import { FIELDS, FIELD_LABEL, MAX_BYTES, TOO_BIG, analyzeImport, columnCount, columnNotices, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
+import { exportedHouseholds, householdsOf, joinHouseholds } from './import-households'
 import { PersonListsService } from './lists.controller'
 
 export class ImportDto {
@@ -25,6 +27,8 @@ export class ImportDto {
   @IsOptional() @IsArray() @IsInt({ each: true }) includeDuplicates?: number[]
   @IsOptional() @IsBoolean() keepDoubtful?: boolean
   @IsOptional() @IsBoolean() completePhones?: boolean
+  /** Checked by joinHouseholds. */
+  @IsOptional() @IsObject() households?: Record<string, string | null>
 }
 
 export class ExportQueryDto {
@@ -80,7 +84,7 @@ export class PeopleImportService {
       headers: file.headers,
       mapping,
       notices: columnNotices(file, mapping),
-      rows: rows.map(({ data: _data, custom: _custom, doubtful: _doubtful, cutPhone: _cutPhone, ...row }) => row),
+      rows: rows.map(({ data: _data, custom: _custom, household: _household, doubtful: _doubtful, cutPhone: _cutPhone, ...row }) => row),
       counts: {
         ready: rows.filter((r) => r.status === 'ready').length,
         error: rows.filter((r) => r.status === 'error').length,
@@ -88,6 +92,7 @@ export class PeopleImportService {
         doubtful: rows.filter((r) => r.doubtful).length,
         cutPhones: rows.filter((r) => r.cutPhone).length,
       },
+      households: await householdsOf(this.prisma, rows),
     }
   }
 
@@ -125,7 +130,9 @@ export class PeopleImportService {
             data: toCreate.map(({ id, data }) => ({ ...data!, id, birthdate: data!.birthdate ? new Date(data!.birthdate) : null, joinedAt: new Date(data!.joinedAt) })),
           })
           await tx.customValue.createMany({ data: toCreate.flatMap(({ id: personId, custom = [] }) => custom.map(({ fieldId, columns }) => ({ personId, fieldId, ...columns }))) })
+          await joinHouseholds(tx, importId, toCreate, dto.households ?? {})
         } catch (err) {
+          if (err instanceof HttpException) throw err
           // Prisma messages can quote the values: log only the error code.
           this.logger.error(`Import des fiches refusé par la base (${(err as { code?: string }).code ?? (err as Error).name})`)
           throw new InternalServerErrorException('L’import a échoué : aucune fiche n’a été créée.')
@@ -145,8 +152,10 @@ export class PeopleImportService {
   }
 
   async exportCsv(): Promise<string> {
-    const people = await this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
-    return peopleCsv(people.map(toPerson), customColumns(await loadCustomData(this.prisma)))
+    return snapshot(this.prisma, async (tx) => {
+      const people = await tx.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
+      return peopleCsv(people.map(toPerson), customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
+    })
   }
 }
 

@@ -16,6 +16,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { customColumns, FIELDS_MAX, OPTIONS_MAX, TEXT_MAX, toCustomValue } from './custom-fields'
 import { listFields, loadCustomData } from './custom-values'
 import { peopleCsv } from './import'
+import { exportedHouseholds } from './import-households'
 import { cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListTargets } from './lists'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -123,7 +124,7 @@ export class PersonListsService {
     return snapshot(this.prisma, async (tx) => {
       const { people, problems } = await this.open(tx, id)
       if (problems.length) throw new ConflictException(problems.join(' '))
-      return peopleCsv(people, customColumns(await loadCustomData(tx)))
+      return peopleCsv(people, customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
     })
   }
 

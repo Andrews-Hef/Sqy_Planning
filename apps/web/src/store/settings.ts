@@ -3,6 +3,7 @@ import { api, type AccessRoleInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
 import { put, uid, type Slice } from './slice'
+import { useAuthStore } from './useAuthStore'
 
 /** Church information, public page and accounts. */
 export interface SettingsActions {
@@ -26,7 +27,7 @@ export interface SettingsActions {
   setAccountAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) => Promise<void>
 }
 
-export const settingsActions: Slice<SettingsActions> = ({ set }) => ({
+export const settingsActions: Slice<SettingsActions> = ({ get, set }) => ({
   // ── Church information ──
   updateOrganization: async (patch) => {
     const organization = await api.organization.update(patch)
@@ -50,6 +51,8 @@ export const settingsActions: Slice<SettingsActions> = ({ set }) => ({
   setDonationsAccess: async (id, seesDonations) => {
     const account = await api.accounts.setDonationsAccess(id, seesDonations)
     set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+    // One's own rights: this screen is not told of its own changes.
+    if (id === useAuthStore.getState().session?.user.id) await get().load()
   },
   newAccountLink: async (id) => {
     const { account, link } = await api.accounts.newLink(id)

@@ -68,6 +68,40 @@ describe.skipIf(!url)('imports en volume, vraie base', () => {
     expect(await api.prisma.person.findMany({ where: imported })).toMatchObject([{ firstName: 'Importée Zoé', gender: 'F', phone: '0612345678', birthdate: new Date('1984-03-05') }])
   })
 
+  it('foyers du même nom : l’aperçu les montre, et rien ne passe sans un choix', async () => {
+    const { prisma } = api
+    const name = `${RUN} Famille Été`
+    const file = Buffer.from(`Prénom;Nom;Foyer;Rôle dans le foyer\nImportée Anne;${RUN};${name};\nImportée Zoé;${RUN};${name.toUpperCase()};enfant\nImportée Seule;${RUN};;\n`).toString('base64')
+    const mapping = await mappingOf(file)
+    const households = () => prisma.household.findMany({ where: { name: { startsWith: RUN, mode: 'insensitive' } }, include: { members: { include: { person: true } } }, orderBy: { createdAt: 'asc' } })
+    try {
+      // None yet: created without a question.
+      expect((await send('POST', '/people/import', { file, mapping })).status).toBe(201)
+      const [first] = await households()
+      expect(first).toMatchObject({ name })
+      expect(first.members.map((m) => [m.person.firstName, m.role]).sort()).toEqual([['Importée Anne', 'adulte'], ['Importée Zoé', 'enfant']])
+      await prisma.person.updateMany({ where: imported, data: { firstName: 'Déjà là' } })
+
+      const [found] = (await send<ImportPreview>('POST', '/people/import/preview', { file })).data.households
+      expect(found).toMatchObject({ name, lines: [2, 3], existing: [{ id: first.id, name, members: [`Déjà là ${RUN}`, `Déjà là ${RUN}`] }] })
+      expect(await send('POST', '/people/import', { file, mapping })).toMatchObject({ status: 409, data: { message: expect.stringContaining('existe déjà') } })
+      expect(await send('POST', '/people/import', { file, mapping, households: { [found.key]: randomUUID() } })).toMatchObject({ status: 409, data: { message: expect.stringContaining('renommé ou supprimé') } })
+      expect((await send('POST', '/people/import', { file, mapping, households: { [found.key]: 3 } })).status).toBe(400)
+      expect(await prisma.person.count({ where: imported })).toBe(0)
+
+      const request = { id: randomUUID(), file, mapping, households: { [found.key]: first.id } }
+      for (let i = 0; i < 2; i++) expect(await send('POST', '/people/import', request)).toMatchObject({ status: 201, data: { created: 3 } })
+      expect((await households()).map((h) => h.members.length)).toEqual([4])
+
+      await prisma.person.deleteMany({ where: imported })
+      expect((await send('POST', '/people/import', { file, mapping, households: { [found.key]: null } })).status).toBe(201)
+      expect((await households()).map((h) => h.members.length)).toEqual([2, 2])
+    } finally {
+      await prisma.household.deleteMany({ where: { name: { startsWith: RUN, mode: 'insensitive' } } })
+      await prisma.person.deleteMany({ where: { lastName: RUN, firstName: 'Déjà là' } })
+    }
+  })
+
   it('1 001 lignes : refusées à l’aperçu et à l’envoi, en disant comment découper', async () => {
     const file = csv(0, 1001)
     for (const path of ['/people/import/preview', '/people/import']) expect(await send('POST', path, { file, mapping: { firstName: 0, lastName: 1 } })).toMatchObject({ status: 400, data: { message: expect.stringContaining('Découpez-le en 2 fichiers') } })
