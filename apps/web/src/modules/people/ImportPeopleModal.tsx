@@ -12,7 +12,8 @@ import { plural } from '../../lib/format'
 import { ApiError } from '../../lib/http'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { NO_PREVIEW, previewFailed, previewReceived } from './importPreview'
+import { ImportHouseholds } from './ImportHouseholds'
+import { importedHouseholds, NO_PREVIEW, previewFailed, previewReceived, validChoices, type HouseholdChoices } from './importPreview'
 
 const MAX_BYTES = 1024 * 1024
 
@@ -29,6 +30,8 @@ const FIELDS: { field: ImportField; label: string }[] = [
   { field: 'tags', label: 'Tags' },
   { field: 'joinedAt', label: 'Arrivé(e) le' },
   { field: 'notes', label: 'Notes' },
+  { field: 'household', label: 'Nom du foyer' },
+  { field: 'householdRole', label: 'Rôle dans le foyer' },
 ]
 
 const DELIMITER_LABEL: Record<ImportPreview['delimiter'], string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' }
@@ -58,6 +61,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
   const [completePhones, setCompletePhones] = useState(false)
   const [view, setView] = useState(NO_PREVIEW)
   const [include, setInclude] = useState<Set<number>>(new Set())
+  const [householdChoices, setHouseholdChoices] = useState<HouseholdChoices>({})
   const [tab, setTab] = useState<Tab>('ready')
   const [reading, setReading] = useState(false)
   const { error, setError, saving, save, renew } = useSave()
@@ -73,6 +77,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     setCompletePhones(false)
     setView(NO_PREVIEW)
     setInclude(new Set())
+    setHouseholdChoices({})
     setError('')
     setResult(null)
     renew()
@@ -147,13 +152,16 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
 
   const toImport = preview ? preview.counts.ready + preview.rows.filter((r) => r.status === 'duplicate' && include.has(r.line)).length : 0
   const mapped = mapping?.firstName != null && mapping?.lastName != null
-  const canImport = !!preview && view.current && mapped && preview.counts.error === 0 && toImport > 0 && !reading && !saving
+  const households = useMemo(() => (preview ? importedHouseholds(preview, include) : []), [preview, include])
+  const choices = validChoices(households, householdChoices)
+  const unchosen = households.filter((h) => h.existing.length > 0 && !(h.key in choices)).length
+  const canImport = !!preview && view.current && mapped && preview.counts.error === 0 && toImport > 0 && unchosen === 0 && !reading && !saving
 
   const submit = async () => {
     if (!file || !mapping) return
     await save(async (id) => {
       try {
-        setResult(await importPeople({ id, file: file.data, mapping, ...(defaultGender && { defaultGender }), includeDuplicates: [...include], keepDoubtful, completePhones }))
+        setResult(await importPeople({ id, file: file.data, mapping, ...(defaultGender && { defaultGender }), includeDuplicates: [...include], keepDoubtful, completePhones, households: choices }))
       } catch (err) {
         // The fiches have changed since the preview, perhaps by a first try: look again, and tick again.
         if (err instanceof ApiError && err.status < 500) {
@@ -374,6 +382,12 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
                   ))}
                 </ul>
               </Tabs>
+              {households.length > 0 && (
+                <div className="mt-5">
+                  <ImportHouseholds households={households} rows={preview.rows} choices={choices} onChoose={(key, id) => setHouseholdChoices((c) => ({ ...c, [key]: id }))} />
+                  {unchosen > 0 && <p className="mt-2 text-sm text-red-600">{plural(unchosen, 'foyer à choisir', 'foyers à choisir')} avant de créer les fiches.</p>}
+                </div>
+              )}
             </fieldset>
           )}
         </div>

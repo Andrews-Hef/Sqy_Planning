@@ -209,6 +209,7 @@ class FakeDb {
   }
   person = { findMany: async () => this.people }
   householdMember = { findMany: async () => [] }
+  household = { findMany: async () => [] }
   group = {
     findUnique: async ({ where }: { where: { id: string } }) => {
       const members = this.groups.get(where.id)
@@ -282,7 +283,7 @@ describe('PersonListsService', () => {
     const lines = (await service.exportCsv('l')).trim().split('\r\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('"Prénom";"Nom"')
-    expect(lines[0]).toMatch(/"Notes";"Métier"$/)
+    expect(lines[0]).toMatch(/"Notes";"Nom du foyer";"Rôle dans le foyer";"Métier"$/)
     expect(lines[1]).toContain('"b";"Test"')
     expect(lines[1]).toMatch(/"Métier de b"$/)
   })

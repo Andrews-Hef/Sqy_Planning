@@ -924,7 +924,7 @@ export type RealtimeEvent = 'invalidate'
 // ─── Import des fiches (admin) ────────────────────────────────────────────
 
 /** Person fields a CSV column can be mapped to. */
-export type ImportField = 'firstName' | 'lastName' | 'gender' | 'email' | 'phone' | 'address' | 'city' | 'birthdate' | 'status' | 'tags' | 'joinedAt' | 'notes'
+export type ImportField = 'firstName' | 'lastName' | 'gender' | 'email' | 'phone' | 'address' | 'city' | 'birthdate' | 'status' | 'tags' | 'joinedAt' | 'notes' | 'household' | 'householdRole'
 
 /** What a column can be mapped to: a field of the fiche, or a custom field by its id. */
 export type ImportTarget = ImportField | `custom:${string}`
@@ -946,6 +946,18 @@ export interface ImportRequest {
   keepDoubtful?: boolean
   /** Give back the first 0, or the +, to phones cut by a spreadsheet: 612345678, 33612345678. */
   completePhones?: boolean
+  /** By `ImportHousehold.key`: the household to join, or null for a new one. Expected for each one that has `existing`. */
+  households?: Record<string, string | null>
+}
+
+/** A household named in the file. The rows with the same name, whatever the case and accents, live together. */
+export interface ImportHousehold {
+  key: string
+  name: string
+  /** Its rows: only those imported count. */
+  lines: number[]
+  /** Households that already have this name, with the names of their members. */
+  existing: { id: string; name: string; members: string[] }[]
 }
 
 export interface ImportRow {
@@ -970,6 +982,7 @@ export interface ImportPreview {
   rows: ImportRow[]
   /** `doubtful`: rows in error, or kept by `keepDoubtful`, because of a value the form accepts but a file should not hold. `cutPhones`: see `completePhones`. */
   counts: { ready: number; error: number; duplicate: number; doubtful: number; cutPhones: number }
+  households: ImportHousehold[]
 }
 
 export interface ImportResult {

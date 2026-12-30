@@ -55,7 +55,7 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
 
   /** Everything the file holds about the fiches, without their ids. */
   const snapshot = async () => {
-    const people = await api.prisma.person.findMany({ where: mine, include: { customValues: { orderBy: { fieldId: 'asc' } } } })
+    const people = await api.prisma.person.findMany({ where: mine, include: { customValues: { orderBy: { fieldId: 'asc' } }, household: { select: { role: true, household: { select: { name: true } } } } } })
     return people.map(({ id: _id, customValues, ...p }) => ({ ...p, values: customValues.map(({ personId: _p, ...v }) => v) })).sort((a, b) => (a.firstName < b.firstName ? -1 : 1))
   }
 
@@ -117,5 +117,26 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
     const includeDuplicates = rows.filter((r) => r.status === 'duplicate').map((r) => r.line)
     expect((await send('POST', '/people/import', { file, mapping, includeDuplicates })).status).toBe(201)
     expect(await snapshot()).toEqual(before)
+  })
+
+  it('foyers : ils reviennent avec leurs rôles ; deux foyers du même nom restent séparés', async () => {
+    const { prisma } = api
+    await prisma.person.deleteMany({ where: mine })
+    const person = (firstName: string) => prisma.person.create({ data: { firstName, lastName: RUN, status: 'membre', tags: [RUN], joinedAt: day('2020-01-02') } })
+    const [anne, zoe, marc] = [await person('Anne'), await person('Zoé'), await person('Marc')]
+    const name = `${RUN} famille`
+    try {
+      await prisma.household.create({ data: { name, members: { create: [{ personId: anne.id, role: 'adulte' }, { personId: zoe.id, role: 'enfant' }] } } })
+      await prisma.household.create({ data: { name, createdAt: new Date(Date.now() + 1000), members: { create: [{ personId: marc.id, role: 'adulte' }] } } })
+      const file = Buffer.from((await send('GET', `/people/export?list=${list}`)).text).toString('base64')
+      await prisma.household.deleteMany({ where: { name } })
+      await prisma.person.deleteMany({ where: mine })
+      const { mapping, households } = await preview({ file })
+      expect(households).toMatchObject([{ name, existing: [] }, { name: `${name} (2)`, existing: [] }])
+      expect((await send('POST', '/people/import', { file, mapping })).status).toBe(201)
+      expect((await snapshot()).map((p) => [p.firstName, p.household?.role, p.household?.household.name])).toEqual([['Anne', 'adulte', name], ['Marc', 'adulte', `${name} (2)`], ['Zoé', 'enfant', name]])
+    } finally {
+      await prisma.household.deleteMany({ where: { name: { startsWith: RUN } } })
+    }
   })
 })
