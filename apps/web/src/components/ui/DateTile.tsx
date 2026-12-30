@@ -10,13 +10,13 @@ export function DateTile({ date, size = 'md', className }: { date: string; size?
   const { weekday, day, month } = dateParts(date)
   const look = sizes[size]
   return (
-    <div className={cn('shrink-0 self-start bg-board text-center font-medium shadow-clay-color leading-tight text-board-soft', look.board, look.text, className)}>
+    <div className={cn('shrink-0 self-start accent-fill text-center font-medium shadow-clay-color leading-tight text-white', look.board, look.text, className)}>
       <span className="sr-only">{formatLongDate(date)}</span>
       <div aria-hidden>
         <div>{weekday}</div>
         <div className="my-0.5 flex justify-center gap-0.5">
           {[...day].map((digit, i) => (
-            <span key={i} className={cn('grid place-items-center rounded-md bg-white font-extrabold shadow-clay-sm text-board tabular-nums', look.digit)}>
+            <span key={i} className={cn('grid place-items-center rounded-md bg-white font-extrabold shadow-clay-sm text-(--accent) tabular-nums', look.digit)}>
               {digit}
             </span>
           ))}

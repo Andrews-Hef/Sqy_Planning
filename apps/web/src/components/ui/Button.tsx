@@ -8,7 +8,7 @@ type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   // Primary follows the current module's accent colour.
-  primary: 'bg-(--accent) text-white shadow-clay-color hover:brightness-110',
+  primary: 'accent-fill text-white shadow-clay-color hover:brightness-110',
   secondary: 'bg-white text-ink shadow-clay-sm hover:text-(--accent)',
   ghost: 'text-ink-soft hover:bg-(--accent)/8 hover:text-ink',
   danger: 'bg-white text-red-700 shadow-clay-sm hover:bg-red-50',

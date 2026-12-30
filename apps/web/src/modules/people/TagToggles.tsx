@@ -13,7 +13,7 @@ export function TagToggles({ choices, selected, onChange }: { choices: string[];
         onClick={() => onChange(on ? selected.filter((t) => t !== tag) : [...selected, tag])}
         className={cn(
           'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
-          on ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300',
+          on ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300',
         )}
       >
         {tag}

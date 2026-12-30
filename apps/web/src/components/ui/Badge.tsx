@@ -38,7 +38,7 @@ const MEMBERSHIP_TONE: Record<MembershipStatus, Tone> = {
 }
 
 export function MembershipBadge({ status }: { status: MembershipStatus }) {
-  return <Badge tone={MEMBERSHIP_TONE[status]}>{MEMBERSHIP_LABEL[status]}</Badge>
+  return <Badge className="shadow-clay-sm" tone={MEMBERSHIP_TONE[status]}>{MEMBERSHIP_LABEL[status]}</Badge>
 }
 
 export const ASSIGNMENT_LABEL: Record<AssignmentStatus, string> = {

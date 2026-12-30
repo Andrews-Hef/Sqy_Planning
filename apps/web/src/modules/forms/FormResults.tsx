@@ -83,7 +83,7 @@ function Totals({ totals: { question, answered, lines }, total }: { totals: Ques
               </p>
               {total > 0 && (
                 <div aria-hidden className="mt-1 h-1.5 rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-(--accent)" style={{ width: `${answered ? (100 * l.count) / answered : 0}%` }} />
+                  <div className="h-full rounded-full accent-fill" style={{ width: `${answered ? (100 * l.count) / answered : 0}%` }} />
                 </div>
               )}
             </li>

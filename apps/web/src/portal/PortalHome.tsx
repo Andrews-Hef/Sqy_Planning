@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { colorOf, moduleById, type ModuleId } from '../app/modules'
+import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
 import { LinkCard } from '../components/ui/LinkCard'
@@ -42,7 +44,7 @@ export function PortalHome() {
       </div>
 
       {pending.length > 0 && (
-        <Section title="À vous de répondre" link={pending.length > 2 ? '/portal/schedule' : undefined} linkLabel={`Voir les ${pending.length} demandes`}>
+        <Section module="services" title="À vous de répondre" link={pending.length > 2 ? '/portal/schedule' : undefined} linkLabel={`Voir les ${pending.length} demandes`}>
           <div className="space-y-3">
             {pending.slice(0, 2).map((x) => (
               <ScheduleCard key={x.assignment.id} item={x} />
@@ -52,18 +54,18 @@ export function PortalHome() {
       )}
 
       {(next || pending.length === 0) && (
-        <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning">
+        <Section module="services" title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning">
           {next ? <ScheduleCard key={next.assignment.id} item={next} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
         </Section>
       )}
 
       {openForms.length > 0 && (
-        <Section title="Formulaires">
+        <Section module="forms" title="Formulaires">
           <OpenForms />
         </Section>
       )}
 
-      <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce">
+      <Section module="announcements" title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce">
         {shown.length === 0 ? (
           <EmptyCard>Aucune annonce en ce moment.</EmptyCard>
         ) : (
@@ -80,7 +82,7 @@ export function PortalHome() {
         )}
       </Section>
 
-      <Section title="Prochains événements" link="/portal/events" linkLabel="Tous les événements">
+      <Section module="calendar" title="Prochains événements" link="/portal/events" linkLabel="Tous les événements">
         {events.length === 0 ? (
           <EmptyCard>Aucun événement à venir.</EmptyCard>
         ) : (
@@ -103,7 +105,7 @@ export function PortalHome() {
         )}
       </Section>
 
-      <Section title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes">
+      <Section module="groups" title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes">
         {myGroups.length === 0 ? (
           <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
         ) : (
@@ -122,9 +124,11 @@ export function PortalHome() {
           Contacter un département, suivre mes demandes et lire les réponses.
         </LinkCard>
         {donationUrl && (
-          <LinkCard to="/portal/give" title="Soutenir la communauté" heading>
-            Faire un don en quelques secondes.
-          </LinkCard>
+          <AccentZone color={colorOf('giving')}>
+            <LinkCard to="/portal/give" title="Soutenir la communauté" heading>
+              Faire un don en quelques secondes.
+            </LinkCard>
+          </AccentZone>
         )}
         <MyDataCard />
       </div>
@@ -132,18 +136,27 @@ export function PortalHome() {
   )
 }
 
-function Section({ title, link, linkLabel, children }: { title: string; link?: string; linkLabel?: string; children: ReactNode }) {
+/** A part of the page, in the colour of the category it comes from. */
+function Section({ module, title, link, linkLabel, children }: { module: ModuleId; title: string; link?: string; linkLabel?: string; children: ReactNode }) {
+  const Icon = moduleById(module).icon
   return (
-    <section>
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 className="text-lg font-bold">{title}</h2>
-        {link && (
-          <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
-            {linkLabel}
-          </Link>
-        )}
-      </div>
-      {children}
-    </section>
+    <AccentZone color={colorOf(module)}>
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4">
+          <h2 className="flex items-center gap-2.5 text-lg font-bold">
+            <span aria-hidden className="grid size-8 place-items-center rounded-xl accent-fill text-white shadow-clay-color">
+              <Icon className="size-4.5" />
+            </span>
+            {title}
+          </h2>
+          {link && (
+            <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
+              {linkLabel}
+            </Link>
+          )}
+        </div>
+        {children}
+      </section>
+    </AccentZone>
   )
 }

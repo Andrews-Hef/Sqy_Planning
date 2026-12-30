@@ -50,7 +50,7 @@ export function GroupsPage() {
               onClick={() => setCategory(c)}
               className={cn(
                 'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-                category === c ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+                category === c ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
               )}
             >
               {c === 'all' ? 'Tous' : GROUP_CATEGORIES[c].label}

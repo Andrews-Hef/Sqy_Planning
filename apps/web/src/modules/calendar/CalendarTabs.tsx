@@ -25,7 +25,7 @@ export function CalendarTabs() {
           className={({ isActive }) =>
             cn(
               'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition',
-              isActive ? 'bg-(--accent) text-white shadow-clay-color' : 'text-ink-soft hover:text-ink',
+              isActive ? 'accent-fill text-white shadow-clay-color' : 'text-ink-soft hover:text-ink',
             )
           }
         >

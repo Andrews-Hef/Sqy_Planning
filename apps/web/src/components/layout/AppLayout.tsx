@@ -22,12 +22,12 @@ export function AppLayout() {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
-    <AccentZone color={mod.color} className="flex h-full">
+    <AccentZone color={mod.color} className="flex h-full accent-page">
       {/* Past the modules, for keyboard users: only seen when it has the focus */}
       <button
         type="button"
         onClick={() => main.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:bg-(--accent) focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Aller au contenu
       </button>

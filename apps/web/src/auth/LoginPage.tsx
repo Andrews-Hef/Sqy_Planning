@@ -1,5 +1,5 @@
 import { LogIn } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
@@ -40,15 +40,14 @@ export function LoginPage() {
 
   return (
     <div
-      className="flex min-h-full items-center justify-center bg-linear-to-br from-amber-50 via-canvas to-sky-50 px-4"
-      style={{ '--accent': '#2563eb' } as CSSProperties}
+      className="flex min-h-full items-center justify-center accent-page px-4"
     >
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-1">
           <Logo />
           {church && <p className="max-w-full text-center text-sm text-ink-soft">{church}</p>}
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
+        <form onSubmit={submit} className="space-y-4 rounded-3xl bg-white p-6 shadow-clay">
           <div>
             <h1 className="text-xl font-bold">Connexion</h1>
             <p className="text-sm text-ink-soft">Accédez à votre espace communauté.</p>

@@ -5,6 +5,8 @@ import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { colorOf } from '../../app/modules'
+import { accentStyle } from '../../lib/accent'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { DateTile } from '../../components/ui/DateTile'
 import { HistoryPending } from '../../components/ui/HistoryPending'
@@ -167,7 +169,7 @@ export function PersonDetailPage() {
             )}
 
             {upcoming.length > 0 ? (
-              <Card>
+              <Card style={accentStyle(colorOf('services'))}>
                 <CardHeader title="Prochains services" />
                 <ul className="divide-y divide-line">
                   {upcoming.map((h, i) =>
@@ -188,14 +190,14 @@ export function PersonDetailPage() {
                 </ul>
               </Card>
             ) : (
-              <Card>
+              <Card style={accentStyle(colorOf('services'))}>
                 <CardHeader title="Prochains services" />
                 <p className="px-5 py-6 text-sm text-ink-soft">Aucun service prévu.</p>
               </Card>
             )}
 
             {groups.length > 0 && (
-              <Card>
+              <Card style={accentStyle(colorOf('groups'))}>
                 <CardHeader title="Groupes" />
                 <ul className="divide-y divide-line">
                   {groups.map((g) => (
@@ -212,7 +214,7 @@ export function PersonDetailPage() {
           </div>
         </div>
 
-        <div hidden={tab !== 'service'} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+        <div hidden={tab !== 'service'} style={accentStyle(colorOf('services'))} className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="lg:col-span-2">
             <Card>
               <CardHeader title="Historique de participation" subtitle={ready ? `${plural(servedCount, 'fois', 'fois')} au service, ${plural(attendedCount, 'présence enregistrée', 'présences enregistrées')}` : undefined} />

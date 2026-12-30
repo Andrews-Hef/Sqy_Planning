@@ -4,7 +4,8 @@ import { Link, useLocation } from 'react-router-dom'
 import { currentEntry, delegatedModules } from '../../app/delegations'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useIsAdmin } from '../../store/useAuthStore'
-import { MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
+import { BRAND, MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
+import { accentStyle } from '../../lib/accent'
 import { churchLabel, cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -14,8 +15,9 @@ import { Avatar } from '../ui/Avatar'
 export function Logo() {
   return (
     <div className="flex items-center gap-2.5">
-      <span aria-hidden className="grid size-8 place-items-center rounded-xl bg-board shadow-clay-color">
-        <span className="grid h-5.5 w-4.5 place-items-center rounded-md bg-white text-sm font-extrabold text-board">R</span>
+      {/* The logo keeps its colour in every category */}
+      <span aria-hidden style={accentStyle(BRAND)} className="grid size-8 place-items-center rounded-xl accent-fill shadow-clay-color">
+        <span className="grid h-5.5 w-4.5 place-items-center rounded-md bg-white text-sm font-extrabold text-brand">R</span>
       </span>
       <span className="text-lg font-bold tracking-tight text-ink">Rassemble</span>
     </div>
@@ -97,12 +99,15 @@ function ModuleLink({ m, onNavigate, current }: { m: ModuleDef; current: boolean
       to={m.path}
       aria-current={current ? 'page' : undefined}
       onClick={onNavigate}
+      style={accentStyle(m.color)}
       className={cn(
-        'flex items-center gap-3 rounded-2xl px-3 py-2.5 text-sm font-medium transition',
-        current ? 'bg-(--accent) font-semibold text-white shadow-clay-color [&:focus-visible]:outline-white' : 'text-ink-soft hover:bg-white/60 hover:text-ink',
+        'flex items-center gap-3 rounded-2xl px-2.5 py-1.5 text-sm font-medium transition',
+        current ? 'accent-fill font-semibold text-white shadow-clay-color [&:focus-visible]:outline-white' : 'text-ink-soft hover:bg-white/60 hover:text-ink',
       )}
     >
-      <m.icon className="size-4.5 shrink-0" aria-hidden />
+      <span aria-hidden className={cn('grid size-8 shrink-0 place-items-center rounded-xl text-white', current ? 'bg-white/20' : 'accent-fill shadow-clay-dot')}>
+        <m.icon className="size-4.5" />
+      </span>
       <span className="flex-1">{m.label}</span>
       {pending > 0 && (
         <span className="rounded-full bg-amber-300 px-2 py-0.5 text-xs font-bold text-ink tabular-nums">

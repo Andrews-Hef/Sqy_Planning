@@ -111,7 +111,7 @@ export function CalendarPage() {
                   <span
                     className={cn(
                       'flex size-6 items-center justify-center self-end rounded-full text-xs font-semibold',
-                      isToday && 'bg-(--accent) text-white',
+                      isToday && 'accent-fill text-white',
                     )}
                   >
                     {Number(d.slice(8))}

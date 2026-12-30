@@ -56,7 +56,7 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
             onClick={() => setStatus(s)}
             className={cn(
               'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-              status === s ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+              status === s ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
             )}
           >
             {s === 'all' ? 'Tous' : MEMBERSHIP_LABEL[s]}

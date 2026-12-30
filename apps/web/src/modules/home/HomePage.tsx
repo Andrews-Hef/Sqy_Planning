@@ -1,10 +1,11 @@
 import { ArrowRight, CalendarClock, Hourglass, UserPlus, Users } from 'lucide-react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { MODULES } from '../../app/modules'
+import { colorOf, MODULES, type ModuleId } from '../../app/modules'
 import { Avatar } from '../../components/ui/Avatar'
 import { AssignmentBadge } from '../../components/ui/Badge'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { accentStyle } from '../../lib/accent'
 import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { staffing } from '../services/planUtils'
@@ -31,20 +32,20 @@ export function HomePage() {
     <>
       <div className="mb-8">
         <p className="text-sm font-semibold text-ink-soft">{formatLongDate(new Date().toISOString())}</p>
-        <h1 className="mt-1 text-3xl font-bold tracking-tight">{greeting} 👋</h1>
+        <h1 className="mt-1 text-3xl font-bold tracking-tight">{greeting}</h1>
         <p className="mt-1 text-ink-soft">Voici ce qui se passe dans votre communauté cette semaine.</p>
       </div>
 
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi color="#2563eb" icon={<Users />} label="Personnes actives" value={active} to="/people" />
-        <Kpi color="#d97706" icon={<UserPlus />} label="Nouveaux visiteurs" value={visitors.length} to="/people" />
-        <Kpi color="#16a34a" icon={<CalendarClock />} label="Célébrations à venir" value={upcoming.length} to="/services" />
-        <Kpi color="#dc2626" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
+        <Kpi module="people" icon={<Users />} label="Personnes actives" value={active} to="/people" />
+        <Kpi module="people" icon={<UserPlus />} label="Nouveaux visiteurs" value={visitors.length} to="/people" />
+        <Kpi module="services" icon={<CalendarClock />} label="Célébrations à venir" value={upcoming.length} to="/services" />
+        <Kpi module="services" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {next && (
-          <Card className="lg:col-span-2" style={{ '--accent': '#16a34a' } as CSSProperties}>
+          <Card className="lg:col-span-2" style={accentStyle(colorOf('services'))}>
             <CardHeader
               title="Prochaine célébration"
               subtitle={`${formatLongDate(next.date)} · ${formatTime(next.date)}`}
@@ -62,7 +63,7 @@ export function HomePage() {
                 return (
                   <p className="mt-3 text-sm text-ink-soft">
                     <b className="text-green-700">{confirmed}</b> confirmés · <b className="text-amber-700">{pending}</b> en attente ·{' '}
-                    {Math.max(0, needed - confirmed - pending)} postes à pourvoir
+                    {plural(Math.max(0, needed - confirmed - pending), 'poste', 'postes')} à pourvoir
                   </p>
                 )
               })()}
@@ -89,7 +90,7 @@ export function HomePage() {
           </Card>
         )}
 
-        <Card style={{ '--accent': '#2563eb' } as CSSProperties}>
+        <Card style={accentStyle(colorOf('people'))}>
           <CardHeader title="Nouveaux visiteurs" subtitle="À accueillir et à recontacter" />
           <ul className="divide-y divide-line">
             {visitors.map((p) => (
@@ -116,10 +117,10 @@ export function HomePage() {
           <Link
             key={m.id}
             to={m.path}
-            style={{ '--mod': m.color } as CSSProperties}
-            className="group rounded-2xl border border-line bg-white p-4 transition hover:border-(--mod)/40 hover:-translate-y-0.5"
+            style={accentStyle(m.color)}
+            className="group rounded-3xl bg-white p-4 shadow-clay transition hover:-translate-y-0.5"
           >
-            <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) transition group-hover:bg-(--mod) group-hover:text-white">
+            <span className="mb-3 flex size-10 items-center justify-center rounded-xl accent-fill text-white shadow-clay-color">
               <m.icon className="size-5" />
             </span>
             <div className="font-semibold">{m.label}</div>
@@ -133,11 +134,11 @@ export function HomePage() {
 
 }
 
-function Kpi({ color, icon, label, value, to }: { color: string; icon: ReactNode; label: string; value: number; to: string }) {
+function Kpi({ module, icon, label, value, to }: { module: ModuleId; icon: ReactNode; label: string; value: number; to: string }) {
   return (
-    <Link to={to} style={{ '--mod': color } as CSSProperties} className="group">
+    <Link to={to} style={accentStyle(colorOf(module))} className="group">
       <Card className="flex items-center gap-4 px-5 py-4 transition group-hover:-translate-y-0.5">
-        <span className="flex size-11 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) [&>svg]:size-5">{icon}</span>
+        <span className="flex size-11 items-center justify-center rounded-xl accent-fill text-white shadow-clay-color [&>svg]:size-5">{icon}</span>
         <div>
           <div className="text-2xl font-bold">{value}</div>
           <div className="text-sm text-ink-soft">{label}</div>
