@@ -77,7 +77,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const event = await make<CalendarEvent>(null, 'POST', '/events', { title: RUN, category: 'communaute', start: START, durationMin: 60, checkInEnabled: true, registration: { maxPerSignup: 2, question: 'q' } })
     const signUp = await make(asOther, 'POST', `/events/${event.id}/registrations`, { seats: 1, answer: hidden('reponse') })
     // Over for years: no longer in /bootstrap.
-    await make(null, 'POST', '/announcements', { title: hidden('archive'), body: 'x', startDate: '2020-01-05', endDate: '2020-01-05', contact: 'x', channels: ['portail'], accept: true })
+    await make(null, 'POST', '/announcements', { title: hidden('archive'), body: 'x', startDate: '2020-01-05', endDate: '2020-01-05', contact: 'x', channels: ['culte'], accept: true })
     const announcement = await make(asOther, 'POST', '/announcements', { title: hidden('annonce'), body: 'x', startDate: DAY, endDate: DAY, contact: 'x', channels: ['portail'] })
     const request = await make(asOther, 'POST', '/event-requests', { title: hidden('demande'), start: START, durationMin: 60 })
     await make(null, 'POST', '/households', { name: hidden('foyer'), members: [{ personId: other, role: 'adulte' }] })

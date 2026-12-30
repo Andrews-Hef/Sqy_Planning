@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare, Ticket, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, Megaphone, MessagesSquare, Ticket, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { colorOf, type ModuleId } from '../app/modules'
@@ -18,6 +18,7 @@ import { InstallHelp } from './InstallHelp'
 const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; module: ModuleId }[] = [
   { to: '/portal', label: 'Accueil', icon: House, end: true, module: 'home' },
   { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, end: false, module: 'services' },
+  { to: '/portal/announcements', label: 'Annonces', icon: Megaphone, end: false, module: 'announcements' },
   { to: '/portal/events', label: 'Événements', icon: Ticket, end: false, module: 'calendar' },
   { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, end: false, module: 'groups' },
   { to: '/portal/give', label: 'Don', icon: HandCoins, end: false, module: 'giving' },
@@ -25,7 +26,6 @@ const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; 
 
 /** Pages opened from the home page, without a tab of their own but in the colour of their category. */
 const PORTAL_PAGES: { to: string; module: ModuleId }[] = [
-  { to: '/portal/announcements', module: 'announcements' },
   { to: '/portal/forms', module: 'forms' },
 ]
 
@@ -45,8 +45,7 @@ export function PortalLayout() {
   const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
   const color = colorOf((PORTAL_PAGES.find((p) => pathname.startsWith(p.to)) ?? tab).module)
-  // Announcements are opened from the home page, without a tab of their own.
-  usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
+  usePageTitle(tab.label)
 
   return (
     <AccentZone color={color} className="min-h-full accent-page pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-10">
@@ -106,7 +105,8 @@ export function PortalLayout() {
 
       {/* Mobile tab bar */}
       <nav aria-label="Portail" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex glass rounded-4xl p-1.5 sm:hidden">
-        {tabs.map((t) => (
+        {/* No room for a sixth: the home page has a card for giving. */}
+        {tabs.filter((t) => t.module !== 'giving').map((t) => (
           <NavLink
             key={t.to}
             to={t.to}

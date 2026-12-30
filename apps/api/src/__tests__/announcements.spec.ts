@@ -4,7 +4,7 @@ import { plainToInstance } from 'class-transformer'
 import { validate } from 'class-validator'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { AnnouncementsService, CreateAnnouncementDto, ReviewAnnouncementDto, UpdateAnnouncementDto } from '../announcements/announcements.controller'
-import { announcementsWhere, isShownOn } from '../announcements/rules'
+import { announcementsWhere, changesForMembers, isOver, isShownOn } from '../announcements/rules'
 import { today } from '../calendar/rules'
 import { toAnnouncementFor } from '../common/mappers'
 import type * as db from '../generated/prisma/client'
@@ -68,11 +68,34 @@ describe('announcementsWhere (ce que /bootstrap charge)', () => {
     })
   })
 
-  it('limite un membre à ses demandes et aux annonces du portail visibles ce jour, bornes comprises', () => {
+  it('limite un membre à ses demandes et aux annonces du portail en cours ou à venir, bornes comprises', () => {
     const d = new Date('2026-12-21')
     expect(announcementsWhere(sophie, '2026-12-21', '2026-11-01')).toEqual({
-      OR: [{ authorId: 'p1' }, { status: 'accepted', channels: { has: 'portail' }, startDate: { lte: d }, endDate: { gte: d } }],
+      OR: [{ authorId: 'p1' }, { status: 'accepted', channels: { has: 'portail' }, OR: [{ endDate: { gte: d } }, { eventDate: { gte: d } }] }],
     })
+  })
+})
+
+describe('mises à jour', () => {
+  const read = toAnnouncementFor(admin)
+
+  it('signale ce que les membres lisent, pas un réglage de diffusion', () => {
+    const before = read(row())
+    for (const change of [{ title: 'Autre' }, { eventDate: new Date('2026-12-23') }, { location: 'Salle 2' }]) expect(changesForMembers(before, read(row(change)))).toBe(true)
+    for (const change of [{}, { endDate: new Date('2026-12-30') }, { channels: ['portail' as const, 'site' as const] }]) expect(changesForMembers(before, read(row(change)))).toBe(false)
+  })
+
+  it('une annonce est finie après sa diffusion et son événement', () => {
+    expect(isOver({ endDate: '2026-12-24' }, '2026-12-24')).toBe(false)
+    expect(isOver({ endDate: '2026-12-24' }, '2026-12-25')).toBe(true)
+    expect(isOver({ endDate: '2026-12-24', eventDate: '2026-12-25' }, '2026-12-25')).toBe(false)
+  })
+
+  it('les dates de publication et de modification ne valent que pour une annonce acceptée', () => {
+    const dates = { reviewedAt: new Date('2026-12-02T10:00:00Z'), changedAt: new Date('2026-12-03T10:00:00Z') }
+    expect(toAnnouncementFor(sophie)(row(dates))).toMatchObject({ publishedAt: '2026-12-02T10:00:00.000Z', changedAt: '2026-12-03T10:00:00.000Z' })
+    const refused = read(row({ ...dates, status: 'rejected' }))
+    expect([refused.publishedAt, refused.changedAt]).toEqual([undefined, undefined])
   })
 })
 
@@ -94,6 +117,7 @@ const row = (over: Partial<db.Announcement> = {}): db.Announcement => ({
   authorId: 'p2',
   createdAt: new Date('2026-12-01T10:00:00Z'),
   reviewedAt: null,
+  changedAt: null,
   ...over,
 })
 

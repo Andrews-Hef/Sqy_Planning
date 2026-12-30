@@ -7,6 +7,7 @@ import { Card } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
 import { addMinutes, formatTime } from '../lib/format'
 import { eventLine } from '../modules/announcements/announcementUtils'
+import { NewsBadge } from '../modules/announcements/NewsBadge'
 import type { CalendarEntry } from '../modules/calendar/calendarUtils'
 
 const SHOWN = 3
@@ -21,7 +22,7 @@ export function NewsCard({ announcements, events }: { announcements: Announcemen
           module="announcements"
           title="Annonces"
           link="/portal/announcements"
-          linkLabel={announcements.length > SHOWN ? `Lire les ${announcements.length} annonces` : announcements.length > 0 ? 'Lire les annonces' : 'Proposer une annonce'}
+          linkLabel="Toutes les annonces"
         >
           {announcements.length === 0 ? (
             <p className="text-sm text-ink-soft">Aucune annonce en ce moment.</p>
@@ -29,7 +30,10 @@ export function NewsCard({ announcements, events }: { announcements: Announcemen
             <ul className="space-y-4">
               {announcements.slice(0, SHOWN).map((a) => (
                 <li key={a.id}>
-                  <h4 className="font-semibold wrap-anywhere">{a.title}</h4>
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <h4 className="font-semibold wrap-anywhere">{a.title}</h4>
+                    <NewsBadge announcement={a} />
+                  </div>
                   {eventLine(a) && <p className="text-sm font-medium text-(--accent) wrap-anywhere">{eventLine(a)}</p>}
                   <p className="line-clamp-2 text-sm text-ink-soft wrap-anywhere">{a.body}</p>
                 </li>

@@ -64,7 +64,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète se charge à l’ouverture de l’événement dans l’administration. [Mesure sur cinq ans de données fictives](prochaines-taches.md#mission-49--inscriptions-au-démarrage) |
 | Communication | E-mails aux membres et modèles | À faire | |
 | Communication | Notifications sur téléphone | En partie | Seulement les rappels de service |
-| Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
+| Communication | Annonces dans le portail et sur le site | Fait | Portail : en cours, à venir, et passées sur demande, avec les nouveautés signalées. Page publique : entre les dates choisies, si l'option est cochée |
 | Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
 | Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |
 | Communication | Formulaire pour proposer une annonce | Fait | Il faut un compte. Pas d'image pour l'instant. Le responsable accepte ou refuse exactement ce qu'il a lu : si l'annonce a changé entre-temps, l'application lui montre la nouvelle version |

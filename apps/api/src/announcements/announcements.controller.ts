@@ -43,6 +43,7 @@ import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, 
 import { checkNewLink, IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { changesForMembers } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
@@ -174,7 +175,9 @@ export class AnnouncementsService {
         eventDate: current.eventDate && day(current.eventDate),
         eventTime: current.eventTime,
       })
-      return toAnnouncement(await tx.announcement.update({ where: { id }, data }))
+      const updated = await tx.announcement.update({ where: { id }, data })
+      if (current.status !== 'accepted' || !changesForMembers(toAnnouncement(current), toAnnouncement(updated))) return toAnnouncement(updated)
+      return toAnnouncement(await tx.announcement.update({ where: { id }, data: { changedAt: new Date() } }))
     })
   }
 

@@ -1037,6 +1037,8 @@ model Announcement {
   author          Person?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
   createdAt       DateTime              @default(now())
   reviewedAt      DateTime?
+  /// Dernier changement de ce que les membres lisent, une fois l'annonce acceptée. Vide : jamais modifiée depuis.
+  changedAt       DateTime?
 
   @@index([status, startDate])
   @@index([authorId])

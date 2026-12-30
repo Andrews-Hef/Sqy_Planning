@@ -14,7 +14,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Célébrations : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
 - [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
 - [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
-- [x] Annonces : proposition, validation, portail, page publique, synthèse de la semaine.
+- [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
 - [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.

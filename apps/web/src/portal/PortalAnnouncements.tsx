@@ -5,30 +5,32 @@ import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { Modal } from '../components/ui/Modal'
 import { todayIn } from '../lib/churchTime'
-import { formatRelative } from '../lib/format'
+import { formatDayMonth, formatRelative } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { AnnouncementForm, EditAnnouncementForm } from '../modules/announcements/AnnouncementForm'
-import { isShownOn } from '../modules/announcements/announcementUtils'
+import { announcementsByPhase } from '../modules/announcements/announcementUtils'
 import { useAppStore } from '../store/useAppStore'
+import { PastAnnouncements } from './PastAnnouncements'
 
-/** Member view: read what is announced now, propose an announcement, follow my requests. */
+/** Member view: what is announced now and to come, what is over on demand; propose an announcement, follow my requests. */
 export function PortalAnnouncements() {
   const announcements = useAppStore((s) => s.announcements)
   const me = useAppStore((s) => s.currentUserId)
   const proposeAnnouncement = useAppStore((s) => s.proposeAnnouncement)
   const [proposing, setProposing] = useState(false)
   const [sent, setSent] = useState(false)
+  const [showPast, setShowPast] = useState(false)
 
   const today = todayIn(useAppStore((s) => s.timeZone))
   const mine = announcements.filter((a) => a.authorId === me).sort((a, b) => (b.createdAt ?? '').localeCompare(a.createdAt ?? ''))
-  const current = announcements.filter((a) => isShownOn(a, today))
+  const { current, upcoming } = announcementsByPhase(announcements, today)
 
   return (
     <div className="space-y-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">Annonces</h1>
-          <p className="mt-1 text-ink-soft">Proposez une annonce : les responsables la relisent avant de la diffuser.</p>
+          <p className="mt-1 text-ink-soft">Ce qui se passe et ce qui arrive. Vous pouvez aussi proposer une annonce : les responsables la relisent.</p>
         </div>
         {!proposing && (
           <Button
@@ -64,32 +66,47 @@ export function PortalAnnouncements() {
         </Card>
       )}
 
-      <section>
-        <h2 className="mb-3 font-semibold">En ce moment</h2>
-        {current.length === 0 ? (
-          <EmptyCard>Aucune annonce pour le moment.</EmptyCard>
-        ) : (
-          <div className="space-y-3">
-            {current.map((a) => (
-              <AnnouncementCard key={a.id} announcement={a} />
-            ))}
-          </div>
-        )}
-      </section>
+      <AnnouncementList title="En ce moment" announcements={current} empty="Aucune annonce en ce moment." />
+      <AnnouncementList title="À venir" announcements={upcoming} empty="Rien d’annoncé pour la suite." upcoming />
 
-      <section>
-        <h2 className="mb-3 font-semibold">Mes demandes</h2>
-        {mine.length === 0 ? (
-          <EmptyCard>Vous n’avez encore proposé aucune annonce.</EmptyCard>
-        ) : (
+      {mine.length > 0 && (
+        <section>
+          <h2 className="mb-3 font-semibold">Mes demandes</h2>
           <div className="space-y-3">
             {mine.map((a) => (
               <MyRequest key={a.id} announcement={a} />
             ))}
           </div>
-        )}
+        </section>
+      )}
+
+      <section>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="font-semibold">Passées</h2>
+          <Button variant="secondary" size="sm" aria-expanded={showPast} onClick={() => setShowPast(!showPast)}>
+            {showPast ? 'Masquer les annonces passées' : 'Voir les annonces passées'}
+          </Button>
+        </div>
+        {showPast && <PastAnnouncements today={today} />}
       </section>
     </div>
+  )
+}
+
+function AnnouncementList({ title, announcements, empty, upcoming }: { title: string; announcements: Announcement[]; empty: string; upcoming?: boolean }) {
+  return (
+    <section>
+      <h2 className="mb-3 font-semibold">{title}</h2>
+      {announcements.length === 0 ? (
+        <EmptyCard>{empty}</EmptyCard>
+      ) : (
+        <div className="space-y-3">
+          {announcements.map((a) => (
+            <AnnouncementCard key={a.id} announcement={a} showNews meta={upcoming && !a.eventDate && <span>À partir du {formatDayMonth(a.startDate)}</span>} />
+          ))}
+        </div>
+      )}
+    </section>
   )
 }
 

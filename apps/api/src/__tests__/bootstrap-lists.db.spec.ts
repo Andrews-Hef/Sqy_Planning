@@ -81,6 +81,8 @@ describe.skipIf(!url)('suivis finis et anciennes annonces, vraie base', () => {
       announcement('refusée récente', since + DAY, { status: 'rejected' }),
       announcement('en attente ancienne', since - 300 * DAY, { status: 'pending' }),
       announcement('du jour', new Date(today()).getTime()),
+      announcement('à venir', new Date(today()).getTime() + 30 * DAY),
+      { ...announcement('à venir ailleurs', new Date(today()).getTime() + 30 * DAY), channels: ['culte' as const] },
       announcement('ancienne du membre', since - 300 * DAY, { status: 'rejected', authorId: who.membre.personId }),
       announcement('ancienne du délégué', since - 300 * DAY, { authorId: who.announcements.personId }),
     ] })
@@ -127,7 +129,7 @@ describe.skipIf(!url)('suivis finis et anciennes annonces, vraie base', () => {
 
   it('annonces : à traiter, récentes et les siennes au démarrage ; avec la page Annonces, toutes, comme avant', async () => {
     const all = await allAnnouncements()
-    const recent = ['du jour', 'en attente ancienne', 'refusée récente', 'à la limite']
+    const recent = ['du jour', 'en attente ancienne', 'refusée récente', 'à la limite', 'à venir', 'à venir ailleurs']
     for (const [name, own] of [['admin', []], ['announcements', ['ancienne du délégué']]] as const) {
       const { announcements } = await load(name)
       expect(titles(announcements), name).toEqual([...recent, ...own].sort())
@@ -137,12 +139,16 @@ describe.skipIf(!url)('suivis finis et anciennes annonces, vraie base', () => {
     }
   })
 
-  it('les autres reçoivent ce qu’ils recevaient, et rien de plus', async () => {
+  it('les autres : en cours et à venir au démarrage, les passées à la demande, sans le contact ni la relecture', async () => {
     for (const [name, own] of [['membre', ['ancienne du membre']], ['pathways', []], ['autres droits', []]] as const) {
       const { announcements } = await load(name)
-      expect(titles(announcements), name).toEqual([...own, 'du jour'].sort())
+      expect(titles(announcements), name).toEqual([...own, 'du jour', 'à venir'].sort())
       for (const a of announcements.filter((x) => x.authorId !== who[name].personId)) expect(a, name).not.toHaveProperty('rejectionReason')
-      expect((await get(name, '/history/announcements')).status, name).toBe(403)
+      const all = (await read(name, '/history/announcements')).announcements!
+      expect(titles(all), name).toEqual([...own, 'ancienne', 'ancienne du délégué', 'du jour', 'à la limite', 'à venir'].sort())
+      for (const a of all.filter((x) => x.authorId !== who[name].personId)) expect([a.status, a.authorId, a.rejectionReason], name).toEqual(['accepted', undefined, undefined])
+      const contact = (title: string) => all.find((a) => a.title === `${RUN} ${title}`)!.contact
+      expect([contact('ancienne'), contact('du jour')], name).toEqual(['', 'x'])
     }
     for (const name of ['membre', 'announcements', 'autres droits']) {
       expect(await load(name), name).not.toHaveProperty('pathwayFollowUps')
