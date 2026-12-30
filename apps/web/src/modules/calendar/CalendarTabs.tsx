@@ -16,7 +16,7 @@ export function CalendarTabs() {
     { to: '/calendar/requests', label: 'Demandes', icon: Inbox, end: false, shown: events },
   ]
   return (
-    <nav aria-label="Vues de l’agenda" className="mb-6 inline-flex max-w-full overflow-x-auto rounded-full border border-line bg-white p-1">
+    <nav aria-label="Vues de l’agenda" className="mb-6 inline-flex max-w-full overflow-x-auto rounded-full bg-(--accent)/6 p-1.5 shadow-clay-in">
       {tabs.filter((t) => t.shown).map((t) => (
         <NavLink
           key={t.to}
@@ -25,7 +25,7 @@ export function CalendarTabs() {
           className={({ isActive }) =>
             cn(
               'inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-sm font-semibold transition',
-              isActive ? 'bg-(--accent) text-white shadow-sm' : 'text-ink-soft hover:text-ink',
+              isActive ? 'bg-(--accent) text-white shadow-clay-color' : 'text-ink-soft hover:text-ink',
             )
           }
         >

@@ -22,7 +22,7 @@ export function Avatar({
   return (
     <span
       aria-hidden
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white', sizes[size], className)}
+      className={cn('inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white shadow-clay-dot', sizes[size], className)}
       style={{ backgroundColor: colorFor(person.id + person.lastName) }}
     >
       {initials(person)}

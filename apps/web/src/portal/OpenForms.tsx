@@ -15,7 +15,7 @@ export function OpenForms() {
       {forms.map((f) => (
         <li key={f.id}>
           <Link to={`/portal/forms/${f.id}`} className="block">
-            <Card className="flex items-center gap-3 p-4 transition hover:shadow-md">
+            <Card className="flex items-center gap-3 p-4 transition hover:-translate-y-0.5">
               <div className="min-w-0 flex-1">
                 <p className="font-semibold break-words">{f.title}</p>
                 {f.deadline && <p className="mt-0.5 text-sm text-ink-soft">Jusqu’au {formatDateYear(f.deadline)}</p>}

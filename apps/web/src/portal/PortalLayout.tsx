@@ -41,9 +41,9 @@ export function PortalLayout() {
   usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
 
   return (
-    <AccentZone color={BRAND} className="min-h-full pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
-      <header className="sticky top-0 z-30 border-b border-line bg-white pt-[env(safe-area-inset-top)]">
-        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
+    <AccentZone color={BRAND} className="min-h-full pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <header className="glass sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 mx-2 mt-2 max-w-2xl rounded-3xl sm:mx-auto">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
           <Logo />
           {(isAdmin || delegated) && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
@@ -53,7 +53,8 @@ export function PortalLayout() {
           {me && (
             <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && !delegated && 'ml-auto')}>
               <Avatar person={me} size="sm" />
-              <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>
+              {/* No room beside the link to the administration */}
+              {!isAdmin && !delegated && <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>}
               <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
@@ -74,8 +75,8 @@ export function PortalLayout() {
               end={t.end}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition',
-                  isActive ? 'bg-(--accent) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                  'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition',
+                  isActive ? 'bg-(--accent) text-white shadow-clay-color' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
                 )
               }
             >
@@ -91,18 +92,24 @@ export function PortalLayout() {
       </main>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
+      <nav aria-label="Portail" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex glass rounded-4xl p-1.5 sm:hidden">
         {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.end}
             className={({ isActive }) =>
-              cn('flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold', isActive ? 'text-(--accent)' : 'text-ink-soft')
+              cn('flex flex-1 flex-col items-center gap-0.5 py-1 text-xs font-semibold', isActive ? 'text-(--accent)' : 'text-ink-soft')
             }
           >
-            <t.icon className="size-5" />
-            {t.label}
+            {({ isActive }) => (
+              <>
+                <span className={cn('rounded-full px-4 py-1 transition', isActive && 'bg-(--accent) text-white shadow-clay-color')}>
+                  <t.icon className="size-5" />
+                </span>
+                {t.label}
+              </>
+            )}
           </NavLink>
         ))}
       </nav>

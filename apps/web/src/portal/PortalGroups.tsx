@@ -40,7 +40,7 @@ export function PortalGroups() {
           const last = lastMessage(g.id)
           return (
             <Link key={g.id} to={`/portal/groups/${g.id}`} className="block">
-              <Card className="flex items-center gap-3 p-4 transition hover:shadow-md">
+              <Card className="flex items-center gap-3 p-4 transition hover:-translate-y-0.5">
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2 font-semibold">
                     <span className="min-w-0">{g.name}</span> <GroupBadges group={g} />

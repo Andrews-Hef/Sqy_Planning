@@ -87,7 +87,7 @@ export function PersonDetailPage() {
           <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <MembershipBadge status={person.status} />
             {person.tags?.map((t) => (
-              <Badge key={t} className="bg-white">
+              <Badge key={t} className="bg-white shadow-clay-sm">
                 {t}
               </Badge>
             ))}

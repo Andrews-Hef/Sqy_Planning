@@ -4,10 +4,10 @@ import { useAppStore } from '../../store/useAppStore'
 import { postStates, type PostState } from './planUtils'
 
 const LOOK: Record<PostState, string> = {
-  confirmed: 'border-green-700 bg-green-700',
-  pending: 'border-amber-500 bg-amber-300',
-  declined: 'border-red-600 bg-red-100',
-  empty: 'border-slate-400 border-dashed',
+  confirmed: 'bg-green-600 shadow-clay-dot',
+  pending: 'bg-amber-400 shadow-clay-dot',
+  declined: 'bg-red-400 shadow-clay-dot',
+  empty: 'bg-slate-200 shadow-clay-in',
 }
 
 /** The posts of a plan, one arch each, and what is left to do in words. */
@@ -22,9 +22,9 @@ export function PostArches({ plan, past = false }: { plan: Plan; past?: boolean 
 
   return (
     <div>
-      <div className="flex flex-wrap gap-1" aria-hidden>
+      <div className="flex flex-wrap gap-0.5 sm:gap-1" aria-hidden>
         {posts.map((state, i) => (
-          <span key={i} className={cn('h-4.5 w-3 rounded-t-full rounded-b-[2px] border', LOOK[state])} />
+          <span key={i} className={cn('h-5 w-3.5 rounded-t-full rounded-b-md sm:h-5.5 sm:w-4', LOOK[state])} />
         ))}
       </div>
       <p className="mt-1.5 flex flex-wrap gap-x-3 text-sm text-ink-soft">

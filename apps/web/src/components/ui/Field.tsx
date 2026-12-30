@@ -2,7 +2,7 @@ import { createContext, use, useId, type InputHTMLAttributes, type ReactNode, ty
 import { cn } from '../../lib/format'
 
 const control =
-  'w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-ink placeholder:text-slate-400 transition focus:border-(--accent) focus:outline-none focus:ring-3 focus:ring-(--accent)/15'
+  'w-full rounded-xl border border-slate-400/60 bg-white shadow-[inset_1px_2px_4px_rgb(71_76_160/0.12)] px-3 py-2 text-sm text-ink placeholder:text-slate-400 transition focus:border-(--accent) focus:outline-none focus:ring-3 focus:ring-(--accent)/15'
 
 /** Id of the error message of the field around a control, if it has one. */
 const ErrorContext = createContext<string | undefined>(undefined)

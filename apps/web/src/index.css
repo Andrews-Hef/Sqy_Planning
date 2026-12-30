@@ -2,18 +2,27 @@
 
 @theme {
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1a2233;
-  --color-ink-soft: #535d76;
-  --color-canvas: #eef1f5;
-  --color-line: #d8dee8;
-  /* The hymn board: dates (DateTile) and the admin's navigation. */
-  --color-board: #1f2e4d;
-  --color-board-soft: #b9c4da;
+  --color-ink: #242545;
+  --color-ink-soft: #4b4f70;
+  --color-canvas: #e6e9fb;
+  --color-line: #dfe2f4;
+  /* The hymn board (DateTile) and what can be acted on: same value as --accent. */
+  --color-board: #474cc4;
+  --color-board-soft: #e3e5ff;
+
+  /* Modelling clay: lit from the top left, shaded inside at the bottom right, and a soft tinted shadow around. */
+  --shadow-clay: 0 10px 24px -8px rgb(71 76 160 / 0.22), inset 0 2px 3px rgb(255 255 255 / 0.9), inset -3px -5px 9px rgb(110 118 200 / 0.13);
+  --shadow-clay-sm: 0 3px 7px -2px rgb(71 76 160 / 0.25), inset 0 1px 2px rgb(255 255 255 / 0.9), inset -1px -2px 4px rgb(110 118 200 / 0.18);
+  /* On a full colour */
+  --shadow-clay-color: 0 8px 16px -6px rgb(52 56 150 / 0.5), inset 2px 3px 5px rgb(255 255 255 / 0.32), inset -3px -5px 9px rgb(24 26 100 / 0.32);
+  --shadow-clay-dot: inset 1px 2px 2px rgb(255 255 255 / 0.45), inset -1px -2px 3px rgb(20 20 60 / 0.25);
+  /* Pressed in: a button held down, a field, the groove around tabs, an empty post */
+  --shadow-clay-in: inset 2px 3px 6px rgb(71 76 160 / 0.24), inset -1px -2px 3px rgb(255 255 255 / 0.9);
 }
 
 /* One colour for what can be acted on, on every screen: same value as BRAND (src/app/modules.ts). */
 :root {
-  --accent: #2546b0;
+  --accent: #474cc4;
 }
 
 html,
@@ -30,6 +39,19 @@ body {
   overflow-wrap: break-word;
 }
 
+/* Soft colours behind everything, for the glass to let through. Fixed, and never under a text: cards are opaque. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background:
+    radial-gradient(min(38rem, 85vw) 32rem at 4% 8%, #cbd0ff 0%, transparent 70%),
+    radial-gradient(min(34rem, 85vw) 30rem at 100% 0%, #c5e8fb 0%, transparent 70%),
+    radial-gradient(min(40rem, 85vw) 34rem at 90% 100%, #d9ccfb 0%, transparent 70%),
+    radial-gradient(min(34rem, 85vw) 30rem at 0% 100%, #bfe3f7 0%, transparent 70%);
+}
+
 /* By default, neither is ever narrower than its longest word. */
 fieldset {
   min-width: 0;
@@ -38,7 +60,22 @@ legend {
   max-width: 100%;
 }
 
+/* Glass, for what stays in place while the page moves (navigation, bars). What is touched or read is clay. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.76);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow:
+    0 12px 32px -12px rgb(60 64 150 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -10px 18px -12px rgb(255 255 255 / 0.8);
+  backdrop-filter: blur(18px) saturate(1.7);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: white;
+    backdrop-filter: none;
+  }
+}
+
 /* Floating messages: just above the portal's tab bar on a phone. */
 @utility bottom-above-tabs {
-  bottom: calc(5rem + env(safe-area-inset-bottom));
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }

@@ -86,7 +86,7 @@ function GroupCard({ group }: { group: Group }) {
 
   return (
     <Link to={`/groups/${group.id}`} className="group block">
-      <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:shadow-md">
+      <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:-translate-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
           <GroupBadges group={group} />

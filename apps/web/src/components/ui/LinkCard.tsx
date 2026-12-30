@@ -7,8 +7,8 @@ import { Card } from './Card'
 export function LinkCard({ to, title, heading = false, children }: { to: string; title: string; heading?: boolean; children?: ReactNode }) {
   const Title = heading ? 'h2' : 'div'
   return (
-    <Link to={to} className="block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)">
-      <Card className="flex items-center gap-3 p-4 transition hover:border-(--accent)">
+    <Link to={to} className="block rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)">
+      <Card className="flex items-center gap-3 p-4 transition hover:-translate-y-0.5">
         <div className="min-w-0 flex-1">
           <Title className="font-semibold">{title}</Title>
           {children && <div className="mt-0.5 text-sm text-ink-soft">{children}</div>}

@@ -117,7 +117,7 @@ export function HomePage() {
             key={m.id}
             to={m.path}
             style={{ '--mod': m.color } as CSSProperties}
-            className="group rounded-2xl border border-line bg-white p-4 transition hover:border-(--mod)/40 hover:shadow-md"
+            className="group rounded-2xl border border-line bg-white p-4 transition hover:border-(--mod)/40 hover:-translate-y-0.5"
           >
             <span className="mb-3 flex size-10 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) transition group-hover:bg-(--mod) group-hover:text-white">
               <m.icon className="size-5" />
@@ -136,7 +136,7 @@ export function HomePage() {
 function Kpi({ color, icon, label, value, to }: { color: string; icon: ReactNode; label: string; value: number; to: string }) {
   return (
     <Link to={to} style={{ '--mod': color } as CSSProperties} className="group">
-      <Card className="flex items-center gap-4 px-5 py-4 transition group-hover:shadow-md">
+      <Card className="flex items-center gap-4 px-5 py-4 transition group-hover:-translate-y-0.5">
         <span className="flex size-11 items-center justify-center rounded-xl bg-(--mod)/10 text-(--mod) [&>svg]:size-5">{icon}</span>
         <div>
           <div className="text-2xl font-bold">{value}</div>

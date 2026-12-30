@@ -3,7 +3,7 @@ import { CalendarDays, ClipboardList, HandCoins, House, ListChecks, ListMusic, M
 export type ModuleId = 'home' | 'people' | 'services' | 'groups' | 'calendar' | 'giving' | 'announcements' | 'forms' | 'tasks' | 'settings'
 
 /** Colour of buttons, links and selected items. Green, amber and red are kept for answers. */
-export const BRAND = '#2546b0'
+export const BRAND = '#474cc4'
 
 export interface ModuleDef {
   id: ModuleId

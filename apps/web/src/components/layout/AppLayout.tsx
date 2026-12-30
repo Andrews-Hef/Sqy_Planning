@@ -33,15 +33,15 @@ export function AppLayout() {
       </button>
 
       {/* Desktop sidebar */}
-      <div className="hidden lg:block">
+      <div className="hidden p-3 pr-0 lg:block">
         <Sidebar />
       </div>
 
       {/* Mobile drawer */}
       {mobileNav && <NavDrawer onClose={() => setMobileNav(false)} />}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-white px-4 sm:px-6 lg:hidden">
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <header className="glass absolute inset-x-2 top-2 z-30 flex h-14 items-center gap-3 rounded-3xl px-3 lg:hidden">
           <IconButton aria-label="Ouvrir la navigation" onClick={() => setMobileNav(true)}>
             <Menu className="size-5" />
           </IconButton>
@@ -50,7 +50,7 @@ export function AppLayout() {
           <div className="ml-auto flex items-center gap-3">
             <Link
               to="/portal"
-              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink transition hover:border-(--accent)"
+              className="inline-flex h-9 items-center gap-2 rounded-2xl bg-white px-3 text-sm font-semibold text-ink shadow-clay-sm transition hover:text-(--accent)"
             >
               <Smartphone className="size-4 text-(--accent)" />
               <span className="sr-only sm:not-sr-only">Portail membre</span>
@@ -59,7 +59,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main ref={main} tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+        <main ref={main} tabIndex={-1} className="flex-1 scroll-pt-20 overflow-y-auto pt-14 outline-none lg:scroll-pt-0 lg:pt-0">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <Outlet />
           </div>
