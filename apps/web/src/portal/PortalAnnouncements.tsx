@@ -11,7 +11,7 @@ import { AnnouncementForm, EditAnnouncementForm } from '../modules/announcements
 import { isShownOn } from '../modules/announcements/announcementUtils'
 import { useAppStore } from '../store/useAppStore'
 
-/** Member view: propose an announcement, follow my requests, read what is announced now. */
+/** Member view: read what is announced now, propose an announcement, follow my requests. */
 export function PortalAnnouncements() {
   const announcements = useAppStore((s) => s.announcements)
   const me = useAppStore((s) => s.currentUserId)
@@ -65,19 +65,6 @@ export function PortalAnnouncements() {
       )}
 
       <section>
-        <h2 className="mb-3 font-semibold">Mes demandes</h2>
-        {mine.length === 0 ? (
-          <EmptyCard>Vous n’avez encore proposé aucune annonce.</EmptyCard>
-        ) : (
-          <div className="space-y-3">
-            {mine.map((a) => (
-              <MyRequest key={a.id} announcement={a} />
-            ))}
-          </div>
-        )}
-      </section>
-
-      <section>
         <h2 className="mb-3 font-semibold">En ce moment</h2>
         {current.length === 0 ? (
           <EmptyCard>Aucune annonce pour le moment.</EmptyCard>
@@ -85,6 +72,19 @@ export function PortalAnnouncements() {
           <div className="space-y-3">
             {current.map((a) => (
               <AnnouncementCard key={a.id} announcement={a} />
+            ))}
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mes demandes</h2>
+        {mine.length === 0 ? (
+          <EmptyCard>Vous n’avez encore proposé aucune annonce.</EmptyCard>
+        ) : (
+          <div className="space-y-3">
+            {mine.map((a) => (
+              <MyRequest key={a.id} announcement={a} />
             ))}
           </div>
         )}
