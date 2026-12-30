@@ -18,6 +18,8 @@ export interface MergeContext extends MergeIds {
   tx: Tx
   /** Account of the admin who merges. */
   actorId: string
+  /** Otherwise the gifts move without a word about them. */
+  seesDonations: boolean
   /** Confirms people on an event's waiting list when seats are freed. */
   promote: (tx: Tx, eventId: string) => Promise<void>
   /** Custom field → the fiche whose value stays. Empty for a preview. */
@@ -49,12 +51,12 @@ const ACCOUNT_LABEL = 'Compte d’accès'
 
 /** For a relation without any uniqueness rule, `apply` is one updateMany. Otherwise: combine the pairs, drop the absorbed copies, move the rest. */
 export const RELATIONS: Record<PersonRelation, Planner> = {
-  donations: async ({ tx, kept, absorbed }) => {
+  donations: async ({ tx, kept, absorbed, seesDonations }) => {
     const { _count, _sum } = await tx.donation.aggregate({ where: { personId: absorbed }, _count: true, _sum: { amount: true } })
     return {
       label: 'Dons',
-      moved: _count,
-      detail: formatEuros(Number(_sum.amount ?? 0)),
+      moved: seesDonations ? _count : 0,
+      ...(seesDonations && { detail: formatEuros(Number(_sum.amount ?? 0)) }),
       apply: () => tx.donation.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
     }
   },

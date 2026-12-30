@@ -124,4 +124,4 @@ Sont donc écartés : dons en ligne, saisie des espèces et des chèques, campag
 
 Le lien SumUp se règle dans Réglages. Un membre ne peut plus enregistrer de don ; sans lien, l'onglet Don est masqué, et son historique avec.
 
-**Décidé :** le module Dons aura son propre droit (à faire).
+**Décidé :** le module Dons a son propre droit, donné compte par compte.

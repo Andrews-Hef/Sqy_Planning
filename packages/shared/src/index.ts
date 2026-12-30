@@ -695,12 +695,15 @@ export interface Announcement extends ReviewedRequest {
 export type Role = 'admin' | 'member'
 
 /** Capabilities granted by custom roles. Full administration remains a separate account type. */
-export type Permission = 'songs' | 'teams' | 'planning' | 'announcements' | 'attendance' | 'people' | 'pathways' | 'stats' | 'forms' | 'events'
+export type RolePermission = 'songs' | 'teams' | 'planning' | 'announcements' | 'attendance' | 'people' | 'pathways' | 'stats' | 'forms' | 'events'
+
+/** `giving` is granted account by account, never by a role: an admin does not have it without being given it. */
+export type Permission = RolePermission | 'giving'
 
 export interface AccessRole {
   id: string
   name: string
-  permissions: Permission[]
+  permissions: RolePermission[]
 }
 
 export interface AuthUser {
@@ -722,6 +725,8 @@ export interface AuthResponse {
 /** Access to the app for one person of the directory (admin view). */
 export interface Account {
   accessRoleIds?: string[]
+  /** Sees who gave and how much. */
+  seesDonations?: boolean
   id: string
   personId: string
   email: string

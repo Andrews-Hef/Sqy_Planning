@@ -39,6 +39,7 @@ beforeEach(async () => {
     passwordHash: await argon2.hash('ancien-passe'),
     role: 'member',
     personId: 'p1',
+    seesDonations: false,
     tokenVersion: 0,
     inviteTokenHash: hashToken(LINK),
     inviteExpiresAt: new Date(Date.now() + 3600_000),

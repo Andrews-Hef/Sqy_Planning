@@ -9,6 +9,7 @@ const user = (patch: Partial<db.User> = {}): db.User => ({
   email: 'lea@exemple.fr',
   passwordHash: null,
   role: 'member',
+  seesDonations: false,
   personId: 'p1',
   tokenVersion: 0,
   inviteTokenHash: 'h',

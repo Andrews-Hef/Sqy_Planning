@@ -123,6 +123,7 @@ export const FIELD_LABELS: Record<string, string> = {
   notes: 'Notes',
   number: 'Numéro',
   repeat: 'Répétition',
+  seesDonations: 'Accès aux dons',
   occurrences: 'Nombre de dates',
   options: 'Choix',
   outcome: 'Fin du suivi',

@@ -60,7 +60,7 @@ export default function AdminRoutes() {
         {can('events') && <Route path="calendar/resources" element={<ResourcesPage />} />}
         {can('events') && <Route path="calendar/requests" element={<EventRequestsPage />} />}
         {(can('events') || can('attendance')) && <Route path="calendar/events/:eventId" element={<EventRegistrationsPage />} />}
-        {full && <Route path="giving" element={<GivingPage />} />}
+        {can('giving') && <Route path="giving" element={<GivingPage />} />}
         {can('announcements') && <Route path="announcements" element={<AnnouncementsPage />} />}
         {can('forms') && <Route path="forms" element={<FormsPage />} />}
         {can('forms') && <Route path="forms/new" element={<FormEditPage />} />}

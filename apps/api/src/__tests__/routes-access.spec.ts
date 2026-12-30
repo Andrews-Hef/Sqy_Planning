@@ -81,6 +81,7 @@ const ROUTES = {
     'PATCH access-roles/:id',
     'DELETE access-roles/:id',
     'PUT accounts/:id/access-roles',
+    'PUT accounts/:id/donations',
     'POST accounts',
     'DELETE accounts/:id',
     'PATCH accounts/:id',
@@ -215,6 +216,8 @@ describe('droits de chaque route', () => {
   let token: string
   /** Rights of the only account, a member. */
   let permissions: string[] = []
+  let seesDonations = false
+  let role = 'member'
 
   beforeAll(async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
@@ -223,7 +226,7 @@ describe('droits de chaque route', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
-        user: { findUnique: async () => ({ ...member, accessRoles: [{ permissions }] }) },
+        user: { findUnique: async () => ({ ...member, role, seesDonations, accessRoles: [{ permissions }] }) },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -260,6 +263,7 @@ describe('droits de chaque route', () => {
     allow('announcements', 'POST announcements/:id/review', 'GET history/announcements')
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
+    allow('giving', 'POST donations', 'GET history/donations')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
       'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
@@ -288,6 +292,23 @@ describe('droits de chaque route', () => {
     permissions = [permission]
     const closed = ROUTES.admin.filter((route) => !delegations[route]?.includes(permission))
     expect(await others(closed, 403, { authorization: `Bearer ${token}` })).toEqual([])
+    permissions = []
+  })
+
+  it('le droit « Dons » seul n’ouvre que les routes des dons, et un admin ne les a pas sans lui', async () => {
+    const headers = { authorization: `Bearer ${token}` }
+    const gifts = ROUTES.admin.filter((route) => delegations[route]?.includes('giving'))
+    expect(gifts).toHaveLength(2)
+    seesDonations = true
+    expect(await others(ROUTES.admin.filter((route) => !gifts.includes(route)), 403, headers)).toEqual([])
+    for (const route of gifts) expect(await call(route, headers)).not.toBe(403)
+    seesDonations = false
+    role = 'admin'
+    expect(await others(gifts, 403, headers)).toEqual([])
+    role = 'member'
+    // A role that would name it gives nothing: it is not one of the rights of a role.
+    permissions = ['giving']
+    expect(await others(gifts, 403, headers)).toEqual([])
     permissions = []
   })
 })

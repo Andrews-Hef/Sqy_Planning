@@ -1,6 +1,7 @@
 import { ArrowRight, CalendarClock, Hourglass, UserPlus, Users } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { useAccess } from '../../app/useAccess'
 import { colorOf, MODULES, type ModuleId } from '../../app/modules'
 import { Avatar } from '../../components/ui/Avatar'
 import { AssignmentBadge } from '../../components/ui/Badge'
@@ -12,6 +13,7 @@ import { staffing } from '../services/planUtils'
 import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
+  const { can } = useAccess()
   const people = useAppStore((s) => s.people)
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
@@ -113,7 +115,7 @@ export function HomePage() {
 
       <h2 className="mt-10 mb-3 font-semibold">Modules</h2>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
-        {MODULES.filter((m) => m.id !== 'home').map((m) => (
+        {MODULES.filter((m) => m.id !== 'home' && (m.id !== 'giving' || can('giving'))).map((m) => (
           <Link
             key={m.id}
             to={m.path}

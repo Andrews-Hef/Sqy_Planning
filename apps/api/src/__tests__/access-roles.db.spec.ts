@@ -158,6 +158,27 @@ describe.skipIf(!url)('rôles délégués, vraie base', () => {
     expect(await me(held)).toMatchObject({ status: 401 })
     expect(await call('PATCH', `/accounts/${member.id}`, { role: 'member' })).toMatchObject({ status: 200, data: { role: 'member', accessRoleIds: [] } })
     expect(await version(member.id)).toBe(3)
+  })
+
+  it('dons : donnés compte par compte, aux administrateurs aussi, et retirés tout de suite', async () => {
+    const member = await newAccount()
+    const PATH = `/accounts/${member.id}/donations`
+    const reads = async () => (await api.callAs(await tokenFor(member.id), 'GET', '/history/donations')).status
+    const fiche = async (id: string) => (await api.callAs<{ dons: unknown }>(await tokenFor(member.id), 'GET', `/people/${id}/data`)).data.dons
+    expect(await reads()).toBe(403)
+    expect((await api.callAs(await tokenFor(member.id), 'PUT', PATH, { seesDonations: true })).status).toBe(403)
+    expect((await call('PUT', PATH, { seesDonations: 'oui' })).status).toBe(400)
+    expect(await call('PUT', PATH, { seesDonations: true })).toMatchObject({ status: 200, data: { seesDonations: true, role: 'member' } })
+    expect(await reads()).toBe(200)
+    expect((await me(await tokenFor(member.id))).data.permissions).toEqual(['giving'])
+    // Changing the base role takes it back: an admin has to be given it.
+    expect(await call('PATCH', `/accounts/${member.id}`, { role: 'admin' })).toMatchObject({ status: 200, data: { seesDonations: false } })
+    expect(await reads()).toBe(403)
+    expect(await fiche(api.ids.admin)).toBeTypeOf('string')
+    await call('PUT', PATH, { seesDonations: true })
+    expect(await reads()).toBe(200)
+    expect(await fiche(api.ids.admin)).toEqual([])
+    await call('PATCH', `/accounts/${member.id}`, { role: 'member' })
     expect((await me(await tokenFor(member.id))).data.permissions ?? []).toEqual([])
   })
 

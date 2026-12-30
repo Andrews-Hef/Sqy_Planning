@@ -116,6 +116,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'POST accounts': async () => post('/accounts', { personId: await api.newPerson(), email: `${RUN}-${randomUUID()}@exemple.fr`, role: 'member' }),
     'PATCH accounts': async () => ({ method: 'PATCH', path: `/accounts/${(await newAccount()).account.id}`, body: { role: 'admin' } }),
     'PUT accounts/access-roles': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/access-roles`, body: { accessRoleIds: [(await make('/access-roles', { name: `${RUN} c`, permissions: ['songs'] })).id], previous: { accessRoleIds: [] } } }),
+    'PUT accounts/donations': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/donations`, body: { seesDonations: true } }),
     'POST accounts/link': async () => post(`/accounts/${(await newAccount()).account.id}/link`),
     'DELETE accounts': async () => remove(`/accounts/${(await newAccount()).account.id}`),
     'POST auth/links': async () => post(`/auth/links/${(await newAccount()).link.token}`, { password: randomUUID() }),

@@ -1,3 +1,4 @@
+import type { AuthUser } from '@rassemble/shared'
 import 'reflect-metadata'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -7,7 +8,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, DONATIONS_HIDDEN, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -99,7 +100,13 @@ describe('données d’une personne : rien n’est oublié', () => {
   })
 
   it.each(relations)('la relation %s figure dans le fichier', (relation) => {
-    expect(JSON.stringify(personalData(row, [], 'admin'))).toContain(PROOF[relation] ?? `M-${relation}`)
+    expect(JSON.stringify(personalData(row, [], 'admin', { seesDonations: true }))).toContain(PROOF[relation] ?? `M-${relation}`)
+  })
+
+  it('les dons ne sortent qu’avec le droit « Dons », sans dire s’il y en a ; chacun a toujours les siens', () => {
+    expect(personalData(row, [], 'admin').dons).toBe(DONATIONS_HIDDEN)
+    expect(personalData({ ...row, donations: [] }, [], 'admin').dons).toBe(DONATIONS_HIDDEN)
+    expect(personalData(row, [], 'self').dons).toHaveLength(1)
   })
 
   it('toutes les colonnes de la fiche figurent dans le fichier', () => {
@@ -124,7 +131,7 @@ describe('données d’une personne : rien n’est oublié', () => {
 
   it('accepte une fiche sans compte, sans foyer et sans activité', () => {
     const empty = Object.fromEntries(Object.entries(row).map(([k, v]) => [k, Array.isArray(v) ? [] : v]))
-    expect(personalData({ ...empty, user: null, household: null, servicePreference: null, birthdate: null, notes: null } as unknown as PersonalDataRow, [], 'admin')).toMatchObject({ compte: null, foyer: null, preferencesDeService: null, notesDeSuivi: null, dons: [] })
+    expect(personalData({ ...empty, user: null, household: null, servicePreference: null, birthdate: null, notes: null } as unknown as PersonalDataRow, [], 'admin', { seesDonations: true })).toMatchObject({ compte: null, foyer: null, preferencesDeService: null, notesDeSuivi: null, dons: [] })
   })
 })
 
@@ -179,6 +186,7 @@ describe('données d’une personne : aucun secret, aucune donnée d’autrui', 
 })
 
 describe('données d’une personne : droits', () => {
+  const ADMIN: AuthUser = { id: 'admin', email: 'admin@exemple.fr', role: 'admin', personId: 'p-admin' }
   const asked: string[] = []
   let journalAsked: unknown
   const db = {
@@ -239,13 +247,13 @@ describe('données d’une personne : droits', () => {
   })
 
   it('lit le journal d’après le compte de la personne, jamais l’objet modifié', async () => {
-    const file = await controller.forPerson('p1')
+    const file = await controller.forPerson(ADMIN, 'p1')
     expect(journalAsked).toEqual({ where: { authorId: 'u1' }, select: { createdAt: true, action: true, type: true } })
     expect(file.journalDeSesActions).toEqual([{ date: d.toISOString(), action: 'modification', objet: 'Chant' }])
   })
 
   it('un admin sait que des demandes aux départements existent, et leur nombre, jamais leur contenu', async () => {
-    const file = await controller.forPerson('p1')
+    const file = await controller.forPerson(ADMIN, 'p1')
     expect(file).toMatchObject({ demandesAuxDepartements: { nombre: 3, precision: expect.stringContaining('privé') } })
     expect(JSON.stringify(file)).not.toMatch(/M-departmentRequest|ID-DECIDEUR/)
   })
@@ -294,8 +302,8 @@ describe('données d’une personne : droits', () => {
   })
 
   it('un admin reçoit les notes, et 404 pour une fiche inconnue', async () => {
-    expect((await controller.forPerson('p1')).notesDeSuivi).toBe('NOTE-PRIVEE')
-    await expect(controller.forPerson('inconnue')).rejects.toThrow(NotFoundException)
+    expect((await controller.forPerson(ADMIN, 'p1')).notesDeSuivi).toBe('NOTE-PRIVEE')
+    await expect(controller.forPerson(ADMIN, 'inconnue')).rejects.toThrow(NotFoundException)
   })
 
   it.each(['forPerson', 'mine'] as const)('%s : réponse jamais mise en cache', (handler) => {

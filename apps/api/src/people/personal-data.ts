@@ -162,10 +162,12 @@ export const NOTES_HIDDEN = 'Les responsables ont enregistré des notes de suivi
 export const GROUP_HIDDEN = 'Un groupe dont vous ne faites plus partie'
 export const NOTES_NONE = 'Aucune note de suivi n’est enregistrée à votre sujet.'
 export const TASKS_HIDDEN = 'Les responsables ont noté des tâches à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
+/** Said whether there are any or not: only those who see the gifts may know. */
+export const DONATIONS_HIDDEN = 'Seules les personnes qui ont le droit « Dons » exportent les dons.'
 export const TASKS_NONE = 'Aucune tâche n’est enregistrée à votre sujet.'
 
 /** `admin`: includes the follow-up notes and the tasks about the person. `self`: only says whether there are any. */
-export function personalData(p: PersonalDataRow, journal: JournalRow[], audience: 'admin' | 'self', now = new Date()) {
+export function personalData(p: PersonalDataRow, journal: JournalRow[], audience: 'admin' | 'self', { seesDonations = audience === 'self', now = new Date() } = {}) {
   const memberOf = new Set(p.memberships.map((m) => m.groupId))
   /** Someone who left a confidential group keeps their messages and answers, but the file no longer names it. */
   const groupName = (g: { id: string; name: string; access: string }) => (audience === 'self' && g.access === 'confidential' && !memberOf.has(g.id) ? GROUP_HIDDEN : g.name)
@@ -250,7 +252,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       }),
     })),
     presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt) })),
-    dons: p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })),
+    dons: seesDonations ? p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })) : DONATIONS_HIDDEN,
     annonces: p.announcements.map((a) => ({
       titre: a.title,
       texte: a.body,

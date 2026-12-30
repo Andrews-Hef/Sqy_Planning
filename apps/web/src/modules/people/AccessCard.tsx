@@ -88,7 +88,7 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
                 onChange={(e) => {
                   const next = e.target.value as Role
-                  if (next === 'admin' && !confirm('Donner un accès complet, y compris aux dons et aux réglages ? Les rôles délégués seront retirés et les sessions coupées.')) return
+                  if (next === 'admin' && !confirm('Donner un accès complet, y compris aux réglages (sauf aux dons) ? Les rôles délégués seront retirés et les sessions coupées.')) return
                   if (next === 'member' && !tasksReady) return
                   if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
                   void save(() => updateAccount(account.id, { role: next }))

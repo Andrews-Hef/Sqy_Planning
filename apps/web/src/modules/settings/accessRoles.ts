@@ -1,11 +1,10 @@
-import type { AccessRole, Account, Permission } from '@rassemble/shared'
+import type { AccessRole, Account, RolePermission } from '@rassemble/shared'
 import { byName, normalize } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 
-export const PERMISSIONS = Object.keys(PERMISSION_LABELS) as Permission[]
 export const ROLE_NAME_MAX = 100
 
-export const PERMISSION_DETAILS: Record<Permission, string> = {
+export const PERMISSION_DETAILS: Record<RolePermission, string> = {
   songs: 'Gérer la bibliothèque de chants, les arrangements et les imports.',
   teams: 'Gérer les équipes et les types de célébrations.',
   planning: 'Préparer les célébrations, affecter les bénévoles, consulter leurs disponibilités et préférences, consulter les chants.',
@@ -18,8 +17,10 @@ export const PERMISSION_DETAILS: Record<Permission, string> = {
   events: 'Gérer les événements, les salles et le matériel, les demandes et les inscriptions.',
 }
 
+export const PERMISSIONS = Object.keys(PERMISSION_DETAILS) as RolePermission[]
+
 /** A role may add rights already granted by another one. Count and describe each permission once. */
-export function effectivePermissions(roles: AccessRole[], roleIds: string[]): Permission[] {
+export function effectivePermissions(roles: AccessRole[], roleIds: string[]): RolePermission[] {
   const held = new Set(roles.filter((r) => roleIds.includes(r.id)).flatMap((r) => r.permissions))
   return PERMISSIONS.filter((permission) => held.has(permission))
 }

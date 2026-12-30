@@ -42,12 +42,12 @@ describe('POST /donations', () => {
       switchToHttp: () => ({ getRequest: () => ({ user }) }),
     }) as unknown as ExecutionContext
 
-  it('refuse un membre : seul un admin enregistre un don', () => {
-    expect(() => new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'member' }))).toThrow(ForbiddenException)
+  it.each(['admin', 'member'])('refuse sans le droit « Dons » : %s', (role) => {
+    expect(() => new RolesGuard(new Reflector()).canActivate(handlerCtx({ role, permissions: ['people', 'stats'] }))).toThrow(ForbiddenException)
   })
 
-  it('autorise un admin', () => {
-    expect(new RolesGuard(new Reflector()).canActivate(handlerCtx({ role: 'admin' }))).toBe(true)
+  it.each(['admin', 'member'])('autorise avec le droit « Dons » : %s', (role) => {
+    expect(new RolesGuard(new Reflector()).canActivate(handlerCtx({ role, permissions: ['giving'] }))).toBe(true)
   })
 })
 

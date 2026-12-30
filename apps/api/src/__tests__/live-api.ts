@@ -44,7 +44,7 @@ export async function startApi(databaseUrl: string, run: string) {
 
   /** Gives an active account to a fiche, and returns its session. Without /auth/login, which is limited per minute. */
   async function signIn(personId: string, role: Who): Promise<string> {
-    const user = await prisma.user.create({ data: { email: `${run}-${personId}@exemple.fr`, role, personId, passwordHash } })
+    const user = await prisma.user.create({ data: { email: `${run}-${personId}@exemple.fr`, role, personId, passwordHash, seesDonations: role === 'admin' } })
     return new JwtService().signAsync({ sub: user.id, ver: user.tokenVersion }, { secret: SECRET })
   }
 

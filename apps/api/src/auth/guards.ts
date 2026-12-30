@@ -15,7 +15,7 @@ export interface TokenPayload {
 
 /** Rights and token version must be read from the same database snapshot. */
 export const SESSION_SELECT = {
-  id: true, email: true, role: true, personId: true, tokenVersion: true,
+  id: true, email: true, role: true, personId: true, tokenVersion: true, seesDonations: true,
   accessRoles: { select: { permissions: true } },
 } as const
 
@@ -24,11 +24,12 @@ export const findSessionUser = (prisma: PrismaService, id: string) => prisma.$tr
   { isolationLevel: 'RepeatableRead' },
 )
 
-export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { accessRoles?: { permissions: string[] }[] }): AuthUser {
-  const permissions = [...new Set(user.accessRoles?.flatMap((role) => role.permissions))].filter(isPermission).sort()
+export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { seesDonations?: boolean; accessRoles?: { permissions: string[] }[] }): AuthUser {
+  const delegated = user.role === 'member' ? [...new Set(user.accessRoles?.flatMap((role) => role.permissions))].filter(isPermission) : []
+  const permissions: Permission[] = [...delegated, ...(user.seesDonations ? (['giving'] as const) : [])].sort()
   return {
     id: user.id, email: user.email, role: user.role, personId: user.personId,
-    ...(user.role === 'member' && permissions.length && { permissions }),
+    ...(permissions.length && { permissions }),
   }
 }
 
@@ -75,8 +76,12 @@ export class RolesGuard implements CanActivate {
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES, [ctx.getHandler(), ctx.getClass()])
     if (!roles?.length) return true
     const user: AuthUser | undefined = ctx.switchToHttp().getRequest().user
-    if (user && roles.includes(user.role)) return true
     const grants = this.reflector.getAllAndOverride<Permission[]>(DELEGATIONS, [ctx.getHandler(), ctx.getClass()])
+    if (grants?.includes('giving')) {
+      if (user && can(user, 'giving')) return true
+      throw new ForbiddenException('Accès réservé aux personnes qui ont le droit « Dons »')
+    }
+    if (user && roles.includes(user.role)) return true
     if (user && roles.includes('admin') && grants?.some((grant) => can(user, grant))) return true
     throw new ForbiddenException('Accès réservé aux administrateurs')
   }

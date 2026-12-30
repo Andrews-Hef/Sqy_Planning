@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Get, HttpCode
 import type { AuthUser, MergeChoices, MergePreview, MergeRequest, MergeSource, Person } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, ValidateNested } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { can, CurrentUser, Roles } from '../auth/decorators'
 import { RegistrationsService } from '../calendar/registrations.controller'
 import { holdFields, holdTypes, lockPeople } from '../common/locks'
 import { toPerson } from '../common/mappers'
@@ -53,7 +53,7 @@ export class MergeService {
   ) {}
 
   private context(tx: Tx, actor: AuthUser, ids: MergeIds, customChoices: MergeRequest['customChoices'] = []): MergeContext {
-    return { ...ids, tx, actorId: actor.id, promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
+    return { ...ids, tx, actorId: actor.id, seesDonations: can(actor, 'giving'), promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
   }
 
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {

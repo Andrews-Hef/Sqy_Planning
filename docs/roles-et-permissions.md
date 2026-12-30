@@ -33,13 +33,15 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 | Formulaires | Gérer les formulaires, lire et exporter toutes les réponses. |
 | Événements | Gérer les événements, les demandes, les inscriptions, les salles et le matériel. Le pointage, et la suppression d’un événement avec des présences saisies, demandent aussi le droit Présences. |
 
+**Les dons ont leur propre droit.** Aucun rôle ne le donne, et un super-administrateur ne l’a pas d’office. Il se donne compte par compte dans **Réglages → Accès aux dons**, à un membre ou à un super-administrateur, soi-même compris. Sans lui : pas de page Dons, et ni l’export d’une fiche ni l’aperçu d’une fusion ne parlent des dons. Chacun voit toujours les siens. Le droit se retire tout de suite, sans couper la session, et chaque changement laisse une ligne dans le journal.
+
 **Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les notes ou réponses concernées. Avant d’attribuer Planning, vérifier la même chose pour les motifs d’indisponibilité (santé, famille…). Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
 
 ## Accès complet et protections
 
-Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les rôles, les réglages, le journal, les dons de la communauté, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
+Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
 
-Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
+Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations et son accès aux dons. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 
 L’API contrôle les droits à chaque requête, même si une personne saisit directement une adresse. Deux modifications concurrentes de la même liste de rôles peuvent nécessiter de rouvrir le formulaire. Le journal enregistre les changements sans recopier les notes des fiches.
 
