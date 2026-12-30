@@ -6,10 +6,12 @@ import './index.css'
 import App from './App.tsx'
 import { UpdateBanner } from './components/layout/UpdateBanner'
 import { setupInstall } from './lib/install'
+import { setupReminders } from './lib/reminders'
 import { setupSession } from './lib/session'
 
 setupInstall()
 setupSession()
+setupReminders()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -34,7 +34,7 @@ export const PERSONAL_DATA_SELECT = {
   keptSince: true,
   notes: true,
   // The id only serves to find the lines of the journal; the address of the subscription is a secret.
-  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, accessRoles: { select: { name: true }, orderBy: { name: 'asc' } }, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
+  user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, accessRoles: { select: { name: true }, orderBy: { name: 'asc' } }, calendarSubscription: { select: { createdAt: true } }, reminderDevices: { select: { createdAt: true }, orderBy: { createdAt: 'asc' } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
   household: { select: { role: true, createdAt: true, household: { select: { name: true } } } },
   assignments: {
     select: { position: true, status: true, plan: { select: { title: true, date: true } }, team: { select: { name: true } } },
@@ -210,6 +210,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       nombreDeSuivisConfies: p.user._count.pathwayFollowUps,
     },
     abonnementAgenda: p.user?.calendarSubscription ? { actif: true, creeLe: instant(p.user.calendarSubscription.createdAt) } : { actif: false },
+    appareilsAvecRappels: (p.user?.reminderDevices ?? []).map((d) => ({ depuisLe: instant(d.createdAt) })),
     foyer: p.household && { nom: p.household.household.name, role: p.household.role, ajouteLe: instant(p.household.createdAt) },
     affectations: p.assignments.map((a) => ({
       celebration: a.plan.title,

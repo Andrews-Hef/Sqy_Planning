@@ -45,7 +45,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
 | Célébrations | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
 | Célébrations | Réponse accepter ou refuser | Fait | |
-| Célébrations | Rappels automatiques aux bénévoles | À faire | L'application n'envoie aucun message pour l'instant |
+| Célébrations | Rappels automatiques aux bénévoles | En partie | Notifications faites, à essayer sur de vrais téléphones ; e-mails : service d'envoi à choisir |
 | Célébrations | Alerte sur les postes vides et les conflits | Fait | |
 | Célébrations | Déroulé du culte, élément par élément | Fait | |
 | Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
@@ -63,7 +63,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Synchronisation avec un agenda externe | Fait | Adresse secrète par personne, en lecture seule. À essayer avec Google, Apple et Outlook une fois en ligne |
 | Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète se charge à l’ouverture de l’événement dans l’administration. [Mesure sur cinq ans de données fictives](prochaines-taches.md#mission-49--inscriptions-au-démarrage) |
 | Communication | E-mails aux membres et modèles | À faire | |
-| Communication | Notifications sur téléphone | À faire | |
+| Communication | Notifications sur téléphone | En partie | Seulement les rappels de service |
 | Communication | Annonces dans le portail et sur le site | Fait | Affichées entre les dates choisies, dans le portail et sur la page publique si l'option est cochée |
 | Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
 | Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |

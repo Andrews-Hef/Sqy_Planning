@@ -1,6 +1,6 @@
 /*
  * Minimal service worker: shows a "no connection" page when a page can't be
- * reached. That is all it does.
+ * reached, and the reminders at the end of this file. That is all it does.
  *
  * It caches a single static file (offline.html). Pages always come from the
  * network, so nobody stays on an old version, and it never touches /api,
@@ -31,4 +31,32 @@ self.addEventListener('fetch', (event) => {
   const { pathname } = new URL(request.url)
   if (pathname.startsWith('/api') || pathname.startsWith('/socket.io')) return
   event.respondWith(fetch(request).catch(async () => (await caches.match(OFFLINE)) ?? Response.error()))
+})
+
+/*
+ * Reminder before a service. The message received is empty, on purpose: the push
+ * services of Google, Apple and Mozilla learn nothing. So the text is the same for
+ * everyone, and the details are in the app, once signed in.
+ */
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    self.registration.showNotification('Rappel de service', {
+      body: 'Vous avez un service bientôt. Ouvrez Rassemble pour voir le jour ou répondre.',
+      icon: '/apple-touch-icon.png',
+      tag: 'service',
+      lang: 'fr',
+    }),
+  )
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window' }).then(async (windows) => {
+      const [open] = windows
+      if (!open) return self.clients.openWindow('/portal/schedule')
+      await open.focus()
+      return open.navigate('/portal/schedule')
+    }),
+  )
 })
