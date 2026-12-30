@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from 'node:util'
 import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AccessRole, AuthUser, Permission } from '@rassemble/shared'
+import type { AccessRole, AuthUser, RolePermission } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
@@ -15,7 +15,7 @@ import { PERMISSIONS, toAccessRole } from './rules'
 
 class AccessRoleFieldsDto {
   @Transform(trim) @IsString() @IsNotEmpty() @MaxLength(100) @Matches(ONE_LINE) name: string
-  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(PERMISSIONS.length) @ArrayUnique() @IsIn(PERMISSIONS, { each: true }) permissions: Permission[]
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(PERMISSIONS.length) @ArrayUnique() @IsIn(PERMISSIONS, { each: true }) permissions: RolePermission[]
 }
 
 export class CreateAccessRoleDto extends AccessRoleFieldsDto {

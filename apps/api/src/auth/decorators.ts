@@ -17,4 +17,5 @@ export const isAdmin = (user: AuthUser) => user.role === 'admin'
 /** Only explicit exceptions to @Roles('admin') can be delegated. */
 export const DELEGATIONS = 'delegatedPermissions'
 export const Delegate = (...permissions: Permission[]) => SetMetadata(DELEGATIONS, permissions)
-export const can = (user: AuthUser, permission: Permission) => isAdmin(user) || !!user.permissions?.includes(permission)
+/** Being an admin gives every right but `giving`. */
+export const can = (user: AuthUser, permission: Permission) => (permission !== 'giving' && isAdmin(user)) || !!user.permissions?.includes(permission)

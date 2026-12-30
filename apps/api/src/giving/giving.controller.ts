@@ -1,7 +1,7 @@
 import { Body, Controller, Injectable, Module, Post } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { CurrentUser, Roles } from '../auth/decorators'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { toDonation } from '../common/mappers'
 import { createOnce } from '../common/once'
@@ -25,7 +25,7 @@ export class GivingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Gift recorded by an admin (cash, cheque, transfer…): nothing is charged,
+   * Gift recorded by hand (cash, cheque, transfer…): nothing is charged,
    * the date is set by the server. Members give through the SumUp link.
    */
   create(user: AuthUser, dto: CreateDonationDto) {
@@ -46,8 +46,9 @@ export class GivingService {
 export class GivingController {
   constructor(private readonly service: GivingService) {}
 
-  /** Admins only: members cannot record a gift without paying. */
+  /** Only with the right to see the gifts, admins included: members cannot record a gift without paying. */
   @Roles('admin')
+  @Delegate('giving')
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateDonationDto) {
     return this.service.create(user, dto)

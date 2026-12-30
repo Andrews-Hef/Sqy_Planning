@@ -28,6 +28,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   'access-roles': { type: 'accessRole' },
   accounts: { type: 'account' },
   'accounts/access-roles': { type: 'account', action: 'update' },
+  'accounts/donations': { type: 'account', action: 'update' },
   'accounts/link': { type: 'account', action: 'update' },
   announcements: { type: 'announcement' },
   'announcements/review': { type: 'announcement', action: 'update' },

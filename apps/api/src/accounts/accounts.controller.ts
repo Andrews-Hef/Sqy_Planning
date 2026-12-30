@@ -1,7 +1,7 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common'
 import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
-import { ArrayUnique, IsArray, IsDefined, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateNested } from 'class-validator'
+import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { INVITE_TTL_MS, newLinkToken, RESET_TTL_MS } from '../auth/tokens'
 import { releaseAssigned } from '../common/assignee'
@@ -34,6 +34,10 @@ export class AssignAccessRolesDto extends AccessRoleIdsDto {
   @IsDefined() @IsObject() @ValidateNested() @Type(() => AccessRoleIdsDto) previous: AccessRoleIdsDto
 }
 
+class DonationsAccessDto {
+  @IsBoolean() seesDonations: boolean
+}
+
 export const ACCOUNT_INCLUDE = { accessRoles: { select: { id: true } } } as const
 
 export const toAccount = (u: db.User & { accessRoles?: { id: string }[] }): Account => ({
@@ -42,6 +46,7 @@ export const toAccount = (u: db.User & { accessRoles?: { id: string }[] }): Acco
   email: u.email,
   role: u.role,
   accessRoleIds: (u.accessRoles ?? []).map(({ id }) => id).sort(),
+  seesDonations: u.seesDonations,
   status: u.passwordHash ? 'active' : 'invited',
   ...(u.lastLoginAt && { lastLoginAt: u.lastLoginAt.toISOString() }),
   ...(u.inviteExpiresAt && u.inviteExpiresAt > new Date() && { linkExpiresAt: u.inviteExpiresAt.toISOString() }),
@@ -114,8 +119,8 @@ export class AccountsService {
           where: { id },
           data: {
             email,
-            // A change of base role clears delegated responsibilities and invalidates every session.
-            ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 }, accessRoles: { set: [] } }),
+            // A change of base role clears delegated responsibilities, the gifts included, and invalidates every session.
+            ...(roleChanged && { role: dto.role, tokenVersion: { increment: 1 }, accessRoles: { set: [] }, seesDonations: false }),
           },
           include: ACCOUNT_INCLUDE,
         }))
@@ -145,6 +150,16 @@ export class AccountsService {
         data: { accessRoles: { set: accessRoleIds.map((id) => ({ id })) }, tokenVersion: { increment: 1 } },
         include: ACCOUNT_INCLUDE,
       })))
+    })
+  }
+
+  /** Admins decide who sees the gifts, themselves included. The rights are read at each request: no session to cut. */
+  setDonationsAccess(id: string, { seesDonations }: DonationsAccessDto): Promise<Account> {
+    return this.prisma.$transaction(async (tx) => {
+      await lockAccount(tx, id)
+      const user = await this.get(id, tx)
+      if (user.seesDonations === seesDonations) return replayed(toAccount(user))
+      return toAccount(updated(await tx.user.update({ where: { id }, data: { seesDonations }, include: ACCOUNT_INCLUDE })))
     })
   }
 
@@ -193,6 +208,11 @@ export class AccountsController {
   @Put(':id/access-roles')
   assignAccessRoles(@CurrentUser() actor: AuthUser, @Param('id') id: string, @Body() dto: AssignAccessRolesDto) {
     return this.service.assignAccessRoles(actor, id, dto)
+  }
+
+  @Put(':id/donations')
+  setDonationsAccess(@Param('id') id: string, @Body() dto: DonationsAccessDto) {
+    return this.service.setDonationsAccess(id, dto)
   }
 
   @Post(':id/link')

@@ -243,12 +243,12 @@ Fait :
 - [x] Lien d'invitation déjà utilisé : la page propose de se connecter avec le mot de passe choisi.
 - [x] Connexions : 400 par minute et par adresse IP, toujours 10 par compte.
 - [x] Chants : la répétition d'une section (« x2 ») est gardée.
+- [x] Dons : un droit à part, donné compte par compte dans les Réglages. Les administrateurs ne l'ont pas d'office : après la mise à jour, l'un d'eux doit le donner aux bonnes personnes.
 
 À faire :
 
 - [ ] Rappels aux bénévoles : e-mail et notifications, au choix de chaque personne. Service d'envoi à choisir.
 - [ ] Conservation : une fiche sans activité depuis 3 ans est signalée à un admin, qui décide. Rien n'est effacé tout seul.
-- [ ] Dons : un droit à part, donné par les super-administrateurs.
 - [ ] Import des foyers : montrer les foyers du même nom, puis en rejoindre un ou en créer un autre.
 
 Gardé tel quel : un compte est nécessaire pour proposer une annonce ; matin avant 12 h et soir à partir de 18 h ; code postal en champ personnalisé ; 20 demandes en cours par personne ; nom de la personne qui répond visible des autres destinataires ; nombre de demandes, sans leur contenu, dans l'export d'une fiche.

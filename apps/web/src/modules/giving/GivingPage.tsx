@@ -12,6 +12,7 @@ import { formatDateYear, formatEuro, formatEuroExact, fullName, normalize } from
 import { useHistory } from '../../lib/useHistory'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { FundId } from '@rassemble/shared'
+import { useAccess } from '../../app/useAccess'
 import { DonationForm } from './DonationForm'
 import { FundBreakdown } from './FundBreakdown'
 import { FUNDS, METHODS } from './givingMeta'
@@ -39,6 +40,7 @@ export function GivingPage() {
 function GivingReport() {
   const donations = useAppStore((s) => s.donations)
   const peopleById = usePeopleById()
+  const { can } = useAccess()
   const timeZone = useAppStore((s) => s.timeZone)
   const today = todayIn(timeZone)
   const [query, setQuery] = useState('')
@@ -149,7 +151,11 @@ function GivingReport() {
                     <tr key={d.id}>
                       <td className="px-5 py-2.5 whitespace-nowrap text-ink-soft">{formatDateYear(d.date)}</td>
                       <td className="px-5 py-2.5">
-                        {p ? (
+                        {p && !can('people') ? (
+                          <span className="flex items-center gap-2 font-medium">
+                            <Avatar person={p} size="sm" /> {fullName(p)}
+                          </span>
+                        ) : p ? (
                           <Link to={`/people/${p.id}`} className="flex items-center gap-2 font-medium hover:underline">
                             <Avatar person={p} size="sm" /> {fullName(p)}
                           </Link>

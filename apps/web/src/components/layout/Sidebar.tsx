@@ -29,7 +29,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const organization = useAppStore((s) => s.organization)
   const full = useIsAdmin()
   const permissions = useAppStore((s) => s.permissions)
-  const modules = full ? MODULES : delegatedModules(permissions, PERMISSION_LABELS)
+  const modules = full ? MODULES.filter((m) => m.id !== 'giving' || permissions.includes('giving')) : delegatedModules(permissions, PERMISSION_LABELS)
   const { pathname } = useLocation()
   const current = currentEntry([...modules, SETTINGS].map((m) => m.path), pathname)
   const email = useAuthStore((s) => s.session?.user.email)

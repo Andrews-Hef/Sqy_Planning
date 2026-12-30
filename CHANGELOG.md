@@ -11,12 +11,13 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Modifié
 
+- **Dons : un droit à part.** Il se donne compte par compte dans les Réglages. **Après la mise à jour, plus personne ne voit les dons** tant qu'un super-administrateur n'a pas donné ce droit.
 - Nouveau style : une couleur par rubrique. (#60, #62)
 - Le genre d'une fiche est facultatif.
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Une migration : `20261230120000_jour_habituel_et_genre_facultatif`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`.
 
 ## [0.3.1] - 2026-12-30
 

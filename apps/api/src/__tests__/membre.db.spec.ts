@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CalendarEvent, DepartmentRequest, Form, Group, GroupLink, GroupMeeting, Permission, Plan } from '@rassemble/shared'
+import type { CalendarEvent, DepartmentRequest, Form, Group, GroupLink, GroupMeeting, RolePermission, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { DepartmentRequestSettings, Prisma } from '../generated/prisma/client'
@@ -166,7 +166,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   }
 
   /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
-  const READS: Record<Permission, string[]> = {
+  const READS: Record<RolePermission, string[]> = {
     songs: ['chant', 'paroles'],
     teams: [],
     planning: ['chant', 'motif', 'paroles'],

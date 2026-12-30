@@ -13,6 +13,7 @@ export const WORKSPACES: Record<Permission, { module: ModuleId; path: string }> 
   pathways: { module: 'people', path: '/people/pathways' },
   stats: { module: 'people', path: '/people/stats' },
   forms: { module: 'forms', path: '/forms' },
+  giving: { module: 'giving', path: '/giving' },
 }
 
 /** The menu entry of the open page: the closest one above it, as some pages have no entry of their own. */

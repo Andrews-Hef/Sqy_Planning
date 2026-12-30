@@ -18,6 +18,7 @@ import { PLANS_ORDER, pastPlansWhere } from '../services/rules'
 export class HistoryController {
   constructor(private readonly prisma: PrismaService) {}
 
+  @Delegate('giving')
   @Get('donations')
   async donations(): Promise<Partial<HistoryData>> {
     return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }

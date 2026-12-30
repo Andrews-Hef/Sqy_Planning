@@ -112,7 +112,7 @@ async function main() {
   await prisma.user.createMany({
     data: data.people
       .filter((p) => p.email)
-      .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const) })),
+      .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const), seesDonations: p.email === ADMIN_EMAIL })),
   })
 
   await prisma.accessRole.createMany({ data: DEFAULT_ACCESS_ROLES })

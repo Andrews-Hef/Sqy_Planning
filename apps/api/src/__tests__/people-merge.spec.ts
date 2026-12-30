@@ -163,7 +163,7 @@ class FakeDb {
 }
 
 const d = (day: number) => new Date(Date.UTC(2026, 0, day, 10))
-const ME: AuthUser = { id: 'u-admin', email: 'x@exemple.fr', role: 'admin', personId: 'p-admin' }
+const ME: AuthUser = { id: 'u-admin', email: 'x@exemple.fr', role: 'admin', personId: 'p-admin', permissions: ['giving'] }
 const KEEP: MergeChoices = {
   firstName: 'kept',
   lastName: 'kept',
@@ -255,6 +255,18 @@ describe('fusion : aucune relation oubliée', () => {
       ['y', 'autre'],
     ])
     expect(db.people.rows.map((p) => p.id)).toEqual(['k', 'autre'])
+  })
+
+  it('sans le droit « Dons », l’aperçu ne dit rien des dons, mais ils suivent la fiche', async () => {
+    put('donation', { id: 'd', personId: 'a', amount: 10 })
+    delete ME.permissions
+    try {
+      expect((await preview()).relations).toEqual([])
+      await merge()
+    } finally {
+      ME.permissions = ['giving']
+    }
+    expect(rows('donation')).toMatchObject([{ personId: 'k' }])
   })
 
   it('annule tout si quelque chose reste lié à la fiche absorbée', async () => {

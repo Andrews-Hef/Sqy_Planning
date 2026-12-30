@@ -249,6 +249,7 @@ export const api = {
     update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
     setAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) =>
       request<Account>('PUT', `/accounts/${id}/access-roles`, { accessRoleIds, previous: { accessRoleIds: previous } }),
+    setDonationsAccess: (id: string, seesDonations: boolean) => request<Account>('PUT', `/accounts/${id}/donations`, { seesDonations }),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
   },

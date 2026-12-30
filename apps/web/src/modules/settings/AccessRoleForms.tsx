@@ -1,4 +1,4 @@
-import type { AccessRole, Account, Permission } from '@rassemble/shared'
+import type { AccessRole, Account, RolePermission } from '@rassemble/shared'
 import { ShieldCheck, TriangleAlert } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
@@ -12,7 +12,7 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { effectivePermissions, PERMISSION_DETAILS, PERMISSIONS, ROLE_NAME_MAX, sameSelection } from './accessRoles'
 
-export function PermissionSummary({ permissions }: { permissions: Permission[] }) {
+export function PermissionSummary({ permissions }: { permissions: RolePermission[] }) {
   return permissions.length ? (
     <ul className="flex flex-wrap gap-1.5">
       {permissions.map((permission) => (
@@ -29,7 +29,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
   const updateAccessRole = useAppStore((s) => s.updateAccessRole)
   const accounts = useAppStore((s) => s.accounts)
   const [name, setName] = useState(role?.name ?? '')
-  const [permissions, setPermissions] = useState<Permission[]>(role?.permissions ?? [])
+  const [permissions, setPermissions] = useState<RolePermission[]>(role?.permissions ?? [])
   const { error, saving, save, renew } = useSave()
   const samePermissions = !!role && sameSelection(permissions, role.permissions)
   const assignedCount = role ? accounts.filter((account) => account.accessRoleIds?.includes(role.id)).length : 0
@@ -43,7 +43,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
     if (await save((id) => role ? updateAccessRole(role.id, changesSince(role, input)) : addAccessRole(input, id))) onClose()
   }
 
-  const toggle = (permission: Permission) => {
+  const toggle = (permission: RolePermission) => {
     renew()
     setPermissions((current) => current.includes(permission) ? current.filter((p) => p !== permission) : [...current, permission])
   }

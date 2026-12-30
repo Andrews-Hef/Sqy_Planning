@@ -30,6 +30,8 @@ model User {
   inviteExpiresAt DateTime?
   lastLoginAt     DateTime?
   role            Role      @default(member)
+  /// Voit et enregistre les dons de la communauté. Donné compte par compte, administrateurs compris.
+  seesDonations   Boolean   @default(false)
   /// Fiche de l'annuaire liée au compte.
   personId        String    @unique
   person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)

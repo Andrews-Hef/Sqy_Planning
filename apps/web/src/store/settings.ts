@@ -14,6 +14,8 @@ export interface SettingsActions {
   // Accounts (admin). Not optimistic: the server creates the one-time link.
   createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
+  /** Who sees the gifts. */
+  setDonationsAccess: (id: string, seesDonations: boolean) => Promise<void>
   newAccountLink: (id: string) => Promise<AccountLink>
   removeAccount: (id: string) => Promise<void>
 
@@ -44,6 +46,10 @@ export const settingsActions: Slice<SettingsActions> = ({ set }) => ({
   updateAccount: async (id, patch) => {
     const account = await api.accounts.update(id, patch)
     set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }) }))
+  },
+  setDonationsAccess: async (id, seesDonations) => {
+    const account = await api.accounts.setDonationsAccess(id, seesDonations)
+    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
   },
   newAccountLink: async (id) => {
     const { account, link } = await api.accounts.newLink(id)

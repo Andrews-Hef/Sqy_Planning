@@ -18,6 +18,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
 import { AccessRolesCard } from './AccessRolesCard'
+import { DonationsAccessCard } from './DonationsAccessCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
 import { PublicPageCard } from './PublicPageCard'
 
@@ -30,6 +31,7 @@ export function SettingsPage() {
       <CustomFieldsCard />
       <AdminsCard />
       <AccessRolesCard />
+      <DonationsAccessCard />
       <Card>
         <CardHeader title="Demandes aux départements" subtitle="Choisissez les destinataires, les questions et l’ordre des validations dans le portail membre." />
         <div className="p-5">
@@ -152,7 +154,7 @@ function AdminsCard() {
     e.preventDefault()
     const account = accounts.find((a) => a.id === candidate)
     if (!account) return
-    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages. Ses rôles délégués seront retirés et ses sessions coupées.`)) return
+    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux réglages, sauf aux dons. Ses rôles délégués seront retirés et ses sessions coupées.`)) return
     void run(async () => {
       await updateAccount(account.id, { role: 'admin' })
       setCandidate('')
@@ -169,7 +171,7 @@ function AdminsCard() {
     <Card>
       <CardHeader
         title="Super-administrateurs"
-        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les comptes membres peuvent obtenir des droits limités grâce aux rôles délégués ci-dessous."
+        subtitle="Ils ont accès à tous les modules et à ces réglages. Les dons demandent un droit à part. Les comptes membres peuvent obtenir des droits limités grâce aux rôles délégués ci-dessous."
       />
       <div className="space-y-4 p-5">
         {admins.length < 2 && (
