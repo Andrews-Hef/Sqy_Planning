@@ -23,7 +23,7 @@ export function ArrangementForm({ initial, onSave, onCancel }: { initial?: Arran
   }
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-xl border border-line p-4" noValidate>
+    <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line p-4" noValidate>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
         <Field label="Nom" className="sm:col-span-2">
           <Input autoFocus value={draft.name} onChange={(e) => set({ name: e.target.value })} maxLength={80} placeholder="Acoustique, Version courte…" required />

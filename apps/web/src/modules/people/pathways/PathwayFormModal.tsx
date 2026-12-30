@@ -93,7 +93,7 @@ function PathwayForm({ current, onClose, onSaved }: Omit<Props, 'draft'> & { cur
       {removed
         .filter((r) => r.people > 0)
         .map(({ step, people }) => (
-          <div key={step.id} className="rounded-lg bg-amber-50 p-3 text-amber-900">
+          <div key={step.id} className="rounded-xl bg-amber-50 p-3 text-amber-900">
             <Field label={`« ${step.name} » est retirée : ${plural(people, 'personne y est. La déplacer vers *', 'personnes y sont. Les déplacer vers *')}`}>
               <Select value={targetOf(targets, step.id, steps) ?? ''} onChange={(e) => setTargets((t) => ({ ...t, [step.id]: e.target.value }))}>
                 <option value="">Choisir une étape…</option>

@@ -118,7 +118,7 @@ function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
         </Field>
       </div>
       {!plan && (
-        <p className="rounded-lg bg-(--accent)/8 px-3 py-2 text-sm text-ink-soft">
+        <p className="rounded-xl bg-(--accent)/8 px-3 py-2 text-sm text-ink-soft">
           {templateSize > 0
             ? `Le déroulé sera pré-rempli avec le modèle de ce type (${templateSize} éléments).`
             : 'Ce type n’a pas encore de modèle : le déroulé partira vide. Depuis un plan, « Enregistrer comme modèle » en crée un.'}

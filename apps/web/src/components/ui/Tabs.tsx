@@ -70,7 +70,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, look = 'p
               {Icon && <Icon className="size-4" />}
               {text}
               {count !== undefined && (
-                <span className={cn('rounded-full px-1.5 text-xs tabular-nums', selected ? 'bg-white/25' : urgent ? 'accent-fill text-white' : 'bg-slate-100')}>{count}</span>
+                <span className={cn('rounded-full px-1.5 text-xs tabular-nums', selected ? 'bg-white/25' : urgent ? 'accent-fill text-white' : 'bg-(--accent)/8')}>{count}</span>
               )}
             </button>
           )

@@ -47,7 +47,7 @@ export function CircuitEditor({ circuit, departments, activeIds, onChange, onRem
       <Field label="Description pour les membres">
         <Textarea value={circuit.description} maxLength={REQUEST_LIMITS.description} rows={2} placeholder="Dans quelles situations choisir ce circuit ?" onChange={(e) => onChange({ ...circuit, description: e.target.value })} />
       </Field>
-      <label className="flex items-start gap-3 rounded-xl border border-line p-3">
+      <label className="flex items-start gap-3 rounded-2xl border border-line p-3">
         <input type="checkbox" checked={circuit.enabled} onChange={(e) => onChange({ ...circuit, enabled: e.target.checked })} className="mt-1 size-4 shrink-0 accent-(--accent)" />
         <span>
           <span className="block text-sm font-semibold">Activer ce circuit dans le portail</span>
@@ -55,7 +55,7 @@ export function CircuitEditor({ circuit, departments, activeIds, onChange, onRem
         </span>
       </label>
       {withoutRecipients.length > 0 && (
-        <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+        <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
           <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
           <span className="min-w-0 break-words">Les départements suivants n’ont aucun destinataire actif. Les membres ne pourront pas envoyer leurs volets de demande. {withoutRecipients.map((step) => name(step.departmentId)).join(' · ')}</span>
         </p>
@@ -66,7 +66,7 @@ export function CircuitEditor({ circuit, departments, activeIds, onChange, onRem
           <p className="mt-1 text-sm text-ink-soft">Chaque département reçoit les réponses à ses propres questions. Les étapes sans prérequis se traitent en parallèle.</p>
         </div>
         {circuit.steps.map((step, index) => (
-          <div className="space-y-4 rounded-xl border border-line p-3 sm:p-4" key={step.departmentId}>
+          <div className="space-y-4 rounded-2xl border border-line p-3 sm:p-4" key={step.departmentId}>
             <div className="flex flex-wrap items-start gap-2">
               <div className="min-w-0 flex-1">
                 <h4 className="font-semibold break-words">{name(step.departmentId)}</h4>

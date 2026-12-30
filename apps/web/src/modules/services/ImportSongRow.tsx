@@ -33,7 +33,7 @@ export function ImportSongRow({
   }
 
   return (
-    <li className={cn('rounded-xl border p-3', check.errors.length ? 'border-red-200' : check.included ? 'border-line' : 'border-line bg-slate-50')}>
+    <li className={cn('rounded-2xl border p-3', check.errors.length ? 'border-red-200' : check.included ? 'border-line' : 'border-line bg-(--accent)/5')}>
       <div className="flex items-start gap-3">
         <input
           type="checkbox"

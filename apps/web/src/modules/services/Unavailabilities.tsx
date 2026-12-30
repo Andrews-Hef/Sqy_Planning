@@ -44,7 +44,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
           <CalendarOff className="size-4" /> Aucune indisponibilité à venir.
         </p>
       ) : (
-        <ul className="divide-y divide-line rounded-xl border border-line">
+        <ul className="divide-y divide-line rounded-2xl border border-line">
           {mine.map((u) => (
             <li key={u.id} className="flex items-center gap-3 px-3 py-2">
               <div className="min-w-0 flex-1">

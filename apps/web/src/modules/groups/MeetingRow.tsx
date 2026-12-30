@@ -76,7 +76,7 @@ export function MeetingRow({ meeting: m, group, canManage, onEdit }: { meeting: 
               onClick={() => m.myAnswer !== a.value && answer(m, a.value)}
               className={cn(
                 'h-10 rounded-full border px-4 text-sm font-semibold transition',
-                m.myAnswer === a.value ? a.active : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+                m.myAnswer === a.value ? a.active : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
               )}
             >
               {a.label}

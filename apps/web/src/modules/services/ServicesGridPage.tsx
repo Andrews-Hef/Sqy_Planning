@@ -100,10 +100,10 @@ export function ServicesGridPage() {
               {grid.map(({ team, rows }) => (
                 <tbody key={team.id}>
                   <tr>
-                    <th scope="rowgroup" className={cn(STICKY_COLUMN, 'z-[5] bg-slate-100 px-3 py-1.5 font-semibold')}>
+                    <th scope="rowgroup" className={cn(STICKY_COLUMN, 'z-[5] bg-[color-mix(in_srgb,var(--accent)_8%,white)] px-3 py-1.5 font-semibold')}>
                       {team.name}
                     </th>
-                    <td colSpan={columns.length} className="border-b border-line bg-slate-100" />
+                    <td colSpan={columns.length} className="border-b border-line bg-(--accent)/8" />
                   </tr>
                   {rows.map((row) => (
                     <tr key={row.position}>
@@ -134,7 +134,7 @@ function PlanHeader({ plan, toFill, typeName }: { plan: Plan; toFill: number; ty
   const { needed, confirmed } = staffing(plan, teams)
   return (
     <th scope="col" className="sticky top-0 z-10 w-44 min-w-44 border-b border-line bg-white p-0 text-left align-top font-normal">
-      <Link to={`/services/plans/${plan.id}`} className="block px-3 py-2 hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)">
+      <Link to={`/services/plans/${plan.id}`} className="block px-3 py-2 hover:bg-(--accent)/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)">
         <span className="block text-xs font-semibold text-(--accent)">
           {formatLongDate(plan.date)}, {formatTime(plan.date)}
         </span>
@@ -156,7 +156,7 @@ function Cell({ cell: { plan, applicable, assignments, vacant, openSeats } }: { 
 
   if (!applicable) {
     return (
-      <div className="px-3 py-2 text-slate-400">
+      <div className="px-3 py-2 text-ink-soft">
         <span aria-hidden>–</span>
         <span className="sr-only">Poste non prévu</span>
       </div>
@@ -165,7 +165,7 @@ function Cell({ cell: { plan, applicable, assignments, vacant, openSeats } }: { 
 
   return (
     // The column header is the keyboard way to the plan: no need for one tab stop per cell.
-    <Link to={`/services/plans/${plan.id}`} tabIndex={-1} className={cn('block h-full space-y-1.5 px-3 py-2 hover:bg-(--accent)/8', vacant && 'bg-slate-50')}>
+    <Link to={`/services/plans/${plan.id}`} tabIndex={-1} className={cn('block h-full space-y-1.5 px-3 py-2 hover:bg-(--accent)/8', vacant && 'bg-(--accent)/5')}>
       {assignments.map((a) => {
         const person = peopleById.get(a.personId)
         if (!person) return null

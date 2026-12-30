@@ -31,7 +31,7 @@ export function PortalRequests() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Demandes</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Demandes</h1>
         <p className="mt-1 text-ink-soft">Contactez les départements de l’église et suivez la réponse de chaque équipe.</p>
       </div>
       {sent && <Card role="status" className="flex items-start gap-2 border-green-200 bg-green-50 p-3 text-sm text-green-800"><CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden /> Votre demande a été envoyée. Vous pouvez suivre ici les réponses des départements.</Card>}

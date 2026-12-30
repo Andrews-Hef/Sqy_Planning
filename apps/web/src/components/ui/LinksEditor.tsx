@@ -21,7 +21,7 @@ interface Props {
 /** A list of links: add, rename, reorder, remove. */
 export function LinksEditor({ legend, links, onChange, max, placeholder, httpsOnly = false }: Props) {
   return (
-    <fieldset className="rounded-xl border border-line p-4">
+    <fieldset className="rounded-2xl border border-line p-4">
       <legend className="px-1 text-sm font-semibold">{legend}</legend>
       {links.length > 0 && (
         <ul className="mb-3 space-y-4">

@@ -153,7 +153,7 @@ function LinkBox({ person, email, link, kind, onDone }: { person: Person; email:
       : `Bonjour ${person.firstName},\n\nVoici votre lien pour choisir un nouveau mot de passe :\n${url}\n\nCe lien est valable jusqu’au ${formatDateYear(link.expiresAt)}.`
 
   return (
-    <div className="space-y-3 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
+    <div className="space-y-3 rounded-2xl border border-(--accent)/30 bg-(--accent)/5 p-3">
       <p className="font-semibold">{kind === 'invite' ? 'Lien d’invitation prêt' : 'Lien de réinitialisation prêt'}</p>
       <CopyField value={url} label="Lien" copyLabel="Copier le lien" />
       <a

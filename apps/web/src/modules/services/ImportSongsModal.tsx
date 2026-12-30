@@ -114,7 +114,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
         </div>
       ) : (
         <div className="space-y-4">
-          <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-sm text-ink-soft">
+          <div className="flex gap-2 rounded-2xl bg-(--accent)/5 p-3 text-sm text-ink-soft">
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
               Un fichier texte (.txt) par chant, {MAX_FILES} fichiers et {MAX_FILE_BYTES / 1024} Ko chacun au maximum. Le nom du fichier donne le titre. Une ligne « Couplet 1 », « Refrain » ou « Pont »
@@ -151,7 +151,7 @@ export function ImportSongsModal({ open, onClose }: { open: boolean; onClose: ()
           )}
 
           {unreadable.length > 0 && (
-            <ul className="divide-y divide-red-100 rounded-xl border border-red-200 bg-red-50/50 text-sm" aria-label="Fichiers refusés">
+            <ul className="divide-y divide-red-100 rounded-2xl border border-red-200 bg-red-50/50 text-sm" aria-label="Fichiers refusés">
               {unreadable.map((u) => (
                 <li key={u.id} className="px-3 py-2">
                   <span className="font-medium break-all">{u.fileName}</span>

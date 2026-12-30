@@ -89,7 +89,7 @@ export function SongsPage() {
           </EmptyState>
         ) : (
           <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs tracking-wide text-ink-soft uppercase">
+            <thead className="border-b border-line text-left text-xs text-ink-soft">
               <tr>
                 <th className="px-5 py-3 font-semibold">Titre</th>
                 <th className="hidden px-3 py-3 font-semibold sm:table-cell">Tonalité</th>
@@ -103,7 +103,7 @@ export function SongsPage() {
                 const last = uses.find((u) => !isUpcoming(u.plan.date))
                 const next = [...uses].reverse().find((u) => isUpcoming(u.plan.date))
                 return (
-                  <tr key={song.id} className="cursor-pointer transition hover:bg-slate-50" onClick={() => setOpen({ id: song.id })}>
+                  <tr key={song.id} className="cursor-pointer transition hover:bg-(--accent)/5" onClick={() => setOpen({ id: song.id })}>
                     <td className="px-5 py-3 wrap-anywhere">
                       <button type="button" className="text-left font-medium hover:underline" onClick={() => setOpen({ id: song.id })}>
                         {song.title}
@@ -158,7 +158,7 @@ function History({ uses, history }: { uses: Usage[]; history: ReturnType<typeof 
       ) : uses.length === 0 ? (
         <p className="text-sm text-ink-soft">Ce chant n’a encore été prévu dans aucun plan.</p>
       ) : (
-        <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+        <ul className="max-h-40 divide-y divide-line overflow-y-auto rounded-xl border border-line text-sm">
           {uses.map(({ plan, count }) => (
             <li key={plan.id} className="flex flex-wrap items-center justify-between gap-x-2 px-3 py-2">
               <ReferenceLink permission="planning" to={`/services/plans/${plan.id}`} className="min-w-0 break-words hover:underline">
@@ -205,7 +205,7 @@ export function SongSheet({ song, uses, history, lyrics, onEdit }: SongSheetProp
       {!sections ? (
         <HistoryPending error={lyrics.error} retry={lyrics.retry} />
       ) : shown.length === 0 ? (
-        <div className="space-y-2 rounded-xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-4 text-sm">
+        <div className="space-y-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50/50 px-4 py-4 text-sm">
           <MissingLyrics />
           <p className="text-ink-soft">Ce chant a été enregistré sans paroles. Modifiez-le pour les ajouter.</p>
         </div>
@@ -213,7 +213,7 @@ export function SongSheet({ song, uses, history, lyrics, onEdit }: SongSheetProp
         <div className="space-y-4">
           {shown.map((s, i) => (
             <section key={i}>
-              <h3 className="mb-1 text-xs font-semibold tracking-wide text-(--accent) uppercase">{sectionLabel(s)}</h3>
+              <h3 className="mb-1 text-xs font-semibold text-(--accent)">{sectionLabel(s)}</h3>
               <p className="text-sm whitespace-pre-wrap">{s.text}</p>
             </section>
           ))}
@@ -291,7 +291,7 @@ export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongF
             <Input autoFocus value={draft.title} onChange={(e) => set('title', e.target.value)} maxLength={200} required aria-describedby={similar.length ? 'similar-titles' : undefined} />
           </Field>
           {similar.length > 0 && (
-            <p id="similar-titles" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-lg bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
+            <p id="similar-titles" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-xl bg-amber-50 px-2.5 py-1.5 text-xs text-amber-800">
               <AlertTriangle className="mt-px size-3.5 shrink-0" />
               <span className="min-w-0">
                 Titre proche déjà dans la bibliothèque : {similar.map((x) => `« ${x.title} »`).join(', ')}. Vérifiez qu’il ne s’agit pas du même chant.
@@ -313,7 +313,7 @@ export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongF
         <div className="flex gap-2">
           <Input type="url" value={draft.link} onChange={(e) => set('link', e.target.value)} maxLength={500} placeholder="https://…" />
           {isWebLink(draft.link) && (
-            <a href={draft.link} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-lg border border-line px-3 text-ink-soft hover:text-ink" aria-label="Ouvrir le lien">
+            <a href={draft.link} target="_blank" rel="noreferrer" className="inline-flex items-center rounded-xl border border-line px-3 text-ink-soft hover:text-ink" aria-label="Ouvrir le lien">
               <ExternalLink className="size-4" />
             </a>
           )}

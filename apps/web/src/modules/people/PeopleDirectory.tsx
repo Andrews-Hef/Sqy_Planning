@@ -56,7 +56,7 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
             onClick={() => setStatus(s)}
             className={cn(
               'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-              status === s ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+              status === s ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
             )}
           >
             {s === 'all' ? 'Tous' : MEMBERSHIP_LABEL[s]}
@@ -110,7 +110,7 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                <tr className="text-left text-xs font-semibold text-ink-soft">
                   <th className="px-4 py-3">Nom</th>
                   <th className="hidden px-4 py-3 md:table-cell">Contact</th>
                   <th className="px-4 py-3">Statut</th>

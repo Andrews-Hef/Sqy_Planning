@@ -82,7 +82,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
           return (
             <li key={position} className="px-5 py-2.5">
               <div className="mb-1 flex items-center justify-between">
-                <span className="text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                <span className="text-xs font-semibold text-ink-soft">
                   {position}
                   {removed && <span className="ml-1.5 font-normal normal-case">(poste retiré de l’équipe)</span>}
                 </span>
@@ -96,7 +96,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
                 </button>}
               </div>
               {filled.length === 0 ? (
-                <p className="py-1 text-sm text-slate-400 italic">Poste à pourvoir</p>
+                <p className="py-1 text-sm text-ink-soft italic">Poste à pourvoir</p>
               ) : (
                 <ul className="space-y-1.5">
                   {filled.map((a) => {
@@ -210,7 +210,7 @@ function PersonPicker({ plan, team, position, onDone }: { plan: Plan; team: Team
                 {already ? (
                   <span className="ml-11 text-xs text-ink-soft sm:ml-0">Déjà sur ce plan ({already})</span>
                 ) : (
-                  p.tags?.includes(team.tag) && <Badge tone="green" className="whitespace-normal wrap-anywhere">Équipe {team.name}</Badge>
+                  p.tags?.includes(team.tag) && <Badge tone="violet" className="whitespace-normal wrap-anywhere">Équipe {team.name}</Badge>
                 )}
               </button>
             </li>

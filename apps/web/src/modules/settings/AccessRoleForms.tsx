@@ -59,7 +59,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
           <p className="mb-3 text-sm text-ink-soft">Choisissez au moins un droit. Dons, comptes, réglages et journal sont réservés aux super-administrateurs.</p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
             {PERMISSIONS.map((permission) => (
-              <label key={permission} className={cn('flex cursor-pointer items-start gap-2.5 rounded-xl border p-3', permissions.includes(permission) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-slate-50')}>
+              <label key={permission} className={cn('flex cursor-pointer items-start gap-2.5 rounded-2xl border p-3', permissions.includes(permission) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-(--accent)/5')}>
                 <input type="checkbox" checked={permissions.includes(permission)} onChange={() => toggle(permission)} className="mt-1 size-4 shrink-0 accent-(--accent)" />
                 <span>
                   <span className="block text-sm font-semibold text-ink">{PERMISSION_LABELS[permission]}</span>
@@ -70,7 +70,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
           </div>
         </fieldset>
         {role && !samePermissions && (
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             {assignedCount > 0
               ? `Modifier ces droits coupe les sessions de ${plural(assignedCount, 'compte')}. Les membres concernés devront se reconnecter.`
@@ -116,7 +116,7 @@ export function RoleAssignmentEditor({ account, name, onClose }: { account: Acco
           <ul className="space-y-2">
             {[...roles].sort(byName).map((role) => (
               <li key={role.id}>
-                <label className={cn('flex cursor-pointer items-start gap-3 rounded-xl border p-3', roleIds.includes(role.id) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-slate-50')}>
+                <label className={cn('flex cursor-pointer items-start gap-3 rounded-2xl border p-3', roleIds.includes(role.id) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-(--accent)/5')}>
                   <input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} className="mt-1 size-4 shrink-0 accent-(--accent)" />
                   <span className="min-w-0 flex-1">
                     <span className="block text-sm font-semibold break-words">{role.name}</span>
@@ -128,12 +128,12 @@ export function RoleAssignmentEditor({ account, name, onClose }: { account: Acco
           </ul>
           {missing && <ErrorMessage>Un rôle sélectionné a été supprimé. Fermez puis rouvrez cette fenêtre.</ErrorMessage>}
         </fieldset>
-        <section className="space-y-2 rounded-xl border border-line bg-slate-50 p-3" aria-live="polite">
+        <section className="space-y-2 rounded-2xl border border-line bg-(--accent)/5 p-3" aria-live="polite">
           <h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-(--accent)" aria-hidden /> Droits cumulés après enregistrement</h3>
           <PermissionSummary permissions={effectivePermissions(roles, roleIds)} />
         </section>
         {dirty && (
-          <p className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             Cette personne devra se reconnecter. Ses sessions ouvertes seront coupées dès l’enregistrement.
           </p>

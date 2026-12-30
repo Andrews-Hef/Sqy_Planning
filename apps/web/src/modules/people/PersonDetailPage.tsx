@@ -202,7 +202,7 @@ export function PersonDetailPage() {
                 <ul className="divide-y divide-line">
                   {groups.map((g) => (
                     <li key={g.id}>
-                      <Link to={`/groups/${g.id}`} className="flex items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-slate-50">
+                      <Link to={`/groups/${g.id}`} className="flex items-center justify-between gap-2 px-5 py-3 text-sm hover:bg-(--accent)/5">
                         <span className="min-w-0 font-medium">{g.name}</span>
                         {g.leaderId === person.id && <Badge tone="violet">Responsable</Badge>}
                       </Link>
@@ -227,13 +227,7 @@ export function PersonDetailPage() {
                   {past.map((h, i) => (
                     <li key={i} className="relative flex gap-3 pb-4 last:pb-0">
                       {i < past.length - 1 && <span className="absolute top-8 bottom-0 left-[15px] w-px bg-line" aria-hidden />}
-                      <span
-                        className={
-                          h.kind === 'serve'
-                            ? 'flex size-8 shrink-0 items-center justify-center rounded-full bg-green-50 text-green-600'
-                            : 'flex size-8 shrink-0 items-center justify-center rounded-full bg-(--accent)/10 text-(--accent)'
-                        }
-                      >
+                      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-(--accent)/10 text-(--accent)">
                         {h.kind === 'serve' ? <HandHeart className="size-4" /> : <CalendarCheck className="size-4" />}
                       </span>
                       <div className="min-w-0 pt-1 text-sm">

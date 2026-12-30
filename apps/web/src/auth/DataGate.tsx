@@ -55,7 +55,7 @@ export function DataGate({ children }: { children: ReactNode }) {
   )
 }
 
-const NOTICE = 'flex items-start gap-2 rounded-xl border bg-white px-4 py-3 text-sm shadow-lg'
+const NOTICE = 'flex items-start gap-2 rounded-xl border bg-white px-4 py-3 text-sm shadow-clay'
 
 function InterruptedNotice() {
   return (

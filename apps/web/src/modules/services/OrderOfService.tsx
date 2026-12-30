@@ -15,7 +15,7 @@ import { itemOffsets, totalDuration } from './planUtils'
 import { arrangementLabel, dayKeys, playedAs } from './songArrangements'
 
 const KIND_META: Record<PlanItemKind, { label: string; icon: typeof Music; className: string }> = {
-  header: { label: 'Section', icon: Heading, className: 'bg-slate-100 text-slate-600' },
+  header: { label: 'Section', icon: Heading, className: 'bg-(--accent)/8 text-ink-soft' },
   song: { label: 'Chant', icon: Music, className: 'bg-violet-50 text-violet-600' },
   item: { label: 'Élément', icon: FileText, className: 'bg-blue-50 text-blue-600' },
   media: { label: 'Média', icon: Video, className: 'bg-orange-50 text-orange-600' },
@@ -71,8 +71,8 @@ export function OrderOfService({ plan }: { plan: Plan }) {
 
           if (it.kind === 'header') {
             return (
-              <li key={it.id} className="group flex items-center gap-3 border-b border-line bg-slate-50/80 px-5 py-2">
-                <span className="min-w-0 flex-1 text-xs font-bold tracking-wider text-ink-soft uppercase">{it.title}</span>
+              <li key={it.id} className="group flex items-center gap-3 border-b border-line bg-(--accent)/5 px-5 py-2">
+                <span className="min-w-0 flex-1 text-xs font-bold text-ink-soft">{it.title}</span>
                 {actions}
               </li>
             )
@@ -132,7 +132,7 @@ function QuickAdd({ songs, onAdd }: { songs: Song[]; onAdd: (item: Omit<PlanItem
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-line bg-slate-50/60 px-5 py-3">
+    <form onSubmit={submit} className="flex flex-wrap items-center gap-2 rounded-b-2xl border-t border-line bg-(--accent)/5 px-5 py-3">
       <Select aria-label="Type" value={kind} onChange={(e) => setKind(e.target.value as PlanItemKind)} className="w-auto">
         {Object.entries(KIND_META).map(([k, m]) => (
           <option key={k} value={k}>

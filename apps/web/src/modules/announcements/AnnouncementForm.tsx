@@ -116,7 +116,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
                 key={c.id}
                 className={cn(
                   'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition',
-                  on ? 'border-(--accent) bg-(--accent)/10 text-ink' : 'border-line text-ink-soft hover:bg-slate-50',
+                  on ? 'border-(--accent) bg-(--accent)/10 text-ink' : 'border-line text-ink-soft hover:bg-(--accent)/5',
                 )}
               >
                 <input type="checkbox" checked={on} onChange={() => toggle(c.id)} className="accent-(--accent)" />
@@ -132,7 +132,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
         <Input value={draft.contact} onChange={(e) => set('contact', e.target.value)} maxLength={LIMITS.contact} placeholder="Ex. Claire, à l’accueil après le culte" />
       </Field>
 
-      <details className="rounded-xl border border-line px-4 py-3" open={Boolean(announcement?.eventDate || announcement?.location || announcement?.audience || announcement?.link)}>
+      <details className="rounded-2xl border border-line px-4 py-3" open={Boolean(announcement?.eventDate || announcement?.location || announcement?.audience || announcement?.link)}>
         <summary className="cursor-pointer text-sm font-medium">Détails facultatifs : événement, public, lien</summary>
         <div className="mt-3 space-y-3">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">

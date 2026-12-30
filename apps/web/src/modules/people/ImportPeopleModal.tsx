@@ -206,7 +206,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
         </div>
       ) : (
         <div className="space-y-5">
-          <div className="flex gap-2 rounded-xl bg-slate-50 p-3 text-sm text-ink-soft">
+          <div className="flex gap-2 rounded-2xl bg-(--accent)/5 p-3 text-sm text-ink-soft">
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
               Fichier CSV, ou texte séparé par des tabulations, avec les titres des colonnes sur la première ligne ; prénom et nom dans deux colonnes. 1 000 lignes et 1 Mo au maximum : au-delà,
@@ -234,7 +234,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           )}
 
           {(error || view.error) && (
-            <p role="alert" className="flex gap-2 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+            <p role="alert" className="flex gap-2 rounded-2xl bg-red-50 p-3 text-sm text-red-700">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" /> {error || view.error}
             </p>
           )}
@@ -321,7 +321,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
                   <p className="mb-3 text-sm text-ink-soft">Ignorés par défaut. Cochez une ligne pour créer quand même une nouvelle fiche ; la fiche existante n’est jamais modifiée.</p>
                 )}
 
-                <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+                <ul className="max-h-80 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
                   {rows.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-soft">Aucune ligne.</li>}
                   {rows.map((r) => (
                     <li key={r.line} className="flex items-start gap-3 px-3 py-2.5 text-sm">
@@ -343,7 +343,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
                       )}
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-x-2">
-                          <span className="text-xs text-slate-400">Ligne {r.line}</span>
+                          <span className="text-xs text-ink-soft">Ligne {r.line}</span>
                           <span className="font-semibold">{[r.person.firstName, r.person.lastName].filter(Boolean).join(' ') || 'Sans nom'}</span>
                           {r.person.email && <span className="truncate text-ink-soft">{r.person.email}</span>}
                         </div>

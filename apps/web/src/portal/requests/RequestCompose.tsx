@@ -92,9 +92,9 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
                   key={circuit.id}
                   type="button"
                   onClick={() => choose(circuit)}
-                  className="flex w-full items-start gap-3 rounded-2xl border border-line bg-white p-4 text-left shadow-sm transition hover:border-(--accent)/60 hover:bg-(--accent)/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
+                  className="flex w-full items-start gap-3 rounded-2xl border border-line bg-white p-4 text-left shadow-clay transition hover:border-(--accent)/60 hover:bg-(--accent)/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)"
                 >
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent)/10 text-(--accent)"><ClipboardList className="size-5" aria-hidden /></span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl accent-fill text-white shadow-clay-color"><ClipboardList className="size-5" aria-hidden /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block break-words font-semibold">{circuit.name}</span>
                     {circuit.description && <span className="mt-1 block whitespace-pre-wrap break-words text-sm text-ink-soft">{circuit.description}</span>}
@@ -221,7 +221,7 @@ export function RequestSummary({ draft, desk }: { draft: RequestDraft; desk: Req
         return (
           <Card key={part.departmentId} className="space-y-3 p-4">
             <h3 className="break-words font-semibold">{department?.name ?? 'Département'}</h3>
-            <div className="rounded-xl bg-(--accent)/5 p-3 text-sm">
+            <div className="rounded-2xl bg-(--accent)/5 p-3 text-sm">
               <p className="font-semibold text-(--accent)">Destinataires de ce volet</p>
               {department?.recipients.length ? <ul className="mt-1 space-y-0.5">{department.recipients.map((name, i) => <li className="break-words" key={i}>{name}</li>)}</ul> : <p className="mt-1 text-red-700">Aucun destinataire disponible.</p>}
             </div>
@@ -232,7 +232,7 @@ export function RequestSummary({ draft, desk }: { draft: RequestDraft; desk: Req
           </Card>
         )
       })}
-      <p className="rounded-xl border border-line bg-white p-3 text-sm text-ink-soft">L’acceptation d’une demande ne crée aucune réservation ni diffusion automatique. Pour diffuser une annonce, utilisez le <Link to="/portal/announcements" className="font-semibold text-(--accent) hover:underline">formulaire d’annonce</Link>.</p>
+      <p className="rounded-2xl border border-line bg-white p-3 text-sm text-ink-soft">L’acceptation d’une demande ne crée aucune réservation ni diffusion automatique. Pour diffuser une annonce, utilisez le <Link to="/portal/announcements" className="font-semibold text-(--accent) hover:underline">formulaire d’annonce</Link>.</p>
     </div>
   )
 }

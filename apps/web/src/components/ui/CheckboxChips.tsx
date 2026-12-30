@@ -3,7 +3,7 @@ export function CheckboxChips<Id extends string>({ choices, selected, onChange }
   return (
     <div className="flex flex-wrap gap-2">
       {choices.map(({ id, name }) => (
-        <label key={id} className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
+        <label key={id} className="inline-flex max-w-full cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
           <input
             type="checkbox"
             checked={selected.includes(id)}

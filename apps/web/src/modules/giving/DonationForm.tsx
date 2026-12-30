@@ -67,7 +67,7 @@ export function DonationForm() {
               }}
               className={cn(
                 'h-11 rounded-xl border text-sm font-semibold transition tabular-nums',
-                !custom && amount === p ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white hover:border-slate-300',
+                !custom && amount === p ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white hover:border-(--accent)/40',
               )}
             >
               {p} €

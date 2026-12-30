@@ -38,7 +38,7 @@ export function ProposalForm({ planId, onDone }: { planId: string; onDone: () =>
           <p className="text-ink-soft">
             Décochez les personnes à ne pas solliciter. Les autres verront une demande <b>en attente</b> dans leur portail, sans message envoyé.
           </p>
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-line rounded-2xl border border-line">
             {proposal.lines.map((line) => (
               <ProposalLine
                 key={line.personId}

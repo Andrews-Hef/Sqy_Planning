@@ -52,7 +52,7 @@ export function SongSectionsEditor({ sections, onChange }: { sections: DraftSect
         />
       )}
 
-      {sections.length === 0 && <p className="rounded-lg border border-dashed border-line px-3 py-4 text-center text-sm text-ink-soft">Aucune section.</p>}
+      {sections.length === 0 && <p className="rounded-xl border border-dashed border-line px-3 py-4 text-center text-sm text-ink-soft">Aucune section.</p>}
 
       <ol className="space-y-3">
         {sections.map((s, i) => (
@@ -98,7 +98,7 @@ function SectionRow({
   const id = useId()
   const name = `« ${sectionLabel(section)} » (section ${index + 1})`
   return (
-    <li className="rounded-xl border border-line bg-slate-50/60 p-3">
+    <li className="rounded-2xl border border-line bg-(--accent)/5 p-3">
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <Select aria-label={`Type de la section ${index + 1}`} value={section.type} onChange={(e) => onChange({ type: e.target.value as SongSectionType })} className="w-auto bg-white">
           {SECTION_TYPES.map((t) => (
@@ -151,7 +151,7 @@ function PastePanel({ hasSections, onSplit, onCancel }: { hasSections: boolean; 
   const split = (mode: 'replace' | 'append') => parsed.length && onSplit(parsed, mode)
 
   return (
-    <div className="space-y-2 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
+    <div className="space-y-2 rounded-2xl border border-(--accent)/30 bg-(--accent)/5 p-3">
       <label htmlFor={id} className="block text-sm text-ink-soft">
         Collez les paroles. Elles seront découpées aux lignes vides ; les titres comme « Refrain » ou « Couplet 2 » donnent le type de section. Vous pourrez tout corriger avant d’enregistrer.
       </label>

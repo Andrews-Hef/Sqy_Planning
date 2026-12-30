@@ -37,7 +37,7 @@ export function FormsPage() {
               const status = statusOf(f, today)
               return (
                 <li key={f.id}>
-                  <Link to={`/forms/${f.id}`} className="flex items-center gap-3 px-5 py-4 transition hover:bg-slate-50">
+                  <Link to={`/forms/${f.id}`} className="flex items-center gap-3 px-5 py-4 transition hover:bg-(--accent)/5">
                     <div className="min-w-0 flex-1">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1 font-semibold">
                         <span className="min-w-0 break-words">{f.title}</span> <Badge tone={status.tone}>{status.label}</Badge>
