@@ -236,6 +236,11 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     },
     'PATCH people': async () => patch(`/people/${await api.newPerson()}`, { city: 'Lyon' }, { city: '' }),
     'DELETE people': async () => remove(`/people/${await api.newPerson()}`),
+    'POST people/keep': async () => {
+      const id = await api.newPerson()
+      await api.prisma.person.update({ where: { id }, data: { keptSince: new Date('2020-01-01') } })
+      return post(`/people/${id}/keep`)
+    },
     'POST people/merge': async () => post(`/people/${await api.newPerson()}/merge`, { absorbedId: await api.newPerson(), choices: Object.fromEntries([...['firstName', 'lastName', 'gender', 'birthdate', 'email', 'phone', 'address', 'city', 'status', 'joinedAt'].map((f) => [f, 'kept']), ['tags', 'both'], ['notes', 'both']]) }),
     'PATCH person-lists': async () => patch(`/person-lists/${(await make('/person-lists', { name: RUN, criteria: { status: 'membre' } })).id}`, { criteria: { status: 'visiteur' } }, { criteria: { status: 'membre' } }),
     'DELETE person-lists': async () => remove(`/person-lists/${(await make('/person-lists', { name: RUN, criteria: { status: 'membre' } })).id}`),

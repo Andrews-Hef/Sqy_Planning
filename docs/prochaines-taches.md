@@ -245,11 +245,11 @@ Fait :
 - [x] Chants : la répétition d'une section (« x2 ») est gardée.
 - [x] Dons : un droit à part, donné compte par compte dans les Réglages. Les administrateurs ne l'ont pas d'office : après la mise à jour, l'un d'eux doit le donner aux bonnes personnes.
 - [x] Import des foyers : l'aperçu montre les foyers du même nom et leurs membres ; il faut choisir d'en rejoindre un ou d'en créer un autre. L'export contient aussi les foyers.
+- [x] Conservation : une fiche sans activité depuis 3 ans est signalée aux super-administrateurs (Accueil et Personnes), qui la gardent ou la suppriment. Rien n'est effacé tout seul. Le compte part de la création de la fiche ; pour les fiches déjà là, de la mise à jour, car leur date de création n'est pas connue.
 
 À faire :
 
 - [ ] Rappels aux bénévoles : e-mail et notifications, au choix de chaque personne. Service d'envoi à choisir.
-- [ ] Conservation : une fiche sans activité depuis 3 ans est signalée à un admin, qui décide. Rien n'est effacé tout seul.
 
 Gardé tel quel : un compte est nécessaire pour proposer une annonce ; matin avant 12 h et soir à partir de 18 h ; code postal en champ personnalisé ; 20 demandes en cours par personne ; nom de la personne qui répond visible des autres destinataires ; nombre de demandes, sans leur contenu, dans l'export d'une fiche.
 

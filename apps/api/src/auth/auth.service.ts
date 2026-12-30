@@ -9,6 +9,9 @@ import { hashToken, passwordColumns } from './tokens'
 const INVALID = 'E-mail ou mot de passe incorrect'
 const LINK_INVALID = 'Ce lien n’est plus valide. Si vous venez de choisir votre mot de passe, connectez-vous avec lui. Sinon, demandez un nouveau lien à un administrateur.'
 
+/** How precise the last visit of an open session is. */
+const SEEN_EVERY_MS = 30 * 24 * 3600_000
+
 @Injectable()
 export class AuthService {
   /** Verified against when the e-mail is unknown, so both cases take the same time. */
@@ -41,6 +44,8 @@ export class AuthService {
     // Reload the user so role changes, removals and password changes take effect.
     const user = await findSessionUser(this.prisma, payload.sub)
     if (!user || user.tokenVersion !== payload.ver) throw new UnauthorizedException('Session expirée, reconnectez-vous')
+    // A session lasts as long as it is used: without this, someone there every week would look away for years (people/inactive.ts).
+    await this.prisma.user.updateMany({ where: { id: user.id, lastLoginAt: { lt: new Date(Date.now() - SEEN_EVERY_MS) } }, data: { lastLoginAt: new Date() } })
     return this.issue(user)
   }
 

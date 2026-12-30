@@ -97,6 +97,8 @@ model Person {
   tags      String[]
   joinedAt  DateTime         @db.Date
   notes     String?
+  /// Début du compte des trois ans sans activité (people/inactive.ts) : création de la fiche, puis dernier « Garder ».
+  keptSince DateTime         @default(now()) @db.Date
 
   user              User?
   assignments       Assignment[]

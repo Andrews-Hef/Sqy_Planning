@@ -23,6 +23,7 @@ import { HouseholdsController, HouseholdsService, removeIfEmpty } from './househ
 import { PeopleImportController, PeopleImportService } from './import.controller'
 import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
+import { InactivePeopleController } from './inactive.controller'
 import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
 
@@ -154,7 +155,7 @@ export class PeopleController {
 
 @Module({
   imports: [CalendarModule],
-  controllers: [PeopleImportController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, CustomFieldsController, PeopleController],
+  controllers: [PeopleImportController, InactivePeopleController, PersonalDataController, MergeController, HouseholdsController, PersonListsController, CustomFieldsController, PeopleController],
   providers: [PeopleService, PeopleImportService, PersonalDataService, MergeService, HouseholdsService, PersonListsService, CustomFieldsService],
 })
 export class PeopleModule {}

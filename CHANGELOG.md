@@ -11,6 +11,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Modifié
 
+- Les fiches sans activité depuis 3 ans sont signalées aux super-administrateurs, qui les gardent ou les suppriment. Rien n'est effacé tout seul. Pour les fiches déjà là, les 3 ans partent de cette mise à jour.
 - Import et export des foyers. Si un foyer porte déjà le même nom, l'aperçu montre ses membres et demande de le rejoindre ou d'en créer un autre.
 - **Dons : un droit à part.** Il se donne compte par compte dans les Réglages. **Après la mise à jour, plus personne ne voit les dons** tant qu'un super-administrateur n'a pas donné ce droit.
 - Nouveau style : une couleur par rubrique. (#60, #62)
@@ -18,7 +19,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`.
 
 ## [0.3.1] - 2026-12-30
 

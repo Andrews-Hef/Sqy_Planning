@@ -31,6 +31,7 @@ export const PERSONAL_DATA_SELECT = {
   status: true,
   tags: true,
   joinedAt: true,
+  keptSince: true,
   notes: true,
   // The id only serves to find the lines of the journal; the address of the subscription is a secret.
   user: { select: { id: true, email: true, role: true, createdAt: true, lastLoginAt: true, inviteExpiresAt: true, accessRoles: { select: { name: true }, orderBy: { name: 'asc' } }, calendarSubscription: { select: { createdAt: true } }, _count: { select: { tasks: true, pathwayFollowUps: true } } } },
@@ -186,6 +187,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       statut: p.status,
       etiquettes: p.tags,
       arriveeLe: day(p.joinedAt),
+      ficheCreeeOuGardeeLe: day(p.keptSince),
     },
     // The person's own data: they get them too, but only the fields filled in for them.
     champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: valueText(v) })),

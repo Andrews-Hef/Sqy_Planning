@@ -234,7 +234,7 @@ const row = (id: string, patch: Partial<db.Person> = {}): db.Person => ({
   birthdate: null,
   status: 'membre',
   tags: [],
-  joinedAt: new Date('2020-06-15T00:00:00Z'),
+  joinedAt: new Date('2020-06-15T00:00:00Z'), keptSince: new Date('2026-01-01'),
   notes: null,
   ...patch,
 })

@@ -19,6 +19,7 @@ import { GroupDetailPage } from '../modules/groups/GroupDetailPage'
 import { GroupsPage } from '../modules/groups/GroupsPage'
 import { HomePage } from '../modules/home/HomePage'
 import { PathwaysPage } from '../modules/people/pathways/PathwaysPage'
+import { InactivePage } from '../modules/people/InactivePage'
 import { PeoplePage } from '../modules/people/PeoplePage'
 import { PersonDetailPage } from '../modules/people/PersonDetailPage'
 import { StatsPage } from '../modules/people/StatsPage'
@@ -45,6 +46,7 @@ export default function AdminRoutes() {
         {can('people') && <Route path="people" element={<PeoplePage />} />}
         {can('stats') && <Route path="people/stats" element={<StatsPage />} />}
         {can('pathways') && <Route path="people/pathways" element={<PathwaysPage />} />}
+        {full && <Route path="people/inactive" element={<InactivePage />} />}
         {can('people') && <Route path="people/:personId" element={full ? <PersonDetailPage /> : <DelegatedPerson />} />}
         {can('planning') && <Route path="services" element={<ServicesPage />} />}
         {can('planning') && <Route path="services/plans/:planId" element={<PlanPage />} />}

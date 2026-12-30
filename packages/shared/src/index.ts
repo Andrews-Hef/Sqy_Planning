@@ -921,6 +921,13 @@ export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announc
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
 
+/** Admins only: a fiche without any activity for three years. Never deleted by the app itself. */
+export interface InactivePerson {
+  personId: string
+  /** YYYY-MM-DD. Never comes from a gift. */
+  lastActivity: string
+}
+
 // ─── Import des fiches (admin) ────────────────────────────────────────────
 
 /** Person fields a CSV column can be mapped to. */

@@ -191,6 +191,7 @@ const fiche = (id: string, patch: Row = {}): Row => ({
   status: 'membre',
   tags: [],
   joinedAt: d(1),
+  keptSince: d(1),
   notes: null,
   ...patch,
 })

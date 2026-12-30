@@ -60,6 +60,7 @@ import type {
   Team,
   Unavailability,
   ImportPreview,
+  InactivePerson,
   ImportRequest,
   ImportResult,
   MergePreview,
@@ -311,6 +312,10 @@ export const api = {
     /** Read-only: rows ready, in error, probable duplicates. */
     previewImport: (r: ImportRequest) => post<ImportPreview>('/people/import/preview', r),
     import: (r: ImportRequest) => post<ImportResult>('/people/import', r),
+    /** Without any activity for three years, the oldest first. */
+    inactive: () => get<InactivePerson[]>('/people/inactive'),
+    /** Starts their three years again. */
+    keep: (id: string) => post<{ personId: string }>(`/people/${id}/keep`),
     /** Read-only: what merging `absorbedId` into `id` would do. */
     mergePreview: (id: string, absorbedId: string) => get<MergePreview>(`/people/${id}/merge/${absorbedId}`),
     /** Irreversible: `id` stays, the other fiche is deleted. */
