@@ -2,7 +2,19 @@
 
 Les changements notables de Rassemble, version par version. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), numérotation [SemVer](https://semver.org/lang/fr/).
 
-## [0.3.0] - 2026-12-30
+## [0.3.1] - 2026-12-30
+
+Première version publiée de la série 0.3 : le tag `v0.3.0` n'a produit ni images ni release, car le scan de sécurité a bloqué la publication. Lire aussi « À savoir avant de mettre à jour » de la 0.3.0 ci-dessous.
+
+### Sécurité
+
+- `mysql2` forcé en version 3.25 ou plus (CVE-2026-139877, injection SQL). Ce paquet n'est utilisé que par la CLI Prisma : l'application n'utilise pas MySQL. (#61)
+
+### CI
+
+- Les artifacts `.dockerbuild` du workflow Release sont conservés 3 jours au lieu de 90. (#61)
+
+## [0.3.0] - 2026-12-30 (non publiée)
 
 ### À savoir avant de mettre à jour
 
@@ -61,6 +73,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 - Première version : Accueil, Personnes, Célébrations, Groupes, Agenda & présences, Dons, Portail membre, API NestJS + PostgreSQL, authentification, temps réel, déploiement Docker.
 
+[0.3.1]: https://github.com/Andrews-Hef/Sqy_Planning/compare/v0.2.0...v0.3.1
 [0.3.0]: https://github.com/Andrews-Hef/Sqy_Planning/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Andrews-Hef/Sqy_Planning/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Andrews-Hef/Sqy_Planning/releases/tag/v0.1.0
