@@ -6,10 +6,10 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import type { PlanInput } from '../../store/services'
 import { changesSince } from '../../lib/changes'
-import { addDays, editedInstant, mondayOf, todayIn, wallClock } from '../../lib/churchTime'
+import { editedInstant, nextWeekday, todayIn, wallClock } from '../../lib/churchTime'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import type { Plan } from '@rassemble/shared'
+import type { Plan, ServiceType } from '@rassemble/shared'
 
 interface Props {
   open: boolean
@@ -19,8 +19,8 @@ interface Props {
   onSaved?: (planId: string) => void
 }
 
-/** The Sunday after `today`, never today. */
-const nextSunday = (today: string) => addDays(mondayOf(addDays(today, 1)), 6)
+/** The next usual day of this type; today when it has none. */
+const proposedDate = ({ defaultWeekday }: ServiceType, today: string) => (defaultWeekday === undefined ? today : nextWeekday(today, defaultWeekday))
 
 export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
   // Remount the form on every open so it starts from fresh values.
@@ -37,7 +37,7 @@ function PlanForm(props: Omit<Props, 'open'>) {
   if (!hasTypes) {
     return (
       <div className="space-y-4 text-sm">
-        <p>Créez d’abord un type de célébration (culte du dimanche, soirée de prière…) : chaque plan appartient à un type.</p>
+        <p>Créez d’abord un type de célébration (culte, soirée de prière…) : chaque plan appartient à un type.</p>
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button variant="secondary" onClick={props.onClose}>
             Fermer
@@ -62,7 +62,7 @@ function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
   const [serviceTypeId, setServiceTypeId] = useState(plan?.serviceTypeId ?? serviceTypes[0].id)
   const [title, setTitle] = useState(plan?.title ?? serviceTypes[0].name)
   const [series, setSeries] = useState(plan?.series ?? '')
-  const [date, setDate] = useState(start0?.date ?? nextSunday(todayIn(timeZone)))
+  const [date, setDate] = useState(start0?.date ?? proposedDate(serviceTypes[0], todayIn(timeZone)))
   const [time, setTime] = useState(start0?.time ?? serviceTypes[0].defaultTime)
   const { error, setError, saving, save } = useSave()
   const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
@@ -74,6 +74,7 @@ function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
     // Follow the type's defaults unless the user already customised them.
     if (!title || title === prev?.name) setTitle(next.name)
     if (!plan) setTime(next.defaultTime)
+    if (!plan && prev && date === proposedDate(prev, todayIn(timeZone))) setDate(proposedDate(next, todayIn(timeZone)))
   }
 
   const submit = async (e: FormEvent) => {

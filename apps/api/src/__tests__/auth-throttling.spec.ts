@@ -38,9 +38,9 @@ it('150 téléphones de la même salle renouvellent leur session', async () => {
   expect(new Set(await each(150, () => post('refresh', { refreshToken: 'x' })))).toEqual(new Set([200]))
 })
 
-it('50 personnes de la même salle se connectent, ou ouvrent leur invitation', async () => {
-  expect(new Set(await each(50, (i) => login(`p${i}@exemple.fr`, 'bon')))).toEqual(new Set([200]))
-  expect(new Set(await each(50, async (i) => (await fetch(`${base}/links/lien-${i}`)).status))).toEqual(new Set([200]))
+it('300 personnes de la même salle se connectent, ou ouvrent leur invitation', async () => {
+  expect(new Set(await each(300, (i) => login(`p${i}@exemple.fr`, 'bon')))).toEqual(new Set([200]))
+  expect(new Set(await each(300, async (i) => (await fetch(`${base}/links/lien-${i}`)).status))).toEqual(new Set([200]))
 })
 
 it('dix essais par minute sur un même compte, quelle que soit l’écriture de l’adresse, sans bloquer les autres', async () => {
@@ -50,8 +50,8 @@ it('dix essais par minute sur un même compte, quelle que soit l’écriture de 
   expect(await login('paul@exemple.fr', 'bon')).toBe(200)
 })
 
-it('cent essais par minute et par adresse IP, tous comptes confondus', async () => {
-  const statuses = await each(101, (i) => login(`p${i}@exemple.fr`, 'faux'))
-  expect(statuses.slice(0, 100)).toEqual(Array(100).fill(401))
-  expect(statuses[100]).toBe(429)
+it('quatre cents essais par minute et par adresse IP, tous comptes confondus', async () => {
+  const statuses = await each(401, (i) => login(`p${i}@exemple.fr`, 'faux'))
+  expect(statuses.slice(0, 400)).toEqual(Array(400).fill(401))
+  expect(statuses[400]).toBe(429)
 })

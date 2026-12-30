@@ -246,7 +246,7 @@ export function parseTags(value: string): string[] {
 export const tagsText = (tags: string[]) => tags.map((t) => (/[,;|]|^\s*"/.test(t) ? `"${t.replaceAll('"', '""')}"` : t)).join(', ')
 
 /** An imported fiche always has these fields (only the member view of others leaves them out). */
-export type PersonData = Omit<Person, 'id' | 'notes'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>> & { notes?: string }
+export type PersonData = Omit<Person, 'id' | 'notes'> & Required<Pick<Person, 'tags' | 'joinedAt'>> & { notes?: string }
 
 export interface ExistingPerson {
   id: string
@@ -356,8 +356,6 @@ export function analyzeImport(
       const g = parseGender(rawGender)
       if (g) gender = g
       else errors.push('Genre non reconnu (F ou M).')
-    } else if (!gender) {
-      errors.push('Genre non renseigné : choisissez une valeur par défaut.')
     }
 
     let status: MembershipStatus = 'visiteur'
@@ -401,7 +399,7 @@ export function analyzeImport(
 
     const data: PersonData = {
       ...person,
-      gender: gender!,
+      gender,
       address: cell('address'),
       status,
       tags,

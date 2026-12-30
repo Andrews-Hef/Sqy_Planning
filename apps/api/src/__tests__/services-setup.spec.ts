@@ -63,12 +63,14 @@ describe('CreateServiceTypeDto', () => {
 
   it('refuse une heure invalide et un élément de modèle mal formé', async () => {
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '25:00' })).errors).toEqual(['defaultTime'])
+    for (const defaultWeekday of [-1, 7, 1.5, 'samedi']) expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '10:00', defaultWeekday })).errors).toEqual(['defaultWeekday'])
+    for (const defaultWeekday of [0, 6, null, undefined]) expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '10:00', defaultWeekday })).errors).toEqual([])
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '10:00', template: [{ kind: 'video', title: 'X', durationMin: -1 }] })).errors).toEqual(['template'])
   })
 })
 
 describe('CreateTeamDto', () => {
-  const base = { name: 'Sécurité', serviceTypeIds: ['st-dimanche'] }
+  const base = { name: 'Sécurité', serviceTypeIds: ['st-celebration'] }
 
   it('nettoie les postes et refuse les doublons', async () => {
     const r = await check(CreateTeamDto, { ...base, positions: [' Parking', 'Entrée '] })

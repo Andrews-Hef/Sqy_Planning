@@ -159,7 +159,7 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     },
     updateServiceType: async (id, patch) => {
       const { teamIds } = patch
-      const type = await api.serviceTypes.update(id, patch)
+      const type = await api.serviceTypes.update(id, nullify(patch))
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), ...(teamIds && { teams: servingOn(s.teams, id, teamIds) }) }))
     },
     removeServiceType: async (id, confirmedLoss) => {

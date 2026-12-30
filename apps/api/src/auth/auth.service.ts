@@ -7,7 +7,7 @@ import { hashPassword, verifyPassword } from './passwords'
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
-const LINK_INVALID = 'Ce lien n’est plus valide. Demandez-en un nouveau à un administrateur.'
+const LINK_INVALID = 'Ce lien n’est plus valide. Si vous venez de choisir votre mot de passe, connectez-vous avec lui. Sinon, demandez un nouveau lien à un administrateur.'
 
 @Injectable()
 export class AuthService {

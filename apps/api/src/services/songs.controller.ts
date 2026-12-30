@@ -19,11 +19,13 @@ import { PrismaService } from '../prisma/prisma.service'
 export class SongSectionDto {
   @IsIn(SECTION_TYPES, { message: 'Type de section inconnu.' }) type: (typeof SECTION_TYPES)[number]
   @IsOptional() @IsInt() @Min(1) @Max(99) number?: number
+  /** "x2": sung twice in a row. */
+  @IsOptional() @IsInt() @Min(2) @Max(99) repeat?: number
   /** Kept as typed. 20 000: the old limit of free lyrics, which may now sit in a single section. */
   @IsString() @MaxLength(20_000) text: string
 }
 
-type Section = Pick<SongSectionDto, 'type' | 'number' | 'text'>
+type Section = Pick<SongSectionDto, 'type' | 'number' | 'repeat' | 'text'>
 
 const MAX_SECTIONS = 60
 
@@ -37,7 +39,7 @@ export const FIRST_ARRANGEMENT = 'Principal'
  */
 export function checkSections(sections: Section[], previous?: Section[]): { error: string } | { sections: Section[] } {
   if (sections.length > MAX_SECTIONS) return { error: `Un chant a au plus ${MAX_SECTIONS} sections.` }
-  const kept = sections.filter(hasText).map(({ type, number, text }) => ({ type, ...(number && { number }), text }))
+  const kept = sections.filter(hasText).map(({ type, number, repeat, text }) => ({ type, ...(number && { number }), ...(repeat && { repeat }), text }))
   const hadLyrics = previous ? previous.some(hasText) : true
   if (!kept.length && hadLyrics) return { error: 'Ajoutez au moins une section avec des paroles.' }
   return { sections: kept }

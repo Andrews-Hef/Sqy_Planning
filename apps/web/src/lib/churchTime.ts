@@ -65,6 +65,9 @@ export const addDays = (day: string, n: number) => new Date(Date.parse(day) + n 
 /** Monday of the week containing `day`. */
 export const mondayOf = (day: string) => addDays(day, -((new Date(day).getUTCDay() + 6) % 7))
 
+/** The next `weekday` (0 = Sunday … 6 = Saturday) after `day`, never `day` itself. */
+export const nextWeekday = (day: string, weekday: number) => addDays(day, ((weekday - new Date(day).getUTCDay() + 6) % 7) + 1)
+
 /** First day of the month `n` months after the one of `day`. */
 export const addMonths = (day: string, n: number) =>
   new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1 + n, 1)).toISOString().slice(0, 10)

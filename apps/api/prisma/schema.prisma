@@ -84,7 +84,8 @@ model Person {
   id        String           @id @default(uuid())
   firstName String
   lastName  String
-  gender    Gender
+  /// Vide : non renseigné.
+  gender    Gender?
   email     String           @default("")
   phone     String           @default("")
   address   String           @default("")
@@ -95,27 +96,27 @@ model Person {
   joinedAt  DateTime         @db.Date
   notes     String?
 
-  user             User?
-  assignments      Assignment[]
-  planItems        PlanItem[]
-  groupsLed        Group[]          @relation("GroupLeader")
-  memberships      GroupMember[]
-  messages         GroupMessage[]
-  checkIns         CheckIn[]
-  donations        Donation[]
-  teamsLed         Team[]           @relation("TeamLeader")
-  unavailabilities Unavailability[]
-  registrations    Registration[]
-  announcements    Announcement[]
-  eventRequests    EventRequest[]
-  household        HouseholdMember?
-  meetingResponses GroupMeetingResponse[]
-  joinRequests     GroupJoinRequest[]
-  tasks            Task[]
+  user              User?
+  assignments       Assignment[]
+  planItems         PlanItem[]
+  groupsLed         Group[]                @relation("GroupLeader")
+  memberships       GroupMember[]
+  messages          GroupMessage[]
+  checkIns          CheckIn[]
+  donations         Donation[]
+  teamsLed          Team[]                 @relation("TeamLeader")
+  unavailabilities  Unavailability[]
+  registrations     Registration[]
+  announcements     Announcement[]
+  eventRequests     EventRequest[]
+  household         HouseholdMember?
+  meetingResponses  GroupMeetingResponse[]
+  joinRequests      GroupJoinRequest[]
+  tasks             Task[]
   servicePreference ServicePreference?
-  customValues     CustomValue[]
-  pathwayFollowUps PathwayFollowUp[]
-  formResponses    FormResponse[]
+  customValues      CustomValue[]
+  pathwayFollowUps  PathwayFollowUp[]
+  formResponses     FormResponse[]
 
   @@index([lastName])
   @@map("people")
@@ -425,43 +426,45 @@ model FormAnswer {
 // ─── Célébrations ─────────────────────────────────────────────────────────
 
 model Team {
-  id           String        @id @default(uuid())
-  name         String
+  id            String         @id @default(uuid())
+  name          String
   /// Étiquette des fiches, pour suggérer des bénévoles.
-  tag          String
-  positions    String[]
-  sortOrder    Int           @default(0)
-  leaderId     String?
-  leader       Person?       @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  tag           String
+  positions     String[]
+  sortOrder     Int            @default(0)
+  leaderId      String?
+  leader        Person?        @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: SetNull)
   /// Types de célébration où l'équipe sert.
-  serviceTypes ServiceType[]
-  assignments  Assignment[]
+  serviceTypes  ServiceType[]
+  assignments   Assignment[]
   openPositions OpenPosition[]
 
   @@map("teams")
 }
 
 model ServiceType {
-  id          String @id @default(uuid())
-  name        String
-  defaultTime String
+  id             String              @id @default(uuid())
+  name           String
+  defaultTime    String
+  /// Jour proposé pour un nouveau plan : 0 = dimanche … 6 = samedi. Vide : pas de jour fixe.
+  defaultWeekday Int?
   /// Couleur et nom dans l'agenda, comme pour un événement.
-  category    EventCategory @default(culte)
-  sortOrder   Int    @default(0)
+  category       EventCategory       @default(culte)
+  sortOrder      Int                 @default(0)
   /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
-  template    Json   @default("[]")
-  plans       Plan[]
-  teams       Team[]
+  template       Json                @default("[]")
+  plans          Plan[]
+  teams          Team[]
   /// Préférences des bénévoles qui citent ce type.
-  preferences ServicePreference[]
+  preferences    ServicePreference[]
 
   @@map("service_types")
 }
 
 model Plan {
-  id            String       @id @default(uuid())
+  id            String         @id @default(uuid())
   serviceTypeId String
-  serviceType   ServiceType  @relation(fields: [serviceTypeId], references: [id], onDelete: Restrict)
+  serviceType   ServiceType    @relation(fields: [serviceTypeId], references: [id], onDelete: Restrict)
   title         String
   series        String?
   date          DateTime
@@ -482,24 +485,24 @@ enum PlanItemKind {
 }
 
 model PlanItem {
-  id          String       @id @default(uuid())
-  planId      String
-  plan        Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id            String       @id @default(uuid())
+  planId        String
+  plan          Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
   /// Ordre dans le déroulé (0, 1, 2…).
-  position    Int
-  kind        PlanItemKind
-  title       String
-  durationMin Int
-  description String?
-  personId    String?
-  person      Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
-  songId      String?
-  song        Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
+  position      Int
+  kind          PlanItemKind
+  title         String
+  durationMin   Int
+  description   String?
+  personId      String?
+  person        Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
+  songId        String?
+  song          Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
   /// Arrangement choisi pour ce jour-là (vide : l'arrangement par défaut du chant).
   arrangementId String?
-  arrangement Arrangement? @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
+  arrangement   Arrangement? @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
   /// Tonalité de ce jour-là (vide : celle de l'arrangement).
-  songKey     String?
+  songKey       String?
 
   @@index([planId, position])
   @@map("plan_items")
@@ -561,19 +564,19 @@ enum GroupAccess {
 }
 
 model Group {
-  id          String         @id @default(uuid())
+  id          String             @id @default(uuid())
   name        String
   category    GroupCategory
-  description String         @default("")
+  description String             @default("")
   leaderId    String?
-  leader      Person?        @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: SetNull)
-  schedule    String         @default("")
-  location    String         @default("")
+  leader      Person?            @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  schedule    String             @default("")
+  location    String             @default("")
   members     GroupMember[]
   messages    GroupMessage[]
   meetings    GroupMeeting[]
   links       GroupLink[]
-  access      GroupAccess    @default(open)
+  access      GroupAccess        @default(open)
   requests    GroupJoinRequest[]
 
   @@map("groups")
@@ -841,17 +844,17 @@ model Donation {
 
 /// Informations de l'église (une seule ligne, id = 1).
 model Organization {
-  id        Int      @id @default(1)
-  name      String   @default("Mon église")
+  id          Int      @id @default(1)
+  name        String   @default("Mon église")
   /// Ville ou campus, affiché sous le nom.
-  city      String   @default("")
-  email     String   @default("")
-  phone     String   @default("")
-  website   String   @default("")
-  address   String   @default("")
+  city        String   @default("")
+  email       String   @default("")
+  phone       String   @default("")
+  website     String   @default("")
+  address     String   @default("")
   /// Lien de paiement SumUp (https), vide si les dons en ligne ne sont pas proposés.
-  donationUrl String @default("")
-  updatedAt DateTime @updatedAt
+  donationUrl String   @default("")
+  updatedAt   DateTime @updatedAt
 
   @@map("organization")
 }
@@ -878,17 +881,17 @@ model PublicPage {
 // ─── Chants ───────────────────────────────────────────────────────────────
 
 model Song {
-  id        String     @id @default(uuid())
-  title     String
-  author    String     @default("")
+  id           String        @id @default(uuid())
+  title        String
+  author       String        @default("")
   /// Numéro CCLI / SongSelect, pour les déclarations de droits.
-  ccli      String     @default("")
+  ccli         String        @default("")
   /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
-  sections  Json       @default("[]")
+  sections     Json          @default("[]")
   /// Liens dans l'ordre, en plus de celui de chaque arrangement : [{ label, url }], 10 au plus.
-  links     Json       @default("[]")
-  createdAt DateTime   @default(now())
-  planItems PlanItem[]
+  links        Json          @default("[]")
+  createdAt    DateTime      @default(now())
+  planItems    PlanItem[]
   arrangements Arrangement[]
 
   @@map("songs")
@@ -939,16 +942,16 @@ enum DayMoment {
 
 /// Ce qu'un bénévole souhaite, visible de lui, des admins et des responsables du planning. Pas de ligne : aucune préférence.
 model ServicePreference {
-  personId     String        @id
-  person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  personId      String        @id
+  person        Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
   /// Services au plus par mois civil. Absent : pas de limite.
-  maxPerMonth  Int?
+  maxPerMonth   Int?
   /// Types de célébration préférés. Vide : tous.
-  serviceTypes ServiceType[]
+  serviceTypes  ServiceType[]
   /// Moments de la journée préférés. Vide : tous.
-  moments      DayMoment[]   @default([])
+  moments       DayMoment[]   @default([])
   /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
-  withHousehold Boolean      @default(false)
+  withHousehold Boolean       @default(false)
 
   @@map("service_preferences")
 }

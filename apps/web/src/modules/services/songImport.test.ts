@@ -81,8 +81,8 @@ describe('splitSong', () => {
 })
 
 describe('toFileDraft', () => {
-  it('signale les répétitions et les langues que les sections ne gardent pas', () => {
-    expect(toFileDraft({ id: 'a', fileName: 'a.txt', encoding: 'utf-8', title: 'A', text: 'Refrain (x2)\r\nLa la\r\n\r\nPont\r\nLo lo' }).mentions).toEqual(['Refrain (x2)'])
+  it('signale les langues que les sections ne gardent pas', () => {
+    expect(toFileDraft({ id: 'a', fileName: 'a.txt', encoding: 'utf-8', title: 'A', text: 'Refrain (FR) (x2)\r\nLa la\r\n\r\nPont\r\nLo lo' }).mentions).toEqual(['Refrain (FR) (x2)'])
   })
 })
 

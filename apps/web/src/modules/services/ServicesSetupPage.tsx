@@ -76,7 +76,7 @@ function TypesCard() {
       {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {serviceTypes.length === 0 ? (
         <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de célébration">
-          Créez par exemple « Culte du dimanche » ou « Soirée de prière ».
+          Créez par exemple « Culte » ou « Soirée de prière ».
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
@@ -89,7 +89,8 @@ function TypesCard() {
                   <p className="font-semibold">{type.name}</p>
                   <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-soft">
                     <span className="inline-flex items-center gap-1">
-                      <Clock className="size-3.5" /> {type.defaultTime.replace(':', 'h')}
+                      <Clock className="size-3.5" /> {type.defaultWeekday !== undefined && `${WEEKDAYS[type.defaultWeekday]}, `}
+                      {type.defaultTime.replace(':', 'h')}
                     </span>
                     <span className="inline-flex items-center gap-1">
                       <ListOrdered className="size-3.5" /> {type.template.length ? `Modèle de ${type.template.length} éléments` : 'Pas de modèle'}
@@ -125,6 +126,10 @@ function TypesCard() {
   )
 }
 
+/** By number, as in ServiceType.defaultWeekday. */
+const WEEKDAYS = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi']
+const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0]
+
 /** `type`: as it was when the form opened. */
 export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
@@ -132,6 +137,7 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
   const updateServiceType = useAppStore((s) => s.updateServiceType)
   const [name, setName] = useState(type?.name ?? '')
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
+  const [defaultWeekday, setDefaultWeekday] = useState(type?.defaultWeekday)
   const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
   const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id).sort())
@@ -141,20 +147,30 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
-    const input = { name: name.trim(), defaultTime, category, template }
+    const input = { name: name.trim(), defaultTime, defaultWeekday, category, template }
     if (await save((id) => (type ? updateServiceType(type.id, changesSince({ ...type, teamIds: openedTeamIds }, { ...input, teamIds: [...teamIds].sort() })) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <Field label="Nom" className="sm:col-span-2">
-          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte du dimanche" />
+        <Field label="Nom" className="sm:col-span-3">
+          <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte" />
+        </Field>
+        <Field label="Jour habituel">
+          <Select value={defaultWeekday ?? ''} onChange={(e) => setDefaultWeekday(e.target.value === '' ? undefined : Number(e.target.value))}>
+            <option value="">Pas de jour fixe</option>
+            {MONDAY_FIRST.map((day) => (
+              <option key={day} value={day}>
+                {WEEKDAYS[day]}
+              </option>
+            ))}
+          </Select>
         </Field>
         <Field label="Heure habituelle">
           <Input type="time" value={defaultTime} onChange={(e) => setDefaultTime(e.target.value)} required />
         </Field>
-        <Field label="Catégorie dans l’agenda" className="sm:col-span-3">
+        <Field label="Catégorie dans l’agenda">
           <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
             {Object.entries(EVENT_CATEGORIES).map(([key, { label }]) => (
               <option key={key} value={key}>

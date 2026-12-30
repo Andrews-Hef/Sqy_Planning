@@ -15,12 +15,11 @@ import { emailError } from './personEmail'
 import { TagToggles } from './TagToggles'
 
 /** Admins always receive these fields, so the form treats them as required. */
-export type PersonDraft = Omit<Person, 'id'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>>
+export type PersonDraft = Omit<Person, 'id'> & Required<Pick<Person, 'tags' | 'joinedAt'>>
 
 const EMPTY: PersonDraft = {
   firstName: '',
   lastName: '',
-  gender: 'F',
   email: '',
   phone: '',
   address: '',
@@ -48,7 +47,6 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     const { id: _id, ...rest } = initial
     return {
       ...rest,
-      gender: rest.gender ?? EMPTY.gender,
       tags: rest.tags ?? [],
       joinedAt: rest.joinedAt ?? todayIn(timeZone),
       birthdate: rest.birthdate ?? '',
@@ -93,6 +91,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     if (lost && !confirm(`Cette saisie ne sera pas enregistrée, son champ vient d’être supprimé : ${lost}. Enregistrer le reste ?`)) return
     const person = {
       ...draft,
+      gender: draft.gender,
       firstName: draft.firstName.trim(),
       lastName: draft.lastName.trim(),
       email: draft.email.trim(),
@@ -132,7 +131,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
           <Input type="date" value={draft.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
         </Field>
         <Field label="Genre">
-          <Select value={draft.gender} onChange={(e) => set('gender', e.target.value as PersonDraft['gender'])}>
+          <Select value={draft.gender ?? ''} onChange={(e) => set('gender', (e.target.value || undefined) as PersonDraft['gender'])}>
+            <option value="">Non renseigné</option>
             <option value="F">Femme</option>
             <option value="M">Homme</option>
           </Select>

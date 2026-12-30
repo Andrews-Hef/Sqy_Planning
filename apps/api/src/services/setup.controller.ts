@@ -49,6 +49,8 @@ export class CreateServiceTypeDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Heure invalide (HH:mm).' }) defaultTime: string
+  /** 0 = Sunday … 6 = Saturday; null: no fixed day. */
+  @Clearable() @IsInt() @Min(0) @Max(6) defaultWeekday?: number | null
   /** Absent at creation: « culte ». */
   @IsOptional() @IsIn(EVENT_CATEGORIES) category?: (typeof EVENT_CATEGORIES)[number]
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => TemplateItemDto) template?: TemplateItemDto[]

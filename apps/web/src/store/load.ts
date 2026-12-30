@@ -9,8 +9,8 @@ import { EMPTY } from './state'
 import { useAuthStore } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
-/** A member receives nothing of the others' fiches but their names. */
-const NO_CONTACT = { email: '', phone: '', address: '', city: '' }
+/** A member receives nothing of the others' fiches but their names. The status is not shown to them: anyone counts as active. */
+const NAME_ONLY = { email: '', phone: '', address: '', city: '', status: 'membre' as const }
 
 const DATA = Object.keys(EMPTY) as (keyof typeof EMPTY)[]
 
@@ -50,7 +50,7 @@ function withoutGroups(data: BootstrapData, hidden: Set<string>) {
 function snapshot(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<HistoryData>>) {
   return {
     ...EMPTY, ...data, ...pageData(data, parts),
-    people: data.people.map((p) => ({ ...NO_CONTACT, ...p })),
+    people: data.people.map((p) => ({ ...NAME_ONLY, ...p })),
     accounts: data.accounts ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
     households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [],
     customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [],

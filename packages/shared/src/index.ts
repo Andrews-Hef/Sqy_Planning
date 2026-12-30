@@ -21,8 +21,8 @@ export interface Person {
   notes?: string
 }
 
-/** What a member receives of someone else's fiche: to name them, and to leave inactive people out of a choice. */
-export type PublicPerson = Pick<Person, 'id' | 'firstName' | 'lastName' | 'status'>
+/** What a member receives of someone else's fiche: their name. `status`: only for those who choose people, to leave the inactive ones out. */
+export type PublicPerson = Pick<Person, 'id' | 'firstName' | 'lastName'> & Partial<Pick<Person, 'status'>>
 
 export type HouseholdRole = 'adulte' | 'enfant'
 
@@ -273,6 +273,8 @@ export interface ServiceType {
   name: string
   /** Default start time, HH:mm. */
   defaultTime: string
+  /** Usual day, proposed for a new plan: 0 = Sunday … 6 = Saturday. Absent: no fixed day. */
+  defaultWeekday?: number
   /** Color and name of its plans in the calendar, as for an event. */
   category: EventCategory
   /** Order of service copied into every new plan of this type. */
@@ -375,6 +377,8 @@ export interface SongSection {
   type: SongSectionType
   /** Optional number ("Couplet 2"). */
   number?: number
+  /** Sung several times in a row: 2 for "x2". */
+  repeat?: number
   text: string
 }
 
@@ -929,7 +933,7 @@ export interface ImportRequest {
   id?: string
   file: string
   mapping?: ImportMapping
-  /** Used for rows without a gender. */
+  /** Used for rows without a gender. Absent: left empty. */
   defaultGender?: 'F' | 'M'
   /** Line numbers of probable duplicates to create anyway (never overwrites a fiche). */
   includeDuplicates?: number[]

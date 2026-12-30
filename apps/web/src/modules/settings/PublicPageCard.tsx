@@ -79,7 +79,7 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
           <Textarea rows={4} value={draft.intro} onChange={(e) => set({ intro: e.target.value })} maxLength={LIMITS.intro} />
         </Field>
         <Field label="Horaires habituels">
-          <Textarea rows={3} value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })} maxLength={LIMITS.schedule} placeholder="Dimanche à 10 h : culte" />
+          <Textarea rows={3} value={draft.schedule} onChange={(e) => set({ schedule: e.target.value })} maxLength={LIMITS.schedule} placeholder="Samedi à 10 h : culte" />
         </Field>
 
         <LinksEditor legend="Liens vers d’autres sites" links={draft.links} onChange={(links) => set({ links })} max={LIMITS.links} placeholder="Nom du bouton" httpsOnly />

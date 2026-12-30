@@ -210,26 +210,7 @@ const item = (kind: PlanItem['kind'], title: string, durationMin: number, extra:
   ...extra,
 })
 
-/** Default order of service used for new Sunday plans. */
-export function defaultSundayItems(): PlanItem[] {
-  return [
-    item('header', 'Accueil', 0),
-    item('media', 'Compte à rebours', 5),
-    item('item', 'Mot de bienvenue', 3),
-    item('header', 'Louange', 0),
-    item('song', 'Chant d’ouverture', 5),
-    item('song', 'Chant 2', 5),
-    item('item', 'Prière', 3),
-    item('header', 'Message', 0),
-    item('item', 'Lecture biblique', 4),
-    item('item', 'Prédication', 30),
-    item('header', 'Envoi', 0),
-    item('song', 'Chant de réponse', 5),
-    item('item', 'Annonces & bénédiction', 5),
-  ]
-}
-
-function sundayItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
+function weeklyItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
   const [sermon, ref] = SERMONS[index % SERMONS.length]
   const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
   const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
@@ -278,16 +259,16 @@ function weekdayAt(weekOffset: number, weekday: number, hh: number, mm: number) 
 /** A few upcoming absences, so conflicts show up when scheduling. */
 function createUnavailabilities(byName: (first: string) => string): Unavailability[] {
   const day = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const sunday = (w: number) => weekdayAt(w, 0, 12, 0)
+  const saturday = (w: number) => weekdayAt(w, 6, 12, 0)
   const plusDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n, 12)
   return [
-    { id: 'un-1', personId: byName('Inès'), startDate: day(plusDays(sunday(2), -2)), endDate: day(plusDays(sunday(2), 5)), reason: 'Vacances' },
-    { id: 'un-2', personId: byName('Kevin'), startDate: day(sunday(1)), endDate: day(sunday(1)), reason: 'Mariage familial' },
-    { id: 'un-3', personId: byName('Sophie'), startDate: day(sunday(3)), endDate: day(sunday(3)), reason: '' },
+    { id: 'un-1', personId: byName('Inès'), startDate: day(plusDays(saturday(2), -2)), endDate: day(plusDays(saturday(2), 5)), reason: 'Vacances' },
+    { id: 'un-2', personId: byName('Kevin'), startDate: day(saturday(1)), endDate: day(saturday(1)), reason: 'Mariage familial' },
+    { id: 'un-3', personId: byName('Sophie'), startDate: day(saturday(3)), endDate: day(saturday(3)), reason: '' },
   ]
 }
 
-/** Far-away Sundays, where the demo planning still has gaps. */
+/** Far-away services, where the demo planning still has gaps. */
 const OPEN_POSITIONS: OpenPosition[] = [
   { id: 'op-1', planId: 'plan-dim-5', teamId: 'team-louange', position: 'Chœurs', seats: 3 },
   { id: 'op-2', planId: 'plan-dim-7', teamId: 'team-louange', position: 'Chant principal', seats: 1 },
@@ -581,7 +562,7 @@ function createGroupMeetings(byName: (first: string) => string): DemoMeeting[] {
   const maison = (n: number, w: number, extra?: Parameters<typeof meeting>[6]) =>
     meeting(`gr-maison-${n}`, 'g-maison-croix-rousse', day(w, 2), '20:00', '22:00', 'Chez Julien & Claire, Lyon 4e', extra)
   const louange = (n: number, w: number, extra?: Parameters<typeof meeting>[6]) =>
-    meeting(`gr-louange-${n}`, 'g-louange', day(w, 6), '10:00', '12:00', 'Auditorium', extra)
+    meeting(`gr-louange-${n}`, 'g-louange', day(w, 4), '19:30', '21:30', 'Auditorium', extra)
   return [
     maison(1, -2, { answers: { Julien: 'yes', Claire: 'yes', Sophie: 'yes', Paul: 'no' } }),
     maison(2, 1, { note: 'Chacun apporte un plat à partager.', answers: { Julien: 'yes', Claire: 'yes', Manon: 'maybe', Paul: 'no' } }),
@@ -648,7 +629,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       category: 'equipe',
       description: 'Coordination des répétitions et du répertoire.',
       leaderId: id('Sophie'),
-      schedule: 'Samedi · 10:00 (répétition)',
+      schedule: 'Jeudi · 19:30 (répétition)',
       location: 'Auditorium',
       access: 'open',
       memberIds: withTag('Louange'),
@@ -659,7 +640,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
       category: 'formation',
       description: 'Six rencontres pour découvrir la foi chrétienne et la communauté.',
       leaderId: id('Sarah'),
-      schedule: 'Dimanche · 12:30',
+      schedule: 'Samedi · 12:30',
       location: 'Cafétéria',
       access: 'open',
       memberIds: [id('Sarah'), ...people.filter((p) => p.status === 'visiteur').map((p) => p.id)],
@@ -691,7 +672,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
     ['g-jeunes', 'Jonathan', 'Salut, je suis nouveau à Lyon, je peux venir ?', 9],
     ['g-jeunes', 'Antoine', 'Bien sûr Jonathan, bienvenue !', 8],
     ['g-romains', 'Samuel', 'Pour mercredi : lire Romains 8, versets 18 à 39.', 40],
-    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre dimanche après la célébration.', 100],
+    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre samedi après la célébration.', 100],
     ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
   ]
   const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
@@ -732,20 +713,20 @@ export function createDemoData(): DemoData {
   const hosts = [byName('Sarah'), byName('Julien'), byName('Chloé')]
   const leaders = [byName('Sophie'), byName('Antoine'), byName('Inès')]
 
-  // Sundays: three in the past, five ahead.
+  // Saturdays: three in the past, five ahead.
   for (let w = -3; w <= 4; w++) {
     const idx = w + 3
     const id = `plan-dim-${idx}`
-    const assignments = buildAssignments(id, 'st-dimanche', idx, w >= 0, w >= 3)
+    const assignments = buildAssignments(id, 'st-celebration', idx, w >= 0, w >= 3)
     // Songs are led by whoever holds "Chant principal" on that plan.
     const leader = assignments.find((a) => a.position === 'Chant principal')?.personId ?? leaders[idx % 3]
     plans.push({
       id,
-      serviceTypeId: 'st-dimanche',
-      title: 'Célébration du dimanche',
+      serviceTypeId: 'st-celebration',
+      title: 'Célébration',
       series: idx < 4 ? 'Série : Les Psaumes' : 'Série : Un nouveau départ',
-      date: weekdayAt(w, 0, 10, 30).toISOString(),
-      items: sundayItems(idx, preachers[idx % 3], hosts[idx % 3], leader),
+      date: weekdayAt(w, 6, 10, 30).toISOString(),
+      items: weeklyItems(idx, preachers[idx % 3], hosts[idx % 3], leader),
       assignments,
     })
   }
@@ -791,10 +772,10 @@ export function createDemoData(): DemoData {
 
   plans.sort((a, b) => a.date.localeCompare(b.date))
 
-  // Check-ins for past Sundays (drives the participation history).
+  // Check-ins for past services (drives the participation history).
   const checkIns: CheckIn[] = []
   for (const plan of plans) {
-    if (plan.serviceTypeId !== 'st-dimanche' || new Date(plan.date) > now) continue
+    if (plan.serviceTypeId !== 'st-celebration' || new Date(plan.date) > now) continue
     for (const p of people) {
       if (p.status === 'inactif' || p.joinedAt > plan.date.slice(0, 10)) continue
       const chance = p.status === 'visiteur' ? 0.9 : p.status === 'participant' ? 0.65 : 0.8
@@ -845,7 +826,7 @@ export function createDemoData(): DemoData {
     songs: SONGS,
     unavailabilities: createUnavailabilities(byName),
     servicePreferences: [
-      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-dimanche'], moments: ['morning'], withHousehold: true },
+      { personId: byName('Sophie'), maxPerMonth: 2, serviceTypeIds: ['st-celebration'], moments: ['morning'], withHousehold: true },
       { personId: byName('Kevin'), maxPerMonth: 1, serviceTypeIds: [], moments: [], withHousehold: false },
       { personId: byName('Antoine'), serviceTypeIds: ['st-priere'], moments: ['evening'], withHousehold: false },
     ],
@@ -859,7 +840,7 @@ export function createDemoData(): DemoData {
 /** Past services and youth evenings, except the latest one, left to count. */
 function createHeadcounts(plans: Plan[], events: CalendarEvent[], now: Date, rand: () => number): Headcount[] {
   const past = [
-    ...plans.map((p) => ({ planId: p.id, start: p.date, usual: p.serviceTypeId === 'st-dimanche' ? 110 : 25 })),
+    ...plans.map((p) => ({ planId: p.id, start: p.date, usual: p.serviceTypeId === 'st-celebration' ? 110 : 25 })),
     ...events.filter((e) => e.category === 'jeunes').map((e) => ({ eventId: e.id, start: e.start, usual: 20 })),
   ]
     .filter((x) => new Date(x.start) <= now)
@@ -892,7 +873,7 @@ function createEvents(): CalendarEvent[] {
       id: `ev-decouverte-${w}`,
       title: 'Parcours découverte',
       category: 'formation',
-      start: at(w, 0, 12, 30),
+      start: at(w, 6, 12, 30),
       durationMin: 90,
       location: 'Salle 1',
       description: 'Rencontre du parcours pour les nouveaux venus.',
@@ -935,7 +916,7 @@ function createEvents(): CalendarEvent[] {
       id: 'ev-repas',
       title: 'Repas partagé',
       category: 'communaute',
-      start: at(2, 0, 12, 30),
+      start: at(2, 6, 12, 30),
       durationMin: 120,
       location: 'Cafétéria',
       description: 'Chacun apporte un plat salé ou sucré.',

@@ -179,6 +179,7 @@ export class BootstrapService {
     const accessRoles = admin ? await this.prisma.accessRole.findMany({ orderBy: { name: 'asc' } }) : null
     const counts = seatCounts(seats)
     const visibleGroups = groups.map(toGroup).filter((g) => canSeeGroup(user, g))
+    const choosesPeople = (['teams', 'events', 'attendance'] as const).some((right) => can(user, right))
     const me = people.find((p) => p.id === user.personId)
     // Their plans and teams are already here. One missing was created or deleted meanwhile: the next reload has both.
     const planById = new Map(plans.map((p) => [p.id, p]))
@@ -198,8 +199,9 @@ export class BootstrapService {
         if (managePeople) return toPerson(p)
         if (p.id === user.personId) return { ...toPerson(p), notes: undefined }
         // Only team tags are needed to identify volunteers, never the rest of the fiche.
-        if (planning) return { ...toPublicPerson(p), tags: p.tags.filter((tag) => teams.some((t) => t.tag === tag)) }
-        return toPublicPerson(p)
+        if (planning) return { ...toPublicPerson(p), status: p.status, tags: p.tags.filter((tag) => teams.some((t) => t.tag === tag)) }
+        // To leave inactive people out of a choice, and to count the visitors at the check-in.
+        return choosesPeople ? { ...toPublicPerson(p), status: p.status } : toPublicPerson(p)
       }),
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),

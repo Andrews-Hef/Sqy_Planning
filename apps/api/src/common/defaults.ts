@@ -2,8 +2,8 @@ import type { AccessRole, ServiceType, Team, TemplateItem } from '@rassemble/sha
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma, PrismaClient } from '../generated/prisma/client'
 
-/** Default order of service for Sunday plans (the Sunday type's template). */
-export const SUNDAY_TEMPLATE: TemplateItem[] = [
+/** Default order of service of the weekly service. */
+const WEEKLY_TEMPLATE: TemplateItem[] = [
   { kind: 'header', title: 'Accueil', durationMin: 0 },
   { kind: 'media', title: 'Compte à rebours', durationMin: 5 },
   { kind: 'item', title: 'Mot de bienvenue', durationMin: 3 },
@@ -21,8 +21,8 @@ export const SUNDAY_TEMPLATE: TemplateItem[] = [
 
 /** Reference data a fresh installation starts with (used by the seed and create-admin). */
 export const DEFAULT_SERVICE_TYPES: ServiceType[] = [
-  { id: 'st-dimanche', name: 'Célébration du dimanche', defaultTime: '10:30', category: 'culte', template: SUNDAY_TEMPLATE },
-  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30', category: 'priere', template: [] },
+  { id: 'st-celebration', name: 'Célébration', defaultTime: '10:30', defaultWeekday: 6, category: 'culte', template: WEEKLY_TEMPLATE },
+  { id: 'st-priere', name: 'Soirée de prière', defaultTime: '19:30', defaultWeekday: 3, category: 'priere', template: [] },
   { id: 'st-special', name: 'Événements spéciaux', defaultTime: '18:00', category: 'culte', template: [] },
 ]
 
@@ -32,12 +32,12 @@ export const DEFAULT_TEAMS: Team[] = [
   { id: 'team-louange', name: 'Louange', tag: 'Louange', positions: ['Chant principal', 'Chœurs', 'Guitare', 'Basse', 'Batterie', 'Clavier'], serviceTypeIds: ALL_TYPES },
   { id: 'team-tech', name: 'Technique', tag: 'Technique', positions: ['Son', 'Projection', 'Diffusion en direct'], serviceTypeIds: ALL_TYPES },
   { id: 'team-accueil', name: 'Accueil', tag: 'Accueil', positions: ['Accueil entrée', 'Café', 'Nouveaux venus'], serviceTypeIds: ALL_TYPES },
-  { id: 'team-enfants', name: 'Enfants', tag: 'Enfants', positions: ['Responsable', 'Moniteur 3-6 ans', 'Moniteur 7-11 ans'], serviceTypeIds: ['st-dimanche', 'st-special'] },
+  { id: 'team-enfants', name: 'Enfants', tag: 'Enfants', positions: ['Responsable', 'Moniteur 3-6 ans', 'Moniteur 7-11 ans'], serviceTypeIds: ['st-celebration', 'st-special'] },
 ]
 
 export async function insertServiceTypes(db: PrismaClient, types: ServiceType[]) {
   await db.serviceType.createMany({
-    data: types.map((t, sortOrder) => ({ id: t.id, name: t.name, defaultTime: t.defaultTime, category: t.category, template: t.template as unknown as Prisma.InputJsonValue, sortOrder })),
+    data: types.map((t, sortOrder) => ({ id: t.id, name: t.name, defaultTime: t.defaultTime, defaultWeekday: t.defaultWeekday, category: t.category, template: t.template as unknown as Prisma.InputJsonValue, sortOrder })),
   })
 }
 

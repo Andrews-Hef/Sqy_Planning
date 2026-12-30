@@ -217,8 +217,10 @@ describe('analyse des lignes', () => {
     expect(row.data).toMatchObject({ email: 'Anne@Exemple.fr', city: "'=x" })
   })
 
-  it('demande un genre par défaut quand il manque', () => {
-    expect(analyze('Prénom;Nom\nAnne;Leroy\n')[0].errors).toEqual(['Genre non renseigné : choisissez une valeur par défaut.'])
+  it('laisse le genre vide quand il manque, ou prend celui par défaut', () => {
+    const [row] = analyze('Prénom;Nom\nAnne;Leroy\n')
+    expect(row).toMatchObject({ status: 'ready', errors: [] })
+    expect(row.data!.gender).toBeUndefined()
     expect(analyze('Prénom;Nom\nAnne;Leroy\n', [], 'F')[0]).toMatchObject({ status: 'ready', data: { gender: 'F', status: 'visiteur', joinedAt: TODAY } })
   })
 
