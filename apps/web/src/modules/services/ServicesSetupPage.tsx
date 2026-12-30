@@ -184,14 +184,14 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
           )}
         </div>
         {template.length === 0 ? (
-          <p className="rounded-lg bg-slate-50 px-3 py-2 text-sm text-ink-soft">
+          <p className="rounded-xl bg-(--accent)/5 px-3 py-2 text-sm text-ink-soft">
             Pas de modèle : les nouveaux plans partiront d’un déroulé vide. Pour en créer un, préparez un plan puis choisissez « Enregistrer comme modèle ».
           </p>
         ) : (
-          <ol className="max-h-64 divide-y divide-line overflow-y-auto rounded-lg border border-line text-sm">
+          <ol className="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line text-sm">
             {template.map((it, i) => (
-              <li key={i} className={it.kind === 'header' ? 'flex items-center gap-2 bg-slate-50 px-3 py-1.5' : 'flex items-center gap-2 px-3 py-1.5'}>
-                <span className={it.kind === 'header' ? 'flex-1 text-xs font-bold tracking-wider text-ink-soft uppercase' : 'flex-1 truncate'}>{it.title}</span>
+              <li key={i} className={it.kind === 'header' ? 'flex items-center gap-2 bg-(--accent)/5 px-3 py-1.5' : 'flex items-center gap-2 px-3 py-1.5'}>
+                <span className={it.kind === 'header' ? 'flex-1 text-xs font-bold text-ink-soft' : 'flex-1 truncate'}>{it.title}</span>
                 {it.kind !== 'header' && <span className="text-xs text-ink-soft tabular-nums">{it.durationMin} min</span>}
                 <IconButton aria-label={`Retirer « ${it.title} » du modèle`} className="size-6" onClick={() => setTemplate((t) => t.filter((_, j) => j !== i))}>
                   <X className="size-3.5" />
@@ -266,7 +266,7 @@ function TeamsCard() {
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {team.serviceTypeIds.length ? (
                       team.serviceTypeIds.map((id) => (
-                        <Badge key={id} tone="green" className="whitespace-normal wrap-anywhere">
+                        <Badge key={id} tone="violet" className="whitespace-normal wrap-anywhere">
                           {typeName.get(id) ?? id}
                         </Badge>
                       ))

@@ -57,8 +57,8 @@ export function AccessRolesCard() {
       <CardHeader title="Rôles délégués" subtitle="Donnez aux membres les droits de gestion dont ils ont besoin. Un même membre peut cumuler plusieurs rôles." />
       <div className="space-y-4 p-5">
         <div className="flex flex-wrap gap-2 text-sm text-ink-soft">
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Shield className="size-4 text-(--accent)" aria-hidden /> {plural(roles.length, 'rôle')}</span>
-          <span className="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-3 py-2"><Users className="size-4 text-(--accent)" aria-hidden /> {plural(delegated, 'membre avec un rôle', 'membres avec un rôle')}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-(--accent)/5 px-3 py-2"><Shield className="size-4 text-(--accent)" aria-hidden /> {plural(roles.length, 'rôle')}</span>
+          <span className="inline-flex items-center gap-1.5 rounded-xl bg-(--accent)/5 px-3 py-2"><Users className="size-4 text-(--accent)" aria-hidden /> {plural(delegated, 'membre avec un rôle', 'membres avec un rôle')}</span>
         </div>
         <Tabs<Tab> label="Gestion des rôles délégués" tabs={[{ id: 'roles', label: 'Rôles', count: roles.length }, { id: 'members', label: 'Attributions', count: delegated }]} value={tab} onChange={setTab}>
           {tab === 'roles' ? (
@@ -68,16 +68,16 @@ export function AccessRolesCard() {
                 <Button onClick={() => setCreating(true)}><Plus className="size-4" aria-hidden /> Créer un rôle</Button>
               </div>
               {visibleRoles.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">
+                <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">
                   {roles.length ? 'Aucun rôle ne correspond à la recherche.' : 'Créez un premier rôle puis attribuez-le aux membres concernés.'}
                 </p>
               ) : (
-                <ul className="divide-y divide-line rounded-xl border border-line">
+                <ul className="divide-y divide-line rounded-2xl border border-line">
                   {visibleRoles.map((role) => {
                     const count = accounts.filter((account) => account.accessRoleIds?.includes(role.id)).length
                     return (
                       <li key={role.id} className="flex items-start gap-3 p-3 sm:p-4">
-                        <div className="hidden size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent)/10 text-(--accent) sm:flex"><Shield className="size-5" aria-hidden /></div>
+                        <div className="hidden size-10 shrink-0 items-center justify-center rounded-2xl accent-fill text-white shadow-clay-color sm:flex"><Shield className="size-5" aria-hidden /></div>
                         <div className="min-w-0 flex-1 space-y-2">
                           <p className="font-semibold break-words">{role.name}</p>
                           <PermissionSummary permissions={role.permissions} />
@@ -106,11 +106,11 @@ export function AccessRolesCard() {
                 </Select>
               </div>
               {visibleMembers.length === 0 ? (
-                <p className="rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">
+                <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">
                   {members.length ? 'Aucun compte ne correspond à la recherche.' : 'Aucun compte membre. Invitez d’abord une personne depuis sa fiche.'}
                 </p>
               ) : (
-                <ul className="divide-y divide-line rounded-xl border border-line">
+                <ul className="divide-y divide-line rounded-2xl border border-line">
                   {visibleMembers.map((account) => {
                     const person = peopleById.get(account.personId)
                     const held = assignedRoles(roles, account)

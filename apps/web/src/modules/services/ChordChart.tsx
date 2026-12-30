@@ -34,7 +34,7 @@ export function ChordChart({ chart, writtenKey, playedKey }: { chart: string; wr
         </Field>
       </div>
       {!from && <p className="text-sm text-ink-soft">Pour transposer cette grille, il faut une tonalité simple sur l’arrangement (Sol, Mi♭, F#m…).</p>}
-      <pre tabIndex={0} aria-label="Grille d’accords" className="overflow-x-auto rounded-xl border border-line bg-slate-50/60 p-4 font-mono text-sm leading-relaxed">
+      <pre tabIndex={0} aria-label="Grille d’accords" className="overflow-x-auto rounded-2xl border border-line bg-(--accent)/5 p-4 font-mono text-sm leading-relaxed">
         {lines.map((line, i) => (
           <div key={i} className="min-h-[1lh]">
             {line.map((part, j) => (part.isChord ? <b key={j} className="text-(--accent)">{part.text}</b> : part.text))}

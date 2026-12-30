@@ -50,7 +50,7 @@ export function DepartmentEditor({ department, accounts, circuits, onChange, onR
           {activeCount === 0 && <Badge tone="amber">Aucun destinataire actif</Badge>}
         </div>
         {selected.length > 0 && (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-line rounded-2xl border border-line">
             {selected.map((account) => (
               <li key={account.id} className="flex items-center gap-2 p-3">
                 <UserRound className="size-4 shrink-0 text-ink-soft" aria-hidden />
@@ -69,7 +69,7 @@ export function DepartmentEditor({ department, accounts, circuits, onChange, onR
             <SearchInput aria-label="Rechercher un compte actif" placeholder="Ajouter par nom ou adresse e-mail…" value={query} onChange={(e) => setQuery(e.target.value)} />
             {query.trim() && (filtered.length ? (
               <div>
-                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-xl border border-line">
+                <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-2xl border border-line">
                   {filtered.slice(0, 30).map((account) => (
                     <li key={account.id} className="flex items-center gap-2 p-3">
                       <div className="min-w-0 flex-1">

@@ -101,13 +101,13 @@ function AnswerForm({ form, response }: { form: Form; response?: FormResponse })
         ))}
         {form.questions.some((q) => q.required) && <p className="text-xs text-ink-soft">* Réponse obligatoire</p>}
         {form.revision !== firstRevision && (
-          <p role="status" className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p role="status" className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
             Les questions viennent de changer. Relisez vos réponses avant de les envoyer.
           </p>
         )}
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {done && (
-          <p role="status" className="flex items-center gap-2 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-800">
+          <p role="status" className="flex items-center gap-2 rounded-xl bg-green-50 px-3 py-2 text-sm text-green-800">
             <CheckCircle2 className="size-4 shrink-0" aria-hidden /> {done}
           </p>
         )}

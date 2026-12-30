@@ -70,7 +70,7 @@ function MeetingForm({ onClose, group, meeting: current }: Omit<Props, 'open'>) 
         </Field>
       </div>
       {meeting && answered > 0 && date !== meeting.date && (
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">Changer la date efface les réponses déjà données : chacun devra répondre à nouveau.</p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">Changer la date efface les réponses déjà données : chacun devra répondre à nouveau.</p>
       )}
       <Field label="Lieu">
         <Input value={location} onChange={(e) => setLocation(e.target.value)} maxLength={200} placeholder="Salle 2" />

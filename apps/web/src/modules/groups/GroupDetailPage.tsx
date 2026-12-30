@@ -66,7 +66,7 @@ export function GroupDetailPage() {
               <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
               <GroupBadges group={group} />
             </div>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">{group.name}</h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">{group.name}</h1>
             {group.description && <p className="mt-1 max-w-2xl text-ink-soft">{group.description}</p>}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
               {group.schedule && (

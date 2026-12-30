@@ -31,7 +31,7 @@ export function FormDetailPage() {
       <BackLink to="/forms">Formulaires</BackLink>
       <Card className="mb-6 p-5">
         <Badge tone={status.tone}>{status.label}</Badge>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight break-words">{form.title}</h1>
+        <h1 className="mt-2 text-3xl font-bold tracking-tight break-words">{form.title}</h1>
         <p className="mt-1 text-sm text-ink-soft">
           {plural(form.questions.length, 'question')} · {plural(responses, 'réponse')}
           {form.deadline && ` · jusqu’au ${formatDateYear(form.deadline)}`}

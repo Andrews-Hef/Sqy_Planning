@@ -12,7 +12,7 @@ export function RequestStatusBadge({ status }: { status: RequestStatus }) {
 export function RejectionReason({ request }: { request: ReviewedRequest }) {
   if (request.status !== 'rejected' || !request.rejectionReason) return null
   return (
-    <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-800 break-words">
+    <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-sm text-red-800 break-words">
       <span className="font-semibold">Motif du refus :</span> {request.rejectionReason}
     </p>
   )

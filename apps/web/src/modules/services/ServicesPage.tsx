@@ -88,7 +88,7 @@ function PlanRow({ plan, typeName, past }: { plan: Plan; typeName?: string; past
   return (
     <Link
       to={`/services/plans/${plan.id}`}
-      className="group flex items-center gap-4 px-4 py-3.5 transition hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)"
+      className="group flex items-center gap-4 px-4 py-3.5 transition hover:bg-(--accent)/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)"
     >
       <DateTile date={plan.date} />
       <div className="grid min-w-0 flex-1 grid-cols-1 gap-x-6 gap-y-2.5 md:grid-cols-2 md:items-center">

@@ -85,7 +85,7 @@ export function PortalLayout() {
               className={({ isActive }) =>
                 cn(
                   'inline-flex items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-sm font-semibold transition',
-                  isActive ? 'accent-fill text-white shadow-clay-color' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                  isActive ? 'accent-fill text-white shadow-clay-color' : 'text-ink-soft hover:bg-(--accent)/8 hover:text-ink',
                 )
               }
             >

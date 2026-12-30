@@ -18,7 +18,7 @@ export function EventCard({ event, badge, details, children }: Props) {
   return (
     <Card className="p-4">
       <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent)/10 text-(--accent)">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl accent-fill text-white shadow-clay-color">
           <CalendarDays className="size-5" />
         </span>
         <div className="min-w-0 flex-1">

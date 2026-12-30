@@ -115,7 +115,7 @@ function ModuleLink({ m, onNavigate, current }: { m: ModuleDef; current: boolean
           <span className="sr-only"> demande{pending > 1 && 's'} à traiter</span>
         </span>
       )}
-      {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
+      {!m.ready && <span className="rounded-full bg-(--accent)/8 px-1.5 py-0.5 text-[10px] font-semibold text-ink-soft">Bientôt</span>}
     </Link>
   )
 }

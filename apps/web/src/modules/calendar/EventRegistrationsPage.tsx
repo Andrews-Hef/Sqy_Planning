@@ -79,7 +79,7 @@ export function EventRegistrationsPage() {
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1 basis-60">
             <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight">{event.title}</h1>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">{event.title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
               <span className="inline-flex items-center gap-1.5">
                 <Clock className="size-4" /> {formatLongDate(event.start)} · {formatTime(event.start)} – {formatTime(addMinutes(event.start, event.durationMin))}
@@ -161,7 +161,7 @@ export function EventRegistrationsPage() {
 
 function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'amber' }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-4 py-3">
+    <div className="rounded-2xl bg-(--accent)/5 px-4 py-3">
       <dt className="text-xs text-ink-soft">{label}</dt>
       <dd className={cn('text-xl font-bold', tone === 'amber' && 'text-amber-600')}>{value}</dd>
       {hint && <dd className="text-xs text-ink-soft">{hint}</dd>}
@@ -183,7 +183,7 @@ function RegistrationTable(props: { title: string; subtitle: string; rows: Regis
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
-            <thead className="border-b border-line text-left text-xs tracking-wide text-ink-soft uppercase">
+            <thead className="border-b border-line text-left text-xs text-ink-soft">
               <tr>
                 {ranked && <th className="w-10 py-2.5 pl-5 font-semibold">N°</th>}
                 <th className={cn('py-2.5 font-semibold', !ranked && 'pl-5')}>Personne</th>

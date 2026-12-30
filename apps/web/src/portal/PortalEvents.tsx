@@ -29,7 +29,7 @@ export function PortalEvents() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Événements</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Événements</h1>
         <p className="mt-1 text-ink-soft">Inscrivez-vous aux rencontres, repas et sorties de l’église.</p>
       </div>
 

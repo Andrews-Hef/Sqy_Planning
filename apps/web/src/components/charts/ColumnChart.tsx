@@ -52,7 +52,7 @@ export function ColumnChart({ columns, caption, heading, formatTick = String, la
           <div className="relative flex-1">
             {/* Hairline grid */}
             {ticks.map((t) => (
-              <div key={t} className="absolute inset-x-0 h-px bg-slate-100" style={{ bottom: pct(t) }} />
+              <div key={t} className="absolute inset-x-0 h-px bg-(--accent)/8" style={{ bottom: pct(t) }} />
             ))}
             {/* Reference line, over the columns */}
             {reference && (
@@ -113,7 +113,7 @@ export function ColumnChart({ columns, caption, heading, formatTick = String, la
 function ColumnTooltip({ column, bottom, toLeft }: { column: Column; bottom: string; toLeft: boolean }) {
   return (
     <div
-      className={cn('absolute z-20 w-40 rounded-lg border border-line bg-white px-3 py-2 text-xs shadow-lg', toLeft ? 'right-1/2' : 'left-1/2')}
+      className={cn('absolute z-20 w-40 rounded-xl border border-line bg-white px-3 py-2 text-xs shadow-clay', toLeft ? 'right-1/2' : 'left-1/2')}
       style={{ bottom: `calc(${bottom} + 8px)` }}
     >
       <div className="font-semibold first-letter:uppercase">{column.title}</div>

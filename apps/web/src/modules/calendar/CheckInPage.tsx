@@ -238,7 +238,7 @@ export function CheckInPage() {
 
 function Counter({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl bg-(--accent)/8 px-5 py-2 text-center">
+    <div className="rounded-2xl bg-(--accent)/8 px-5 py-2 text-center">
       <div className="text-2xl font-bold text-(--accent) tabular-nums">{value}</div>
       <div className="text-xs text-ink-soft">{label}</div>
     </div>

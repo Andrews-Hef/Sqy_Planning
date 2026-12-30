@@ -172,7 +172,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
         Activer le pointage des présences (check-in)
       </label>
 
-      <fieldset className="rounded-xl border border-line p-4">
+      <fieldset className="rounded-2xl border border-line p-4">
         <legend className="px-1 text-sm font-semibold">Salles et matériel</legend>
         {resources.length === 0 ? (
           <p className="text-sm text-ink-soft">
@@ -195,7 +195,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
                     <li key={r.id}>
                       <label
                         className={cn(
-                          'flex cursor-pointer items-start gap-2 rounded-lg border border-line px-3 py-2 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8',
+                          'flex cursor-pointer items-start gap-2 rounded-xl border border-line px-3 py-2 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8',
                           taken && !checked && 'cursor-not-allowed opacity-60',
                           taken && checked && 'border-red-300 bg-red-50',
                         )}
@@ -215,7 +215,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
               </ul>
             )}
             {equipment.length > 0 && (
-              <ul className="divide-y divide-line rounded-lg border border-line">
+              <ul className="divide-y divide-line rounded-xl border border-line">
                 {equipment.map((r) => {
                   const a = free.get(r.id)
                   const qty = booked(r.id)
@@ -248,7 +248,7 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
         )}
       </fieldset>
 
-      <fieldset className="rounded-xl border border-line p-4">
+      <fieldset className="rounded-2xl border border-line p-4">
         <legend className="px-1 text-sm font-semibold">Inscriptions</legend>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={registrationOn} onChange={(e) => setRegistrationOn(e.target.checked)} className="size-4 accent-(--accent)" />

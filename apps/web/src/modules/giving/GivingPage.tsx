@@ -134,7 +134,7 @@ function GivingReport() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-xs font-semibold tracking-wide text-ink-soft uppercase">
+                <tr className="text-left text-xs font-semibold text-ink-soft">
                   <th className="px-5 py-3">Date</th>
                   <th className="px-5 py-3">Donateur</th>
                   <th className="hidden px-5 py-3 md:table-cell">Affectation</th>

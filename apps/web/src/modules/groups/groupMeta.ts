@@ -1,11 +1,12 @@
 import type { GroupAccess, GroupCategory } from '@rassemble/shared'
 
+/** Same colours as the events for « Jeunes » and « Formation ». */
 export const GROUP_CATEGORIES: Record<GroupCategory, { label: string; className: string }> = {
-  maison: { label: 'Groupe de maison', className: 'bg-violet-50 text-violet-700' },
-  jeunes: { label: 'Jeunes', className: 'bg-pink-50 text-pink-700' },
-  etude: { label: 'Étude biblique', className: 'bg-indigo-50 text-indigo-700' },
-  equipe: { label: 'Équipe', className: 'bg-emerald-50 text-emerald-700' },
-  formation: { label: 'Formation', className: 'bg-amber-50 text-amber-700' },
+  maison: { label: 'Groupe de maison', className: 'bg-blue-100 text-blue-800' },
+  jeunes: { label: 'Jeunes', className: 'bg-pink-100 text-pink-800' },
+  etude: { label: 'Étude biblique', className: 'bg-violet-100 text-violet-800' },
+  equipe: { label: 'Équipe', className: 'bg-teal-100 text-teal-800' },
+  formation: { label: 'Formation', className: 'bg-orange-100 text-orange-800' },
 }
 
 export const GROUP_ACCESS: Record<GroupAccess, { label: string; hint: string }> = {

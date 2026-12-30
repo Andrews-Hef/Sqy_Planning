@@ -58,7 +58,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
                 <div
                   className={cn(
                     'inline-block rounded-2xl px-3.5 py-2 text-left text-sm',
-                    mine ? 'rounded-br-md accent-fill text-white' : 'rounded-bl-md bg-slate-100 text-ink',
+                    mine ? 'rounded-br-md accent-fill text-white' : 'rounded-bl-md bg-(--accent)/8 text-ink',
                   )}
                 >
                   {m.text}
@@ -79,7 +79,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
             renew()
           }}
           placeholder="Écrire un message…"
-          className="h-10 flex-1 rounded-full border border-line bg-slate-50 px-4 text-sm focus:border-(--accent) focus:bg-white focus:ring-3 focus:ring-(--accent)/15 focus:outline-none"
+          className="h-10 flex-1 rounded-full border border-line bg-(--accent)/5 px-4 text-sm focus:border-(--accent) focus:bg-white focus:ring-3 focus:ring-(--accent)/15 focus:outline-none"
         />
         <IconButton type="submit" aria-label="Envoyer" disabled={!text.trim()} className="size-10 rounded-full accent-fill text-white hover:accent-fill hover:text-white hover:brightness-110">
           <SendHorizontal className="size-4" />

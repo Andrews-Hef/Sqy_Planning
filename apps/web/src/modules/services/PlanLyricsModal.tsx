@@ -51,12 +51,12 @@ export function PlanLyricsModal({ open, onClose, plan }: { open: boolean; onClos
         <div className="space-y-4">
           <p className="text-sm text-ink-soft">Un fichier texte par chant, numéroté dans l’ordre du déroulé, dans une archive .zip.</p>
           {missing > 0 && (
-            <p role="status" className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+            <p role="status" className="flex items-start gap-2 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
               <AlertTriangle className="mt-0.5 size-4 shrink-0" />
               {missing === 1 ? '1 chant n’aura pas de fichier.' : `${missing} chants n’auront pas de fichier.`}
             </p>
           )}
-          <ul className="divide-y divide-line rounded-xl border border-line text-sm">
+          <ul className="divide-y divide-line rounded-2xl border border-line text-sm">
             {list.map((s) => (
               <li key={s.position} className="flex items-start gap-2.5 px-3 py-2.5">
                 {s.file ? <FileText className="mt-0.5 size-4 shrink-0 text-ink-soft" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0 text-amber-600" />}

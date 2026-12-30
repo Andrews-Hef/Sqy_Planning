@@ -45,7 +45,7 @@ export function FollowUpRow({ followUp: f, pathway, title, label, showStep }: Pr
   }
 
   return (
-    <li id={`suivi-${f.id}`} tabIndex={-1} aria-label={label} className="space-y-2 px-5 py-3 text-sm outline-none focus-visible:bg-slate-50">
+    <li id={`suivi-${f.id}`} tabIndex={-1} aria-label={label} className="space-y-2 px-5 py-3 text-sm outline-none focus-visible:bg-(--accent)/5">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0 flex-1 basis-44">
           <div className="font-medium break-words">{title}</div>

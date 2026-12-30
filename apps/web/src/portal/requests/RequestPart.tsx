@@ -52,7 +52,7 @@ export function PartDetails({ part }: { part: DepartmentPart }) {
           </div>)}
         </dl>
       )}
-      {part.history.length > 0 && <details className="rounded-xl bg-slate-50 p-3 text-sm">
+      {part.history.length > 0 && <details className="rounded-2xl bg-(--accent)/5 p-3 text-sm">
         <summary className="cursor-pointer font-semibold text-ink-soft focus-visible:outline-2 focus-visible:outline-(--accent)">Historique · {plural(part.history.length, 'étape')}</summary>
         <ol className="mt-3 space-y-3 border-l border-line pl-3">
           {part.history.map((message, i) => <li key={i} className="space-y-1 break-words">
@@ -72,7 +72,7 @@ export function LatestMessage({ part }: { part: DepartmentPart }) {
   const last = part.history.at(-1)
   if (!last || !last.text) return null
   return (
-    <div className="rounded-xl bg-slate-50 p-3 text-sm">
+    <div className="rounded-2xl bg-(--accent)/5 p-3 text-sm">
       <p className="mb-1 font-semibold">{MESSAGE_LABEL[last.action]}</p>
       <p className="whitespace-pre-wrap break-words text-ink-soft">{last.text}</p>
     </div>
@@ -133,7 +133,7 @@ export function DecisionDialog({ part, role, opening, onClose }: { part: Departm
             <PartStatus part={part} />
           </div>
           {!allowed ? <ErrorMessage>Ce volet a évolué. Cette action n’est plus disponible.</ErrorMessage> : changed && (
-            <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+            <div className="space-y-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
               <p role="alert">Ce volet a changé depuis l’ouverture de la fenêtre. Relisez la dernière mise à jour avant de confirmer votre action.</p>
               <LatestMessage part={part} />
               <Button variant="secondary" size="sm" disabled={saving} onClick={() => { setRevision(part.revision); setError('') }}>J’ai relu, continuer</Button>

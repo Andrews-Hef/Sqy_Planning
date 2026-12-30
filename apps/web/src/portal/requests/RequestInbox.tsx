@@ -134,7 +134,7 @@ function AgendaWeek({ parts, monday }: { parts: AssignedPart[]; monday: string }
       <h3 className="font-semibold text-ink-soft">{formatLongDate(day)}</h3>
       <Card className="divide-y divide-line">
         {parts.map((part) => <div key={part.id} className="flex items-start gap-3 p-3">
-          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-green-50 text-green-700"><CalendarDays className="size-4" aria-hidden /></span>
+          <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-xl bg-green-50 text-green-700"><CalendarDays className="size-4" aria-hidden /></span>
           <div className="min-w-0 flex-1">
             <p className="break-words font-medium">{part.title}</p>
             <p className="break-words text-sm text-ink-soft">{part.departmentName} · {part.authorName}</p>

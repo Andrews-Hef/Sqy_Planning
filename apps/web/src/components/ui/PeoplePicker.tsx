@@ -47,7 +47,7 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(p.id)}
-                className={cn('flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left transition hover:bg-(--accent)/6', on && 'bg-(--accent)/8')}
+                className={cn('flex w-full items-center gap-3 rounded-xl px-2 py-2 text-left transition hover:bg-(--accent)/6', on && 'bg-(--accent)/8')}
               >
                 <Avatar person={p} size="sm" />
                 <span className="min-w-0 flex-1 text-sm font-medium">{fullName(p)}</span>

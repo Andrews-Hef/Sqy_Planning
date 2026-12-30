@@ -162,7 +162,7 @@ function ProjectionModal({ announcements, history, timeZone, onClose }: { announ
             <Textarea value={text} readOnly rows={12} />
           </Field>
         ) : (
-          <p role="status" className="rounded-lg border border-line p-4 text-sm text-ink-soft">
+          <p role="status" className="rounded-xl border border-line p-4 text-sm text-ink-soft">
             {day ? 'Aucune annonce à projeter à cette date.' : 'Sélectionnez la date du culte.'}
           </p>
         )}

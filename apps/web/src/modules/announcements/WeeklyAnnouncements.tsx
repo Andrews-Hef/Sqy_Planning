@@ -44,7 +44,7 @@ export function WeeklyAnnouncements({ announcements, timeZone, onClose }: { anno
           </Field>
         </div>
         {pending.length > 0 && (
-          <details className="rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
+          <details className="rounded-xl bg-amber-50 p-3 text-sm text-amber-950">
             <summary className="cursor-pointer font-medium">{plural(pending.length, 'annonce')} à relire, hors synthèse</summary>
             <ul className="mt-2 list-inside list-disc">{pending.map((a) => <li key={a.id} className="break-words">{a.title}</li>)}</ul>
           </details>

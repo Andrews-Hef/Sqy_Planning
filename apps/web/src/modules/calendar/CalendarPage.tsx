@@ -80,7 +80,7 @@ export function CalendarPage() {
           </div>
 
           {!past.ready && <HistoryPending error={past.error} retry={past.retry} />}
-          <div hidden={!past.ready} className="grid grid-cols-7 border-b border-line text-center text-xs font-semibold text-ink-soft uppercase">
+          <div hidden={!past.ready} className="grid grid-cols-7 border-b border-line text-center text-xs font-semibold text-ink-soft">
             {WEEKDAYS.map((d) => (
               <div key={d} className="py-2">
                 {d}
@@ -101,10 +101,10 @@ export function CalendarPage() {
                   aria-label={`${formatLongDate(d)}, ${plural(list.length, 'événement')}`}
                   aria-pressed={isSelected}
                   className={cn(
-                    'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-0.5 text-left transition hover:bg-slate-50 sm:p-1.5',
+                    'flex min-h-24 flex-col items-stretch gap-1 border-r border-b border-line p-0.5 text-left transition hover:bg-(--accent)/5 sm:p-1.5',
                     i % 7 === 6 && 'border-r-0',
                     i >= 35 && 'border-b-0',
-                    !inMonth && 'bg-slate-50/60 text-slate-500',
+                    !inMonth && 'bg-(--accent)/5 text-ink-soft',
                     isSelected && 'bg-(--accent)/5 ring-2 ring-(--accent) ring-inset',
                   )}
                 >
@@ -172,7 +172,7 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
     <ul className="divide-y divide-line">
       {entries.map((e) => (
         <li key={e.id}>
-          <button type="button" onClick={() => onOpen(e)} className="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-slate-50">
+          <button type="button" onClick={() => onOpen(e)} className="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-(--accent)/5">
             <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{e.title}</div>

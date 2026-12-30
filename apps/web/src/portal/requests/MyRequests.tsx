@@ -26,10 +26,10 @@ export function MyRequests({ desk, onCompose }: { desk: RequestDesk; onCompose: 
         <h2 className="text-lg font-semibold">Mes demandes</h2>
         <Button size="sm" onClick={onCompose}><Send className="size-4" aria-hidden /> Faire une demande</Button>
       </div>
-      {pendingReplies > 0 && <p className="rounded-xl bg-amber-50 p-3 text-sm font-medium text-amber-800" role="status">{pendingReplies === 1 ? 'Un volet attend vos précisions.' : `${pendingReplies} volets attendent vos précisions.`}</p>}
+      {pendingReplies > 0 && <p className="rounded-2xl bg-amber-50 p-3 text-sm font-medium text-amber-800" role="status">{pendingReplies === 1 ? 'Un volet attend vos précisions.' : `${pendingReplies} volets attendent vos précisions.`}</p>}
       {!mine.length ? (
         <Card className="space-y-3 px-5 py-9 text-center">
-          <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-(--accent)/10 text-(--accent)"><ClipboardCheck className="size-6" aria-hidden /></span>
+          <span className="mx-auto flex size-12 items-center justify-center rounded-2xl accent-fill text-white shadow-clay-color"><ClipboardCheck className="size-6" aria-hidden /></span>
           <p className="font-semibold">Vous n’avez aucune demande en cours.</p>
           <p className="text-sm text-ink-soft">Retrouvez ici les réponses des équipes à vos prochaines demandes.</p>
         </Card>
@@ -86,7 +86,7 @@ function MyRequest({ request, onChoose }: { request: DepartmentRequest; onChoose
           </div>
         ))}
       </div>
-      {canWithdraw && <div className="flex justify-end border-t border-line bg-slate-50/50 p-3">
+      {canWithdraw && <div className="flex justify-end border-t border-line bg-(--accent)/5 p-3">
         <Button size="sm" variant="danger" onClick={() => { setError(''); setConfirming(true) }}><Trash2 className="size-4" aria-hidden /> Retirer la demande</Button>
       </div>}
       <Modal open={confirming} title="Retirer ma demande" onClose={() => { if (!saving) setConfirming(false) }}>

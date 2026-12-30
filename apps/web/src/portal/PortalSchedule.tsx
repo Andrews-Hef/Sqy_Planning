@@ -16,7 +16,7 @@ export function PortalSchedule() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Mon planning</h1>
+        <h1 className="text-3xl font-bold tracking-tight">Mon planning</h1>
         <p className="mt-1 text-ink-soft">
           {pending > 0 ? `${plural(pending, 'demande')} en attente de votre réponse.` : 'Vous avez répondu à toutes les demandes.'}
         </p>

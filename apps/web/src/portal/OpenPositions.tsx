@@ -39,7 +39,7 @@ function OfferCard({ offer: { open, plan, team, left } }: { offer: Offer }) {
   return (
     <Card className="flex flex-wrap items-center justify-between gap-3 p-4">
       <div className="min-w-0">
-        <div className="text-xs font-semibold tracking-wide text-(--accent) uppercase">{formatLongDate(plan.date)}</div>
+        <div className="text-xs font-semibold text-(--accent)">{formatLongDate(plan.date)}</div>
         <div className="mt-0.5 font-semibold">
           {open.position} ({team.name})
         </div>

@@ -72,7 +72,7 @@ export function HomePage() {
                   const p = peopleById.get(a.personId)
                   if (!p) return null
                   return (
-                    <li key={a.id} className="flex items-center gap-2.5 rounded-xl border border-line px-3 py-2">
+                    <li key={a.id} className="flex items-center gap-2.5 rounded-2xl border border-line px-3 py-2">
                       <Avatar person={p} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-sm font-medium">{fullName(p)}</div>
@@ -125,7 +125,7 @@ export function HomePage() {
             </span>
             <div className="font-semibold">{m.label}</div>
             <div className="mt-0.5 text-xs text-ink-soft">{m.description}</div>
-            {!m.ready && <div className="mt-2 text-[11px] font-semibold text-slate-400">Bientôt disponible</div>}
+            {!m.ready && <div className="mt-2 text-[11px] font-semibold text-ink-soft">Bientôt disponible</div>}
           </Link>
         ))}
       </div>

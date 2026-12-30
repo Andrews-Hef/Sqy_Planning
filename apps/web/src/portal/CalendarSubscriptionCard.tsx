@@ -114,7 +114,7 @@ function AddressBox({ token, onDone }: { token: string; onDone: () => void }) {
   const url = `${window.location.origin}/api/calendar/feed/${token}.ics`
 
   return (
-    <div className="space-y-3 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
+    <div className="space-y-3 rounded-2xl border border-(--accent)/30 bg-(--accent)/5 p-3">
       <p className="font-semibold">Votre adresse d’abonnement est prête</p>
       <CopyField value={url} label="Adresse d’abonnement" copyLabel="Copier l’adresse" />
       <ul className="list-disc space-y-1 pl-5 text-xs text-ink-soft">

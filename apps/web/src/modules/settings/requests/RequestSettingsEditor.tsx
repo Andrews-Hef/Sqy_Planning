@@ -50,7 +50,7 @@ function SettingsDirectory({ items, selected, onSelect, query, onSearch, create,
         <ul className="max-h-80 divide-y divide-line overflow-y-auto border-t border-line lg:max-h-[65vh]">
           {visible.map((item) => (
             <li key={item.id}>
-              <button type="button" className={cn('block w-full border-l-3 border-transparent px-3 py-3 text-left hover:bg-slate-50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)', selected === item.id && 'border-l-(--accent) bg-(--accent)/5')}
+              <button type="button" className={cn('block w-full border-l-3 border-transparent px-3 py-3 text-left hover:bg-(--accent)/5 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-(--accent)', selected === item.id && 'border-l-(--accent) bg-(--accent)/5')}
                 aria-current={selected === item.id ? 'true' : undefined} onClick={() => onSelect(item.id)}>
                 <span className="block text-sm font-semibold break-words">{item.name.trim() || `Nouveau ${label}`}</span>
                 <span className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -187,7 +187,7 @@ export function RequestSettingsEditor({ settings }: { settings: RequestSettings 
         {problem && <ErrorMessage>{problem}</ErrorMessage>}
         {error && <ErrorMessage>{error}</ErrorMessage>}
         {warnings.length > 0 && (
-          <div className="flex items-start gap-2 rounded-lg bg-amber-50 p-3 text-sm text-amber-800">
+          <div className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             <ul className="space-y-1">{warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul>
           </div>

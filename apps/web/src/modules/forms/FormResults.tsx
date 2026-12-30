@@ -82,7 +82,7 @@ function Totals({ totals: { question, answered, lines }, total }: { totals: Ques
                 {total > 0 && <span className="font-semibold tabular-nums">{l.count}</span>}
               </p>
               {total > 0 && (
-                <div aria-hidden className="mt-1 h-1.5 rounded-full bg-slate-100">
+                <div aria-hidden className="mt-1 h-1.5 rounded-full bg-(--accent)/8">
                   <div className="h-full rounded-full accent-fill" style={{ width: `${answered ? (100 * l.count) / answered : 0}%` }} />
                 </div>
               )}
@@ -101,7 +101,7 @@ function Response({ form, response }: { form: Form; response: FormResponse }) {
   return (
     <li>
       <details>
-        <summary className="cursor-pointer px-5 py-3 hover:bg-slate-50">
+        <summary className="cursor-pointer px-5 py-3 hover:bg-(--accent)/5">
           <span className="inline-flex max-w-[90%] items-center gap-2.5 align-middle">
             {person && <Avatar person={person} size="sm" />}
             <span className="min-w-0">

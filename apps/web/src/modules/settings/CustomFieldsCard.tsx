@@ -36,11 +36,11 @@ export function CustomFieldsCard() {
         }
       />
       <div className="space-y-4 p-5">
-        <p className="rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">N’y mettez pas d’information de santé ni d’autre donnée sensible sans une bonne raison.</p>
+        <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">N’y mettez pas d’information de santé ni d’autre donnée sensible sans une bonne raison.</p>
         {fields.length === 0 ? (
           <p className="text-center text-sm text-ink-soft">Aucun champ pour l’instant.</p>
         ) : (
-          <ul className="divide-y divide-line rounded-xl border border-line">
+          <ul className="divide-y divide-line rounded-2xl border border-line">
             {fields.map((f, i) => (
               <li key={f.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5">
                 <div className="min-w-40 flex-1 text-sm break-words">

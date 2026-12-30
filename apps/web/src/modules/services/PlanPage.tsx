@@ -81,8 +81,8 @@ export function PlanPage() {
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="text-xs font-semibold tracking-wide text-(--accent) uppercase">{serviceType?.name}</div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">{plan.title}</h1>
+            <div className="text-xs font-semibold text-(--accent)">{serviceType?.name}</div>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight">{plan.title}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-x-3 text-ink-soft">
               <span>{formatLongDate(plan.date)}</span>
               <span className="inline-flex items-center gap-1">
@@ -134,7 +134,7 @@ export function PlanPage() {
 
 function Kpi({ label, value, className }: { label: string; value: number; className?: string }) {
   return (
-    <div className="rounded-xl bg-slate-50 px-4 py-3">
+    <div className="rounded-2xl bg-(--accent)/5 px-4 py-3">
       <div className={cn('text-xl font-bold', className)}>{value}</div>
       <div className="text-xs text-ink-soft">{label}</div>
     </div>
