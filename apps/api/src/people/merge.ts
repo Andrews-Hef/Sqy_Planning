@@ -29,6 +29,7 @@ export function mergedFields(kept: Person, absorbed: Person, choices: MergeChoic
     birthdate: from[choices.birthdate].birthdate,
     status: from[choices.status].status,
     joinedAt: from[choices.joinedAt].joinedAt,
+    keptSince: kept.keptSince > absorbed.keptSince ? kept.keptSince : absorbed.keptSince,
     tags: choices.tags === 'both' ? [...new Set([...kept.tags, ...absorbed.tags])] : from[choices.tags].tags,
     notes: choices.notes === 'both' ? joinNotes(kept.notes, absorbed.notes) : from[choices.notes].notes,
   }

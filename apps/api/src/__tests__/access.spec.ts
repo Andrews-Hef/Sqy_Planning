@@ -64,7 +64,7 @@ describe('mappers', () => {
     birthdate: new Date('1984-04-12T00:00:00Z'),
     status: 'membre',
     tags: ['Louange'],
-    joinedAt: new Date('2015-09-13T00:00:00Z'),
+    joinedAt: new Date('2015-09-13T00:00:00Z'), keptSince: new Date('2026-01-01'),
     notes: null,
   }
 
@@ -119,6 +119,7 @@ describe('GET /bootstrap : fiches des personnes', () => {
     status: 'participant',
     tags: ['Accueil'],
     joinedAt: new Date('2020-03-04T00:00:00Z'),
+    keptSince: new Date('2026-01-01'),
     notes: 'note admin',
     ...patch,
   })

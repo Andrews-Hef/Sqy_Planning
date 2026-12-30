@@ -9,11 +9,12 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { accentStyle } from '../../lib/accent'
 import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { InactiveNotice } from '../people/InactiveNotice'
 import { staffing } from '../services/planUtils'
 import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
-  const { can } = useAccess()
+  const { can, full } = useAccess()
   const people = useAppStore((s) => s.people)
   const plans = useAppStore((s) => s.plans)
   const teams = useAppStore((s) => s.teams)
@@ -110,6 +111,8 @@ export function HomePage() {
           </ul>
         </Card>
       </div>
+
+      {full && <InactiveNotice className="mt-6" />}
 
       <MyTasksCard className="mt-6" />
 

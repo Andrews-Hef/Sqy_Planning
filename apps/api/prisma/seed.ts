@@ -89,6 +89,7 @@ async function main() {
       ...p,
       birthdate: p.birthdate ? date(p.birthdate) : null,
       joinedAt: date(p.joinedAt),
+      keptSince: date(p.joinedAt),
       notes: p.notes ?? null,
     })),
   })

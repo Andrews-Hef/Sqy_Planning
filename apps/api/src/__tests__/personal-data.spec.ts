@@ -26,7 +26,7 @@ const row = {
   birthdate: d,
   status: 'membre',
   tags: ['Accueil'],
-  joinedAt: d,
+  joinedAt: d, keptSince: new Date('2026-01-01'),
   notes: 'NOTE-PRIVEE',
   user: { id: 'u1', accessRoles: [{ id: 'ID-ROLE', name: 'Responsable accueil', permissions: ['attendance'] }, { id: 'ID-ROLE-2', name: 'Responsable louange', permissions: ['songs'] }], calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
@@ -124,6 +124,7 @@ describe('données d’une personne : rien n’est oublié', () => {
       statut: 'membre',
       etiquettes: ['Accueil'],
       arriveeLe: '2026-01-02',
+      ficheCreeeOuGardeeLe: '2026-01-01',
     })
     expect(file.notesDeSuivi).toBe('NOTE-PRIVEE')
     expect(file.preferencesDeService).toMatchObject({ momentsPreferes: ['matin', 'soir'] })

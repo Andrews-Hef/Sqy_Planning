@@ -12,6 +12,7 @@ import { plural } from '../../lib/format'
 import { useCsvExport } from '../../lib/useCsvExport'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportPeopleModal } from './ImportPeopleModal'
+import { InactiveNotice } from './InactiveNotice'
 import { ListBar } from './ListBar'
 import { ListFormModal, type ListDraft } from './ListFormModal'
 import { ListPeople } from './ListPeople'
@@ -60,6 +61,8 @@ export function PeoplePage() {
           </div>
         }
       />
+
+      {full && <InactiveNotice className="mb-5" />}
 
       {full && <ListBar list={list} onOpen={openList} onCreate={() => setDraft({ criteria: {} })} onEdit={() => list && setDraft(list)} />}
 

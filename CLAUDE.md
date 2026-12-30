@@ -141,6 +141,7 @@ apps/api/
 - **Verrous** : tous dans `apps/api/src/common/locks.ts`, avec l'ordre à respecter ; le lire avant d'écrire une transaction. Une nouvelle relation vers `Person` s'ajoute aussi à `lockPeople`.
 - Un test en vraie base qui passe par les routes démarre l'API avec `startApi` (`apps/api/src/__tests__/live-api.ts`).
 - Un test qui a besoin d'une base s'appelle `*.db.spec.ts` et efface tout ce qu'il crée ; avant de lire le journal, attendre `api.journalWritten()`. Une migration qui transforme des données ajoute un fichier dans `apps/api/src/__tests__/old-data/`, au nom de la migration qui la précède, et une vérification dans `upgrade.e2e.ts`.
+- Fiches sans activité (`apps/api/src/people/inactive.ts`) : une nouvelle relation de `Person` y dit si elle compte comme une trace (la compilation l'exige). Jamais d'effacement automatique, et jamais la date d'un don.
 - Dans un test, une date qui doit rester à venir s'écrit avec `YEAR` (`__tests__/future.ts`), jamais avec une année fixe.
 - Un jour AAAA-MM-JJ se vérifie avec `isRealDay` (`apps/api/src/common/days.ts`). Supprimer une fiche fait avancer les listes d'attente (`promote`).
 - Dans une transaction, jamais de `Promise.all` : elle n'a qu'une connexion.

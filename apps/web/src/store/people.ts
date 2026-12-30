@@ -16,6 +16,8 @@ export interface PeopleActions {
   updatePerson: (id: string, patch: Changes<Omit<Person, 'id'>>, customValues?: CustomValueInput[]) => Promise<void>
   removePerson: (id: string) => void
   /** Not optimistic: the server revalidates the whole file, then everything is reloaded. */
+  /** Starts the three years without activity again. The fiche itself does not change. */
+  keepPerson: (id: string) => Promise<void>
   importPeople: (request: ImportRequest) => Promise<ImportResult>
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   mergePeople: (id: string, request: MergeRequest) => Promise<void>
@@ -86,6 +88,9 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
       }))
       // Freed seats may confirm people on the waiting lists: reload to see it.
       sync(api.people.remove(id), () => void get().load())
+    },
+    keepPerson: async (id) => {
+      await api.people.keep(id)
     },
     importPeople: async (request) => {
       const result = await api.people.import(request)
