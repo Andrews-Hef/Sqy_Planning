@@ -3,6 +3,7 @@ import { plural } from '../lib/format'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
+import { RemindersSection } from './RemindersSection'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
 import { OpenPositions } from './OpenPositions'
 import { ScheduleCard } from './ScheduleCard'
@@ -50,6 +51,8 @@ export function PortalSchedule() {
           <ServicePreferences personId={me} intro="Facultatif. Seuls vous, les administrateurs et les responsables du planning voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
         </Card>
       </section>
+
+      <RemindersSection />
 
       <section>
         <h2 className="mb-3 font-semibold">Mon agenda externe</h2>

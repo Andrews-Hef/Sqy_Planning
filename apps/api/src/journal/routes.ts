@@ -107,6 +107,8 @@ export const NOT_JOURNALED: Record<string, string> = {
   'auth/login': 'connexion',
   'auth/refresh': 'connexion',
   'forms/response': 'réponse d’une personne pour elle-même : le journal ne garde pas qui a répondu, ni qui a retiré sa réponse',
+  'reminders/devices': 'notifications sur un appareil, pour soi-même',
+  'reminders/devices/remove': 'notifications sur un appareil, pour soi-même',
   'people/import/preview': 'lecture seule : aperçu avant import',
 }
 

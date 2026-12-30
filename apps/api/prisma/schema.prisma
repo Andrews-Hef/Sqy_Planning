@@ -42,8 +42,21 @@ model User {
   pathwayFollowUps     PathwayFollowUp[]
   accessRoles          AccessRole[]
   departmentRequests   DepartmentRequest[]
+  reminderDevices      ReminderDevice[]
 
   @@map("users")
+}
+
+/// Appareil où la personne a accepté les notifications. Son adresse suffit pour le joindre : jamais renvoyée ni journalisée.
+model ReminderDevice {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint  String   @unique
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("reminder_devices")
 }
 
 /// Rôle personnalisable, attribué uniquement à des comptes membres.
@@ -518,6 +531,23 @@ enum AssignmentStatus {
   declined
 }
 
+enum ReminderKind {
+  answer
+  service
+}
+
+/// Rappel déjà parti, pour ne pas le renvoyer. Le jour en fait partie : une célébration déplacée en a un nouveau.
+model ReminderSent {
+  assignmentId String
+  assignment   Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  kind         ReminderKind
+  day          DateTime     @db.Date
+  sentAt       DateTime     @default(now())
+
+  @@id([assignmentId, kind, day])
+  @@map("reminders_sent")
+}
+
 model Assignment {
   id       String           @id @default(uuid())
   planId   String
@@ -528,6 +558,8 @@ model Assignment {
   team     Team             @relation(fields: [teamId], references: [id], onDelete: Cascade)
   position String
   status   AssignmentStatus @default(pending)
+
+  remindersSent ReminderSent[]
 
   @@unique([planId, personId])
   @@map("assignments")

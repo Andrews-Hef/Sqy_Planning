@@ -9,6 +9,7 @@ import type {
   CalendarSubscription,
   CalendarSubscriptionLink,
   InvitationInfo,
+  ReminderSettings,
   Role,
   Assignment,
   AssignmentStatus,
@@ -453,6 +454,12 @@ export const api = {
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
   },
 
+  /** Notifications before a service, on one's own devices. */
+  reminders: {
+    get: () => get<ReminderSettings>('/reminders'),
+    add: (endpoint: string) => request<{ on: boolean }>('PUT', '/reminders/devices', { endpoint }),
+    remove: (endpoint: string) => post<{ on: boolean }>('/reminders/devices/remove', { endpoint }),
+  },
   calendarSubscription: {
     get: () => get<CalendarSubscription>('/calendar/subscription'),
     /** Creates the secret address, or replaces it (the previous one stops working). */

@@ -10,9 +10,12 @@ import { checkEnv } from './common/env'
 import { acceptImports } from './common/import-body'
 import { PrismaExceptionFilter } from './common/prisma-exception.filter'
 import { createValidationPipe } from './common/validation.pipe'
+import { pushKeys } from './reminders/push'
 
 async function bootstrap() {
   checkEnv()
+  // Said at once, rather than on the evening of the first reminder.
+  pushKeys()
   const app = await NestFactory.create<NestExpressApplication>(AppModule)
   // Behind Caddy (private Docker network): read the client IP from X-Forwarded-For.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')

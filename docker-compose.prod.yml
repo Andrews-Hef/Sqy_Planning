@@ -32,6 +32,8 @@ services:
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
       JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-30d}
       APP_TIME_ZONE: ${APP_TIME_ZONE:-Europe/Paris}
+      PUSH_PRIVATE_KEY: ${PUSH_PRIVATE_KEY:-}
+      PUSH_CONTACT: ${PUSH_CONTACT:-}
     depends_on:
       db:
         condition: service_healthy

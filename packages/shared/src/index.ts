@@ -760,6 +760,11 @@ export interface CalendarSubscription {
 }
 
 /** The secret address's token, shown once when it is created or renewed. */
+/** `publicKey`: what a browser needs to accept notifications. null: the site does not send any. */
+export interface ReminderSettings {
+  publicKey: string | null
+}
+
 export interface CalendarSubscriptionLink {
   token: string
   createdAt: string
