@@ -1,6 +1,6 @@
 import type { Assignment, OpenPosition, Person, Plan, Team } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { canOpen, conflictFor, isInTeam, offersFor, seatsLeft, seatsLeftLabel } from './planUtils'
+import { canOpen, conflictFor, isInTeam, offersFor, postStates, seatsLeft, seatsLeftLabel } from './planUtils'
 import { servicesThatMonth } from './proposalUtils'
 
 const team: Team = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['culte'], leaderId: 'chef' }
@@ -115,5 +115,24 @@ describe('conflictFor', () => {
     } finally {
       written.mockRestore()
     }
+  })
+})
+
+describe('postStates', () => {
+  const band = { ...team, positions: ['Chant', 'Basse', 'Batterie', 'Clavier'] }
+  const day = '2027-01-03T09:30:00Z'
+
+  it('compte chaque poste une fois, les réponses données d’abord', () => {
+    const p = plan('a', day, [{ position: 'Batterie', status: 'declined' }, { position: 'Basse', status: 'pending' }, { position: 'Chant' }, { position: 'Chant', status: 'pending' }])
+    expect(postStates(p, [band])).toEqual(['confirmed', 'pending', 'declined', 'empty'])
+  })
+
+  it('ne montre plus un refus dès qu’une autre personne est demandée', () => {
+    const p = plan('a', day, [{ status: 'declined' }, { status: 'pending' }])
+    expect(postStates(p, [team])).toEqual(['pending'])
+  })
+
+  it('ignore les équipes d’un autre type de célébration', () => {
+    expect(postStates(plan('a', day), [{ ...band, serviceTypeIds: ['jeunes'] }])).toEqual([])
   })
 })

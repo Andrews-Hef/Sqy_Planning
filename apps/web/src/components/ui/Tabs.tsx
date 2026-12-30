@@ -48,7 +48,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, look = 'p
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className={cn('mb-4', look === 'segmented' ? 'inline-flex rounded-full border border-line bg-white p-1' : 'flex flex-wrap gap-1')}
+        className={cn('mb-4', look === 'segmented' ? 'inline-flex rounded-xl border border-line bg-white p-1' : 'flex flex-wrap gap-1')}
       >
         {tabs.map(({ id: tab, label: text, icon: Icon, count, urgent, activeClassName }) => {
           const selected = tab === value
@@ -63,8 +63,8 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, look = 'p
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(tab)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
-                selected ? cn('bg-(--accent) text-white', activeClassName) : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
+                selected ? cn('bg-(--accent) text-white', activeClassName) : 'text-ink-soft hover:bg-white hover:text-ink',
               )}
             >
               {Icon && <Icon className="size-4" />}

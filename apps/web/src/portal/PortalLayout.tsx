@@ -1,6 +1,7 @@
 import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, MessagesSquare, Ticket } from 'lucide-react'
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { BRAND } from '../app/modules'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { Logo } from '../components/layout/Sidebar'
 import { AccentZone } from '../components/ui/AccentZone'
@@ -14,11 +15,11 @@ import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { InstallHelp } from './InstallHelp'
 
 const PORTAL_TABS = [
-  { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
-  { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
-  { to: '/portal/events', label: 'Événements', icon: Ticket, color: '#0891b2', end: false },
-  { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, color: '#7c3aed', end: false },
-  { to: '/portal/give', label: 'Don', icon: HandCoins, color: '#ea580c', end: false },
+  { to: '/portal', label: 'Accueil', icon: House, end: true },
+  { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, end: false },
+  { to: '/portal/events', label: 'Événements', icon: Ticket, end: false },
+  { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, end: false },
+  { to: '/portal/give', label: 'Don', icon: HandCoins, end: false },
 ]
 
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
@@ -40,8 +41,8 @@ export function PortalLayout() {
   usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
 
   return (
-    <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
-      <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
+    <AccentZone color={BRAND} className="min-h-full pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <header className="sticky top-0 z-30 border-b border-line bg-white pt-[env(safe-area-inset-top)]">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
           <Logo />
           {(isAdmin || delegated) && (
@@ -71,11 +72,10 @@ export function PortalLayout() {
               key={t.to}
               to={t.to}
               end={t.end}
-              style={{ '--tab': t.color } as CSSProperties}
               className={({ isActive }) =>
                 cn(
-                  'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition',
-                  isActive ? 'bg-(--tab) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                  'inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-sm font-semibold transition',
+                  isActive ? 'bg-(--accent) text-white' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
                 )
               }
             >
@@ -86,20 +86,19 @@ export function PortalLayout() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-6">
-        {pathname === '/portal' && <InstallHelp />}
         <Outlet />
+        {pathname === '/portal' && <InstallHelp />}
       </main>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] sm:hidden">
         {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.end}
-            style={{ '--tab': t.color } as CSSProperties}
             className={({ isActive }) =>
-              cn('flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold', isActive ? 'text-(--tab)' : 'text-ink-soft')
+              cn('flex flex-1 flex-col items-center gap-0.5 py-2.5 text-xs font-semibold', isActive ? 'text-(--accent)' : 'text-ink-soft')
             }
           >
             <t.icon className="size-5" />

@@ -2,7 +2,7 @@ import type { HTMLAttributes, ReactNode } from 'react'
 import { cn } from '../../lib/format'
 
 export function Card({ className, ...rest }: HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgba(27,36,64,0.04)]', className)} {...rest} />
+  return <div className={cn('rounded-xl border border-line bg-white', className)} {...rest} />
 }
 
 /** Said in place of a list that has nothing to show. */

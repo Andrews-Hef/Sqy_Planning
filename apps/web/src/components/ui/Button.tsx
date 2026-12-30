@@ -8,8 +8,8 @@ type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   // Primary follows the current module's accent colour.
-  primary: 'bg-(--accent) text-white shadow-sm hover:brightness-110',
-  secondary: 'bg-white text-ink border border-line shadow-sm hover:bg-slate-50',
+  primary: 'bg-(--accent) text-white hover:brightness-115',
+  secondary: 'bg-white text-ink border border-line hover:border-(--accent) hover:text-(--accent)',
   ghost: 'text-ink-soft hover:bg-slate-100 hover:text-ink',
   danger: 'bg-white text-red-600 border border-red-200 hover:bg-red-50',
 }
@@ -21,7 +21,7 @@ const sizes: Record<Size, string> = {
 }
 
 const base =
-  'inline-flex items-center justify-center rounded-full text-center font-semibold transition disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'inline-flex items-center justify-center rounded-lg text-center font-semibold transition disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant

@@ -2,15 +2,18 @@
 
 @theme {
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1b2440;
-  --color-ink-soft: #4b5570;
-  --color-canvas: #f6f7fb;
-  --color-line: #e5e8f0;
+  --color-ink: #1a2233;
+  --color-ink-soft: #535d76;
+  --color-canvas: #eef1f5;
+  --color-line: #d8dee8;
+  /* The hymn board: dates (DateTile) and the admin's navigation. */
+  --color-board: #1f2e4d;
+  --color-board-soft: #b9c4da;
 }
 
-/* --accent is set per module by the layout (see src/app/modules.ts). */
+/* One colour for what can be acted on, on every screen: same value as BRAND (src/app/modules.ts). */
 :root {
-  --accent: #2563eb;
+  --accent: #2546b0;
 }
 
 html,

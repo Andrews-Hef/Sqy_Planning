@@ -9,7 +9,7 @@ export function NavDrawer({ onClose }: { onClose: () => void }) {
   const ref = useDialog<HTMLDivElement>(onClose)
   return createPortal(
     <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" style={accent} onClick={onClose}>
-      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Navigation" className="h-full w-64 bg-white outline-none" onClick={(e) => e.stopPropagation()}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Navigation" className="h-full w-60 outline-none" onClick={(e) => e.stopPropagation()}>
         <Sidebar onNavigate={onClose} />
       </div>
     </div>,

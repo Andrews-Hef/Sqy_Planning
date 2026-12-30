@@ -41,25 +41,16 @@ export function AppLayout() {
       {mobileNav && <NavDrawer onClose={() => setMobileNav(false)} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white/80 px-4 backdrop-blur sm:px-6">
-          <IconButton className="lg:hidden" aria-label="Ouvrir la navigation" onClick={() => setMobileNav(true)}>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-white px-4 sm:px-6 lg:hidden">
+          <IconButton aria-label="Ouvrir la navigation" onClick={() => setMobileNav(true)}>
             <Menu className="size-5" />
           </IconButton>
-          <div className="lg:hidden">
-            <Logo />
-          </div>
-
-          <div className="hidden items-center gap-2 lg:flex">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-(--accent) text-white">
-              <mod.icon className="size-4" />
-            </span>
-            <span className="font-semibold">{mod.label}</span>
-          </div>
+          <Logo />
 
           <div className="ml-auto flex items-center gap-3">
             <Link
               to="/portal"
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-2 rounded-lg border border-line px-3 text-sm font-semibold text-ink transition hover:border-(--accent)"
             >
               <Smartphone className="size-4 text-(--accent)" />
               <span className="sr-only sm:not-sr-only">Portail membre</span>

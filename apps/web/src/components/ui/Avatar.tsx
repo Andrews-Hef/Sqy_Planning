@@ -1,6 +1,6 @@
 import { cn, initials } from '../../lib/format'
 
-const PALETTE = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#4f46e5']
+const PALETTE = ['#3d5a9e', '#3a7358', '#6b5593', '#93593a', '#33718a', '#8f4a68', '#7a6a2c', '#4d5c78']
 
 function colorFor(key: string) {
   let h = 0

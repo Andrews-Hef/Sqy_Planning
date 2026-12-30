@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { byLastName, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
+import { byLastName, dateParts, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -19,6 +19,11 @@ describe('dates en toutes lettres', () => {
     expect(formatShortDate('2027-07-01')).toBe('1er juil.')
     expect(formatShortDate('2027-09-01')).toBe('1er sept. 2027')
     expect(formatRelative('2025-12-24T09:00:00Z')).toBe('24 déc. 2025')
+  })
+
+  it('se découpent pour une tuile, au jour de l’église', () => {
+    expect(dateParts('2027-01-31T23:30:00Z')).toEqual({ weekday: 'lun.', day: '1', month: 'févr.' })
+    expect(dateParts('2027-01-31')).toEqual({ weekday: 'dim.', day: '31', month: 'janv.' })
   })
 
   it.each(['America/Martinique', 'Europe/Paris', 'Pacific/Auckland', 'Pacific/Kiritimati'])('sont celles de l’église sur un appareil réglé sur %s', (device) => {

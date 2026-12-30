@@ -10,6 +10,8 @@ const STYLES = {
   weekday: { weekday: 'short', day: 'numeric' },
   month: { month: 'long', year: 'numeric' },
   shortMonth: { month: 'short' },
+  shortWeekday: { weekday: 'short' },
+  day: { day: 'numeric' },
   time: { hour: '2-digit', minute: '2-digit' },
   dateTime: { dateStyle: 'short', timeStyle: 'medium' },
 } satisfies Record<string, Intl.DateTimeFormatOptions>
@@ -53,6 +55,12 @@ export const formatDayMonth = (iso: string) => inWords('dayMonth', iso)
 export const formatShortDate = (iso: string) => inWords(isFar(iso) ? 'shortDateFar' : 'shortDate', iso)
 /** "lun. 21" */
 export const formatWeekday = (day: string) => formatFor('weekday', 'UTC').format(new Date(day))
+/** Pieces of a date shown on a DateTile: "dim.", "3", "janv." */
+export const dateParts = (iso: string) => {
+  const zone = iso.length === 10 ? 'UTC' : displayZone
+  const part = (style: 'shortWeekday' | 'day' | 'shortMonth') => formatFor(style, zone).format(new Date(iso))
+  return { weekday: part('shortWeekday'), day: part('day'), month: part('shortMonth') }
+}
 /** "10:00" */
 export const formatTime = (iso: string) => formatFor('time', displayZone).format(new Date(iso))
 

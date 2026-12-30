@@ -1,14 +1,13 @@
-import { Send, ArrowRight, CalendarDays, MapPin, Megaphone } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { moduleById } from '../app/modules'
-import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { DateTile } from '../components/ui/DateTile'
+import { LinkCard } from '../components/ui/LinkCard'
 import { todayIn } from '../lib/churchTime'
-import { addMinutes, cn, formatLongDate, formatTime, isUpcoming, plural } from '../lib/format'
+import { addMinutes, formatTime, isUpcoming, plural } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { isShownOn } from '../modules/announcements/announcementUtils'
-import { EVENT_CATEGORIES, useCalendarEntries } from '../modules/calendar/calendarUtils'
+import { useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
 import { MyDataCard } from './MyDataCard'
 import { OpenForms } from './OpenForms'
@@ -29,39 +28,44 @@ export function PortalHome() {
 
   const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
   const pending = upcoming.filter((x) => x.assignment.status === 'pending')
+  const next = upcoming.find((x) => x.assignment.status === 'confirmed')
   const events = entries.filter((e) => isUpcoming(e.start)).slice(0, 4)
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-9">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Bonjour {me?.firstName} 👋</h1>
-        <p className="mt-1 text-ink-soft">
-          {pending.length > 0
-            ? `Vous avez ${plural(pending.length, 'demande')} de service en attente de réponse.`
-            : 'Heureux de vous retrouver !'}
+        <h1 className="text-3xl font-bold tracking-tight">Bonjour {me?.firstName}</h1>
+        {/* Said again after each answer: the card just answered leaves the first list. */}
+        <p className="mt-1 text-ink-soft" aria-live="polite">
+          {pending.length > 0 ? `${plural(pending.length, 'service attend', 'services attendent')} votre réponse.` : upcoming.length > 0 && 'Vous avez répondu à toutes les demandes de service.'}
         </p>
       </div>
 
-      <Link to="/portal/requests" className="block rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-blue-600">
-        <Card className="flex items-center gap-4 p-4 transition hover:shadow-md">
-          <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-indigo-50 text-indigo-700">
-            <Send className="size-5" aria-hidden />
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 className="font-bold">Faire une demande</h2>
-            <p className="text-sm text-ink-soft">Contacter un département, suivre mes demandes et consulter les réponses.</p>
+      {pending.length > 0 && (
+        <Section title="À vous de répondre" link={pending.length > 2 ? '/portal/schedule' : undefined} linkLabel={`Voir les ${pending.length} demandes`}>
+          <div className="space-y-3">
+            {pending.slice(0, 2).map((x) => (
+              <ScheduleCard key={x.assignment.id} item={x} />
+            ))}
           </div>
-          <ArrowRight className="size-4 shrink-0 text-ink-soft" aria-hidden />
-        </Card>
-      </Link>
+        </Section>
+      )}
 
-      <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce" color="#db2777">
+      {(next || pending.length === 0) && (
+        <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning">
+          {next ? <ScheduleCard key={next.assignment.id} item={next} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
+        </Section>
+      )}
+
+      {openForms.length > 0 && (
+        <Section title="Formulaires">
+          <OpenForms />
+        </Section>
+      )}
+
+      <Section title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce">
         {shown.length === 0 ? (
-          <Link to="/portal/announcements">
-            <Card className="flex items-center gap-3 px-4 py-4 text-sm text-ink-soft transition hover:shadow-md">
-              <Megaphone className="size-4 text-(--accent)" /> Aucune annonce en ce moment. Vous avez une information à partager ?
-            </Card>
-          </Link>
+          <EmptyCard>Aucune annonce en ce moment.</EmptyCard>
         ) : (
           <div className="space-y-3">
             {shown.slice(0, 3).map((a) => (
@@ -76,54 +80,21 @@ export function PortalHome() {
         )}
       </Section>
 
-      {openForms.length > 0 && (
-        <Section title="Formulaires" color={moduleById('forms').color}>
-          <OpenForms />
-        </Section>
-      )}
-
-      <Section title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning" color="#16a34a">
-        {upcoming[0] ? <ScheduleCard item={upcoming[0]} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
-      </Section>
-
-      <Section title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes" color="#7c3aed">
-        {myGroups.length === 0 ? (
-          <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
-        ) : (
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {myGroups.slice(0, 4).map((g) => (
-              <Link key={g.id} to={`/portal/groups/${g.id}`}>
-                <Card className="p-4 transition hover:shadow-md">
-                  <div className="font-semibold">{g.name}</div>
-                  <div className="mt-0.5 text-sm text-ink-soft">{g.schedule}</div>
-                </Card>
-              </Link>
-            ))}
-          </div>
-        )}
-      </Section>
-
-      <Section title="Prochains événements" color="#0891b2">
+      <Section title="Prochains événements" link="/portal/events" linkLabel="Tous les événements">
         {events.length === 0 ? (
           <EmptyCard>Aucun événement à venir.</EmptyCard>
         ) : (
           <Card>
             <ul className="divide-y divide-line">
               {events.map((e) => (
-                <li key={e.id} className="flex items-start gap-3 px-4 py-3">
-                  <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
-                  <div className="min-w-0 flex-1">
-                    <div className="font-medium">{e.title}</div>
-                    <div className="flex flex-wrap items-center gap-x-2 text-sm text-ink-soft">
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarDays className="size-3.5" /> {formatLongDate(e.start)}, {formatTime(e.start)}–{formatTime(addMinutes(e.start, e.durationMin))}
-                      </span>
-                      {e.location && (
-                        <span className="inline-flex min-w-0 items-center gap-1">
-                          <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{e.location}</span>
-                        </span>
-                    )}
+                <li key={e.id} className="flex gap-4 px-4 py-3">
+                  <DateTile date={e.start} />
+                  <div className="min-w-0 flex-1 self-center">
+                    <div className="font-semibold">{e.title}</div>
+                    <div className="text-sm text-ink-soft">
+                      De {formatTime(e.start)} à {formatTime(addMinutes(e.start, e.durationMin))}
                     </div>
+                    {e.location && <div className="text-sm text-ink-soft">{e.location}</div>}
                   </div>
                 </li>
               ))}
@@ -132,38 +103,47 @@ export function PortalHome() {
         )}
       </Section>
 
-      {donationUrl && (
-        <Link
-          to="/portal/give"
-          className="flex items-center justify-between rounded-2xl bg-linear-to-r from-orange-500 to-amber-500 p-5 text-white shadow-sm transition hover:brightness-105"
-        >
-          <div>
-            <div className="text-lg font-bold">Soutenir la communauté</div>
-            <div className="text-sm text-white/90">Faire un don en quelques secondes</div>
+      <Section title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes">
+        {myGroups.length === 0 ? (
+          <EmptyCard>Vous ne faites partie d’aucun groupe.</EmptyCard>
+        ) : (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {myGroups.slice(0, 4).map((g) => (
+              <LinkCard key={g.id} to={`/portal/groups/${g.id}`} title={g.name}>
+                {g.schedule}
+              </LinkCard>
+            ))}
           </div>
-          <ArrowRight className="size-5" />
-        </Link>
-      )}
+        )}
+      </Section>
 
-      <MyDataCard />
+      <div className="space-y-3">
+        <LinkCard to="/portal/requests" title="Faire une demande" heading>
+          Contacter un département, suivre mes demandes et lire les réponses.
+        </LinkCard>
+        {donationUrl && (
+          <LinkCard to="/portal/give" title="Soutenir la communauté" heading>
+            Faire un don en quelques secondes.
+          </LinkCard>
+        )}
+        <MyDataCard />
+      </div>
     </div>
   )
 }
 
-function Section({ title, link, linkLabel, color, children }: { title: string; link?: string; linkLabel?: string; color: string; children: ReactNode }) {
+function Section({ title, link, linkLabel, children }: { title: string; link?: string; linkLabel?: string; children: ReactNode }) {
   return (
-    <AccentZone color={color}>
-      <section>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="font-semibold">{title}</h2>
-          {link && (
-            <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
-              {linkLabel}
-            </Link>
-          )}
-        </div>
-        {children}
-      </section>
-    </AccentZone>
+    <section>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-4">
+        <h2 className="text-lg font-bold">{title}</h2>
+        {link && (
+          <Link to={link} className="text-sm font-semibold text-(--accent) hover:underline">
+            {linkLabel}
+          </Link>
+        )}
+      </div>
+      {children}
+    </section>
   )
 }
