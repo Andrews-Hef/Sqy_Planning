@@ -3,16 +3,15 @@ import { Link } from 'react-router-dom'
 import { colorOf, moduleById, type ModuleId } from '../app/modules'
 import { SabbathCard } from '../components/SabbathCard'
 import { AccentZone } from '../components/ui/AccentZone'
-import { Card, EmptyCard } from '../components/ui/Card'
-import { DateTile } from '../components/ui/DateTile'
+import { EmptyCard } from '../components/ui/Card'
 import { LinkCard } from '../components/ui/LinkCard'
 import { accentStyle } from '../lib/accent'
 import { todayIn } from '../lib/churchTime'
-import { addMinutes, formatTime, isUpcoming, plural } from '../lib/format'
-import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
+import { isUpcoming, plural } from '../lib/format'
 import { isShownOn } from '../modules/announcements/announcementUtils'
 import { useCalendarEntries } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
+import { NewsCard } from './NewsCard'
 import { MyDataCard } from './MyDataCard'
 import { OpenForms } from './OpenForms'
 import { ScheduleCard } from './ScheduleCard'
@@ -33,7 +32,7 @@ export function PortalHome() {
   const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
   const pending = upcoming.filter((x) => x.assignment.status === 'pending')
   const next = upcoming.find((x) => x.assignment.status === 'confirmed')
-  const events = entries.filter((e) => isUpcoming(e.start)).slice(0, 4)
+  const events = entries.filter((e) => isUpcoming(e.start))
 
   return (
     <div className="space-y-9">
@@ -55,6 +54,8 @@ export function PortalHome() {
         </Section>
       )}
 
+      <NewsCard announcements={shown} events={events} />
+
       {(next || pending.length === 0) && (
         <Section module="services" title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning">
           {next ? <ScheduleCard key={next.assignment.id} item={next} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
@@ -70,46 +71,6 @@ export function PortalHome() {
           <OpenForms />
         </Section>
       )}
-
-      <Section module="announcements" title="Annonces" link="/portal/announcements" linkLabel="Proposer une annonce">
-        {shown.length === 0 ? (
-          <EmptyCard>Aucune annonce en ce moment.</EmptyCard>
-        ) : (
-          <div className="space-y-3">
-            {shown.slice(0, 3).map((a) => (
-              <AnnouncementCard key={a.id} announcement={a} />
-            ))}
-            {shown.length > 3 && (
-              <Link to="/portal/announcements" className="block text-center text-sm font-semibold text-(--accent) hover:underline">
-                Voir les {shown.length} annonces
-              </Link>
-            )}
-          </div>
-        )}
-      </Section>
-
-      <Section module="calendar" title="Prochains événements" link="/portal/events" linkLabel="Tous les événements">
-        {events.length === 0 ? (
-          <EmptyCard>Aucun événement à venir.</EmptyCard>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-line">
-              {events.map((e) => (
-                <li key={e.id} className="flex gap-4 px-4 py-3">
-                  <DateTile date={e.start} />
-                  <div className="min-w-0 flex-1 self-center">
-                    <div className="font-semibold">{e.title}</div>
-                    <div className="text-sm text-ink-soft">
-                      De {formatTime(e.start)} à {formatTime(addMinutes(e.start, e.durationMin))}
-                    </div>
-                    {e.location && <div className="text-sm text-ink-soft">{e.location}</div>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </Section>
 
       <Section module="groups" title="Mes groupes" link="/portal/groups" linkLabel="Voir mes groupes">
         {myGroups.length === 0 ? (
