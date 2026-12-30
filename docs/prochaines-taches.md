@@ -4,9 +4,9 @@
 
 **Sensible** : le responsable du dépôt relit le code, même si tout semble marcher.
 
-## Où on en est (24 décembre 2026)
+## Où on en est (30 décembre 2026)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 8 partielles et 7 à faire**. Tout ce qui est coché ci-dessous est réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58), entrée dans `dev` le 24 décembre 2026.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 10 partielles et 5 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`. **Les propositions 63 à 70 attendent une relecture**, à accepter dans l'ordre : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
 
 ### Fait
 
@@ -24,7 +24,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
 - [ ] Fichiers audio, partitions et documents des groupes : liens seulement, aucun fichier déposé dans l'application.
-- [ ] Données personnelles : le signalement des fiches sans activité depuis 3 ans reste à faire.
+- [ ] Données personnelles : fiches sans activité depuis 3 ans signalées ; durée de garde du journal et des sauvegardes à décider.
 - [ ] Notes de suivi pastoral : un seul champ, lu par tous les admins et les responsables « Personnes ».
 - [ ] API pour d'autres outils : documentée, sans clé d'accès dédiée.
 
@@ -33,6 +33,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 **1. Le groupe**
 
 - [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
+- [ ] Relire et accepter les propositions 63 à 70, dans l'ordre. Avant la mise à jour : une sauvegarde. Après : donner le droit « Dons » aux bonnes personnes.
 - [ ] Répondre aux questions restantes de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
 - [ ] Rendre obligatoires les tests sur la base avant d'accepter une proposition.
