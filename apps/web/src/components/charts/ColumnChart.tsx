@@ -75,7 +75,7 @@ export function ColumnChart({ columns, caption, heading, formatTick = String, la
                     <div className="mb-2 h-px w-1/2 max-w-1.5 bg-ink-soft" />
                   ) : (
                     <div
-                      className={cn('w-5/6 max-w-6 rounded-t bg-(--accent) transition-opacity', hover !== null && hover !== i && 'opacity-50')}
+                      className={cn('w-5/6 max-w-6 rounded-t accent-fill transition-opacity', hover !== null && hover !== i && 'opacity-50')}
                       style={{ height: pct(c.value) }}
                     />
                   )}

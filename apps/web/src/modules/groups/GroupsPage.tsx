@@ -50,7 +50,7 @@ export function GroupsPage() {
               onClick={() => setCategory(c)}
               className={cn(
                 'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-                category === c ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
+                category === c ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300 hover:text-ink',
               )}
             >
               {c === 'all' ? 'Tous' : GROUP_CATEGORIES[c].label}
@@ -86,7 +86,7 @@ function GroupCard({ group }: { group: Group }) {
 
   return (
     <Link to={`/groups/${group.id}`} className="group block">
-      <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:shadow-md">
+      <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:-translate-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
           <GroupBadges group={group} />

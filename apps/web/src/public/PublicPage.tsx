@@ -27,11 +27,11 @@ export function PublicPage() {
   }
 
   return (
-    <main className="min-h-full bg-linear-to-br from-amber-50 via-canvas to-sky-50 px-4 py-10 sm:py-16">
+    <main className="min-h-full accent-page px-4 py-10 sm:py-16">
       {page?.enabled ? (
         <PublicPageView page={page} signedIn={signedIn} />
       ) : (
-        <div className="mx-auto max-w-sm rounded-2xl border border-line bg-white p-6 text-center shadow-sm">
+        <div className="mx-auto max-w-sm rounded-3xl bg-white p-6 text-center shadow-clay">
           {error ? (
             <div role="alert" className="space-y-3">
               <h1 className="font-semibold">La page n’a pas pu être chargée</h1>

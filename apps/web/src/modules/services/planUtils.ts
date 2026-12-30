@@ -31,6 +31,21 @@ export function staffing(plan: Plan, teams: Team[]) {
   return { needed, confirmed, pending, declined }
 }
 
+export type PostState = AssignmentStatus | 'empty'
+
+/** Every post of a plan, those answered first. A post counts once, whoever is asked for it; a refusal only shows while nobody else is asked. */
+export function postStates(plan: Plan, teams: Team[]): PostState[] {
+  const order: PostState[] = ['confirmed', 'pending', 'declined', 'empty']
+  return teamsForPlan(plan, teams)
+    .flatMap((team) =>
+      positionsFor(team, plan).map((position) => {
+        const answers = plan.assignments.filter((a) => a.teamId === team.id && a.position === position).map((a) => a.status)
+        return order.find((state) => answers.some((a) => a === state)) ?? 'empty'
+      }),
+    )
+    .sort((a, b) => order.indexOf(a) - order.indexOf(b))
+}
+
 /** Whether this start is from before the day from which the store holds every plan: other plans of its month may be missing. */
 export const isBeforePlans = (date: string, plansSince: string | undefined, timeZone: string) => plansSince !== undefined && dayFormatter(timeZone)(date) < plansSince
 

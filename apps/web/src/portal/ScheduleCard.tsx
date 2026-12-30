@@ -1,9 +1,10 @@
-import { Check, Clock, Music, X } from 'lucide-react'
+import { Check, Music, X } from 'lucide-react'
 import { useState } from 'react'
 import { AssignmentBadge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
-import { formatLongDate, formatTime } from '../lib/format'
+import { DateTile } from '../components/ui/DateTile'
+import { cn, formatLongDate, formatTime } from '../lib/format'
 import { PlanChartsModal } from '../modules/services/PlanChartsModal'
 import { useAppStore } from '../store/useAppStore'
 import type { MyAssignment } from './useMySchedule'
@@ -18,22 +19,27 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
 
   return (
     <Card className="p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="text-xs font-semibold tracking-wide text-(--accent) uppercase">{formatLongDate(plan.date)}</div>
-          <div className="mt-0.5 font-semibold">{plan.title}</div>
-          <div className="mt-0.5 flex items-center gap-1.5 text-sm text-ink-soft">
-            <Clock className="size-3.5 shrink-0" /> <span className="min-w-0">{formatTime(plan.date)} · {assignment.position} ({teamName})</span>
+      <div className="flex gap-4">
+        <DateTile date={plan.date} size={readOnly ? 'md' : 'lg'} />
+        <div className="min-w-0 flex-1 self-center">
+          <div className={cn('font-semibold', !readOnly && 'text-lg leading-snug')}>{plan.title}</div>
+          <div className="mt-0.5 text-ink-soft">
+            {assignment.position}, {teamName}
           </div>
+          <div className="text-ink-soft">À {formatTime(plan.date)}</div>
+          {(readOnly || assignment.status !== 'pending') && (
+            <div className="mt-1.5">
+              <AssignmentBadge status={assignment.status} />
+            </div>
+          )}
         </div>
-        <AssignmentBadge status={assignment.status} />
       </div>
       {!readOnly && assignment.status === 'pending' && (
-        <div className="mt-3 flex gap-2">
-          <Button size="sm" className="flex-1" aria-label={`J’accepte : ${about}`} onClick={() => setStatus(plan.id, assignment.id, 'confirmed')}>
+        <div className="mt-4 flex gap-2">
+          <Button className="min-h-11 flex-1" aria-label={`J’accepte : ${about}`} onClick={() => setStatus(plan.id, assignment.id, 'confirmed')}>
             <Check className="size-4" /> J’accepte
           </Button>
-          <Button size="sm" variant="secondary" className="flex-1" aria-label={`Je ne peux pas : ${about}`} onClick={() => setStatus(plan.id, assignment.id, 'declined')}>
+          <Button variant="secondary" className="min-h-11 flex-1" aria-label={`Je ne peux pas : ${about}`} onClick={() => setStatus(plan.id, assignment.id, 'declined')}>
             <X className="size-4" /> Je ne peux pas
           </Button>
         </div>
@@ -42,14 +48,14 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
         <button
           type="button"
           onClick={() => setStatus(plan.id, assignment.id, assignment.status === 'confirmed' ? 'declined' : 'confirmed')}
-          className="mt-2 text-xs font-semibold text-ink-soft hover:text-ink hover:underline"
+          className="mt-3 block min-h-8 text-left text-sm font-semibold text-ink-soft underline decoration-line underline-offset-4 hover:text-ink hover:decoration-current"
         >
           {assignment.status === 'confirmed' ? 'Finalement, je ne suis plus disponible' : 'Finalement, je suis disponible'}
           <span className="sr-only"> : {about}</span>
         </button>
       )}
       {plan.items.some((it) => it.kind === 'song') && (
-        <Button size="sm" variant="ghost" className="mt-2" aria-label={`Chants et accords : ${about}`} onClick={() => setCharts(true)}>
+        <Button size="sm" variant="ghost" className="mt-2 -ml-3" aria-label={`Chants et accords : ${about}`} onClick={() => setCharts(true)}>
           <Music className="size-4" /> Chants et accords
         </Button>
       )}

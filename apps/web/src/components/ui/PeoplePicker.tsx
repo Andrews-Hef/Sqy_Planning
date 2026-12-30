@@ -54,7 +54,7 @@ export function PeoplePicker({ excludeIds = [], confirmLabel = 'Ajouter', single
                 <span
                   className={cn(
                     'flex size-5 shrink-0 items-center justify-center rounded-md border transition',
-                    on ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white',
+                    on ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white',
                   )}
                 >
                   {on && <Check className="size-3.5" />}

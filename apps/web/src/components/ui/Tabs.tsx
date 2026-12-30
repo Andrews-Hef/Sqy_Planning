@@ -48,7 +48,7 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, look = 'p
         role="tablist"
         aria-label={label}
         onKeyDown={onKeyDown}
-        className={cn('mb-4', look === 'segmented' ? 'inline-flex rounded-full border border-line bg-white p-1' : 'flex flex-wrap gap-1')}
+        className={cn('mb-4', look === 'segmented' ? 'inline-flex gap-1 rounded-2xl bg-(--accent)/6 p-1.5 shadow-clay-in' : 'flex flex-wrap gap-1')}
       >
         {tabs.map(({ id: tab, label: text, icon: Icon, count, urgent, activeClassName }) => {
           const selected = tab === value
@@ -63,20 +63,20 @@ export function Tabs<T extends string>({ label, tabs, value, onChange, look = 'p
               tabIndex={selected ? 0 : -1}
               onClick={() => onChange(tab)}
               className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
-                selected ? cn('bg-(--accent) text-white', activeClassName) : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
+                'inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
+                selected ? cn('accent-fill text-white shadow-clay-color', activeClassName) : 'text-ink-soft hover:bg-white hover:text-ink',
               )}
             >
               {Icon && <Icon className="size-4" />}
               {text}
               {count !== undefined && (
-                <span className={cn('rounded-full px-1.5 text-xs tabular-nums', selected ? 'bg-white/25' : urgent ? 'bg-(--accent) text-white' : 'bg-slate-100')}>{count}</span>
+                <span className={cn('rounded-full px-1.5 text-xs tabular-nums', selected ? 'bg-white/25' : urgent ? 'accent-fill text-white' : 'bg-slate-100')}>{count}</span>
               )}
             </button>
           )
         })}
       </div>
-      <div role="tabpanel" id={panelId} aria-labelledby={tabId(value)} tabIndex={0} className="rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--accent)">
+      <div role="tabpanel" id={panelId} aria-labelledby={tabId(value)} tabIndex={0} className="rounded-3xl focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-(--accent)">
         {children}
       </div>
     </>

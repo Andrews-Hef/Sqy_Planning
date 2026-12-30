@@ -32,7 +32,7 @@ export function BarList({ rows, caption, headings, formatValue = String, max = M
             </div>
             <div className="flex items-center gap-2">
               <div className="h-3 flex-1">
-                <div className="h-full rounded-r bg-(--accent)" style={{ width: `${(r.value / Math.max(max, 1)) * 100}%` }} />
+                <div className="h-full rounded-r accent-fill" style={{ width: `${(r.value / Math.max(max, 1)) * 100}%` }} />
               </div>
               <span className="w-20 text-right text-sm font-semibold tabular-nums">{formatValue(r.value)}</span>
             </div>

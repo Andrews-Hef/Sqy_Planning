@@ -1,6 +1,6 @@
 import type { InvitationInfo } from '@rassemble/shared'
 import { CircleAlert, KeyRound, LoaderCircle } from 'lucide-react'
-import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
@@ -44,14 +44,13 @@ export function InvitationPage() {
 
   return (
     <div
-      className="flex min-h-full items-center justify-center bg-linear-to-br from-amber-50 via-canvas to-sky-50 px-4 py-10"
-      style={{ '--accent': '#2563eb' } as CSSProperties}
+      className="flex min-h-full items-center justify-center accent-page px-4 py-10"
     >
       <div className="w-full max-w-sm">
         <div className="mb-8 flex justify-center">
           <Logo />
         </div>
-        <div className="rounded-2xl border border-line bg-white p-6 shadow-sm">
+        <div className="rounded-3xl bg-white p-6 shadow-clay">
           {loadError ? (
             <div role="alert" className="space-y-3 text-center">
               <CircleAlert className="mx-auto size-8 text-red-500" />

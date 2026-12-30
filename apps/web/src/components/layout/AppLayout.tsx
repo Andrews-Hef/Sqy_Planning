@@ -22,44 +22,35 @@ export function AppLayout() {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
 
   return (
-    <AccentZone color={mod.color} className="flex h-full">
+    <AccentZone color={mod.color} className="flex h-full accent-page">
       {/* Past the modules, for keyboard users: only seen when it has the focus */}
       <button
         type="button"
         onClick={() => main.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:bg-(--accent) focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Aller au contenu
       </button>
 
       {/* Desktop sidebar */}
-      <div className="hidden lg:block">
+      <div className="hidden p-3 pr-0 lg:block">
         <Sidebar />
       </div>
 
       {/* Mobile drawer */}
       {mobileNav && <NavDrawer onClose={() => setMobileNav(false)} />}
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-white/80 px-4 backdrop-blur sm:px-6">
-          <IconButton className="lg:hidden" aria-label="Ouvrir la navigation" onClick={() => setMobileNav(true)}>
+      <div className="relative flex min-w-0 flex-1 flex-col">
+        <header className="glass absolute inset-x-2 top-2 z-30 flex h-14 items-center gap-3 rounded-3xl px-3 lg:hidden">
+          <IconButton aria-label="Ouvrir la navigation" onClick={() => setMobileNav(true)}>
             <Menu className="size-5" />
           </IconButton>
-          <div className="lg:hidden">
-            <Logo />
-          </div>
-
-          <div className="hidden items-center gap-2 lg:flex">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-(--accent) text-white">
-              <mod.icon className="size-4" />
-            </span>
-            <span className="font-semibold">{mod.label}</span>
-          </div>
+          <Logo />
 
           <div className="ml-auto flex items-center gap-3">
             <Link
               to="/portal"
-              className="inline-flex h-9 items-center gap-2 rounded-full border border-line bg-white px-4 text-sm font-semibold text-ink shadow-sm transition hover:border-slate-300 hover:bg-slate-50"
+              className="inline-flex h-9 items-center gap-2 rounded-2xl bg-white px-3 text-sm font-semibold text-ink shadow-clay-sm transition hover:text-(--accent)"
             >
               <Smartphone className="size-4 text-(--accent)" />
               <span className="sr-only sm:not-sr-only">Portail membre</span>
@@ -68,7 +59,7 @@ export function AppLayout() {
           </div>
         </header>
 
-        <main ref={main} tabIndex={-1} className="flex-1 overflow-y-auto outline-none">
+        <main ref={main} tabIndex={-1} className="flex-1 scroll-pt-20 overflow-y-auto pt-14 outline-none lg:scroll-pt-0 lg:pt-0">
           <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
             <Outlet />
           </div>

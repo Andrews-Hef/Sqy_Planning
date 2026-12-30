@@ -15,7 +15,7 @@ export function HeadcountTrend({ rows }: { rows: HeadcountRow[] }) {
             <span className="font-semibold tabular-nums">{headcount.total}</span>
           </div>
           <div className="mt-1 h-3" aria-hidden>
-            <div className="h-full rounded-r bg-(--accent)" style={{ width: `${(headcount.total / max) * 100}%` }} />
+            <div className="h-full rounded-r accent-fill" style={{ width: `${(headcount.total / max) * 100}%` }} />
           </div>
         </li>
       ))}

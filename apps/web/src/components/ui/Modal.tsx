@@ -36,10 +36,10 @@ function Dialog({ onClose, title, children, footer, size = 'md' }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
-        className={cn('w-full rounded-2xl bg-white shadow-xl outline-none', size === 'lg' ? 'max-w-2xl' : 'max-w-lg')}
+        className={cn('w-full rounded-3xl bg-white shadow-clay outline-none', size === 'lg' ? 'max-w-2xl' : 'max-w-lg')}
         onMouseDown={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 border-b border-line px-5 py-4">
+        <div className="flex items-center justify-between gap-2 px-5 pt-5 pb-1">
           <h2 id={titleId} className="min-w-0 text-lg font-semibold">
             {title}
           </h2>

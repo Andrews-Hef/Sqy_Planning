@@ -2,15 +2,28 @@
 
 @theme {
   --font-sans: "Figtree Variable", ui-sans-serif, system-ui, sans-serif;
-  --color-ink: #1b2440;
-  --color-ink-soft: #4b5570;
-  --color-canvas: #f6f7fb;
-  --color-line: #e5e8f0;
+  --color-ink: #242545;
+  --color-ink-soft: #4b4f70;
+  --color-canvas: #e6e9fb;
+  --color-line: #dfe2f4;
+  --color-brand: #474cc4;
 }
 
-/* --accent is set per module by the layout (see src/app/modules.ts). */
+/* Modelling clay: lit from the top left, shaded inside at the bottom right, with a soft shadow in the colour of the category.
+   Inline: --accent is read where the class is used, not on :root. */
+@theme inline {
+  --shadow-clay: 0 10px 24px -8px color-mix(in srgb, var(--accent) 26%, transparent), inset 0 2px 3px rgb(255 255 255 / 0.9), inset -3px -5px 9px color-mix(in srgb, var(--accent) 12%, transparent);
+  --shadow-clay-sm: 0 3px 7px -2px color-mix(in srgb, var(--accent) 28%, transparent), inset 0 1px 2px rgb(255 255 255 / 0.9), inset -1px -2px 4px color-mix(in srgb, var(--accent) 16%, transparent);
+  /* On a full colour */
+  --shadow-clay-color: 0 8px 16px -6px color-mix(in srgb, var(--accent) 60%, transparent), inset 2px 3px 5px rgb(255 255 255 / 0.3), inset -3px -5px 9px rgb(20 16 60 / 0.24);
+  --shadow-clay-dot: inset 1px 2px 2px rgb(255 255 255 / 0.45), inset -1px -2px 3px rgb(20 20 60 / 0.25);
+  /* Pressed in: a button held down, a field, the groove around tabs, an empty post */
+  --shadow-clay-in: inset 2px 3px 6px color-mix(in srgb, var(--accent) 26%, transparent), inset -1px -2px 3px rgb(255 255 255 / 0.9);
+}
+
+/* Outside any category: same value as BRAND (src/app/modules.ts). AccentZone sets it for each category. */
 :root {
-  --accent: #2563eb;
+  --accent: #474cc4;
 }
 
 html,
@@ -27,6 +40,30 @@ body {
   overflow-wrap: break-word;
 }
 
+/* The colour of the category as a gradient, from a neighbouring hue: under white text only. */
+@utility accent-fill {
+  background-color: var(--accent);
+  background-image: linear-gradient(135deg, oklch(from var(--accent) calc(l + 0.06) calc(c + 0.03) calc(h + 24)), var(--accent) 75%);
+}
+
+/* The page of a category: its colour, very light, with the hues around it. Fixed, for the glass to let through.
+   The lightness is the same for every category, so that grey text and links stay readable on it. */
+@utility accent-page {
+  isolation: isolate;
+  &::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    background:
+      radial-gradient(min(40rem, 90vw) 34rem at 4% 6%, oklch(from var(--accent) 0.885 calc(c * 0.3 + 0.022) h) 0%, transparent 72%),
+      radial-gradient(min(36rem, 90vw) 32rem at 100% 0%, oklch(from var(--accent) 0.9 calc(c * 0.3 + 0.015) calc(h + 30)) 0%, transparent 72%),
+      radial-gradient(min(42rem, 90vw) 36rem at 92% 100%, oklch(from var(--accent) 0.885 calc(c * 0.3 + 0.022) h) 0%, transparent 72%),
+      radial-gradient(min(36rem, 90vw) 32rem at 0% 100%, oklch(from var(--accent) 0.9 calc(c * 0.3 + 0.015) calc(h - 30)) 0%, transparent 72%),
+      oklch(from var(--accent) 0.95 calc(c * 0.12) h);
+  }
+}
+
 /* By default, neither is ever narrower than its longest word. */
 fieldset {
   min-width: 0;
@@ -35,7 +72,22 @@ legend {
   max-width: 100%;
 }
 
+/* Glass, for what stays in place while the page moves (navigation, bars). What is touched or read is clay. */
+@utility glass {
+  background-color: rgb(255 255 255 / 0.76);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  box-shadow:
+    0 12px 32px -12px rgb(60 64 150 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 -10px 18px -12px rgb(255 255 255 / 0.8);
+  backdrop-filter: blur(18px) saturate(1.7);
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: white;
+    backdrop-filter: none;
+  }
+}
+
 /* Floating messages: just above the portal's tab bar on a phone. */
 @utility bottom-above-tabs {
-  bottom: calc(5rem + env(safe-area-inset-bottom));
+  bottom: calc(6.5rem + env(safe-area-inset-bottom));
 }

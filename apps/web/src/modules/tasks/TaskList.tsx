@@ -104,7 +104,7 @@ function TaskRow({ task, today, person, assigneeName, onEdit }: { task: Task; to
         onClick={() => setTaskDone(task.id, !done)}
         className={cn(
           'mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
-          done ? 'border-(--accent) bg-(--accent) text-white' : 'border-slate-400 bg-white hover:border-(--accent)',
+          done ? 'border-(--accent) accent-fill text-white' : 'border-slate-400 bg-white hover:border-(--accent)',
         )}
       >
         {done && <Check className="size-3.5" />}

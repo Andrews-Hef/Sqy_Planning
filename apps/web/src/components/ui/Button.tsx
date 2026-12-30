@@ -8,10 +8,10 @@ type Size = 'sm' | 'md'
 
 const variants: Record<Variant, string> = {
   // Primary follows the current module's accent colour.
-  primary: 'bg-(--accent) text-white shadow-sm hover:brightness-110',
-  secondary: 'bg-white text-ink border border-line shadow-sm hover:bg-slate-50',
-  ghost: 'text-ink-soft hover:bg-slate-100 hover:text-ink',
-  danger: 'bg-white text-red-600 border border-red-200 hover:bg-red-50',
+  primary: 'accent-fill text-white shadow-clay-color hover:brightness-110',
+  secondary: 'bg-white text-ink shadow-clay-sm hover:text-(--accent)',
+  ghost: 'text-ink-soft hover:bg-(--accent)/8 hover:text-ink',
+  danger: 'bg-white text-red-700 shadow-clay-sm hover:bg-red-50',
 }
 
 /** A minimum height: a label that wraps on a narrow screen makes the button taller. `h-fit` keeps a taller neighbour from stretching it. */
@@ -21,7 +21,7 @@ const sizes: Record<Size, string> = {
 }
 
 const base =
-  'inline-flex items-center justify-center rounded-full text-center font-semibold transition disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
+  'inline-flex items-center justify-center rounded-2xl text-center font-semibold transition active:translate-y-px active:shadow-clay-in motion-reduce:active:translate-y-0 disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
@@ -72,7 +72,7 @@ export function IconButton({ className, type = 'button', ...rest }: ButtonHTMLAt
     <button
       type={type}
       className={cn(
-        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition hover:bg-slate-100 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-xl text-ink-soft transition hover:bg-(--accent)/8 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
         className,
       )}
       {...rest}

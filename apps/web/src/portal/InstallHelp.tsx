@@ -20,7 +20,7 @@ export function InstallHelp() {
   }
 
   return (
-    <Card className="mb-6 flex items-start gap-3 p-4">
+    <Card className="mt-3 flex items-start gap-3 p-4">
       <Smartphone className="mt-0.5 size-5 shrink-0 text-(--accent)" />
       <div className="min-w-0 flex-1 text-sm">
         <h2 className="font-semibold">Installer Rassemble sur votre téléphone</h2>
