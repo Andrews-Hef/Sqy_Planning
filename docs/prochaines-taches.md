@@ -6,7 +6,7 @@
 
 ## Où on en est (24 décembre 2026)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 8 partielles et 7 à faire**. Tout ce qui est coché ci-dessous est réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58), qui attend l'accord du groupe avant d'entrer dans `dev`.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **49 sont faites, 8 partielles et 7 à faire**. Tout ce qui est coché ci-dessous est réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58), entrée dans `dev` le 24 décembre 2026.
 
 ### Fait
 
@@ -32,7 +32,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 **1. Le groupe**
 
-- [ ] Essayer puis accepter la proposition 58. Elle contient toutes les autres propositions ouvertes (30 à 57) : fermer à la main celles qui resteraient ouvertes, dont la 38.
+- [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
 - [ ] Répondre aux 17 questions de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
 - [ ] Rendre obligatoires les tests sur la base avant d'accepter une proposition.
