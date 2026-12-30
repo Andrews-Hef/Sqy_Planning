@@ -14,5 +14,3 @@ export const METHODS: Record<PaymentMethod, string> = {
   cheque: 'Chèque',
   especes: 'Espèces',
 }
-
-export const monthKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}`

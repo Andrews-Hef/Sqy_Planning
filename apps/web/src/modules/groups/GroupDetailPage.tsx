@@ -1,34 +1,39 @@
-import { ArrowLeft, Clock, Crown, MapPin, Pencil, SearchX, Trash2, UserPlus, X } from 'lucide-react'
+import { Clock, Crown, MapPin, Pencil, SearchX, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { BackLink } from '../../components/ui/BackLink'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
-import { Card } from '../../components/ui/Card'
-import { Modal } from '../../components/ui/Modal'
+import { Card, CardHeader } from '../../components/ui/Card'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { PeoplePicker } from '../../components/ui/PeoplePicker'
-import { cn, fullName } from '../../lib/format'
+import { byLastName, cn, fullName } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { AddMembersButton } from './AddMembersButton'
+import { GroupBadges } from './GroupBadges'
 import { GroupChat } from './GroupChat'
+import { GroupLinks } from './GroupLinks'
+import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
+import { GroupRequests } from './GroupRequests'
 import { GROUP_CATEGORIES } from './groupMeta'
 
 export function GroupDetailPage() {
   const { groupId } = useParams()
   const navigate = useNavigate()
   const group = useAppStore((s) => s.groups.find((g) => g.id === groupId))
-  const addGroupMembers = useAppStore((s) => s.addGroupMembers)
   const removeGroupMember = useAppStore((s) => s.removeGroupMember)
   const removeGroup = useAppStore((s) => s.removeGroup)
   const peopleById = usePeopleById()
-  const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
+  const history = useHistory(group && `groups/${group.id}`)
 
   if (!group) {
     return (
       <Card>
-        <EmptyState icon={<SearchX className="size-6" />} title="Groupe introuvable">
+        <EmptyState icon={<SearchX className="size-6" />} title="Groupe introuvable" page>
           <Link to="/groups" className="font-semibold text-(--accent) hover:underline">
             Retour aux groupes
           </Link>
@@ -41,10 +46,10 @@ export function GroupDetailPage() {
   const members = group.memberIds
     .map((id) => peopleById.get(id))
     .filter((p) => p !== undefined)
-    .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || a.lastName.localeCompare(b.lastName, 'fr'))
+    .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || byLastName(a, b))
 
   const remove = () => {
-    if (confirm(`Supprimer le groupe « ${group.name} » et sa discussion ?`)) {
+    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres et ses liens ?`)) {
       removeGroup(group.id)
       navigate('/groups')
     }
@@ -52,25 +57,26 @@ export function GroupDetailPage() {
 
   return (
     <>
-      <Link to="/groups" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-ink">
-        <ArrowLeft className="size-4" /> Groupes
-      </Link>
+      <BackLink to="/groups">Groupes</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+              <GroupBadges group={group} />
+            </div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight">{group.name}</h1>
             {group.description && <p className="mt-1 max-w-2xl text-ink-soft">{group.description}</p>}
             <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-soft">
               {group.schedule && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Clock className="size-4" /> {group.schedule}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <Clock className="size-4 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
                 </span>
               )}
               {group.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" /> {group.location}
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{group.location}</span>
                 </span>
               )}
             </div>
@@ -86,15 +92,24 @@ export function GroupDetailPage() {
         </div>
       </Card>
 
-      <div className="grid gap-6 lg:grid-cols-5">
+      <GroupRequests group={group} className="mb-6" />
+      {history.ready ? (
+        <GroupMeetings group={group} history={history} className="mb-6" />
+      ) : (
+        <Card className="mb-6">
+          <CardHeader title="Prochaines rencontres" />
+          <HistoryPending error={history.error} retry={history.retry} />
+        </Card>
+      )}
+      <GroupLinks group={group} className="mb-6" />
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-2">
           <div className="flex items-center justify-between border-b border-line px-5 py-4">
             <h2 className="font-semibold">
               Inscrits <span className="font-normal text-ink-soft">({members.length})</span>
             </h2>
-            <Button size="sm" onClick={() => setAdding(true)}>
-              <UserPlus className="size-4" /> Ajouter
-            </Button>
+            <AddMembersButton group={group} />
           </div>
           <ul className="divide-y divide-line">
             {members.map((p) => (
@@ -126,22 +141,10 @@ export function GroupDetailPage() {
             <h2 className="font-semibold">Discussion</h2>
             <p className="text-sm text-ink-soft">Visible par les membres du groupe</p>
           </div>
-          <GroupChat groupId={group.id} className="flex-1" />
+          {history.ready ? <GroupChat groupId={group.id} className="flex-1" /> : <HistoryPending error={history.error} retry={history.retry} />}
         </Card>
       </div>
 
-      <Modal open={adding} onClose={() => setAdding(false)} title={`Ajouter au groupe « ${group.name} »`}>
-        {adding && (
-          <PeoplePicker
-            excludeIds={group.memberIds}
-            onCancel={() => setAdding(false)}
-            onConfirm={(ids) => {
-              addGroupMembers(group.id, ids)
-              setAdding(false)
-            }}
-          />
-        )}
-      </Modal>
       <GroupFormModal open={editing} onClose={() => setEditing(false)} group={group} />
     </>
   )

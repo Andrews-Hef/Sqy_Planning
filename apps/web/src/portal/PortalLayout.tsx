@@ -3,12 +3,17 @@ import { useState, type CSSProperties } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { ChangePasswordModal } from '../auth/ChangePasswordModal'
 import { Logo } from '../components/layout/Sidebar'
+import { AccentZone } from '../components/ui/AccentZone'
 import { Avatar } from '../components/ui/Avatar'
+import { IconButton } from '../components/ui/Button'
 import { cn, fullName } from '../lib/format'
+import { usePageScroll } from '../lib/pageScroll'
+import { usePageTitle } from '../lib/pageTitle'
 import { useAppStore } from '../store/useAppStore'
-import { useAuthStore } from '../store/useAuthStore'
+import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
+import { InstallHelp } from './InstallHelp'
 
-export const PORTAL_TABS = [
+const PORTAL_TABS = [
   { to: '/portal', label: 'Accueil', icon: House, color: '#2563eb', end: true },
   { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, color: '#16a34a', end: false },
   { to: '/portal/events', label: 'Événements', icon: Ticket, color: '#0891b2', end: false },
@@ -19,53 +24,49 @@ export const PORTAL_TABS = [
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
 export function PortalLayout() {
   const { pathname } = useLocation()
+  usePageScroll()
   const people = useAppStore((s) => s.people)
   const currentUserId = useAppStore((s) => s.currentUserId)
-  const isAdmin = useAuthStore((s) => s.session?.user.role === 'admin')
+  const donationUrl = useAppStore((s) => s.organization.donationUrl)
+  const isAdmin = useIsAdmin()
+  const delegated = useAppStore((s) => s.permissions.length > 0)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
   const me = people.find((p) => p.id === currentUserId)
-  const tab = [...PORTAL_TABS].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? PORTAL_TABS[0]
+  // The Give tab only exists when a payment link is set.
+  const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
+  const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
+  // Announcements are opened from the home page, without a tab of their own.
+  usePageTitle(pathname === '/portal/announcements' ? 'Annonces' : tab.label)
 
   return (
-    <div className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-24 sm:pb-10" style={{ '--accent': tab.color } as CSSProperties}>
-      <header className="sticky top-0 z-30 border-b border-line bg-white/85 backdrop-blur">
-        <div className="mx-auto flex max-w-2xl items-center gap-3 px-4 py-3">
+    <AccentZone color={tab.color} className="min-h-full bg-linear-to-b from-amber-50/70 via-canvas to-sky-50/60 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-10">
+      <header className="sticky top-0 z-30 border-b border-line bg-white/85 pt-[env(safe-area-inset-top)] backdrop-blur">
+        <div className="mx-auto flex max-w-2xl items-center gap-2 px-4 sm:gap-3 py-3">
           <Logo />
-          {isAdmin && (
+          {(isAdmin || delegated) && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
-              <ArrowLeft className="size-3.5" /> Admin
+              <ArrowLeft className="size-3.5" /> {isAdmin ? 'Admin' : 'Gestion'}
             </Link>
           )}
           {me && (
-            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && 'ml-auto')}>
+            <div className={cn('flex min-w-0 items-center gap-2', !isAdmin && !delegated && 'ml-auto')}>
               <Avatar person={me} size="sm" />
-              <span className="max-w-32 truncate text-sm font-semibold">{fullName(me)}</span>
+              <span className="truncate text-sm font-semibold sm:hidden">{me.firstName}</span>
+              <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
-          <button
-            type="button"
-            onClick={() => setChangingPassword(true)}
-            aria-label="Changer mon mot de passe"
-            title="Changer mon mot de passe"
-            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
-          >
+          <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">
             <KeyRound className="size-4" />
-          </button>
+          </IconButton>
           <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
-          <button
-            type="button"
-            onClick={logout}
-            aria-label="Se déconnecter"
-            title="Se déconnecter"
-            className="rounded-lg p-1.5 text-ink-soft transition hover:bg-slate-100 hover:text-ink"
-          >
+          <IconButton onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">
             <LogOut className="size-4" />
-          </button>
+          </IconButton>
         </div>
         {/* Desktop tabs */}
         <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">
-          {PORTAL_TABS.map((t) => (
+          {tabs.map((t) => (
             <NavLink
               key={t.to}
               to={t.to}
@@ -85,12 +86,13 @@ export function PortalLayout() {
       </header>
 
       <main className="mx-auto max-w-2xl px-4 py-6">
+        {pathname === '/portal' && <InstallHelp />}
         <Outlet />
       </main>
 
       {/* Mobile tab bar */}
-      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 backdrop-blur sm:hidden">
-        {PORTAL_TABS.map((t) => (
+      <nav aria-label="Portail" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur sm:hidden">
+        {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
@@ -105,6 +107,6 @@ export function PortalLayout() {
           </NavLink>
         ))}
       </nav>
-    </div>
+    </AccentZone>
   )
 }

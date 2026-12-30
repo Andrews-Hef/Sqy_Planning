@@ -1,8 +1,13 @@
+import { useAccess } from '../../app/useAccess'
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
+import type { PlanInput } from '../../store/services'
+import { changesSince } from '../../lib/changes'
+import { addDays, editedInstant, mondayOf, todayIn, wallClock } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { Plan } from '@rassemble/shared'
 
@@ -14,17 +19,8 @@ interface Props {
   onSaved?: (planId: string) => void
 }
 
-const toLocalParts = (iso: string) => {
-  const d = new Date(iso)
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
-}
-
-function nextSunday() {
-  const d = new Date()
-  d.setDate(d.getDate() + ((7 - d.getDay()) % 7 || 7))
-  return d.toISOString()
-}
+/** The Sunday after `today`, never today. */
+const nextSunday = (today: string) => addDays(mondayOf(addDays(today, 1)), 6)
 
 export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
   // Remount the form on every open so it starts from fresh values.
@@ -36,6 +32,7 @@ export function PlanFormModal({ open, onClose, plan, onSaved }: Props) {
 }
 
 function PlanForm(props: Omit<Props, 'open'>) {
+  const { can } = useAccess()
   const hasTypes = useAppStore((s) => s.serviceTypes.length > 0)
   if (!hasTypes) {
     return (
@@ -45,9 +42,7 @@ function PlanForm(props: Omit<Props, 'open'>) {
           <Button variant="secondary" onClick={props.onClose}>
             Fermer
           </Button>
-          <Link to="/services/setup" onClick={props.onClose} className="inline-flex h-10 items-center rounded-xl bg-(--accent) px-4 font-semibold text-white">
-            Configurer
-          </Link>
+          {can('teams') && <ButtonLink to="/services/setup">Configurer</ButtonLink>}
         </div>
       </div>
     )
@@ -55,18 +50,21 @@ function PlanForm(props: Omit<Props, 'open'>) {
   return <PlanFields {...props} />
 }
 
-function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
+function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
+  /** The plan as it was when the form opened: `current` follows what others save meanwhile. */
+  const [plan] = useState(current)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
+  const timeZone = useAppStore((s) => s.timeZone)
   const addPlan = useAppStore((s) => s.addPlan)
   const updatePlan = useAppStore((s) => s.updatePlan)
 
-  const initial = plan ? toLocalParts(plan.date) : { date: toLocalParts(nextSunday()).date, time: serviceTypes[0].defaultTime }
+  const start0 = plan && wallClock(plan.date, timeZone)
   const [serviceTypeId, setServiceTypeId] = useState(plan?.serviceTypeId ?? serviceTypes[0].id)
   const [title, setTitle] = useState(plan?.title ?? serviceTypes[0].name)
   const [series, setSeries] = useState(plan?.series ?? '')
-  const [date, setDate] = useState(initial.date)
-  const [time, setTime] = useState(initial.time)
-  const [error, setError] = useState('')
+  const [date, setDate] = useState(start0?.date ?? nextSunday(todayIn(timeZone)))
+  const [time, setTime] = useState(start0?.time ?? serviceTypes[0].defaultTime)
+  const { error, setError, saving, save } = useSave()
   const templateSize = serviceTypes.find((t) => t.id === serviceTypeId)?.template.length ?? 0
 
   const changeType = (id: string) => {
@@ -78,20 +76,20 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
     if (!plan) setTime(next.defaultTime)
   }
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (!title.trim() || !date || !time) {
+    const start = editedInstant(date, time, timeZone, plan?.date)
+    if (!title.trim() || !start) {
       setError('Le titre, la date et l’heure sont requis.')
       return
     }
-    const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: new Date(`${date}T${time}`).toISOString() }
-    if (plan) {
-      updatePlan(plan.id, input)
-      onSaved?.(plan.id)
-    } else {
-      onSaved?.(addPlan(input))
-    }
-    onClose()
+    const input = { serviceTypeId, title: title.trim(), series: series.trim() || undefined, date: start }
+    const saved = await save(async (newId) => {
+      if (plan) await updatePlan(plan.id, changesSince<PlanInput>(plan, input))
+      const id = plan?.id ?? (await addPlan(input, newId))
+      onSaved?.(id)
+    })
+    if (saved) onClose()
   }
 
   return (
@@ -126,12 +124,14 @@ function PlanFields({ plan, onClose, onSaved }: Omit<Props, 'open'>) {
             : 'Ce type n’a pas encore de modèle : le déroulé partira vide. Depuis un plan, « Enregistrer comme modèle » en crée un.'}
         </p>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onClose}>
           Annuler
         </Button>
-        <Button type="submit">{plan ? 'Enregistrer' : 'Créer le plan'}</Button>
+        <Button type="submit" disabled={saving}>
+          {plan ? 'Enregistrer' : 'Créer le plan'}
+        </Button>
       </div>
     </form>
   )

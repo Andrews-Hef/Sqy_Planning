@@ -1,7 +1,9 @@
 import { LogIn } from 'lucide-react'
 import { useEffect, useState, type CSSProperties, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Logo } from '../components/layout/Sidebar'
 import { Button } from '../components/ui/Button'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input } from '../components/ui/Field'
 import { api } from '../lib/api'
 import { churchLabel } from '../lib/format'
@@ -14,10 +16,12 @@ export function LoginPage() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [church, setChurch] = useState('')
+  const [publicPage, setPublicPage] = useState(false)
 
   // Public endpoint: the church's name, before anyone signs in. Purely cosmetic, so errors are ignored.
   useEffect(() => {
     api.organization.getPublic().then((o) => setChurch(churchLabel(o)), () => {})
+    api.publicPage.get().then((p) => setPublicPage(p.enabled), () => {})
   }, [])
 
   const submit = async (e: FormEvent) => {
@@ -42,7 +46,7 @@ export function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center gap-1">
           <Logo />
-          {church && <p className="text-sm text-ink-soft">{church}</p>}
+          {church && <p className="max-w-full text-center text-sm text-ink-soft">{church}</p>}
         </div>
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-white p-6 shadow-sm">
           <div>
@@ -55,15 +59,18 @@ export function LoginPage() {
           <Field label="Mot de passe">
             <Input type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
           </Field>
-          {error && (
-            <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-              {error}
-            </p>
-          )}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
           <Button type="submit" className="w-full" disabled={busy}>
             <LogIn className="size-4" /> {busy ? 'Connexion…' : 'Se connecter'}
           </Button>
         </form>
+        {publicPage && (
+          <p className="mt-4 text-center text-sm">
+            <Link to="/bienvenue" className="font-semibold text-(--accent) hover:underline">
+              Découvrir l’église
+            </Link>
+          </p>
+        )}
         {import.meta.env.DEV && (
           <p className="mt-4 text-center text-xs text-ink-soft">
             Démo : <b>julien.roux@exemple.fr</b> (admin) ou <b>sophie.martin@exemple.fr</b> (membre), mot de passe <b>rassemble</b>

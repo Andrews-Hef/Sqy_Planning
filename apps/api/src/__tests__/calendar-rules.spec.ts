@@ -4,9 +4,16 @@ import { describe, expect, it } from 'vitest'
 import { CreateEventDto } from '../calendar/calendar.controller'
 import { CreateRegistrationDto } from '../calendar/registrations.controller'
 import { CreateResourceDto } from '../calendar/resources.controller'
-import { bookingConflicts, initialStatus, overlaps, toPromote, type ResourceInfo } from '../calendar/rules'
+import { bookingConflicts, eventFields, formatSlot, initialStatus, overlaps, toPromote, type ResourceInfo } from '../calendar/rules'
 
 const at = (hh: number, mm = 0) => new Date(Date.UTC(2027, 0, 9, hh, mm))
+
+describe('formatSlot', () => {
+  it('écrit « 1er » le premier jour du mois, au fuseau de l’église', () => {
+    expect(formatSlot(new Date('2026-12-31T23:30:00Z'), 60)).toBe('ven. 1er janv., 00:30–01:30')
+    expect(formatSlot(new Date('2026-12-21T18:30:00Z'), 150)).toBe('lun. 21 déc., 19:30–22:00')
+  })
+})
 
 describe('overlaps', () => {
   it('détecte un chevauchement, pas deux créneaux qui se suivent', () => {
@@ -102,5 +109,19 @@ describe('DTO', () => {
     expect((await errors(CreateResourceDto, { name: 'Tables', kind: 'equipment', quantity: 20 })).props).toEqual([])
     expect((await errors(CreateRegistrationDto, { seats: 0 })).props).toEqual(['seats'])
     expect((await errors(CreateRegistrationDto, { seats: 2, answer: ' Végétarien ' })).dto.answer).toBe('Végétarien')
+  })
+})
+
+describe('eventFields : ce qui se compare entre deux saisies', () => {
+  it('ni l’ordre des salles, ni les places déjà prises', () => {
+    const [a, b] = [{ resourceId: 'a', quantity: 1 }, { resourceId: 'b', quantity: 2 }]
+    expect(eventFields({ bookings: [b, a] })).toEqual({ bookings: [a, b] })
+    expect(eventFields({ registration: { maxPerSignup: 1, question: '', confirmedSeats: 4, waitlistSeats: 1 } })).toEqual({ registration: { capacity: null, deadline: null, maxPerSignup: 1, question: '' } })
+  })
+
+  it('ne rajoute pas un champ absent, garde la fermeture des inscriptions et supporte une valeur mal formée', () => {
+    expect(eventFields({ title: 'x' })).toEqual({ title: 'x' })
+    expect(eventFields({ registration: null })).toEqual({ registration: null })
+    expect(eventFields({ bookings: [null, 3] })).toEqual({ bookings: [null, 3] })
   })
 })

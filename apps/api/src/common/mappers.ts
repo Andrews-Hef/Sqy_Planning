@@ -3,24 +3,52 @@
  * dates → chaînes ISO, Decimal → number, null → champ absent.
  */
 import type {
+  Announcement,
+  Arrangement,
+  AuthUser,
   Assignment,
   CalendarEvent,
   CheckIn,
   Donation,
+  EventRequest,
+  Form,
+  FormResponse,
   Group,
+  GroupJoinRequest,
+  GroupLink,
+  GroupMeeting,
   GroupMessage,
+  Headcount,
+  Household,
+  ListCriteria,
+  OpenPosition,
+  Pathway,
+  PathwayFollowUp,
   Person,
+  PersonList,
+  PublicPerson,
   Plan,
   PlanItem,
   Registration,
   Resource,
+  ReviewedRequest,
+  ServicePreference,
   ServiceType,
+  FullSong,
   Song,
+  SongLink,
+  SongLyrics,
+  SongSection,
+  Task,
   Team,
   TemplateItem,
   Unavailability,
 } from '@rassemble/shared'
+import { can } from '../auth/decorators'
+import { toFormAnswers } from '../forms/rules'
 import type * as db from '../generated/prisma/client'
+import { wallClock } from '../groups/rules'
+import { dayMoment, memberPlansSince } from '../services/rules'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 const opt = <T>(v: T | null): T | undefined => (v === null ? undefined : v)
@@ -41,15 +69,83 @@ export const toPerson = (p: db.Person): Person => ({
   notes: opt(p.notes),
 })
 
-/** What a member may see of someone else: name and status, no contact details. */
-export const toPublicPerson = (p: db.Person): Person => ({
-  ...toPerson(p),
-  email: '',
-  phone: '',
-  address: '',
-  city: '',
-  birthdate: undefined,
-  notes: undefined,
+/**
+ * What a member may see of someone else: name and status only. No contact
+ * details, gender, tags or arrival date. Fields are listed one by one so a new
+ * column of Person is never shown to members by accident.
+ */
+export const toPublicPerson = (p: db.Person): PublicPerson => ({
+  id: p.id,
+  firstName: p.firstName,
+  lastName: p.lastName,
+  status: p.status,
+})
+
+export const HOUSEHOLD_INCLUDE = { members: { select: { personId: true, role: true }, orderBy: { role: 'asc' } } } as const
+
+export const toHousehold = (h: db.Household & { members: { personId: string; role: db.HouseholdRole }[] }): Household => ({
+  id: h.id,
+  name: h.name,
+  members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
+})
+
+export const toPersonList = (l: db.PersonList): PersonList => ({ id: l.id, name: l.name, criteria: l.criteria as ListCriteria })
+
+export const toTask = (t: db.Task): Task => ({
+  id: t.id,
+  title: t.title,
+  details: t.details,
+  dueDate: t.dueDate ? day(t.dueDate) : undefined,
+  assigneeId: opt(t.assigneeId),
+  personId: opt(t.personId),
+  createdAt: t.createdAt.toISOString(),
+  doneAt: t.doneAt?.toISOString(),
+})
+
+export const PATHWAY_INCLUDE = { steps: { orderBy: { position: 'asc' } } } as const
+
+export const toPathway = (p: db.Pathway & { steps: db.PathwayStep[] }): Pathway => ({
+  id: p.id,
+  name: p.name,
+  steps: p.steps.map((s) => ({ id: s.id, name: s.name, days: opt(s.days) })),
+})
+
+export const FOLLOW_UP_INCLUDE = { events: { orderBy: { id: 'asc' } } } as const
+
+export const toFollowUp = (f: db.PathwayFollowUp & { events: db.PathwayEvent[] }): PathwayFollowUp => ({
+  id: f.id,
+  pathwayId: f.pathwayId,
+  personId: f.personId,
+  stepId: opt(f.stepId),
+  enteredAt: f.enteredAt.toISOString(),
+  assigneeId: opt(f.assigneeId),
+  outcome: opt(f.outcome),
+  endedAt: f.endedAt?.toISOString(),
+  events: f.events.map((e) => ({ kind: e.kind, stepId: opt(e.stepId), at: e.at.toISOString() })),
+})
+
+export const FORM_INCLUDE = { questions: { include: { options: { orderBy: { position: 'asc' } } }, orderBy: { position: 'asc' } } } as const satisfies db.Prisma.FormInclude
+
+/** Without any count: who answered, or how many, is for the admins only. */
+export const toForm = (f: db.Prisma.FormGetPayload<{ include: typeof FORM_INCLUDE }>): Form => ({
+  id: f.id,
+  title: f.title,
+  intro: f.intro,
+  deadline: f.deadline ? day(f.deadline) : undefined,
+  status: f.status,
+  revision: f.revision,
+  questions: f.questions.map((q) => ({ id: q.id, title: q.title, help: q.help, type: q.type, required: q.required, options: q.options.map(({ id, name }) => ({ id, name })) })),
+  createdAt: f.createdAt.toISOString(),
+})
+
+export const RESPONSE_INCLUDE = { answers: { include: { question: { select: { type: true } } }, orderBy: { id: 'asc' } } } as const satisfies db.Prisma.FormResponseInclude
+
+export const toFormResponse = (r: db.Prisma.FormResponseGetPayload<{ include: typeof RESPONSE_INCLUDE }>): FormResponse => ({
+  formId: r.formId,
+  personId: r.personId,
+  createdAt: r.createdAt.toISOString(),
+  updatedAt: r.updatedAt.toISOString(),
+  answers: toFormAnswers(r.answers),
 })
 
 /** Teams are always loaded with the ids of their service types. */
@@ -84,10 +180,67 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   id: t.id,
   name: t.name,
   defaultTime: t.defaultTime,
+  category: t.category,
   template: toTemplate(t.template),
 })
 
-export const toSong = (s: db.Song): Song => ({ id: s.id, title: s.title, author: s.author, key: s.key, ccli: s.ccli, link: s.link, lyrics: s.lyrics })
+export const SECTION_TYPES = ['couplet', 'pre-refrain', 'refrain', 'pont', 'intro', 'fin', 'autre'] as const
+const SECTION_TYPE_SET = new Set<string>(SECTION_TYPES)
+
+/** Sections are JSON in the database: keep only well-formed ones, in order. */
+export function toSections(json: unknown): SongSection[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is Record<string, unknown> => typeof it === 'object' && it !== null && SECTION_TYPE_SET.has(String(it.type)) && typeof it.text === 'string')
+    .map((it) => ({
+      type: it.type as SongSection['type'],
+      ...(Number.isInteger(it.number) && (it.number as number) > 0 && { number: it.number as number }),
+      text: it.text as string,
+    }))
+}
+
+export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
+
+/** Links are JSON in the database: keep only well-formed ones, in order. */
+export function toSongLinks(json: unknown): SongLink[] {
+  if (!Array.isArray(json)) return []
+  return json
+    .filter((it): it is SongLink => typeof it === 'object' && it !== null && typeof it.label === 'string' && typeof it.url === 'string')
+    .map(({ label, url }) => ({ label, url }))
+}
+
+export const toArrangement = (a: db.Arrangement): Arrangement => ({ id: a.id, name: a.name, key: a.key, tempo: opt(a.tempo), link: a.link, chart: a.chart })
+
+export const toSongLyrics = (s: Pick<db.Song, 'id' | 'sections'>): SongLyrics => ({ id: s.id, sections: toSections(s.sections) })
+
+/** Loads a song in the shape toSong expects: the default arrangement comes first. */
+export const SONG_INCLUDE = { arrangements: { orderBy: [{ position: 'asc' }, { id: 'asc' }] } } satisfies db.Prisma.SongInclude
+
+export const toSong = (s: db.Song & { arrangements: db.Arrangement[] }): FullSong => {
+  const { sections } = toSongLyrics(s)
+  return {
+    id: s.id,
+    title: s.title,
+    author: s.author,
+    key: s.arrangements[0]?.key ?? '',
+    ccli: s.ccli,
+    link: s.arrangements[0]?.link ?? '',
+    links: toSongLinks(s.links),
+    hasLyrics: sections.some(hasText),
+    sections,
+    arrangements: s.arrangements.map(toArrangement),
+  }
+}
+
+/**
+ * For /bootstrap, without the lyrics. Only library and planning managers learn whether a song has any.
+ * `sections` stays, always empty: a tab opened before an update still reads it, and what it saves over lyrics it
+ * does not have is refused (see checkPrevious).
+ */
+export const toSongFor = (user: AuthUser) => (s: Parameters<typeof toSong>[0]): Song & { sections: never[] } => {
+  const { hasLyrics, ...song } = toSong(s)
+  return { ...song, sections: [], ...((can(user, 'songs') || can(user, 'planning')) && { hasLyrics }) }
+}
 
 export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   id: u.id,
@@ -95,6 +248,16 @@ export const toUnavailability = (u: db.Unavailability): Unavailability => ({
   startDate: day(u.startDate),
   endDate: day(u.endDate),
   reason: u.reason,
+})
+
+export const PREFERENCE_INCLUDE = { serviceTypes: { select: { id: true } } } as const
+
+export const toServicePreference = (p: db.ServicePreference & { serviceTypes: { id: string }[] }): ServicePreference => ({
+  personId: p.personId,
+  maxPerMonth: opt(p.maxPerMonth),
+  serviceTypeIds: p.serviceTypes.map((t) => t.id),
+  moments: p.moments,
+  withHousehold: p.withHousehold,
 })
 
 export const toPlanItem = (it: db.PlanItem): PlanItem => ({
@@ -105,6 +268,8 @@ export const toPlanItem = (it: db.PlanItem): PlanItem => ({
   description: opt(it.description),
   personId: opt(it.personId),
   songId: opt(it.songId),
+  arrangementId: opt(it.arrangementId),
+  songKey: opt(it.songKey),
 })
 
 export const toAssignment = (a: db.Assignment): Assignment => ({
@@ -121,9 +286,28 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   title: p.title,
   series: opt(p.series),
   date: p.date.toISOString(),
+  moment: dayMoment(p.date),
   items: [...p.items].sort((a, b) => a.position - b.position).map(toPlanItem),
   assignments: p.assignments.map(toAssignment),
 })
+
+/** Members do not learn who else declined; planning managers see every answer. */
+export const toPlanFor = (user: AuthUser) => (p: Parameters<typeof toPlan>[0]): Plan =>
+  toPlan(can(user, 'planning') ? p : { ...p, assignments: p.assignments.filter((a) => a.status !== 'declined' || a.personId === user.personId) })
+
+/**
+ * Historical plan lists support song reports, team setup and attendance. For plans whose full
+ * details are outside the member's normal visibility, only the minimum needed is returned.
+ */
+export const toHistoricalPlanFor = (user: AuthUser, now = new Date()) => (p: Parameters<typeof toPlan>[0]): Plan => {
+  if (can(user, 'planning') || p.date >= memberPlansSince(now) || p.assignments.some((a) => a.personId === user.personId)) {
+    return toPlanFor(user)(p)
+  }
+  const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null })) : []
+  return { ...toPlan({ ...p, items, assignments: [] }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
+}
+
+export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })
 
 /** Prisma include to load a plan in the shape toPlan expects. */
 export const PLAN_INCLUDE = { items: { orderBy: { position: 'asc' } }, assignments: true } as const
@@ -136,6 +320,7 @@ export const toGroup = (g: db.Group & { members: { personId: string }[] }): Grou
   leaderId: opt(g.leaderId),
   schedule: g.schedule,
   location: g.location,
+  access: g.access,
   memberIds: g.members.map((m) => m.personId),
 })
 
@@ -148,6 +333,44 @@ export const toGroupMessage = (m: db.GroupMessage): GroupMessage => ({
   text: m.text,
   sentAt: m.sentAt.toISOString(),
 })
+
+export const toJoinRequest = (r: db.GroupJoinRequest): GroupJoinRequest => ({
+  id: r.id,
+  groupId: r.groupId,
+  personId: r.personId,
+  message: r.message,
+  status: r.status,
+  createdAt: r.createdAt.toISOString(),
+})
+
+export const toGroupLink = (l: db.GroupLink): GroupLink => ({ id: l.id, groupId: l.groupId, title: l.title, url: l.url, note: l.note })
+
+export const MEETING_INCLUDE = { responses: { select: { personId: true, answer: true } }, group: { select: { leaderId: true } } } as const
+type MeetingRow = db.GroupMeeting & { responses: { personId: string; answer: db.MeetingAnswer }[]; group: { leaderId: string | null } }
+
+/** Everyone gets the totals and their own answer; only admins and the group's leader get the names. */
+export const toGroupMeetingFor = (user: AuthUser) => (m: MeetingRow): GroupMeeting => {
+  const start = wallClock(m.start)
+  const count = (answer: db.MeetingAnswer) => m.responses.filter((r) => r.answer === answer).length
+  return {
+    id: m.id,
+    groupId: m.groupId,
+    date: start.date,
+    startTime: start.time,
+    endTime: wallClock(m.end).time,
+    start: m.start.toISOString(),
+    end: m.end.toISOString(),
+    location: m.location,
+    note: m.note,
+    cancelled: m.cancelled,
+    counts: { yes: count('yes'), no: count('no'), maybe: count('maybe') },
+    myAnswer: m.responses.find((r) => r.personId === user.personId)?.answer,
+    // No group: just deleted (snapshot.ts).
+    ...((user.role === 'admin' || m.group?.leaderId === user.personId) && {
+      responses: m.responses.map((r) => ({ personId: r.personId, answer: r.answer })),
+    }),
+  }
+}
 
 export const EVENT_INCLUDE = { bookings: { select: { resourceId: true, quantity: true } } } as const
 type EventRow = db.CalendarEvent & { bookings: { resourceId: string; quantity: number }[] }
@@ -215,6 +438,15 @@ export const toCheckIn = (c: db.CheckIn): CheckIn => ({
   checkedInAt: c.checkedInAt?.toISOString(),
 })
 
+export const toHeadcount = (h: db.Headcount): Headcount => ({
+  id: h.id,
+  eventId: opt(h.eventId),
+  planId: opt(h.planId),
+  total: h.total,
+  adults: opt(h.adults),
+  children: opt(h.children),
+})
+
 export const toDonation = (d: db.Donation): Donation => ({
   id: d.id,
   personId: opt(d.personId),
@@ -224,3 +456,50 @@ export const toDonation = (d: db.Donation): Donation => ({
   date: d.date.toISOString(),
   recurring: d.recurring,
 })
+
+const reviewFields = (r: Pick<db.Announcement, 'status' | 'rejectionReason' | 'authorId' | 'createdAt'>): ReviewedRequest => ({
+  status: r.status,
+  rejectionReason: r.rejectionReason || undefined,
+  authorId: opt(r.authorId),
+  createdAt: r.createdAt.toISOString(),
+})
+
+export const toEventRequest = (r: db.EventRequest): EventRequest => ({
+  id: r.id,
+  title: r.title,
+  start: r.start.toISOString(),
+  durationMin: r.durationMin,
+  location: r.location,
+  description: r.description,
+  roomId: opt(r.roomId),
+  eventId: opt(r.eventId),
+  ...reviewFields(r),
+})
+
+export const toAnnouncement = (a: db.Announcement): Announcement => ({
+  id: a.id,
+  title: a.title,
+  body: a.body,
+  startDate: day(a.startDate),
+  endDate: day(a.endDate),
+  contact: a.contact,
+  eventDate: a.eventDate ? day(a.eventDate) : undefined,
+  eventTime: opt(a.eventTime),
+  location: a.location,
+  audience: a.audience,
+  link: a.link,
+  channels: a.channels,
+  ...reviewFields(a),
+})
+
+/** What a member sees of someone else's announcement: the published content, not who asked nor the review. */
+export const toPublicAnnouncement = (a: db.Announcement): Announcement => ({
+  ...toAnnouncement(a),
+  rejectionReason: undefined,
+  authorId: undefined,
+  createdAt: undefined,
+})
+
+/** Full view for admins and for the author; public view otherwise. */
+export const toAnnouncementFor = (user: AuthUser) => (a: db.Announcement) =>
+  can(user, 'announcements') || a.authorId === user.personId ? toAnnouncement(a) : toPublicAnnouncement(a)

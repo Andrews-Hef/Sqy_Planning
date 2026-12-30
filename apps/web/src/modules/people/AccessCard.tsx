@@ -1,20 +1,26 @@
 import type { AccountLink, Person, Role } from '@rassemble/shared'
-import { Check, Copy, KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
+import { KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { CopyField } from '../../components/ui/CopyField'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { formatDateYear, formatRelative } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { assigneeLossNotice } from '../tasks/taskUtils'
 
-const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Administrateur' }
+const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Super-administrateur' }
 
 /** Who can sign in to the app, from a person's page (admins only). */
-export function AccessCard({ person }: { person: Person }) {
+export function AccessCard({ person, tasksReady }: { person: Person; tasksReady: boolean }) {
   const account = useAppStore((s) => s.accounts.find((a) => a.personId === person.id))
+  const roles = useAppStore((s) => s.accessRoles)
   const me = useAuthStore((s) => s.session?.user.id)
+  const givenNotice = useAppStore((s) => (account && tasksReady ? assigneeLossNotice(s, account.id) : ''))
   const createAccount = useAppStore((s) => s.createAccount)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const newAccountLink = useAppStore((s) => s.newAccountLink)
@@ -23,25 +29,11 @@ export function AccessCard({ person }: { person: Person }) {
   const [email, setEmail] = useState(person.email ?? '')
   const [role, setRole] = useState<Role>('member')
   const [link, setLink] = useState<{ link: AccountLink; kind: 'invite' | 'reset' } | null>(null)
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
-
-  /** Run an API call with a busy flag and an inline error. */
-  const run = async (fn: () => Promise<void>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await fn()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { error, saving: busy, save } = useSave()
 
   const create = (e: FormEvent) => {
     e.preventDefault()
-    void run(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
+    void save(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
   }
 
   const isMe = account?.id === me
@@ -55,10 +47,10 @@ export function AccessCard({ person }: { person: Person }) {
             <Field label="E-mail de connexion">
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
-            <Field label="Rôle">
+            <Field label="Accès de base">
               <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
                 <option value="member">Membre (portail)</option>
-                <option value="admin">Administrateur (tout le back-office)</option>
+                <option value="admin">Super-administrateur (accès complet)</option>
               </Select>
             </Field>
             <Button type="submit" className="w-full" disabled={busy}>
@@ -71,9 +63,10 @@ export function AccessCard({ person }: { person: Person }) {
               {account.status === 'active' ? <Badge tone="green">Actif</Badge> : <Badge tone="amber">Invitation en attente</Badge>}
               {account.role === 'admin' && (
                 <Badge tone="violet">
-                  <ShieldCheck className="size-3" /> Administrateur
+                  <ShieldCheck className="size-3" /> Super-administrateur
                 </Badge>
               )}
+              {roles.filter((r) => account.accessRoleIds?.includes(r.id)).map((r) => <Badge key={r.id}>{r.name}</Badge>)}
               {isMe && <Badge>Vous</Badge>}
             </div>
 
@@ -88,12 +81,18 @@ export function AccessCard({ person }: { person: Person }) {
               </div>
             </dl>
 
-            <Field label="Rôle">
+            <Field label="Accès de base">
               <Select
                 value={account.role}
-                disabled={isMe || busy}
+                disabled={isMe || busy || (account.role === 'admin' && !tasksReady)}
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
-                onChange={(e) => void run(() => updateAccount(account.id, { role: e.target.value as Role }))}
+                onChange={(e) => {
+                  const next = e.target.value as Role
+                  if (next === 'admin' && !confirm('Donner un accès complet, y compris aux dons et aux réglages ? Les rôles délégués seront retirés et les sessions coupées.')) return
+                  if (next === 'member' && !tasksReady) return
+                  if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
+                  void save(() => updateAccount(account.id, { role: next }))
+                }}
               >
                 {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
                   <option key={r} value={r}>
@@ -109,7 +108,7 @@ export function AccessCard({ person }: { person: Person }) {
                   variant="secondary"
                   disabled={busy}
                   onClick={() =>
-                    void run(async () => setLink({ link: await newAccountLink(account.id), kind: account.status === 'active' ? 'reset' : 'invite' }))
+                    void save(async () => setLink({ link: await newAccountLink(account.id), kind: account.status === 'active' ? 'reset' : 'invite' }))
                   }
                 >
                   <Link2 className="size-4" />
@@ -119,9 +118,10 @@ export function AccessCard({ person }: { person: Person }) {
                   <Button
                     variant="ghost"
                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                    disabled={busy}
+                    disabled={busy || !tasksReady}
                     onClick={() => {
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire.`)) void run(() => removeAccount(account.id))
+                      if (!tasksReady) return
+                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire. Les demandes envoyées aux départements avec ce compte seront supprimées.${givenNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès
@@ -134,11 +134,9 @@ export function AccessCard({ person }: { person: Person }) {
 
         {link && <LinkBox person={person} email={account?.email ?? email} {...link} onDone={() => setLink(null)} />}
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-red-700">
-            {error}
-          </p>
-        )}
+        {account && !isMe && !tasksReady && <p className="text-xs text-ink-soft">Pour retirer un accès ou le rôle administrateur, attendez le chargement de la carte « Tâches ».</p>}
+
+        {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
   )
@@ -146,14 +144,7 @@ export function AccessCard({ person }: { person: Person }) {
 
 /** The one-time link, shown once: copy it or send it from the admin's own mail app. */
 function LinkBox({ person, email, link, kind, onDone }: { person: Person; email: string; link: AccountLink; kind: 'invite' | 'reset'; onDone: () => void }) {
-  const [copied, setCopied] = useState(false)
   const url = `${window.location.origin}/invitation/${link.token}`
-
-  const copy = async () => {
-    await navigator.clipboard.writeText(url)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
 
   const subject = kind === 'invite' ? 'Votre accès à Rassemble' : 'Réinitialisation de votre mot de passe Rassemble'
   const body =
@@ -164,12 +155,7 @@ function LinkBox({ person, email, link, kind, onDone }: { person: Person; email:
   return (
     <div className="space-y-3 rounded-xl border border-(--accent)/30 bg-(--accent)/5 p-3">
       <p className="font-semibold">{kind === 'invite' ? 'Lien d’invitation prêt' : 'Lien de réinitialisation prêt'}</p>
-      <div className="flex gap-2">
-        <Input readOnly value={url} aria-label="Lien" onFocus={(e) => e.target.select()} className="font-mono text-xs" />
-        <Button variant="secondary" onClick={() => void copy()} aria-label="Copier le lien">
-          {copied ? <Check className="size-4 text-green-600" /> : <Copy className="size-4" />}
-        </Button>
-      </div>
+      <CopyField value={url} label="Lien" copyLabel="Copier le lien" />
       <a
         href={`mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
         className="inline-flex items-center gap-1.5 font-semibold text-(--accent) hover:underline"

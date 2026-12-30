@@ -1,0 +1,18 @@
+import { createPortal } from 'react-dom'
+import { useAccentStyle } from '../../lib/accent'
+import { useDialog } from '../../lib/useDialog'
+import { Sidebar } from './Sidebar'
+
+/** The sidebar over the page, on a small screen. */
+export function NavDrawer({ onClose }: { onClose: () => void }) {
+  const accent = useAccentStyle()
+  const ref = useDialog<HTMLDivElement>(onClose)
+  return createPortal(
+    <div className="fixed inset-0 z-40 bg-ink/30 lg:hidden" style={accent} onClick={onClose}>
+      <div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label="Navigation" className="h-full w-64 bg-white outline-none" onClick={(e) => e.stopPropagation()}>
+        <Sidebar onNavigate={onClose} />
+      </div>
+    </div>,
+    document.body,
+  )
+}

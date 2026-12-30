@@ -1,0 +1,71 @@
+import type { BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics } from '@rassemble/shared'
+
+interface Status {
+  requestDesk?: RequestDesk
+  requestSettings?: RequestSettings
+  requestError?: string
+  requestPage?: 'settings' | 'desk'
+  requestRead?: symbol
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  /** Last error shown to the user (toast). */
+  error: string | null
+  /** The parts of the history that the open pages show. Absent: being read, or no page shows it. */
+  history: Partial<Record<HistoryScope, 'ready' | { error: string; stale?: boolean }>>
+}
+
+/** What the API only sends to admins: empty lists for a member. */
+type AdminLists = 'messageCounts' | 'accounts' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
+type OptionalLists = AdminLists | 'permissions'
+export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & {
+  people: Person[]
+  /** Those read by the open pages only: see `useSongLyrics`. */
+  songLyrics: SongLyrics[]
+}
+
+/** What every action may read and change, whatever its domain. */
+export type State = Data & Status
+
+export const EMPTY: Data = {
+  currentUserId: '',
+  timeZone: 'Europe/Paris',
+  organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
+  people: [],
+  teams: [],
+  serviceTypes: [],
+  plans: [],
+  openPositions: [],
+  songs: [],
+  songLyrics: [],
+  unavailabilities: [],
+  servicePreferences: [],
+  checkIns: [],
+  groups: [],
+  groupMessages: [],
+  messageCounts: [],
+  groupMeetings: [],
+  groupLinks: [],
+  groupRequests: [],
+  events: [],
+  resources: [],
+  registrations: [],
+  donations: [],
+  announcements: [],
+  eventRequests: [],
+  accounts: [],
+  accessRoles: [],
+  permissions: [],
+  households: [],
+  headcounts: [],
+  personLists: [],
+  tasks: [],
+  customFields: [],
+  customValues: [],
+  forms: [],
+  formResponses: [],
+  formCounts: [],
+  pathways: [],
+  pathwayFollowUps: [],
+  publicPage: undefined,
+  plansSince: undefined,
+  eventsSince: undefined,
+}

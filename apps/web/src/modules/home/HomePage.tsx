@@ -5,9 +5,10 @@ import { MODULES } from '../../app/modules'
 import { Avatar } from '../../components/ui/Avatar'
 import { AssignmentBadge } from '../../components/ui/Badge'
 import { Card, CardHeader } from '../../components/ui/Card'
-import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming } from '../../lib/format'
+import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { staffing } from '../services/planUtils'
+import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
   const people = useAppStore((s) => s.people)
@@ -20,7 +21,7 @@ export function HomePage() {
   const pendingTotal = upcoming.reduce((n, p) => n + p.assignments.filter((a) => a.status === 'pending').length, 0)
   const visitors = people
     .filter((p) => p.status === 'visiteur')
-    .sort((a, b) => b.joinedAt.localeCompare(a.joinedAt))
+    .sort((a, b) => (b.joinedAt ?? '').localeCompare(a.joinedAt ?? ''))
   const active = people.filter((p) => p.status !== 'inactif').length
 
   const hour = new Date().getHours()
@@ -41,7 +42,7 @@ export function HomePage() {
         <Kpi color="#dc2626" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {next && (
           <Card className="lg:col-span-2" style={{ '--accent': '#16a34a' } as CSSProperties}>
             <CardHeader
@@ -65,7 +66,7 @@ export function HomePage() {
                   </p>
                 )
               })()}
-              <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+              <ul className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {next.assignments.slice(0, 8).map((a) => {
                   const p = peopleById.get(a.personId)
                   if (!p) return null
@@ -82,7 +83,7 @@ export function HomePage() {
                 })}
               </ul>
               {next.assignments.length > 8 && (
-                <p className="mt-2 text-xs text-ink-soft">+ {next.assignments.length - 8} autres bénévoles</p>
+                <p className="mt-2 text-xs text-ink-soft">+ {plural(next.assignments.length - 8, 'autre affectation', 'autres affectations')}</p>
               )}
             </div>
           </Card>
@@ -97,7 +98,7 @@ export function HomePage() {
                   <Avatar person={p} />
                   <div className="min-w-0 flex-1">
                     <div className="truncate font-medium">{fullName(p)}</div>
-                    <div className="text-xs text-ink-soft">Première visite le {formatDateYear(p.joinedAt)}</div>
+                    <div className="text-xs text-ink-soft">{p.joinedAt && `Première visite le ${formatDateYear(p.joinedAt)}`}</div>
                   </div>
                 </Link>
               </li>
@@ -107,8 +108,10 @@ export function HomePage() {
         </Card>
       </div>
 
+      <MyTasksCard className="mt-6" />
+
       <h2 className="mt-10 mb-3 font-semibold">Modules</h2>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
         {MODULES.filter((m) => m.id !== 'home').map((m) => (
           <Link
             key={m.id}

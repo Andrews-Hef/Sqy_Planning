@@ -3,7 +3,7 @@ import { validate } from 'class-validator'
 import { describe, expect, it } from 'vitest'
 import { toTemplate } from '../common/mappers'
 import { CreateServiceTypeDto, CreateTeamDto } from '../services/setup.controller'
-import { CreateUnavailabilityDto } from '../services/unavailabilities.controller'
+import { CreateUnavailabilityDto, UnavailabilitiesService } from '../services/unavailabilities.controller'
 
 type Ctor<T> = new () => T
 
@@ -53,6 +53,14 @@ describe('CreateServiceTypeDto', () => {
     expect(r.dto.template?.[0].title).toBe('Message')
   })
 
+  it('prend une des catégories des événements, sans l’exiger', async () => {
+    const type = { name: 'Soirée de prière', defaultTime: '19:30' }
+    const r = await check(CreateServiceTypeDto, type)
+    expect([r.errors, r.dto.category]).toEqual([[], undefined])
+    for (const category of ['culte', 'jeunes', 'priere', 'formation', 'communaute']) expect((await check(CreateServiceTypeDto, { ...type, category })).errors).toEqual([])
+    expect((await check(CreateServiceTypeDto, { ...type, category: 'concert' })).errors).toEqual(['category'])
+  })
+
   it('refuse une heure invalide et un élément de modèle mal formé', async () => {
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '25:00' })).errors).toEqual(['defaultTime'])
     expect((await check(CreateServiceTypeDto, { name: 'A', defaultTime: '10:00', template: [{ kind: 'video', title: 'X', durationMin: -1 }] })).errors).toEqual(['template'])
@@ -81,6 +89,12 @@ describe('CreateTeamDto', () => {
 })
 
 describe('CreateUnavailabilityDto', () => {
+  it('un jour qui n’existe pas est refusé avant la base', async () => {
+    const service = new UnavailabilitiesService({} as never)
+    const member = { id: 'u', email: 'x@exemple.fr', role: 'member' as const, personId: 'x' }
+    for (const days of [{ startDate: '2027-02-30', endDate: '2027-03-02' }, { startDate: '2027-02-01', endDate: '2027-02-30' }]) await expect(service.create(member, days)).rejects.toThrow('Date invalide.')
+  })
+
   it('accepte des dates AAAA-MM-JJ et nettoie la raison', async () => {
     const r = await check(CreateUnavailabilityDto, { startDate: '2027-02-01', endDate: '2027-02-03', reason: ' Vacances ' })
     expect(r.errors).toEqual([])

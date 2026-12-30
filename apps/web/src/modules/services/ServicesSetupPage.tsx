@@ -1,25 +1,43 @@
-import type { ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import { useAccess } from '../../app/useAccess'
+import type { EventCategory, ServiceType, Team, TemplateItem } from '@rassemble/shared'
 import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { CheckboxChips } from '../../components/ui/CheckboxChips'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
-import { fullName } from '../../lib/format'
+import { changesSince } from '../../lib/changes'
+import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { PERMISSION_LABELS } from '../../lib/permissions'
+import { useIsAdmin } from '../../store/useAuthStore'
+import { usePastPlans } from '../../lib/useHistory'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
+import { withLossConfirmed } from '../forms/formUtils'
+import { assignmentCount } from './planUtils'
 import { ServicesNav } from './ServicesNav'
 
 export function ServicesSetupPage() {
+  // How many plans a type has, and whether a team has volunteers, count the past ones.
+  const { ready, error, retry } = usePastPlans()
   return (
     <>
       <ServicesNav />
       <PageHeader title="Équipes et types" subtitle="Les sortes de célébrations de l’église, leurs modèles de déroulé et les équipes qui y servent" />
-      <div className="space-y-6">
-        <TypesCard />
-        <TeamsCard />
-      </div>
+      {ready ? (
+        <div className="space-y-6">
+          <TypesCard />
+          <TeamsCard />
+        </div>
+      ) : (
+        <HistoryPending error={error} retry={retry} />
+      )}
     </>
   )
 }
@@ -38,7 +56,7 @@ function TypesCard() {
     setError('')
     if (!confirm(`Supprimer le type « ${type.name} » ?`)) return
     try {
-      await removeServiceType(type.id)
+      await withLossConfirmed((loss) => removeServiceType(type.id, loss), confirm)
     } catch (err) {
       setError((err as Error).message)
     }
@@ -55,11 +73,7 @@ function TypesCard() {
           </Button>
         }
       />
-      {error && (
-        <p role="alert" className="mx-5 mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {serviceTypes.length === 0 ? (
         <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de célébration">
           Créez par exemple « Culte du dimanche » ou « Soirée de prière ».
@@ -81,11 +95,14 @@ function TypesCard() {
                       <ListOrdered className="size-3.5" /> {type.template.length ? `Modèle de ${type.template.length} éléments` : 'Pas de modèle'}
                     </span>
                     <span>
-                      {planCount} plan{planCount > 1 ? 's' : ''}
+                      {plural(planCount, 'plan')}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className={cn('size-2.5 rounded-full', EVENT_CATEGORIES[type.category].dot)} /> {EVENT_CATEGORIES[type.category].label}
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
-                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id}>{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
+                    {typeTeams.length ? typeTeams.map((t) => <Badge key={t.id} className="whitespace-normal wrap-anywhere">{t.name}</Badge>) : <span className="text-xs text-amber-700">Aucune équipe</span>}
                   </div>
                 </div>
                 <div className="flex gap-1">
@@ -108,34 +125,43 @@ function TypesCard() {
   )
 }
 
-function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
+/** `type`: as it was when the form opened. */
+export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
   const addServiceType = useAppStore((s) => s.addServiceType)
   const updateServiceType = useAppStore((s) => s.updateServiceType)
   const [name, setName] = useState(type?.name ?? '')
   const [defaultTime, setDefaultTime] = useState(type?.defaultTime ?? '10:30')
+  const [category, setCategory] = useState<EventCategory>(type?.category ?? 'culte')
   const [template, setTemplate] = useState<TemplateItem[]>(type?.template ?? [])
-  const [teamIds, setTeamIds] = useState<string[]>(type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)).map((t) => t.id) : teams.map((t) => t.id))
+  const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id).sort())
+  const [teamIds, setTeamIds] = useState(openedTeamIds)
+  const { error, saving, save } = useSave()
 
-  const toggle = (id: string) => setTeamIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!name.trim() || !defaultTime) return
-    const input = { name: name.trim(), defaultTime, template }
-    if (type) updateServiceType(type.id, input, teamIds)
-    else addServiceType(input, teamIds)
-    onDone()
+    const input = { name: name.trim(), defaultTime, category, template }
+    if (await save((id) => (type ? updateServiceType(type.id, changesSince({ ...type, teamIds: openedTeamIds }, { ...input, teamIds: [...teamIds].sort() })) : addServiceType(input, teamIds, id)))) onDone()
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Field label="Nom" className="sm:col-span-2">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Culte du dimanche" />
         </Field>
         <Field label="Heure habituelle">
           <Input type="time" value={defaultTime} onChange={(e) => setDefaultTime(e.target.value)} required />
+        </Field>
+        <Field label="Catégorie dans l’agenda" className="sm:col-span-3">
+          <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
+            {Object.entries(EVENT_CATEGORIES).map(([key, { label }]) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </Select>
         </Field>
       </div>
 
@@ -144,14 +170,7 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
         {teams.length === 0 ? (
           <p className="text-sm text-ink-soft">Aucune équipe pour l’instant.</p>
         ) : (
-          <div className="flex flex-wrap gap-2">
-            {teams.map((t) => (
-              <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
-                <input type="checkbox" checked={teamIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
-                {t.name}
-              </label>
-            ))}
-          </div>
+          <CheckboxChips choices={teams} selected={teamIds} onChange={setTeamIds} />
         )}
       </fieldset>
 
@@ -183,11 +202,12 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
         )}
       </div>
 
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" disabled={!name.trim() || saving}>
           {type ? 'Enregistrer' : 'Créer le type'}
         </Button>
       </div>
@@ -198,18 +218,19 @@ function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) 
 // ─── Teams ────────────────────────────────────────────────────────────────
 
 function TeamsCard() {
+  const { full, can } = useAccess()
   const teams = useAppStore((s) => s.teams)
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const plans = useAppStore((s) => s.plans)
   const removeTeam = useAppStore((s) => s.removeTeam)
   const peopleById = usePeopleById()
   const [editing, setEditing] = useState<Team | 'new' | null>(null)
+  const { error, saving, save } = useSave()
   const typeName = new Map(serviceTypes.map((t) => [t.id, t.name]))
 
+  /** Asked again, with their number, when assignments or open positions would go with it. */
   const remove = (team: Team) => {
-    const n = plans.reduce((sum, p) => sum + p.assignments.filter((a) => a.teamId === team.id).length, 0)
-    const warn = n ? ` Ses ${n} affectation${n > 1 ? 's' : ''} dans les plans seront aussi supprimée${n > 1 ? 's' : ''}.` : ''
-    if (confirm(`Supprimer l’équipe « ${team.name} » ?${warn}`)) removeTeam(team.id)
+    if (confirm(`Supprimer l’équipe « ${team.name} » ?`)) void save(() => withLossConfirmed((loss) => removeTeam(team.id, loss), confirm))
   }
 
   return (
@@ -217,32 +238,35 @@ function TeamsCard() {
       <CardHeader
         title="Équipes"
         subtitle="Une équipe par rôle (louange, technique, accueil…), avec ses postes. Elle apparaît sur les plans des types où elle sert."
-        action={
+        action={(full || teams.length > 0) && (
           <Button size="sm" onClick={() => setEditing('new')}>
             <Plus className="size-4" /> Nouvelle équipe
           </Button>
-        }
+        )}
       />
+      {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {teams.length === 0 ? (
         <EmptyState icon={<Users className="size-6" />} title="Aucune équipe">
-          Créez vos équipes de bénévoles et leurs postes.
+          {full ? 'Créez vos équipes de bénévoles et leurs postes.' : 'Un super-administrateur doit créer la première équipe et son étiquette.'}
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
           {teams.map((team) => {
             const leader = team.leaderId ? peopleById.get(team.leaderId) : undefined
+            // Its volunteers would go with it: refused by the API without the planning.
+            const kept = !can('planning') && assignmentCount(plans, team.id) > 0
             return (
               <li key={team.id} className="flex flex-wrap items-start gap-3 px-5 py-4">
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold">{team.name}</p>
                   <p className="mt-0.5 text-sm text-ink-soft">
-                    {leader ? `Responsable : ${fullName(leader)}` : 'Pas de responsable'} · {team.positions.length} poste{team.positions.length > 1 ? 's' : ''}
+                    {leader ? `Responsable : ${fullName(leader)}` : 'Pas de responsable'} · {plural(team.positions.length, 'poste')}
                   </p>
                   <p className="mt-1 text-sm">{team.positions.join(' · ') || <span className="text-amber-700">Aucun poste</span>}</p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {team.serviceTypeIds.length ? (
                       team.serviceTypeIds.map((id) => (
-                        <Badge key={id} tone="green">
+                        <Badge key={id} tone="green" className="whitespace-normal wrap-anywhere">
                           {typeName.get(id) ?? id}
                         </Badge>
                       ))
@@ -250,12 +274,13 @@ function TeamsCard() {
                       <span className="text-xs text-amber-700">Ne sert sur aucun type</span>
                     )}
                   </div>
+                  {kept && <p className="mt-2 text-xs text-ink-soft">Des bénévoles y sont affectés : la supprimer demande aussi le droit « {PERMISSION_LABELS.planning} ».</p>}
                 </div>
                 <div className="flex gap-1">
                   <IconButton aria-label={`Modifier ${team.name}`} onClick={() => setEditing(team)}>
                     <Pencil className="size-4" />
                   </IconButton>
-                  <IconButton aria-label={`Supprimer ${team.name}`} className="hover:text-red-600" onClick={() => remove(team)}>
+                  <IconButton aria-label={`Supprimer ${team.name}`} disabled={kept || saving} className="hover:text-red-600" onClick={() => remove(team)}>
                     <Trash2 className="size-4" />
                   </IconButton>
                 </div>
@@ -271,35 +296,36 @@ function TeamsCard() {
   )
 }
 
-function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
+/** `team`: as it was when the form opened. */
+export function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const people = useAppStore((s) => s.people)
   const addTeam = useAppStore((s) => s.addTeam)
   const updateTeam = useAppStore((s) => s.updateTeam)
   const [name, setName] = useState(team?.name ?? '')
+  const full = useIsAdmin()
+  const teams = useAppStore((s) => s.teams)
   const [tag, setTag] = useState(team?.tag ?? '')
   const [leaderId, setLeaderId] = useState(team?.leaderId ?? '')
   const [positions, setPositions] = useState<string[]>(team?.positions.length ? team.positions : [''])
-  const [serviceTypeIds, setServiceTypeIds] = useState<string[]>(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))
-  const [error, setError] = useState('')
+  const [openedTypeIds] = useState(() => [...(team?.serviceTypeIds ?? serviceTypes.map((t) => t.id))].sort())
+  const [serviceTypeIds, setServiceTypeIds] = useState(openedTypeIds)
+  const { error, setError, saving, save } = useSave()
 
-  const toggle = (id: string) => setServiceTypeIds((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]))
-  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort((a, b) => a.lastName.localeCompare(b.lastName, 'fr'))
+  const sortedPeople = [...people].filter((p) => p.status !== 'inactif').sort(byLastName)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const clean = positions.map((p) => p.trim()).filter(Boolean)
     if (!name.trim()) return setError('Le nom est obligatoire.')
     if (new Set(clean.map((p) => p.toLowerCase())).size !== clean.length) return setError('Deux postes portent le même nom.')
-    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, serviceTypeIds, leaderId: leaderId || undefined }
-    if (team) updateTeam(team.id, input)
-    else addTeam(input)
-    onDone()
+    const input = { name: name.trim(), tag: tag.trim() || name.trim(), positions: clean, leaderId: leaderId || undefined, serviceTypeIds: [...serviceTypeIds].sort() }
+    if (await save((id) => (team ? updateTeam(team.id, changesSince<Omit<Team, 'id'>>({ ...team, serviceTypeIds: openedTypeIds }, input)) : addTeam(input, id)))) onDone()
   }
 
   return (
     <form onSubmit={submit} className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Nom">
           <Input autoFocus value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required placeholder="Louange" />
         </Field>
@@ -315,7 +341,14 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
         </Field>
       </div>
       <Field label="Étiquette des membres de l’équipe">
-        <Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={80} placeholder={name || 'Louange'} />
+        {full ? (
+          <Input value={tag} onChange={(e) => setTag(e.target.value)} maxLength={80} placeholder={name || 'Louange'} />
+        ) : (
+          <Select value={tag} onChange={(e) => setTag(e.target.value)} required>
+            <option value="">Choisir une étiquette d’équipe existante</option>
+            {[...new Set(teams.map((t) => t.tag))].sort().map((t) => <option key={t} value={t}>{t}</option>)}
+          </Select>
+        )}
         <span className="mt-1 block text-xs text-ink-soft">Les personnes qui ont cette étiquette sur leur fiche sont proposées en premier pour les postes de l’équipe.</span>
       </Field>
 
@@ -345,22 +378,15 @@ function TeamForm({ team, onDone }: { team?: Team; onDone: () => void }) {
 
       <fieldset>
         <legend className="mb-1.5 text-sm font-medium">Sert sur</legend>
-        <div className="flex flex-wrap gap-2">
-          {serviceTypes.map((t) => (
-            <label key={t.id} className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line px-3 py-1.5 text-sm has-checked:border-(--accent) has-checked:bg-(--accent)/8">
-              <input type="checkbox" checked={serviceTypeIds.includes(t.id)} onChange={() => toggle(t.id)} className="accent-(--accent)" />
-              {t.name}
-            </label>
-          ))}
-        </div>
+        <CheckboxChips choices={serviceTypes} selected={serviceTypeIds} onChange={setServiceTypeIds} />
       </fieldset>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onDone}>
           Annuler
         </Button>
-        <Button type="submit" disabled={!name.trim()}>
+        <Button type="submit" disabled={!name.trim() || saving}>
           {team ? 'Enregistrer' : 'Créer l’équipe'}
         </Button>
       </div>

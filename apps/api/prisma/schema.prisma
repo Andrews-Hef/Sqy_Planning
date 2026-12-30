@@ -35,7 +35,35 @@ model User {
   person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
   createdAt       DateTime  @default(now())
 
+  calendarSubscription CalendarSubscription?
+  tasks                Task[]
+  pathwayFollowUps     PathwayFollowUp[]
+  accessRoles          AccessRole[]
+  departmentRequests   DepartmentRequest[]
+
   @@map("users")
+}
+
+/// Rôle personnalisable, attribué uniquement à des comptes membres.
+model AccessRole {
+  id          String   @id @default(uuid())
+  name        String   @unique
+  permissions String[]
+  users       User[]
+
+  @@map("access_roles")
+}
+
+/// Adresse secrète d'abonnement à l'agenda (iCalendar), une par compte et supprimée avec lui.
+model CalendarSubscription {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Hash SHA-256 du jeton : l'adresse n'est montrée qu'à sa création.
+  tokenHash String   @unique
+  /// Date de création de l'adresse actuelle (remise à jour quand elle est renouvelée).
+  createdAt DateTime @default(now())
+
+  @@map("calendar_subscriptions")
 }
 
 // ─── Personnes ────────────────────────────────────────────────────────────
@@ -78,9 +106,320 @@ model Person {
   teamsLed         Team[]           @relation("TeamLeader")
   unavailabilities Unavailability[]
   registrations    Registration[]
+  announcements    Announcement[]
+  eventRequests    EventRequest[]
+  household        HouseholdMember?
+  meetingResponses GroupMeetingResponse[]
+  joinRequests     GroupJoinRequest[]
+  tasks            Task[]
+  servicePreference ServicePreference?
+  customValues     CustomValue[]
+  pathwayFollowUps PathwayFollowUp[]
+  formResponses    FormResponse[]
 
   @@index([lastName])
   @@map("people")
+}
+
+enum HouseholdRole {
+  adulte
+  enfant
+}
+
+/// Foyer : relie des fiches entre elles. Visible des admins seulement. Un foyer sans membre est supprimé par l'API.
+model Household {
+  id        String            @id @default(uuid())
+  name      String
+  createdAt DateTime          @default(now())
+  members   HouseholdMember[]
+
+  @@map("households")
+}
+
+/// La clé primaire sur personId garantit qu'une personne a au plus un foyer.
+model HouseholdMember {
+  personId    String        @id
+  person      Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  householdId String
+  household   Household     @relation(fields: [householdId], references: [id], onDelete: Cascade)
+  role        HouseholdRole
+  createdAt   DateTime      @default(now())
+
+  @@index([householdId])
+  @@map("household_members")
+}
+
+/// Liste de fiches : seulement ses critères, jamais les personnes trouvées. Visible des admins seulement.
+model PersonList {
+  id        String   @id @default(uuid())
+  name      String
+  /// ListCriteria (@rassemble/shared). Les groupes et équipes y sont cités par leur id, sans clé étrangère.
+  criteria  Json
+  createdAt DateTime @default(now())
+
+  @@map("person_lists")
+}
+
+// ─── Champs personnalisés ─────────────────────────────────────────────────
+
+enum CustomFieldType {
+  text
+  date
+  boolean
+  choice
+}
+
+/// Champ ajouté aux fiches par un admin. Son nom comme ses valeurs peuvent être sensibles : jamais envoyés à un
+/// membre, sauf ses propres valeurs dans ses données (GET /me/data). Le type ne change plus après la création.
+model CustomField {
+  id       String              @id @default(uuid())
+  name     String              @unique
+  type     CustomFieldType
+  position Int
+  options  CustomFieldOption[]
+  values   CustomValue[]
+
+  @@map("custom_fields")
+}
+
+/// Choix possible d'un champ de type « choice ». Les valeurs citent son id : le renommer les garde.
+model CustomFieldOption {
+  id       String        @id @default(uuid())
+  fieldId  String
+  field    CustomField   @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  name     String
+  position Int
+  values   CustomValue[]
+
+  @@index([fieldId])
+  @@map("custom_field_options")
+}
+
+/// Valeur d'un champ sur une fiche : une seule des quatre colonnes est remplie, selon le type. Pas de ligne : pas renseigné.
+model CustomValue {
+  personId String
+  person   Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  fieldId  String
+  field    CustomField        @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  text     String?
+  date     DateTime?          @db.Date
+  flag     Boolean?
+  optionId String?
+  /// Un choix utilisé ne peut pas être supprimé seul, mais part avec son champ.
+  option   CustomFieldOption? @relation(fields: [optionId], references: [id], onDelete: NoAction)
+
+  @@id([personId, fieldId])
+  @@index([fieldId])
+  @@index([optionId])
+  @@map("custom_values")
+}
+
+// ─── Tâches ───────────────────────────────────────────────────────────────
+
+/// Tâche des admins. Le détail peut parler d'une personne : comme les notes, jamais envoyé à un membre.
+/// Une tâche n'est supprimée que par un admin : les deux liens sont vidés quand leur cible disparaît.
+model Task {
+  id         String    @id @default(uuid())
+  title      String
+  details    String    @default("")
+  /// Dernier jour pour la faire (inclus, fuseau APP_TIME_ZONE).
+  dueDate    DateTime? @db.Date
+  /// Compte admin chargé de la tâche. Vidé aussi quand le compte n'est plus admin (accounts.controller.ts).
+  assigneeId String?
+  assignee   User?     @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// Fiche concernée.
+  personId   String?
+  person     Person?   @relation(fields: [personId], references: [id], onDelete: SetNull)
+  /// Null tant qu'elle est à faire.
+  doneAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([assigneeId])
+  @@index([personId])
+  @@map("tasks")
+}
+
+// ─── Parcours de suivi ────────────────────────────────────────────────────
+
+/// Parcours en étapes (accueil d'un visiteur, adhésion…). Comme les tâches : jamais envoyé à un membre dans /bootstrap.
+model Pathway {
+  id        String            @id @default(uuid())
+  name      String            @unique
+  createdAt DateTime          @default(now())
+  steps     PathwayStep[]
+  followUps PathwayFollowUp[]
+
+  @@map("pathways")
+}
+
+model PathwayStep {
+  id        String            @id @default(uuid())
+  pathwayId String
+  pathway   Pathway           @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  name      String
+  position  Int
+  /// Délai conseillé pour passer à la suite, en jours. Null : pas de délai.
+  days      Int?
+  followUps PathwayFollowUp[]
+  events    PathwayEvent[]
+
+  @@index([pathwayId])
+  @@map("pathway_steps")
+}
+
+/// Fin d'un suivi : allé au bout, ou arrêté avant.
+enum PathwayOutcome {
+  completed
+  stopped
+}
+
+/// Une personne dans un parcours. Un suivi fini reste, avec ses dates.
+model PathwayFollowUp {
+  id         String          @id @default(uuid())
+  pathwayId  String
+  pathway    Pathway         @relation(fields: [pathwayId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person          @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Étape actuelle, ou la dernière si le suivi est fini. Null seulement si elle a été retirée depuis la fin.
+  stepId     String?
+  step       PathwayStep?    @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  enteredAt  DateTime        @default(now())
+  /// Compte admin responsable. Vidé aussi quand le compte n'est plus admin (common/assignee.ts).
+  assigneeId String?
+  assignee   User?           @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  /// true tant que le suivi est en cours, puis null (jamais false) : l'unicité ci-dessous ne vise que les suivis en cours.
+  active     Boolean?        @default(true)
+  outcome    PathwayOutcome?
+  endedAt    DateTime?
+  events     PathwayEvent[]
+
+  @@unique([pathwayId, personId, active])
+  @@index([personId])
+  @@index([stepId])
+  @@index([assigneeId])
+  @@map("pathway_follow_ups")
+}
+
+enum PathwayEventKind {
+  entered
+  completed
+  stopped
+}
+
+/// Historique d'un suivi : des dates, aucun texte. L'ordre est celui des ids.
+model PathwayEvent {
+  id         Int              @id @default(autoincrement())
+  followUpId String
+  followUp   PathwayFollowUp  @relation(fields: [followUpId], references: [id], onDelete: Cascade)
+  kind       PathwayEventKind
+  /// Étape où la personne est entrée ; null pour une fin, ou si l'étape a été retirée.
+  stepId     String?
+  step       PathwayStep?     @relation(fields: [stepId], references: [id], onDelete: SetNull)
+  at         DateTime         @default(now())
+
+  @@index([followUpId])
+  @@index([stepId])
+  @@map("pathway_events")
+}
+
+// ─── Formulaires ──────────────────────────────────────────────────────────
+
+enum FormStatus {
+  draft
+  open
+  closed
+}
+
+enum FormQuestionType {
+  text
+  long
+  boolean
+  date
+  choice
+  choices
+}
+
+/// Formulaire créé par un admin. Un membre ne le reçoit qu'ouvert, et sa date limite non passée.
+model Form {
+  id        String         @id @default(uuid())
+  title     String
+  intro     String         @default("")
+  /// Dernier jour pour répondre (inclus, fuseau APP_TIME_ZONE).
+  deadline  DateTime?      @db.Date
+  status    FormStatus     @default(draft)
+  /// Augmente à chaque changement des questions : une réponse écrite sur l'ancienne version est refusée.
+  revision  Int            @default(1)
+  createdAt DateTime       @default(now())
+  questions FormQuestion[]
+  responses FormResponse[]
+
+  @@map("forms")
+}
+
+/// Son type ne change plus dès que le formulaire a une réponse.
+model FormQuestion {
+  id       String           @id @default(uuid())
+  formId   String
+  form     Form             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  title    String
+  help     String           @default("")
+  type     FormQuestionType
+  required Boolean
+  position Int
+  options  FormOption[]
+  answers  FormAnswer[]
+
+  @@index([formId])
+  @@map("form_questions")
+}
+
+/// Choix possible d'une question de type « choice » ou « choices ». Les réponses citent son id : le renommer les garde.
+model FormOption {
+  id         String       @id @default(uuid())
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  name       String
+  position   Int
+  answers    FormAnswer[]
+
+  @@index([questionId])
+  @@map("form_options")
+}
+
+/// Réponse d'une personne, une seule par formulaire. Lue par elle-même et les admins seulement.
+model FormResponse {
+  id        String       @id @default(uuid())
+  formId    String
+  form      Form         @relation(fields: [formId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person       @relation(fields: [personId], references: [id], onDelete: Cascade)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @default(now())
+  answers   FormAnswer[]
+
+  @@unique([formId, personId])
+  @@index([personId])
+  @@map("form_responses")
+}
+
+/// Une seule colonne de valeur est remplie, selon le type de la question. Pas de ligne : pas de réponse.
+/// Une ligne par choix coché pour le type « choices », une seule pour les autres.
+model FormAnswer {
+  id         Int          @id @default(autoincrement())
+  responseId String
+  response   FormResponse @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  questionId String
+  question   FormQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  text       String?
+  date       DateTime?    @db.Date
+  flag       Boolean?
+  optionId   String?
+  option     FormOption?  @relation(fields: [optionId], references: [id], onDelete: Cascade)
+
+  @@unique([responseId, questionId, optionId])
+  @@index([questionId])
+  @@index([optionId])
+  @@map("form_answers")
 }
 
 // ─── Célébrations ─────────────────────────────────────────────────────────
@@ -97,6 +436,7 @@ model Team {
   /// Types de célébration où l'équipe sert.
   serviceTypes ServiceType[]
   assignments  Assignment[]
+  openPositions OpenPosition[]
 
   @@map("teams")
 }
@@ -105,11 +445,15 @@ model ServiceType {
   id          String @id @default(uuid())
   name        String
   defaultTime String
+  /// Couleur et nom dans l'agenda, comme pour un événement.
+  category    EventCategory @default(culte)
   sortOrder   Int    @default(0)
   /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
   template    Json   @default("[]")
   plans       Plan[]
   teams       Team[]
+  /// Préférences des bénévoles qui citent ce type.
+  preferences ServicePreference[]
 
   @@map("service_types")
 }
@@ -123,6 +467,8 @@ model Plan {
   date          DateTime
   items         PlanItem[]
   assignments   Assignment[]
+  openPositions OpenPosition[]
+  headcount     Headcount?
 
   @@index([date])
   @@map("plans")
@@ -149,6 +495,11 @@ model PlanItem {
   person      Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
   songId      String?
   song        Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
+  /// Arrangement choisi pour ce jour-là (vide : l'arrangement par défaut du chant).
+  arrangementId String?
+  arrangement Arrangement? @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
+  /// Tonalité de ce jour-là (vide : celle de l'arrangement).
+  songKey     String?
 
   @@index([planId, position])
   @@map("plan_items")
@@ -175,6 +526,21 @@ model Assignment {
   @@map("assignments")
 }
 
+/// Poste d'un plan où les membres de l'équipe peuvent s'inscrire eux-mêmes. Pas de ligne : poste fermé.
+model OpenPosition {
+  id       String @id @default(uuid())
+  planId   String
+  plan     Plan   @relation(fields: [planId], references: [id], onDelete: Cascade)
+  teamId   String
+  team     Team   @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  position String
+  /// Nombre total de personnes voulues, y compris celles que l'admin a affectées.
+  seats    Int
+
+  @@unique([planId, teamId, position])
+  @@map("open_positions")
+}
+
 // ─── Groupes ──────────────────────────────────────────────────────────────
 
 enum GroupCategory {
@@ -183,6 +549,15 @@ enum GroupCategory {
   etude
   equipe
   formation
+}
+
+enum GroupAccess {
+  /// Chacun peut rejoindre le groupe.
+  open
+  /// Une demande, acceptée par le responsable ou un admin.
+  request
+  /// Invisible hors de ses membres et des admins ; le responsable ou un admin ajoute les membres.
+  confidential
 }
 
 model Group {
@@ -196,8 +571,35 @@ model Group {
   location    String         @default("")
   members     GroupMember[]
   messages    GroupMessage[]
+  meetings    GroupMeeting[]
+  links       GroupLink[]
+  access      GroupAccess    @default(open)
+  requests    GroupJoinRequest[]
 
   @@map("groups")
+}
+
+enum JoinRequestStatus {
+  pending
+  rejected
+}
+
+/// Demande pour rejoindre un groupe, supprimée dès que la personne en devient membre.
+/// Une seule par personne et par groupe : une nouvelle demande remplace un refus.
+model GroupJoinRequest {
+  id         String            @id @default(uuid())
+  groupId    String
+  group      Group             @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  personId   String
+  person     Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+  message    String            @default("")
+  status     JoinRequestStatus @default(pending)
+  createdAt  DateTime          @default(now())
+  reviewedAt DateTime?
+
+  @@unique([groupId, personId])
+  @@index([personId])
+  @@map("group_join_requests")
 }
 
 model GroupMember {
@@ -222,6 +624,56 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Lien utile partagé dans un groupe : une adresse web, jamais un fichier.
+model GroupLink {
+  id        String   @id @default(uuid())
+  groupId   String
+  group     Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  title     String
+  url       String
+  note      String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([groupId])
+  @@map("group_links")
+}
+
+/// Rencontre datée d'un groupe. Une série crée des rencontres indépendantes.
+model GroupMeeting {
+  id        String                 @id @default(uuid())
+  groupId   String
+  group     Group                  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  start     DateTime
+  end       DateTime
+  location  String                 @default("")
+  note      String                 @default("")
+  cancelled Boolean                @default(false)
+  createdAt DateTime               @default(now())
+  responses GroupMeetingResponse[]
+
+  @@index([groupId, start])
+  @@map("group_meetings")
+}
+
+enum MeetingAnswer {
+  yes
+  no
+  maybe
+}
+
+model GroupMeetingResponse {
+  meetingId String
+  meeting   GroupMeeting  @relation(fields: [meetingId], references: [id], onDelete: Cascade)
+  personId  String
+  person    Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  answer    MeetingAnswer
+  updatedAt DateTime      @updatedAt
+
+  @@id([meetingId, personId])
+  @@index([personId])
+  @@map("group_meeting_responses")
 }
 
 // ─── Agenda & présences ───────────────────────────────────────────────────
@@ -257,6 +709,8 @@ model CalendarEvent {
 
   bookings      ResourceBooking[]
   registrations Registration[]
+  request       EventRequest?
+  headcount     Headcount?
 
   @@index([start])
   @@map("events")
@@ -279,6 +733,7 @@ model Resource {
   quantity    Int               @default(1)
   createdAt   DateTime          @default(now())
   bookings    ResourceBooking[]
+  requests    EventRequest[]
 
   @@map("resources")
 }
@@ -333,6 +788,23 @@ model CheckIn {
   @@map("check_ins")
 }
 
+/// Nombre de présents, sans aucun nom. Distinct des CheckIn : les deux ne s'additionnent jamais.
+/// Un seul par événement ou par plan, supprimé avec lui. La migration ajoute des CHECK :
+/// une seule des deux références, nombres positifs, détail cohérent avec le total.
+model Headcount {
+  id       String         @id @default(uuid())
+  eventId  String?        @unique
+  event    CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  planId   String?        @unique
+  plan     Plan?          @relation(fields: [planId], references: [id], onDelete: Cascade)
+  total    Int
+  /// Détail facultatif : null si non compté.
+  adults   Int?
+  children Int?
+
+  @@map("headcounts")
+}
+
 // ─── Dons ─────────────────────────────────────────────────────────────────
 
 enum FundId {
@@ -377,9 +849,30 @@ model Organization {
   phone     String   @default("")
   website   String   @default("")
   address   String   @default("")
+  /// Lien de paiement SumUp (https), vide si les dons en ligne ne sont pas proposés.
+  donationUrl String @default("")
   updatedAt DateTime @updatedAt
 
   @@map("organization")
+}
+
+/// Page publique /bienvenue, lisible sans connexion (une seule ligne, id = 1). Tout est désactivé par défaut.
+model PublicPage {
+  id                Int      @id @default(1)
+  enabled           Boolean  @default(false)
+  /// Texte de présentation, en texte brut.
+  intro             String   @default("")
+  /// Horaires habituels, en texte brut.
+  schedule          String   @default("")
+  /// Publier aussi le lien de don SumUp de l'église.
+  showDonation      Boolean  @default(false)
+  /// Publier les annonces acceptées prévues pour le site, pendant leurs dates.
+  showAnnouncements Boolean  @default(false)
+  /// Boutons dans l'ordre : [{ label, url }] (https seulement).
+  links             Json     @default("[]")
+  updatedAt         DateTime @updatedAt
+
+  @@map("public_page")
 }
 
 // ─── Chants ───────────────────────────────────────────────────────────────
@@ -388,17 +881,38 @@ model Song {
   id        String     @id @default(uuid())
   title     String
   author    String     @default("")
-  /// Tonalité habituelle (ex. « Sol », « Ré »).
-  key       String     @default("")
   /// Numéro CCLI / SongSelect, pour les déclarations de droits.
   ccli      String     @default("")
-  /// Lien vers une vidéo, une partition ou un enregistrement.
-  link      String     @default("")
-  lyrics    String     @default("")
+  /// Sections dans l'ordre : [{ type, number?, text }] (type : couplet, pre-refrain, refrain, pont, intro, fin, autre).
+  sections  Json       @default("[]")
+  /// Liens dans l'ordre, en plus de celui de chaque arrangement : [{ label, url }], 10 au plus.
+  links     Json       @default("[]")
   createdAt DateTime   @default(now())
   planItems PlanItem[]
+  arrangements Arrangement[]
 
   @@map("songs")
+}
+
+/// Façon de jouer un chant. Un chant en a toujours au moins un ; le premier (position la plus basse) est celui par défaut.
+model Arrangement {
+  id        String     @id @default(uuid())
+  songId    String
+  song      Song       @relation(fields: [songId], references: [id], onDelete: Cascade)
+  name      String
+  /// Tonalité, texte libre (ex. « Sol », « Ré », « F#m »).
+  key       String     @default("")
+  /// Battements par minute.
+  tempo     Int?
+  /// Lien vers une vidéo, une partition ou un enregistrement.
+  link      String     @default("")
+  /// Grille d'accords, texte libre.
+  chart     String     @default("")
+  position  Int        @default(0)
+  planItems PlanItem[]
+
+  @@index([songId, position])
+  @@map("arrangements")
 }
 
 // ─── Disponibilités ───────────────────────────────────────────────────────
@@ -414,4 +928,207 @@ model Unavailability {
 
   @@index([personId])
   @@map("unavailabilities")
+}
+
+/// Moment de la journée où commence une célébration : avant 12 h, de 12 h à 18 h, à partir de 18 h.
+enum DayMoment {
+  morning
+  afternoon
+  evening
+}
+
+/// Ce qu'un bénévole souhaite, visible de lui, des admins et des responsables du planning. Pas de ligne : aucune préférence.
+model ServicePreference {
+  personId     String        @id
+  person       Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Services au plus par mois civil. Absent : pas de limite.
+  maxPerMonth  Int?
+  /// Types de célébration préférés. Vide : tous.
+  serviceTypes ServiceType[]
+  /// Moments de la journée préférés. Vide : tous.
+  moments      DayMoment[]   @default([])
+  /// Préfère servir le même jour que son foyer. Sans effet pour qui n'a pas de foyer.
+  withHousehold Boolean      @default(false)
+
+  @@map("service_preferences")
+}
+
+// ─── Annonces ─────────────────────────────────────────────────────────────
+
+/// État d'une demande relue par un admin (annonce ou événement). Le type SQL garde son premier nom.
+enum RequestStatus {
+  pending
+  accepted
+  rejected
+
+  @@map("AnnouncementStatus")
+}
+
+enum AnnouncementChannel {
+  culte
+  portail
+  site
+}
+
+/// Annonce proposée par un membre (ou créée par un admin), à diffuser entre deux dates incluses.
+model Announcement {
+  id              String                @id @default(uuid())
+  title           String
+  body            String
+  /// Premier et dernier jour de diffusion (inclus, fuseau APP_TIME_ZONE).
+  startDate       DateTime              @db.Date
+  endDate         DateTime              @db.Date
+  /// Personne à contacter, affichée avec l'annonce.
+  contact         String
+  eventDate       DateTime?             @db.Date
+  /// Heure de l'événement, HH:mm.
+  eventTime       String?
+  location        String                @default("")
+  audience        String                @default("")
+  /// Lien https:// facultatif.
+  link            String                @default("")
+  channels        AnnouncementChannel[]
+  status          RequestStatus         @default(pending)
+  /// Motif de refus : visible seulement par l'auteur et les admins.
+  rejectionReason String                @default("")
+  /// Auteur, pris dans la session. Null si sa fiche a été supprimée.
+  authorId        String?
+  author          Person?               @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt       DateTime              @default(now())
+  reviewedAt      DateTime?
+
+  @@index([status, startDate])
+  @@index([authorId])
+  @@map("announcements")
+}
+
+// ─── Journal ──────────────────────────────────────────────────────────────
+
+enum JournalAction {
+  create
+  update
+  delete
+  export
+}
+
+/// Une ligne par écriture réussie de l'API (src/journal/). Jamais de contenu : ni nom, ni montant, ni texte.
+model JournalEntry {
+  /// Croissant : sert aussi de curseur de pagination.
+  id        Int           @id @default(autoincrement())
+  createdAt DateTime      @default(now())
+  /// Compte auteur. Sans clé étrangère : la ligne survit à la suppression du compte, même faite par lui-même.
+  authorId  String?
+  action    JournalAction
+  /// Type d'objet (JournalType dans packages/shared).
+  type      String
+  /// Référence polymorphe, sans clé étrangère. Null pour un import ou un réglage unique.
+  objectId  String?
+
+  @@index([createdAt])
+  @@index([type, id])
+  @@index([authorId, id])
+  @@map("journal_entries")
+}
+
+/// Créations des deux derniers jours, pour reconnaître un formulaire envoyé deux fois (src/common/once.ts).
+/// Sans contenu : une empreinte de ce qui a été envoyé.
+model Creation {
+  /// Identifiant de l'élément créé, généré par l'application web.
+  id          String   @id
+  /// Type d'objet (JournalType dans packages/shared).
+  kind        String
+  /// Compte auteur. Sans clé étrangère, comme dans le journal.
+  authorId    String
+  contentHash String
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("creations")
+}
+
+// ─── Demandes d'événements ────────────────────────────────────────────────
+
+/// Événement proposé par un membre. Rien n'apparaît dans l'agenda avant l'acceptation, qui crée l'événement.
+model EventRequest {
+  id              String         @id @default(uuid())
+  title           String
+  start           DateTime
+  durationMin     Int
+  location        String         @default("")
+  description     String         @default("")
+  /// Salle souhaitée : un vœu, pas une réservation.
+  roomId          String?
+  room            Resource?      @relation(fields: [roomId], references: [id], onDelete: SetNull)
+  status          RequestStatus  @default(pending)
+  /// Motif de refus : visible seulement par l'auteur et les admins.
+  rejectionReason String         @default("")
+  /// Auteur, pris dans la session. Null si sa fiche a été supprimée.
+  authorId        String?
+  author          Person?        @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  /// Événement créé par l'acceptation. Null avant, ou s'il a été supprimé depuis.
+  eventId         String?        @unique
+  event           CalendarEvent? @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  createdAt       DateTime       @default(now())
+  reviewedAt      DateTime?
+
+  @@index([authorId, status])
+  @@map("event_requests")
+}
+
+// ─── Demandes aux départements ────────────────────────────────────────────
+
+/// Réglages uniques, versionnés. Aucun destinataire ni circuit n'est activé par défaut.
+model DepartmentRequestSettings {
+  id          Int  @id @default(1)
+  revision    Int  @default(0)
+  departments Json @default("[]")
+  circuits    Json @default("[]")
+
+  @@map("department_request_settings")
+}
+
+enum DepartmentRequestState {
+  pending
+  clarify
+  accepted
+  rejected
+  withdrawn
+}
+
+/// Demande privée, attachée au compte qui l'a envoyée. Elle est supprimée avec ce compte.
+model DepartmentRequest {
+  id          String                  @id @default(uuid())
+  authorId    String
+  author      User                    @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  circuitName String
+  title       String
+  eventDate   DateTime?               @db.Date
+  createdAt   DateTime                @default(now())
+  parts       DepartmentRequestPart[]
+
+  @@index([authorId])
+  @@map("department_requests")
+}
+
+/// Copie d'un volet consenti par l'auteur. Les personnes désignées ensuite n'y ont pas accès.
+model DepartmentRequestPart {
+  id             String                 @id @default(uuid())
+  requestId      String
+  request        DepartmentRequest      @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  position       Int
+  departmentId   String
+  departmentName String
+  recipientIds   String[]
+  questions      String[]
+  answers        String[]
+  requires       String[]
+  state          DepartmentRequestState @default(pending)
+  revision       Int                    @default(0)
+  history        Json                   @default("[]")
+
+  @@unique([requestId, position])
+  @@unique([requestId, departmentId])
+  @@index([departmentId])
+  @@index([recipientIds], type: Gin)
+  @@map("department_request_parts")
 }

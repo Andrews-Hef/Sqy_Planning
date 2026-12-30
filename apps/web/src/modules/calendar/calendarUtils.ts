@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
+import { addDays, addMonths, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
+import type { EventInput } from '../../store/calendar'
 import { useAppStore } from '../../store/useAppStore'
-import type { CalendarEvent, EventCategory, RegistrationSettings, Resource } from '@rassemble/shared'
+import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
 export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: string; chip: string }> = {
   culte: { label: 'Célébration', dot: 'bg-green-500', chip: 'bg-green-50 text-green-800 border-green-200' },
@@ -8,6 +11,13 @@ export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: strin
   priere: { label: 'Prière', dot: 'bg-indigo-500', chip: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
   formation: { label: 'Formation', dot: 'bg-amber-500', chip: 'bg-amber-50 text-amber-800 border-amber-200' },
   communaute: { label: 'Vie communautaire', dot: 'bg-cyan-500', chip: 'bg-cyan-50 text-cyan-800 border-cyan-200' },
+}
+
+/** What the form of an event edits: the seats taken change with every sign-up, and are nobody's input. */
+export function toEventInput({ id: _id, registration, ...event }: CalendarEvent): EventInput {
+  if (!registration) return { ...event, registration: undefined }
+  const { capacity, deadline, maxPerSignup, question } = registration
+  return { ...event, registration: { capacity, deadline, maxPerSignup, question } }
 }
 
 /** A calendar event or a service plan, shown the same way in the calendar. */
@@ -18,42 +28,52 @@ export interface CalendarEntry {
   category: EventCategory
   start: string
   durationMin: number
+  /** Empty for a plan: it has no place of its own and books no room. */
   location: string
   description?: string
   checkInEnabled: boolean
 }
 
-/** Events + service plans, sorted by start date. */
+/** Events + service plans, sorted by start date. A plan has the category of its type. */
+export function calendarEntries(events: CalendarEvent[], plans: Plan[], serviceTypes: ServiceType[]): CalendarEntry[] {
+  const categories = new Map(serviceTypes.map((t) => [t.id, t.category]))
+  const fromPlans: CalendarEntry[] = plans.map((p) => ({
+    id: p.id,
+    kind: 'plan',
+    title: p.title,
+    category: categories.get(p.serviceTypeId) ?? 'culte',
+    start: p.date,
+    durationMin: p.totalDurationMin ?? p.items.reduce((n, it) => n + it.durationMin, 0),
+    location: '',
+    description: p.series,
+    checkInEnabled: true,
+  }))
+  const fromEvents: CalendarEntry[] = events.map((e) => ({ ...e, kind: 'event' }))
+  return [...fromPlans, ...fromEvents].sort((a, b) => a.start.localeCompare(b.start))
+}
+
 export function useCalendarEntries(): CalendarEntry[] {
   const events = useAppStore((s) => s.events)
   const plans = useAppStore((s) => s.plans)
-  return useMemo(() => {
-    const fromPlans: CalendarEntry[] = plans.map((p) => ({
-      id: p.id,
-      kind: 'plan',
-      title: p.title,
-      category: p.serviceTypeId === 'st-priere' ? 'priere' : 'culte',
-      start: p.date,
-      durationMin: p.items.reduce((n, it) => n + it.durationMin, 0),
-      location: 'Auditorium',
-      description: p.series,
-      checkInEnabled: true,
-    }))
-    const fromEvents: CalendarEntry[] = events.map((e) => ({ ...e, kind: 'event' }))
-    return [...fromPlans, ...fromEvents].sort((a, b) => a.start.localeCompare(b.start))
-  }, [events, plans])
+  const serviceTypes = useAppStore((s) => s.serviceTypes)
+  return useMemo(() => calendarEntries(events, plans, serviceTypes), [events, plans, serviceTypes])
 }
 
-export const sameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
+/** 6×7 grid of days (YYYY-MM-DD) covering the month of `day`, weeks starting on Monday. */
+export function monthGrid(day: string): string[] {
+  const start = mondayOf(addMonths(day, 0))
+  return Array.from({ length: 42 }, (_, i) => addDays(start, i))
+}
 
-/** 6×7 grid of dates covering `month`, weeks starting on Monday. */
-export function monthGrid(month: Date): Date[] {
-  const first = new Date(month.getFullYear(), month.getMonth(), 1)
-  const offset = (first.getDay() + 6) % 7 // Monday = 0
-  const start = new Date(first)
-  start.setDate(first.getDate() - offset)
-  return Array.from({ length: 42 }, (_, i) => new Date(start.getFullYear(), start.getMonth(), start.getDate() + i))
+/** Entries by day (YYYY-MM-DD) at the church. */
+export function entriesByDay(entries: CalendarEntry[], timeZone: string): Map<string, CalendarEntry[]> {
+  const dayOf = dayFormatter(timeZone)
+  const map = new Map<string, CalendarEntry[]>()
+  for (const e of entries) {
+    const day = dayOf(e.start)
+    map.set(day, [...(map.get(day) ?? []), e])
+  }
+  return map
 }
 
 /** End of an event; a zero-length event still occupies its first minute. */
@@ -80,18 +100,16 @@ export function availability(resource: Resource, slot: { start: string; duration
 
 /** "12 places restantes", "Complet", "Illimité"… for an event's sign-ups. */
 export function seatsLabel(r: RegistrationSettings): string {
-  if (r.capacity == null) return `${r.confirmedSeats} inscrit${r.confirmedSeats > 1 ? 's' : ''}`
+  if (r.capacity == null) return plural(r.confirmedSeats, 'inscrit')
   const left = r.capacity - r.confirmedSeats
   if (left <= 0) return r.waitlistSeats > 0 ? `Complet · ${r.waitlistSeats} en attente` : 'Complet'
-  return `${left} place${left > 1 ? 's' : ''} restante${left > 1 ? 's' : ''} sur ${r.capacity}`
+  return `${plural(left, 'place restante', 'places restantes')} sur ${r.capacity}`
 }
 
-/** Whether sign-ups are still possible today (before the deadline and the start). */
-export function registrationOpen(event: CalendarEvent, now = new Date()): boolean {
+/** Whether sign-ups are still possible today (before the deadline, a day at the church, and the start). */
+export function registrationOpen(event: CalendarEvent, timeZone: string, now = new Date()): boolean {
   if (!event.registration) return false
   if (new Date(event.start) <= now) return false
   const d = event.registration.deadline
-  const pad = (n: number) => String(n).padStart(2, '0')
-  const today = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
-  return !d || today <= d
+  return !d || todayIn(timeZone, now) <= d
 }

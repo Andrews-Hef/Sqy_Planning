@@ -1,0 +1,44 @@
+import type { Announcement, Organization, PublicPageSettings } from '@rassemble/shared'
+import { describe, expect, it } from 'vitest'
+import { cleanSettings, previewPage } from './publicPageForm'
+
+const settings: PublicPageSettings = { enabled: false, intro: '', schedule: '', showDonation: false, showAnnouncements: false, links: [] }
+const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE' }
+const announcement: Announcement = {
+  id: 'a1',
+  title: 'Repas',
+  body: 'Texte',
+  startDate: '2026-12-20',
+  endDate: '2026-12-24',
+  contact: 'Chloé 06',
+  location: '',
+  audience: '',
+  link: '',
+  channels: ['site'],
+  status: 'accepted',
+  authorId: 'p1',
+}
+
+describe('cleanSettings', () => {
+  it('retire les espaces et les lignes de lien vides', () => {
+    const links = [{ label: ' Site ', url: ' https://exemple.fr ' }, { label: ' ', url: '' }]
+    expect(cleanSettings({ ...settings, intro: ' Bonjour\n', links })).toEqual({ ...settings, intro: 'Bonjour', links: [{ label: 'Site', url: 'https://exemple.fr' }] })
+  })
+})
+
+describe('previewPage', () => {
+  it('ne montre ni le don ni les annonces sans leur option', () => {
+    expect(previewPage(settings, organization, [announcement], '2026-12-21')).toEqual({ enabled: true, name: 'Église test', city: 'Lyon', address: '1 rue X', intro: '', schedule: '', links: [] })
+  })
+
+  it('avec les options, montre le don et les annonces du site en cours, sans contact', () => {
+    const others: Announcement[] = [
+      { ...announcement, title: 'Portail', channels: ['portail'] },
+      { ...announcement, title: 'En attente', status: 'pending' },
+      { ...announcement, title: 'Finie', endDate: '2026-12-20' },
+    ]
+    const page = previewPage({ ...settings, showDonation: true, showAnnouncements: true }, organization, [announcement, ...others], '2026-12-21')
+    expect(page.donationUrl).toBe(organization.donationUrl)
+    expect(page.announcements).toEqual([{ title: 'Repas', body: 'Texte', eventDate: undefined, eventTime: undefined, location: '', audience: '', link: '' }])
+  })
+})

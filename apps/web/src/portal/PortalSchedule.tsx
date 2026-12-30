@@ -1,6 +1,10 @@
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
+import { plural } from '../lib/format'
+import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
+import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
+import { OpenPositions } from './OpenPositions'
 import { ScheduleCard } from './ScheduleCard'
 import { useMySchedule } from './useMySchedule'
 
@@ -14,7 +18,7 @@ export function PortalSchedule() {
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Mon planning</h1>
         <p className="mt-1 text-ink-soft">
-          {pending > 0 ? `${pending} demande${pending > 1 ? 's' : ''} en attente de votre réponse.` : 'Vous avez répondu à toutes les demandes.'}
+          {pending > 0 ? `${plural(pending, 'demande')} en attente de votre réponse.` : 'Vous avez répondu à toutes les demandes.'}
         </p>
       </div>
 
@@ -24,8 +28,13 @@ export function PortalSchedule() {
           {upcoming.map((x) => (
             <ScheduleCard key={x.assignment.id} item={x} />
           ))}
-          {upcoming.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun service prévu.</Card>}
+          {upcoming.length === 0 && <EmptyCard>Aucun service prévu.</EmptyCard>}
         </div>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Postes ouverts dans mes équipes</h2>
+        <OpenPositions />
       </section>
 
       <section>
@@ -33,6 +42,18 @@ export function PortalSchedule() {
         <Card className="p-4">
           <Unavailabilities personId={me} intro="Indiquez les jours où vous ne pouvez pas servir : les responsables le verront au moment de faire le planning." />
         </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mes préférences</h2>
+        <Card className="p-4">
+          <ServicePreferences personId={me} intro="Facultatif. Seuls vous, les administrateurs et les responsables du planning voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
+        </Card>
+      </section>
+
+      <section>
+        <h2 className="mb-3 font-semibold">Mon agenda externe</h2>
+        <CalendarSubscriptionCard />
       </section>
 
       {past.length > 0 && (

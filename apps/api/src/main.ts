@@ -1,23 +1,15 @@
 import 'dotenv/config'
 import 'reflect-metadata'
-import { Logger, ValidationPipe } from '@nestjs/common'
+import { Logger } from '@nestjs/common'
 import { HttpAdapterHost, NestFactory } from '@nestjs/core'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger'
 import { AppModule } from './app.module'
+import { ApiExceptionFilter } from './common/api-exception.filter'
+import { checkEnv } from './common/env'
+import { acceptImports } from './common/import-body'
 import { PrismaExceptionFilter } from './common/prisma-exception.filter'
-
-/** Fail fast on missing or placeholder secrets. */
-function checkEnv() {
-  const missing = ['DATABASE_URL', 'JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET'].filter((k) => !process.env[k])
-  if (missing.length) throw new Error(`Variables d'environnement manquantes : ${missing.join(', ')}`)
-  if (process.env.NODE_ENV === 'production') {
-    for (const k of ['JWT_ACCESS_SECRET', 'JWT_REFRESH_SECRET']) {
-      const v = process.env[k]!
-      if (v.startsWith('change-me') || v.length < 32) throw new Error(`${k} doit être un secret aléatoire d'au moins 32 caractères en production`)
-    }
-  }
-}
+import { createValidationPipe } from './common/validation.pipe'
 
 async function bootstrap() {
   checkEnv()
@@ -25,8 +17,11 @@ async function bootstrap() {
   // Behind Caddy (private Docker network): read the client IP from X-Forwarded-For.
   app.set('trust proxy', 'loopback, linklocal, uniquelocal')
   app.setGlobalPrefix('api')
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }))
-  app.useGlobalFilters(new PrismaExceptionFilter(app.get(HttpAdapterHost).httpAdapter))
+  acceptImports(app)
+  app.useGlobalPipes(createValidationPipe())
+  const { httpAdapter } = app.get(HttpAdapterHost)
+  // Nest tries the last filter first: the catch-all one comes first.
+  app.useGlobalFilters(new ApiExceptionFilter(httpAdapter), new PrismaExceptionFilter(httpAdapter))
   app.enableShutdownHooks()
 
   // Only needed when the front is served from another origin than the API.

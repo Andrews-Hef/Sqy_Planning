@@ -2,8 +2,11 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { can, CurrentUser } from '../auth/decorators'
+import { lockEvent } from '../common/locks'
 import { toRegistration } from '../common/mappers'
+import { createOnce } from '../common/once'
+import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { initialStatus, toPromote, today } from './rules'
@@ -13,13 +16,10 @@ export class CreateRegistrationDto {
   /** Admins only: who is signed up. Members always sign themselves up. */
   @IsOptional() @IsString() personId?: string
   @IsInt() @Min(1) @Max(100) seats: number
-  @IsOptional() @Transform(({ value }) => (typeof value === 'string' ? value.trim() : value)) @IsString() @MaxLength(500) answer?: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(500) answer?: string
 }
 
 type Tx = Prisma.TransactionClient
-
-/** Serializes sign-ups of one event, so two people cannot both take the last seat. */
-const lockEvent = (tx: Tx, eventId: string) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock(hashtext(${'registrations:' + eventId}))) AS l`
 
 @Injectable()
 export class RegistrationsService {
@@ -31,15 +31,15 @@ export class RegistrationsService {
   }
 
   async register(user: AuthUser, eventId: string, dto: CreateRegistrationDto) {
-    const admin = isAdmin(user)
-    const personId = admin && dto.personId ? dto.personId : user.personId
-    return this.prisma.$transaction(async (tx) => {
+    const managed = can(user, 'events')
+    const personId = managed && dto.personId ? dto.personId : user.personId
+    const create = async (tx: Tx) => {
       await lockEvent(tx, eventId)
       const event = await tx.calendarEvent.findUnique({ where: { id: eventId } })
       if (!event) throw new NotFoundException('Événement introuvable')
       if (!event.registrationEnabled) throw new BadRequestException('Les inscriptions ne sont pas ouvertes pour cet événement.')
       // Admins may still add someone late or with more seats (e.g. on the phone).
-      if (!admin) {
+      if (!managed) {
         if (event.start <= new Date()) throw new BadRequestException('Cet événement a déjà commencé.')
         if (event.registrationDeadline && today() > event.registrationDeadline.toISOString().slice(0, 10)) {
           throw new BadRequestException('Les inscriptions sont closes.')
@@ -53,6 +53,10 @@ export class RegistrationsService {
       const status = initialStatus(event.capacity, await this.confirmedSeats(tx, eventId), waiting, dto.seats)
       const row = await tx.registration.create({ data: { id: dto.id, eventId, personId, seats: dto.seats, answer: dto.answer ?? '', status } })
       return toRegistration(row)
+    }
+    return createOnce(this.prisma, { user, kind: 'registration', request: { ...dto, eventId } }, create, async (tx, id) => {
+      const row = await tx.registration.findUnique({ where: { id } })
+      return row && (can(user, 'events') || row.personId === user.personId) ? toRegistration(row) : null
     })
   }
 
@@ -60,7 +64,7 @@ export class RegistrationsService {
   async cancel(user: AuthUser, id: string) {
     const row = await this.prisma.registration.findUnique({ where: { id } })
     if (!row) throw new NotFoundException('Inscription introuvable')
-    if (!isAdmin(user) && row.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez annuler que vos propres inscriptions')
+    if (!can(user, 'events') && row.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez annuler que vos propres inscriptions')
     await this.prisma.$transaction(async (tx) => {
       await lockEvent(tx, row.eventId)
       await tx.registration.delete({ where: { id } })

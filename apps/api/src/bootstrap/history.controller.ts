@@ -1,0 +1,122 @@
+import { Controller, Get, Param } from '@nestjs/common'
+import type { AuthUser, HistoryData } from '@rassemble/shared'
+import { ANNOUNCEMENTS_ORDER } from '../announcements/rules'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncement, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
+import type { Prisma } from '../generated/prisma/client'
+import { FOLLOW_UPS_ORDER } from '../pathways/rules'
+import { PrismaService } from '../prisma/prisma.service'
+import { PLANS_ORDER, pastPlansWhere } from '../services/rules'
+
+/**
+ * What grows year after year, for the page of an admin that shows it: /bootstrap leaves it out.
+ * Same order and shape as /bootstrap, with the full history. Nothing found is an empty list, never a 404: what the
+ * page shows may have just been deleted, and /bootstrap already says so.
+ */
+@Roles('admin')
+@Controller('history')
+export class HistoryController {
+  constructor(private readonly prisma: PrismaService) {}
+
+  @Get('donations')
+  async donations(): Promise<Partial<HistoryData>> {
+    return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }
+  }
+
+  /** With everyone's unavailabilities for those who schedule: an old plan warns of them too. */
+  @Delegate('planning', 'songs', 'teams', 'attendance', 'events')
+  @Get('plans')
+  async plans(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
+    const [plans, unavailabilities] = await Promise.all([
+      this.prisma.plan.findMany({ where: pastPlansWhere(user), include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
+      can(user, 'planning') ? this.prisma.unavailability.findMany({ orderBy: { startDate: 'asc' } }) : undefined,
+    ])
+    return { plans: plans.map(toHistoricalPlanFor(user)), ...(unavailabilities && { unavailabilities: unavailabilities.map(toUnavailability) }) }
+  }
+
+  @Delegate('events', 'attendance')
+  @Get('events')
+  async events(): Promise<Partial<HistoryData>> {
+    return { events: await this.readEvents() }
+  }
+
+  @Get('tasks')
+  async tasks(): Promise<Partial<HistoryData>> {
+    return { tasks: (await this.prisma.task.findMany({ orderBy: { createdAt: 'asc' } })).map(toTask) }
+  }
+
+  @Delegate('announcements')
+  @Get('announcements')
+  async announcements(): Promise<Partial<HistoryData>> {
+    return { announcements: (await this.prisma.announcement.findMany({ orderBy: ANNOUNCEMENTS_ORDER })).map(toAnnouncement) }
+  }
+
+  /** The follow-ups of one pathway, those over included. */
+  @Delegate('pathways')
+  @Get('pathways/:id')
+  async pathway(@Param('id') pathwayId: string): Promise<Partial<HistoryData>> {
+    return { pathwayFollowUps: await this.readFollowUps({ pathwayId }) }
+  }
+
+  @Delegate('events', 'attendance')
+  @Get('events/:id')
+  async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
+    const [events, checkIns, registrations] = await Promise.all([
+      this.readEvents(eventId),
+      can(user, 'attendance') ? this.prisma.checkIn.findMany({ where: { eventId } }) : undefined,
+      this.prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } }),
+    ])
+    return { events, ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration) }
+  }
+
+  /** With their seats, as in /bootstrap. */
+  private async readEvents(id?: string) {
+    const [events, seats] = await Promise.all([
+      this.prisma.calendarEvent.findMany({ where: { id }, include: EVENT_INCLUDE, orderBy: { start: 'asc' } }),
+      this.prisma.registration.groupBy({ by: ['eventId', 'status'], where: { eventId: id }, _sum: { seats: true } }),
+    ])
+    const counts = seatCounts(seats)
+    return events.map((e) => toEvent(e, counts))
+  }
+
+  private async readFollowUps(where: Prisma.PathwayFollowUpWhereInput) {
+    return (await this.prisma.pathwayFollowUp.findMany({ where, include: FOLLOW_UP_INCLUDE, orderBy: FOLLOW_UPS_ORDER })).map(toFollowUp)
+  }
+
+  /** The lyrics /bootstrap leaves out, for those who may read the whole library. */
+  @Delegate('songs', 'planning')
+  @Get('songs/:id')
+  async song(@Param('id') id: string): Promise<Partial<HistoryData>> {
+    return { songLyrics: await this.readLyrics({ id }) }
+  }
+
+  /** The same for every song of a plan, in one request. */
+  @Delegate('songs', 'planning')
+  @Get('plans/:id/songs')
+  async planSongs(@Param('id') planId: string): Promise<Partial<HistoryData>> {
+    return { songLyrics: await this.readLyrics({ planItems: { some: { planId } } }) }
+  }
+
+  private async readLyrics(where: Prisma.SongWhereInput) {
+    return (await this.prisma.song.findMany({ where, select: { id: true, sections: true }, orderBy: { title: 'asc' } })).map(toSongLyrics)
+  }
+
+  @Get('people/:id')
+  async person(@Param('id') personId: string): Promise<Partial<HistoryData>> {
+    const [checkIns, plans, pathwayFollowUps] = await Promise.all([
+      this.prisma.checkIn.findMany({ where: { personId } }),
+      this.prisma.plan.findMany({ where: { assignments: { some: { personId } } }, include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
+      this.readFollowUps({ personId }),
+    ])
+    return { checkIns: checkIns.map(toCheckIn), plans: plans.map(toPlan), pathwayFollowUps }
+  }
+
+  @Get('groups/:id')
+  async group(@Param('id') groupId: string, @CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
+    const [messages, meetings] = await Promise.all([
+      this.prisma.groupMessage.findMany({ where: { groupId }, orderBy: [{ sentAt: 'asc' }, { id: 'asc' }] }),
+      this.prisma.groupMeeting.findMany({ where: { groupId }, include: MEETING_INCLUDE, orderBy: { start: 'asc' } }),
+    ])
+    return { groupMessages: messages.map(toGroupMessage), groupMeetings: meetings.map(toGroupMeetingFor(user)) }
+  }
+}

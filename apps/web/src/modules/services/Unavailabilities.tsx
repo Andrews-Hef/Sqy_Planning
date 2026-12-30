@@ -1,10 +1,12 @@
 import { CalendarOff, Plus, Trash2 } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Button, IconButton } from '../../components/ui/Button'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input } from '../../components/ui/Field'
+import { todayIn } from '../../lib/churchTime'
 import { formatDateYear } from '../../lib/format'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { localDay } from './planUtils'
 
 const label = (start: string, end: string) => (start === end ? `Le ${formatDateYear(start)}` : `Du ${formatDateYear(start)} au ${formatDateYear(end)}`)
 
@@ -16,22 +18,22 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
   const all = useAppStore((s) => s.unavailabilities)
   const addUnavailability = useAppStore((s) => s.addUnavailability)
   const removeUnavailability = useAppStore((s) => s.removeUnavailability)
-  const [today] = useState(() => localDay(new Date().toISOString()))
+  const timeZone = useAppStore((s) => s.timeZone)
+  const [today] = useState(() => todayIn(timeZone))
   const [startDate, setStartDate] = useState(today)
   const [endDate, setEndDate] = useState(today)
   const [reason, setReason] = useState('')
-  const [error, setError] = useState('')
+  const { error, setError, saving, save } = useSave()
 
   // Past periods are kept in the database but not worth showing.
   const mine = all.filter((u) => u.personId === personId && u.endDate >= today)
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     setError('')
     if (!startDate || !endDate) return setError('Indiquez les deux dates.')
     if (endDate < startDate) return setError('La date de fin doit être après la date de début.')
-    addUnavailability({ personId, startDate, endDate, reason: reason.trim() })
-    setReason('')
+    if (await save((id) => addUnavailability({ personId, startDate, endDate, reason: reason.trim() }, id))) setReason('')
   }
 
   return (
@@ -57,7 +59,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
         </ul>
       )}
 
-      <form onSubmit={submit} className="grid gap-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
         <Field label="Du">
           <Input
             type="date"
@@ -75,11 +77,11 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
         <Field label="Raison (facultatif)">
           <Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} placeholder="Vacances, déplacement…" />
         </Field>
-        <Button type="submit">
+        <Button type="submit" disabled={saving}>
           <Plus className="size-4" /> Ajouter
         </Button>
       </form>
-      {error && <p className="text-red-600">{error}</p>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
     </div>
   )
 }

@@ -1,12 +1,16 @@
 import { Body, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator'
+import { CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
+import { lockBookings, lockRow } from '../common/locks'
 import { toResource } from '../common/mappers'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious } from '../common/previous'
+import { trim } from '../common/requests'
 import { PrismaService } from '../prisma/prisma.service'
-
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 
 export class CreateResourceDto {
   @IsOptional() @IsUUID() id?: string
@@ -14,62 +18,79 @@ export class CreateResourceDto {
   @IsIn(['room', 'equipment']) kind: 'room' | 'equipment'
   @IsOptional() @Transform(trim) @IsString() @MaxLength(500) description?: string
   /** Rooms: how many people fit; null clears it. */
-  @IsOptional() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
+  @Clearable() @IsInt() @Min(1) @Max(100_000) capacity?: number | null
   /** Equipment: number of units. Ignored (1) for rooms. */
   @IsOptional() @IsInt() @Min(1) @Max(10_000) quantity?: number
 }
 
-class UpdateResourceDto extends PartialType(CreateResourceDto) {}
+class UpdateResourceDto extends PartialType(CreateResourceDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 @Injectable()
 export class ResourcesService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateResourceDto) {
-    const row = await this.prisma.resource.create({
-      data: {
-        id: dto.id,
-        name: dto.name,
-        kind: dto.kind,
-        description: dto.description ?? '',
-        capacity: dto.kind === 'room' ? (dto.capacity ?? null) : null,
-        quantity: dto.kind === 'room' ? 1 : (dto.quantity ?? 1),
+  create(user: AuthUser, dto: CreateResourceDto) {
+    const data = {
+      id: dto.id,
+      name: dto.name,
+      kind: dto.kind,
+      description: dto.description ?? '',
+      capacity: dto.kind === 'room' ? (dto.capacity ?? null) : null,
+      quantity: dto.kind === 'room' ? 1 : (dto.quantity ?? 1),
+    }
+    return createOnce(
+      this.prisma,
+      { user, kind: 'resource', request: dto },
+      async (tx) => toResource(await tx.resource.create({ data })),
+      async (tx, id) => {
+        const row = await tx.resource.findUnique({ where: { id } })
+        return row && toResource(row)
       },
-    })
-    return toResource(row)
+    )
   }
 
   async update(id: string, dto: UpdateResourceDto) {
-    const current = await this.prisma.resource.findUnique({ where: { id } })
-    if (!current) throw new NotFoundException('Salle ou matériel introuvable')
-    const kind = dto.kind ?? current.kind
-    const row = await this.prisma.resource.update({
-      where: { id },
-      data: {
-        name: dto.name,
-        kind: dto.kind,
-        description: dto.description,
-        ...(kind === 'room' ? { quantity: 1, ...(dto.capacity !== undefined && { capacity: dto.capacity }) } : { capacity: null, quantity: dto.quantity }),
-      },
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, 'resources', id)
+      const current = await tx.resource.findUnique({ where: { id } })
+      if (!current) throw new NotFoundException('Salle ou matériel introuvable')
+      if (checkPrevious(dto, toResource(current))) return replayed(toResource(current))
+      const kind = dto.kind ?? current.kind
+      const row = await tx.resource.update({
+        where: { id },
+        data: {
+          name: dto.name,
+          kind: dto.kind,
+          description: dto.description,
+          ...(kind === 'room' ? { quantity: 1, ...(dto.capacity !== undefined && { capacity: dto.capacity }) } : { capacity: null, quantity: dto.quantity }),
+        },
+      })
+      return toResource(row)
     })
-    return toResource(row)
   }
 
   /** Also removes the resource from every event that booked it. */
   async remove(id: string) {
-    const { count } = await this.prisma.resource.deleteMany({ where: { id } })
-    if (!count) throw new NotFoundException('Salle ou matériel introuvable')
+    await this.prisma.$transaction(async (tx) => {
+      await lockBookings(tx)
+      const { count } = await tx.resource.deleteMany({ where: { id } })
+      if (!count) throw new NotFoundException('Salle ou matériel introuvable')
+    })
   }
 }
 
 @Roles('admin')
+@Delegate('events')
 @Controller('resources')
 export class ResourcesController {
   constructor(private readonly service: ResourcesService) {}
 
   @Post()
-  create(@Body() dto: CreateResourceDto) {
-    return this.service.create(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateResourceDto) {
+    return this.service.create(user, dto)
   }
 
   @Patch(':id')

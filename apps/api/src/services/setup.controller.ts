@@ -1,5 +1,6 @@
-import { Body, ConflictException, Controller, Delete, HttpCode, Injectable, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
+import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -8,6 +9,7 @@ import {
   IsIn,
   IsInt,
   IsNotEmpty,
+  IsObject,
   IsOptional,
   IsString,
   IsUUID,
@@ -17,12 +19,22 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
-import { Roles } from '../auth/decorators'
+import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
+import { EVENT_CATEGORIES } from '../calendar/rules'
+import { Clearable } from '../common/clearable'
 import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import { lockRow, lockServing } from '../common/locks'
+import { checkLoss, ConfirmedLossDto } from '../common/loss'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious } from '../common/previous'
+import { goneMessage } from '../common/prisma-exception.filter'
+import { trim } from '../common/requests'
+import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { checkTypes } from './preferences.controller'
+import { servingFields, teamLossText, typeLossText } from './rules'
 
-const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value)
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value)
 
 export class TemplateItemDto {
@@ -37,11 +49,16 @@ export class CreateServiceTypeDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom est obligatoire.' }) @MaxLength(80) name: string
   @Matches(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Heure invalide (HH:mm).' }) defaultTime: string
+  /** Absent at creation: « culte ». */
+  @IsOptional() @IsIn(EVENT_CATEGORIES) category?: (typeof EVENT_CATEGORIES)[number]
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => TemplateItemDto) template?: TemplateItemDto[]
   /** Teams serving on this type (replaces the current list). */
   @IsOptional() @IsArray() @ArrayUnique() @IsString({ each: true }) teamIds?: string[]
 }
-class UpdateServiceTypeDto extends PartialType(CreateServiceTypeDto) {}
+class UpdateServiceTypeDto extends PartialType(CreateServiceTypeDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
 export class CreateTeamDto {
   @IsOptional() @IsUUID() id?: string
@@ -58,111 +75,177 @@ export class CreateTeamDto {
   positions: string[]
   @IsArray() @ArrayUnique() @IsString({ each: true }) serviceTypeIds: string[]
   /** null removes the leader. */
-  @IsOptional() @IsString() leaderId?: string | null
+  @Clearable() @IsString() leaderId?: string | null
 }
-class UpdateTeamDto extends PartialType(CreateTeamDto) {}
+class UpdateTeamDto extends PartialType(CreateTeamDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
+
+const TYPE_NOT_FOUND = 'Type de célébration introuvable'
+const TEAM_NOT_FOUND = 'Équipe introuvable'
 
 @Injectable()
 export class SetupService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async nextSortOrder(table: 'team' | 'serviceType') {
-    const agg = table === 'team' ? await this.prisma.team.aggregate({ _max: { sortOrder: true } }) : await this.prisma.serviceType.aggregate({ _max: { sortOrder: true } })
+  private async nextSortOrder(tx: Prisma.TransactionClient, table: 'team' | 'serviceType') {
+    const agg = table === 'team' ? await tx.team.aggregate({ _max: { sortOrder: true } }) : await tx.serviceType.aggregate({ _max: { sortOrder: true } })
     return (agg._max.sortOrder ?? -1) + 1
+  }
+
+  /** A form left open may still offer a team or a type deleted since. Call it under lockServing. */
+  private async checkServing(tx: Prisma.TransactionClient, { teamIds, serviceTypeIds }: { teamIds?: string[]; serviceTypeIds?: string[] }) {
+    if (teamIds && (await tx.team.count({ where: { id: { in: teamIds } } })) < new Set(teamIds).size) throw new ConflictException(goneMessage('teamId'))
+    if (serviceTypeIds) await checkTypes(tx, serviceTypeIds)
   }
 
   // ── Service types ──
 
-  async createType(dto: CreateServiceTypeDto) {
+  createType(user: AuthUser, dto: CreateServiceTypeDto) {
     const { teamIds, template, ...rest } = dto
-    const type = await this.prisma.serviceType.create({
-      data: {
-        ...rest,
-        sortOrder: await this.nextSortOrder('serviceType'),
-        template: (template ?? []) as unknown as Prisma.InputJsonValue,
-        ...(teamIds && { teams: { connect: teamIds.map((id) => ({ id })) } }),
-      },
+    const create = async (tx: Prisma.TransactionClient) => {
+      await lockServing(tx)
+      await this.checkServing(tx, { teamIds })
+      const type = await tx.serviceType.create({
+        data: {
+          ...rest,
+          sortOrder: await this.nextSortOrder(tx, 'serviceType'),
+          template: (template ?? []) as unknown as Prisma.InputJsonValue,
+          ...(teamIds && { teams: { connect: teamIds.map((id) => ({ id })) } }),
+        },
+      })
+      return toServiceType(type)
+    }
+    return createOnce(this.prisma, { user, kind: 'serviceType', request: dto }, create, async (tx, id) => {
+      const type = await tx.serviceType.findUnique({ where: { id } })
+      return type && toServiceType(type)
     })
-    return toServiceType(type)
   }
 
   async updateType(id: string, dto: UpdateServiceTypeDto) {
-    await this.ensureType(id)
-    const { id: _id, teamIds, template, ...rest } = dto
-    const type = await this.prisma.serviceType.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(template && { template: template as unknown as Prisma.InputJsonValue }),
-        ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
-      },
+    const { id: _id, previous: _previous, teamIds, template, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      if (teamIds) await lockServing(tx)
+      await lockRow(tx, 'service_types', id)
+      const current = await tx.serviceType.findUnique({ where: { id }, include: { teams: { select: { id: true } } } })
+      if (!current) throw new NotFoundException(TYPE_NOT_FOUND)
+      const now = { ...toServiceType(current), teamIds: current.teams.map((t) => t.id) }
+      if (checkPrevious({ ...servingFields(dto, 'teamIds'), previous: dto.previous && servingFields(dto.previous, 'teamIds') }, servingFields(now, 'teamIds'))) return replayed(toServiceType(current))
+      await this.checkServing(tx, { teamIds })
+      const type = await tx.serviceType.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(template && { template: template as unknown as Prisma.InputJsonValue }),
+          ...(teamIds && { teams: { set: teamIds.map((teamId) => ({ id: teamId })) } }),
+        },
+      })
+      return toServiceType(updated(type))
     })
-    return toServiceType(type)
   }
 
-  async removeType(id: string) {
-    await this.ensureType(id)
-    const plans = await this.prisma.plan.count({ where: { serviceTypeId: id } })
-    if (plans > 0) throw new ConflictException(`Ce type a encore ${plans} plan${plans > 1 ? 's' : ''} : supprimez-les ou changez-les de type avant.`)
-    await this.prisma.serviceType.delete({ where: { id } })
-  }
-
-  private async ensureType(id: string) {
-    if (!(await this.prisma.serviceType.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Type de célébration introuvable')
+  /** Refused while it has plans. The volunteers who prefer it lose that choice, once agreed. */
+  async removeType(id: string, { confirmedLoss }: ConfirmedLossDto) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockServing(tx)
+      // Hold the foreign key: no plan or preference can name it after the check.
+      const type = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "service_types" WHERE "id" = ${id} FOR UPDATE`
+      if (!type.length) throw new NotFoundException(TYPE_NOT_FOUND)
+      const plans = await tx.plan.count({ where: { serviceTypeId: id } })
+      if (plans > 0) throw new ConflictException(`Ce type a encore ${plans} plan${plans > 1 ? 's' : ''} : supprimez-les ou changez-les de type avant.`)
+      const preferences = await tx.servicePreference.count({ where: { serviceTypes: { some: { id } } } })
+      checkLoss(preferences, confirmedLoss, typeLossText(preferences))
+      await tx.serviceType.delete({ where: { id } })
+    })
   }
 
   // ── Teams ──
 
-  async createTeam(dto: CreateTeamDto) {
+  /** A team label makes the fiches carrying it known to planning and team managers. */
+  private async checkTeamTag(tx: Prisma.TransactionClient, user: AuthUser, tag: string) {
+    if (!isAdmin(user) && !(await tx.team.count({ where: { tag } }))) {
+      throw new ForbiddenException('Seul un administrateur peut associer une équipe à une nouvelle étiquette.')
+    }
+  }
+
+  createTeam(user: AuthUser, dto: CreateTeamDto) {
     const { serviceTypeIds, leaderId, tag, ...rest } = dto
-    const team = await this.prisma.team.create({
-      data: {
-        ...rest,
-        tag: tag || rest.name,
-        leaderId: leaderId || null,
-        sortOrder: await this.nextSortOrder('team'),
-        serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) },
-      },
-      include: TEAM_INCLUDE,
+    const create = async (tx: Prisma.TransactionClient) => {
+      await this.checkTeamTag(tx, user, tag || rest.name)
+      await lockServing(tx)
+      await this.checkServing(tx, { serviceTypeIds })
+      const team = await tx.team.create({
+        data: {
+          ...rest,
+          tag: tag || rest.name,
+          leaderId: leaderId || null,
+          sortOrder: await this.nextSortOrder(tx, 'team'),
+          serviceTypes: { connect: serviceTypeIds.map((id) => ({ id })) },
+        },
+        include: TEAM_INCLUDE,
+      })
+      return toTeam(team)
+    }
+    return createOnce(this.prisma, { user, kind: 'team', request: dto }, create, async (tx, id) => {
+      const team = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
+      return team && toTeam(team)
     })
-    return toTeam(team)
   }
 
-  async updateTeam(id: string, dto: UpdateTeamDto) {
-    await this.ensureTeam(id)
-    const { id: _id, serviceTypeIds, leaderId, tag, ...rest } = dto
-    const team = await this.prisma.team.update({
-      where: { id },
-      data: {
-        ...rest,
-        ...(tag !== undefined && { tag: tag || rest.name || undefined }),
-        ...(leaderId !== undefined && { leaderId: leaderId || null }),
-        ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
-      },
-      include: TEAM_INCLUDE,
+  async updateTeam(user: AuthUser, id: string, dto: UpdateTeamDto) {
+    const { id: _id, previous: _previous, serviceTypeIds, leaderId, tag, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      if (serviceTypeIds) await lockServing(tx)
+      await lockRow(tx, 'teams', id)
+      const current = await tx.team.findUnique({ where: { id }, include: TEAM_INCLUDE })
+      if (!current) throw new NotFoundException(TEAM_NOT_FOUND)
+      if (checkPrevious({ ...servingFields(dto, 'serviceTypeIds'), previous: dto.previous && servingFields(dto.previous, 'serviceTypeIds') }, servingFields(toTeam(current), 'serviceTypeIds'))) return replayed(toTeam(current))
+      await this.checkServing(tx, { serviceTypeIds })
+      const newTag = tag === undefined ? undefined : tag || rest.name || undefined
+      if (newTag !== undefined && newTag !== current.tag) await this.checkTeamTag(tx, user, newTag)
+      const team = await tx.team.update({
+        where: { id },
+        data: {
+          ...rest,
+          ...(newTag !== undefined && { tag: newTag }),
+          ...(leaderId !== undefined && { leaderId: leaderId || null }),
+          ...(serviceTypeIds && { serviceTypes: { set: serviceTypeIds.map((typeId) => ({ id: typeId })) } }),
+        },
+        include: TEAM_INCLUDE,
+      })
+      return toTeam(updated(team))
     })
-    return toTeam(team)
   }
 
-  /** Deleting a team also deletes its assignments (cascade): the UI warns first. */
-  async removeTeam(id: string) {
-    await this.ensureTeam(id)
-    await this.prisma.team.delete({ where: { id } })
-  }
-
-  private async ensureTeam(id: string) {
-    if (!(await this.prisma.team.findUnique({ where: { id }, select: { id: true } }))) throw new NotFoundException('Équipe introuvable')
+  /** Deleting a team also deletes its assignments and open positions (cascade), once agreed. */
+  async removeTeam(user: AuthUser, id: string, { confirmedLoss }: ConfirmedLossDto) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockServing(tx)
+      // Hold the foreign key so another plan cannot attach an assignment or position after the check.
+      const team = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "teams" WHERE "id" = ${id} FOR UPDATE`
+      if (!team.length) throw new NotFoundException(TEAM_NOT_FOUND)
+      const assignments = await tx.assignment.count({ where: { teamId: id } })
+      if (!can(user, 'planning')) {
+        const positions = await tx.openPosition.count({ where: { teamId: id } })
+        if (assignments || positions) throw new ForbiddenException('Cette équipe comporte des affectations ou des postes ouverts. Le droit de gestion du planning est nécessaire pour la supprimer.')
+      }
+      const upcoming = await tx.openPosition.count({ where: { teamId: id, plan: { date: { gt: new Date() } } } })
+      checkLoss(assignments + upcoming, confirmedLoss, teamLossText(assignments, upcoming))
+      await tx.team.delete({ where: { id } })
+    })
   }
 }
 
 @Roles('admin')
+@Delegate('teams')
 @Controller('service-types')
 export class ServiceTypesController {
   constructor(private readonly service: SetupService) {}
 
   @Post()
-  create(@Body() dto: CreateServiceTypeDto) {
-    return this.service.createType(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateServiceTypeDto) {
+    return this.service.createType(user, dto)
   }
 
   @Patch(':id')
@@ -171,28 +254,29 @@ export class ServiceTypesController {
   }
 
   @Delete(':id') @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.removeType(id)
+  remove(@Param('id') id: string, @Query() query: ConfirmedLossDto) {
+    return this.service.removeType(id, query)
   }
 }
 
 @Roles('admin')
+@Delegate('teams')
 @Controller('teams')
 export class TeamsController {
   constructor(private readonly service: SetupService) {}
 
   @Post()
-  create(@Body() dto: CreateTeamDto) {
-    return this.service.createTeam(dto)
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreateTeamDto) {
+    return this.service.createTeam(user, dto)
   }
 
   @Patch(':id')
-  update(@Param('id') id: string, @Body() dto: UpdateTeamDto) {
-    return this.service.updateTeam(id, dto)
+  update(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: UpdateTeamDto) {
+    return this.service.updateTeam(user, id, dto)
   }
 
   @Delete(':id') @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.removeTeam(id)
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string, @Query() query: ConfirmedLossDto) {
+    return this.service.removeTeam(user, id, query)
   }
 }

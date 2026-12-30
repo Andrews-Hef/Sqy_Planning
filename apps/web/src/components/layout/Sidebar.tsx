@@ -1,6 +1,9 @@
 import { KeyRound, LogOut } from 'lucide-react'
 import { useState, type CSSProperties } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
+import { currentEntry, delegatedModules } from '../../app/delegations'
+import { PERMISSION_LABELS } from '../../lib/permissions'
+import { useIsAdmin } from '../../store/useAuthStore'
 import { MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
 import { churchLabel, cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
@@ -22,6 +25,11 @@ export function Logo() {
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const me = useAppStore((s) => s.people.find((p) => p.id === s.currentUserId))
   const organization = useAppStore((s) => s.organization)
+  const full = useIsAdmin()
+  const permissions = useAppStore((s) => s.permissions)
+  const modules = full ? MODULES : delegatedModules(permissions, PERMISSION_LABELS)
+  const { pathname } = useLocation()
+  const current = currentEntry([...modules, SETTINGS].map((m) => m.path), pathname)
   const email = useAuthStore((s) => s.session?.user.email)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -35,20 +43,20 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
         </p>
       </div>
 
-      <nav aria-label="Modules" className="flex-1 space-y-0.5 px-3">
-        {MODULES.map((m) => (
-          <ModuleLink key={m.id} m={m} onNavigate={onNavigate} />
+      <nav aria-label="Modules" className="flex-1 space-y-0.5 overflow-y-auto px-3">
+        {modules.map((m) => (
+          <ModuleLink key={m.path} current={m.path === current} m={m} onNavigate={onNavigate} />
         ))}
-        <div className="mt-3 border-t border-line pt-3">
-          <ModuleLink m={SETTINGS} onNavigate={onNavigate} />
-        </div>
+        {full && <div className="mt-3 border-t border-line pt-3">
+          <ModuleLink current={SETTINGS.path === current} m={SETTINGS} onNavigate={onNavigate} />
+        </div>}
       </nav>
 
-      <div className="flex items-center gap-2.5 border-t border-line p-3">
+      <div className="flex items-center gap-2.5 border-t border-line p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         {me && <Avatar person={me} size="sm" />}
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold">{me ? `${me.firstName} ${me.lastName}` : email}</p>
-          <p className="text-xs text-ink-soft">Administrateur</p>
+          <p className="text-xs text-ink-soft">{full ? 'Super-administrateur' : 'Responsable'}</p>
         </div>
         <button
           type="button"
@@ -74,34 +82,34 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   )
 }
 
-function ModuleLink({ m, onNavigate }: { m: ModuleDef; onNavigate?: () => void }) {
+function ModuleLink({ m, onNavigate, current }: { m: ModuleDef; current: boolean; onNavigate?: () => void }) {
+  // Show how many requests wait for a review.
+  const pending = useAppStore((s) => {
+    const requests = m.id === 'announcements' ? s.announcements : m.path === '/calendar' ? s.eventRequests : []
+    return requests.filter((r) => r.status === 'pending').length
+  })
   return (
-    <NavLink
+    <Link
       to={m.path}
-      end={m.path === '/'}
+      aria-current={current ? 'page' : undefined}
       onClick={onNavigate}
       style={{ '--mod': m.color } as CSSProperties}
-      className={({ isActive }) =>
-        cn(
-          'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
-          isActive ? 'bg-(--mod)/10 text-ink' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
-        )
-      }
-    >
-      {({ isActive }) => (
-        <>
-          <span
-            className={cn(
-              'flex size-7 items-center justify-center rounded-lg transition',
-              isActive ? 'bg-(--mod) text-white' : 'bg-(--mod)/10 text-(--mod)',
-            )}
-          >
-            <m.icon className="size-4" />
-          </span>
-          <span className="flex-1">{m.label}</span>
-          {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
-        </>
+      className={cn(
+        'group flex items-center gap-3 rounded-xl px-3 py-2 text-sm font-medium transition',
+        current ? 'bg-(--mod)/10 text-ink' : 'text-ink-soft hover:bg-slate-100 hover:text-ink',
       )}
-    </NavLink>
+    >
+      <span className={cn('flex size-7 items-center justify-center rounded-lg transition', current ? 'bg-(--mod) text-white' : 'bg-(--mod)/10 text-(--mod)')}>
+        <m.icon className="size-4" />
+      </span>
+      <span className="flex-1">{m.label}</span>
+      {pending > 0 && (
+        <span className="rounded-full bg-(--mod) px-1.5 py-0.5 text-[11px] font-bold text-white tabular-nums">
+          {pending}
+          <span className="sr-only"> demande{pending > 1 && 's'} à traiter</span>
+        </span>
+      )}
+      {!m.ready && <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Bientôt</span>}
+    </Link>
   )
 }

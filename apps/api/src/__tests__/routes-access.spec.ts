@@ -1,0 +1,293 @@
+import 'reflect-metadata'
+import type { INestApplication } from '@nestjs/common'
+import { JwtService } from '@nestjs/jwt'
+import { Test } from '@nestjs/testing'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { PERMISSIONS } from '../access-roles/rules'
+import { AppModule } from '../app.module'
+import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
+import { routeOf } from '../journal/routes'
+import { PrismaService } from '../prisma/prisma.service'
+import { controllersOf } from './controllers'
+
+/**
+ * Who may call each route. A new route must be added here, or the test fails.
+ * - public: without an account.
+ * - member: any account. The service checks that a member only acts for themself, or on what they may see.
+ * - leader: any account passes the guard, then the service refuses everyone but an admin or the group's leader.
+ * - admin: refused to members before anything is read.
+ */
+const ROUTES = {
+  public: [
+    'GET auth/links/:token',
+    'POST auth/links/:token',
+    'POST auth/login',
+    'POST auth/refresh',
+    'GET calendar/feed/:file',
+    'GET health',
+    'GET organization',
+    'GET public-page',
+  ],
+  member: [
+    'GET department-requests',
+    'GET department-requests/past/inbox',
+    'GET department-requests/past/mine',
+    'POST department-requests',
+    'POST department-requests/:id/withdraw',
+    'POST department-requests/parts/:id/decision',
+    'POST announcements',
+    'DELETE announcements/:id',
+    'PATCH announcements/:id',
+    'GET auth/me',
+    'POST auth/password',
+    'GET bootstrap',
+    'DELETE calendar/subscription',
+    'GET calendar/subscription',
+    'POST calendar/subscription',
+    'POST event-requests',
+    'DELETE event-requests/:id',
+    'POST events/:eventId/registrations',
+    'DELETE forms/:id/response',
+    'PUT forms/:id/response',
+    'PUT groups/:groupId/meetings/:id/response',
+    'POST groups/:id/join',
+    'DELETE groups/:id/members/:personId',
+    'GET groups/:id/messages',
+    'POST groups/:id/messages',
+    'POST groups/:id/requests',
+    'DELETE groups/:id/requests/:requestId',
+    'GET me/data',
+    'POST open-positions/:id/sign-up',
+    'PATCH plans/:id/assignments/:assignmentId',
+    'DELETE registrations/:id',
+    'PUT service-preferences/:personId',
+    'POST unavailabilities',
+    'DELETE unavailabilities/:id',
+  ],
+  leader: [
+    'POST groups/:groupId/links',
+    'DELETE groups/:groupId/links/:id',
+    'PATCH groups/:groupId/links/:id',
+    'POST groups/:groupId/meetings',
+    'DELETE groups/:groupId/meetings/:id',
+    'PATCH groups/:groupId/meetings/:id',
+    'POST groups/:id/members',
+    'POST groups/:id/requests/:requestId/review',
+  ],
+  admin: [
+    'GET department-requests/settings',
+    'PATCH department-requests/settings',
+    'POST access-roles',
+    'PATCH access-roles/:id',
+    'DELETE access-roles/:id',
+    'PUT accounts/:id/access-roles',
+    'POST accounts',
+    'DELETE accounts/:id',
+    'PATCH accounts/:id',
+    'POST accounts/:id/link',
+    'POST announcements/:id/review',
+    'POST check-ins',
+    'DELETE check-ins/:id',
+    'POST custom-fields',
+    'DELETE custom-fields/:id',
+    'PATCH custom-fields/:id',
+    'POST custom-fields/:id/move',
+    'POST donations',
+    'POST event-requests/:id/accept',
+    'POST event-requests/:id/reject',
+    'POST events',
+    'DELETE events/:id',
+    'PATCH events/:id',
+    'POST forms',
+    'DELETE forms/:id',
+    'PATCH forms/:id',
+    'POST forms/:id/close',
+    'GET forms/:id/export',
+    'POST forms/:id/open',
+    'GET forms/:id/responses',
+    'POST groups',
+    'DELETE groups/:id',
+    'PATCH groups/:id',
+    'POST headcounts',
+    'DELETE headcounts/:id',
+    'PUT headcounts/:id',
+    'GET headcounts/export',
+    'GET history/announcements',
+    'GET history/donations',
+    'GET history/events',
+    'GET history/events/:id',
+    'GET history/groups/:id',
+    'GET history/pathways/:id',
+    'GET history/people/:id',
+    'GET history/plans',
+    'GET history/plans/:id/songs',
+    'GET history/songs/:id',
+    'GET history/tasks',
+    'POST households',
+    'DELETE households/:id',
+    'PATCH households/:id',
+    'POST households/:id/members',
+    'DELETE households/:id/members/:personId',
+    'PATCH households/:id/members/:personId',
+    'GET journal',
+    'DELETE open-positions/:id',
+    'PATCH open-positions/:id',
+    'PATCH organization',
+    'PATCH pathway-follow-ups/:id',
+    'POST pathway-follow-ups/:id/end',
+    'POST pathway-follow-ups/:id/move',
+    'POST pathway-follow-ups/:id/resume',
+    'POST pathways',
+    'DELETE pathways/:id',
+    'PATCH pathways/:id',
+    'POST pathways/:id/follow-ups',
+    'POST people',
+    'DELETE people/:id',
+    'PATCH people/:id',
+    'GET people/:id/data',
+    'POST people/:id/merge',
+    'GET people/:id/merge/:absorbedId',
+    'GET people/export',
+    'POST people/import',
+    'POST people/import/preview',
+    'GET people/import/template',
+    'POST person-lists',
+    'DELETE person-lists/:id',
+    'PATCH person-lists/:id',
+    'GET person-lists/:id/people',
+    'POST plans',
+    'DELETE plans/:id',
+    'PATCH plans/:id',
+    'POST plans/:id/assignments',
+    'DELETE plans/:id/assignments/:assignmentId',
+    'POST plans/:id/items',
+    'DELETE plans/:id/items/:itemId',
+    'PATCH plans/:id/items/:itemId',
+    'POST plans/:id/items/:itemId/move',
+    'GET plans/:id/proposal',
+    'POST plans/:id/proposal',
+    'POST plans/:planId/open-positions',
+    'PATCH public-page',
+    'POST resources',
+    'DELETE resources/:id',
+    'PATCH resources/:id',
+    'POST service-types',
+    'DELETE service-types/:id',
+    'PATCH service-types/:id',
+    'POST songs',
+    'DELETE songs/:id',
+    'PATCH songs/:id',
+    'POST songs/:songId/arrangements',
+    'DELETE songs/:songId/arrangements/:id',
+    'PATCH songs/:songId/arrangements/:id',
+    'POST songs/import',
+    'GET stats',
+    'POST tasks',
+    'DELETE tasks/:id',
+    'PATCH tasks/:id',
+    'POST teams',
+    'DELETE teams/:id',
+    'PATCH teams/:id',
+  ],
+}
+
+const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined) => (isPublic ? 'public' : roles?.length ? roles.join() : 'member')
+
+/** `METHOD path` → what the decorators of the real controllers say. */
+const delegations: Record<string, string[]> = {}
+const declared = new Map(
+  controllersOf(AppModule).flatMap((controller) =>
+    Object.getOwnPropertyNames(controller.prototype).flatMap((name) => {
+      const handler = controller.prototype[name]
+      const route = routeOf(controller, handler)
+      if (!route) return []
+      const read = (key: string) => Reflect.getMetadata(key, handler) ?? Reflect.getMetadata(key, controller)
+      const grants: string[] | undefined = read(DELEGATIONS)
+      if (grants?.length) delegations[`${route.method} ${route.path}`] = [...grants].sort()
+      return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC))] as const]
+    }),
+  ),
+)
+
+describe('droits de chaque route', () => {
+  let app: INestApplication
+  let url: string
+  let token: string
+  /** Rights of the only account, a member. */
+  let permissions: string[] = []
+
+  beforeAll(async () => {
+    vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
+    vi.stubEnv('JWT_REFRESH_SECRET', 'rafraichissement-de-test')
+    const member = { id: 'u1', email: 'membre@exemple.fr', role: 'member', personId: 'p1', tokenVersion: 0 }
+    const module = await Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(PrismaService)
+      .useValue({
+        user: { findUnique: async () => ({ ...member, accessRoles: [{ permissions }] }) },
+        $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
+      })
+      .compile()
+    app = module.createNestApplication({ logger: false })
+    await app.listen(0, '127.0.0.1')
+    url = await app.getUrl()
+    token = await new JwtService().signAsync({ sub: member.id, ver: 0 }, { secret: 'acces-de-test' })
+  })
+  afterAll(async () => {
+    await app.close()
+    vi.unstubAllEnvs()
+  })
+
+  const call = async (route: string, headers: Record<string, string> = {}) => {
+    const [method, path] = route.split(' ')
+    return (await fetch(`${url}/${path.replaceAll(/:\w+/g, 'x')}`, { method, headers })).status
+  }
+  /** The routes that answer something else than `status`. */
+  const others = async (routes: string[], status: number, headers?: Record<string, string>) => {
+    const answers = await Promise.all(routes.map(async (route) => ({ route, status: await call(route, headers) })))
+    return answers.filter((a) => a.status !== status)
+  }
+
+  it('toute route de l’API est dans la liste, avec le droit de ses décorateurs', () => {
+    const expected = Object.entries(ROUTES).flatMap(([right, routes]) => routes.map((route) => [route, right === 'leader' ? 'member' : right]))
+    expect(Object.fromEntries(declared)).toEqual(Object.fromEntries(expected))
+  })
+
+  it('chaque exception aux droits admin correspond strictement aux responsabilités prévues', () => {
+    const expected: Record<string, string[]> = {}
+    const allow = (permission: string, ...routes: string[]) => {
+      for (const route of routes) expected[route] = [...(expected[route] ?? []), permission].sort()
+    }
+    allow('announcements', 'POST announcements/:id/review', 'GET history/announcements')
+    allow('people', 'POST people', 'PATCH people/:id')
+    allow('stats', 'GET stats')
+    allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
+      'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
+    allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
+    allow('attendance', 'POST check-ins', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
+      'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
+    allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
+      'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
+    allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
+    allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/arrangements',
+      'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
+    allow('planning', 'POST plans', 'PATCH plans/:id', 'DELETE plans/:id', 'POST plans/:id/assignments', 'DELETE plans/:id/assignments/:assignmentId',
+      'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move',
+      'GET plans/:id/proposal', 'POST plans/:id/proposal', 'POST plans/:planId/open-positions', 'PATCH open-positions/:id', 'DELETE open-positions/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
+    expect(delegations).toEqual(expected)
+  })
+
+  it('sans compte, seules les routes publiques répondent', async () => {
+    expect(await others([...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin], 401)).toEqual([])
+  })
+
+  it('un membre est refusé sur toutes les routes admin', async () => {
+    expect(await others(ROUTES.admin, 403, { authorization: `Bearer ${token}` })).toEqual([])
+  })
+
+  it.each(PERMISSIONS)('le droit « %s » seul n’ouvre que ses routes admin', async (permission) => {
+    permissions = [permission]
+    const closed = ROUTES.admin.filter((route) => !delegations[route]?.includes(permission))
+    expect(await others(closed, 403, { authorization: `Bearer ${token}` })).toEqual([])
+    permissions = []
+  })
+})

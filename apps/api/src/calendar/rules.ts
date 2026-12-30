@@ -3,14 +3,23 @@ import type { RegistrationStatus } from '@rassemble/shared'
 /** Time zone used for "today" and for times shown in error messages. */
 export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
 
+/** What an event or a type of plan can be, for its color and name in the calendar. */
+export const EVENT_CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
+
+/** Shared: building one costs far more than using it, and a proposal reads thousands of dates. */
+const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+
 /** Today as YYYY-MM-DD in the church's time zone. */
 export function today(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
+  return dayFormat.format(now)
 }
 
-/** "sam. 21 déc., 19:30–22:00" in the church's time zone. */
+/** "sam. 21 déc., 19:30–22:00" in the church's time zone; the first of the month is "1er", which Intl does not write. */
 export function formatSlot(start: Date, durationMin: number): string {
-  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' }).format(start)
+  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' })
+    .formatToParts(start)
+    .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
+    .join('')
   const time = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(d)
   return `${day}, ${time(start)}–${time(new Date(start.getTime() + durationMin * 60_000))}`
 }
@@ -94,4 +103,20 @@ export function toPromote(capacity: number | null, confirmedSeats: number, waiti
     ids.push(w.id)
   }
   return ids
+}
+
+/**
+ * An event as `checkPrevious` compares it: the bookings are a set, in no order, and the sign-up settings
+ * leave out the seats already taken, which change with every sign-up. `event` may come from the request.
+ */
+export function eventFields(event: object): object {
+  const { bookings, registration, ...rest } = event as { bookings?: unknown; registration?: Partial<Record<'capacity' | 'deadline' | 'maxPerSignup' | 'question', unknown>> | null }
+  const resourceOf = (booking: unknown) => String((booking as { resourceId?: unknown } | null)?.resourceId)
+  return {
+    ...rest,
+    ...(bookings !== undefined && { bookings: Array.isArray(bookings) ? [...bookings].sort((a, b) => resourceOf(a).localeCompare(resourceOf(b))) : bookings }),
+    ...(registration !== undefined && {
+      registration: registration && { capacity: registration.capacity ?? null, deadline: registration.deadline ?? null, maxPerSignup: registration.maxPerSignup, question: registration.question },
+    }),
+  }
 }

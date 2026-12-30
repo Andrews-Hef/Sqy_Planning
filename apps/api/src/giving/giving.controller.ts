@@ -1,8 +1,10 @@
 import { Body, Controller, Injectable, Module, Post } from '@nestjs/common'
 import type { AuthUser } from '@rassemble/shared'
 import { IsBoolean, IsIn, IsNumber, IsOptional, IsString, IsUUID, Max, Min } from 'class-validator'
-import { CurrentUser, isAdmin } from '../auth/decorators'
+import { CurrentUser, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
 import { toDonation } from '../common/mappers'
+import { createOnce } from '../common/once'
 import { PrismaService } from '../prisma/prisma.service'
 
 const FUNDS = ['offrandes', 'missions', 'batiment', 'solidarite', 'cotisation'] as const
@@ -10,8 +12,8 @@ const METHODS = ['carte', 'virement', 'cheque', 'especes'] as const
 
 class CreateDonationDto {
   @IsOptional() @IsUUID() id?: string
-  /** Admins only: whose gift it is (omit for anonymous). Ignored for members. */
-  @IsOptional() @IsString() personId?: string
+  /** Whose gift it is (omit for anonymous). */
+  @Clearable() @IsString() personId?: string | null
   @IsNumber({ maxDecimalPlaces: 2 }) @Min(1) @Max(100_000) amount: number
   @IsIn(FUNDS) fund: (typeof FUNDS)[number]
   @IsIn(METHODS) method: (typeof METHODS)[number]
@@ -23,13 +25,20 @@ export class GivingService {
   constructor(private readonly prisma: PrismaService) {}
 
   /**
-   * Simulated gift: recorded, nothing is charged. Members always give in
-   * their own name; the date is set by the server.
+   * Gift recorded by an admin (cash, cheque, transfer…): nothing is charged,
+   * the date is set by the server. Members give through the SumUp link.
    */
-  async create(user: AuthUser, dto: CreateDonationDto) {
-    const personId = isAdmin(user) ? dto.personId || null : user.personId
-    const donation = await this.prisma.donation.create({ data: { ...dto, personId, date: new Date() } })
-    return toDonation(donation)
+  create(user: AuthUser, dto: CreateDonationDto) {
+    const personId = dto.personId || null
+    return createOnce(
+      this.prisma,
+      { user, kind: 'donation', request: dto },
+      async (tx) => toDonation(await tx.donation.create({ data: { ...dto, personId, date: new Date() } })),
+      async (tx, id) => {
+        const row = await tx.donation.findUnique({ where: { id } })
+        return row && toDonation(row)
+      },
+    )
   }
 }
 
@@ -37,6 +46,8 @@ export class GivingService {
 export class GivingController {
   constructor(private readonly service: GivingService) {}
 
+  /** Admins only: members cannot record a gift without paying. */
+  @Roles('admin')
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateDonationDto) {
     return this.service.create(user, dto)

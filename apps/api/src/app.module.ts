@@ -1,16 +1,26 @@
 import { Controller, Get, Module } from '@nestjs/common'
+import { AnnouncementsModule } from './announcements/announcements.controller'
+import { AccessRolesModule } from './access-roles/access-roles.controller'
 import { AccountsModule } from './accounts/accounts.controller'
 import { AuthModule } from './auth/auth.module'
 import { Public } from './auth/decorators'
 import { BootstrapModule } from './bootstrap/bootstrap.controller'
 import { CalendarModule } from './calendar/calendar.controller'
+import { DepartmentRequestsModule } from './department-requests/department-requests.controller'
+import { EventRequestsModule } from './event-requests/event-requests.controller'
+import { FormsModule } from './forms/forms.controller'
 import { GivingModule } from './giving/giving.controller'
 import { GroupsModule } from './groups/groups.controller'
+import { HeadcountsModule } from './headcounts/headcounts.controller'
+import { JournalModule } from './journal/journal.controller'
 import { OrganizationModule } from './organization/organization.controller'
+import { PathwaysModule } from './pathways/pathways.controller'
 import { PeopleModule } from './people/people.controller'
 import { PrismaModule, PrismaService } from './prisma/prisma.service'
 import { RealtimeModule } from './realtime/realtime.gateway'
 import { ServicesModule } from './services/plans.controller'
+import { StatsModule } from './stats/stats.controller'
+import { TasksModule } from './tasks/tasks.controller'
 
 @Controller('health')
 class HealthController {
@@ -26,7 +36,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, GivingModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, FormsModule, PathwaysModule, JournalModule, StatsModule],
   controllers: [HealthController],
 })
 export class AppModule {}

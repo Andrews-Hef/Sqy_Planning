@@ -1,24 +1,58 @@
 import type { Organization } from '@rassemble/shared'
-import { Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
+import { Workflow, Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { HistoryPending } from '../../components/ui/HistoryPending'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
+import { useHistory } from '../../lib/useHistory'
+import { useOpenForm } from '../../lib/useOpenForm'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { assigneeLossNotice } from '../tasks/taskUtils'
+import { AccessRolesCard } from './AccessRolesCard'
+import { CustomFieldsCard } from './CustomFieldsCard'
+import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église et administrateurs" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et droits d’accès" />
       <ChurchCard />
+      <PublicPageCard />
+      <CustomFieldsCard />
       <AdminsCard />
+      <AccessRolesCard />
+      <Card>
+        <CardHeader title="Demandes aux départements" subtitle="Choisissez les destinataires, les questions et l’ordre des validations dans le portail membre." />
+        <div className="p-5">
+          <ButtonLink to="/settings/requests" variant="secondary">
+            <Workflow className="size-4" aria-hidden /> Configurer les circuits
+          </ButtonLink>
+        </div>
+      </Card>
+      <JournalCard />
     </div>
+  )
+}
+
+function JournalCard() {
+  return (
+    <Card>
+      <CardHeader title="Journal des modifications" subtitle="Qui a créé, modifié, supprimé ou exporté quoi, et quand." />
+      <div className="p-5">
+        <ButtonLink to="/settings/journal" variant="secondary">
+          Ouvrir le journal
+        </ButtonLink>
+      </div>
+    </Card>
   )
 }
 
@@ -27,27 +61,32 @@ function ChurchCard() {
   const updateOrganization = useAppStore((s) => s.updateOrganization)
   const [draft, setDraft] = useState<Organization>(organization)
   const [saved, setSaved] = useState(false)
+  const { error, saving, save } = useSave()
 
   const set = (key: keyof Organization, value: string) => {
     setDraft((d) => ({ ...d, [key]: value }))
     setSaved(false)
   }
-  const dirty = (Object.keys(draft) as (keyof Organization)[]).some((k) => draft[k].trim() !== organization[k])
+  const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
+  const { changes, dirty, settle } = useOpenForm(organization, trimmed, (waiting) =>
+    setDraft((d) => ({ ...organization, ...Object.fromEntries(waiting.map((field) => [field, d[field]])) })),
+  )
   const nameMissing = !draft.name.trim()
+  // The API checks it too; this only explains the problem before saving.
+  const donationUrlInvalid = draft.donationUrl.trim() !== '' && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(draft.donationUrl.trim())
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
-    if (nameMissing || !dirty) return
-    const trimmed = Object.fromEntries(Object.entries(draft).map(([k, v]) => [k, v.trim()])) as Organization
-    updateOrganization(trimmed)
-    setDraft(trimmed)
+    if (nameMissing || donationUrlInvalid || !dirty) return
+    if (!(await save(() => updateOrganization(changes)))) return
+    settle()
     setSaved(true)
   }
 
   return (
     <Card>
       <CardHeader title="Informations de l’église" subtitle="Le nom et la ville s’affichent dans la barre latérale et sur la page de connexion." />
-      <form onSubmit={submit} className="grid gap-4 p-5 sm:grid-cols-2">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2">
         <Field label="Nom de l’église" error={nameMissing ? 'Le nom est obligatoire.' : undefined}>
           <Input value={draft.name} onChange={(e) => set('name', e.target.value)} maxLength={120} required placeholder="Église Saint-Jean" />
         </Field>
@@ -66,13 +105,24 @@ function ChurchCard() {
         <Field label="Adresse postale" className="sm:col-span-2">
           <Textarea rows={2} value={draft.address} onChange={(e) => set('address', e.target.value)} maxLength={300} />
         </Field>
+        <Field
+          label="Lien de don en ligne (SumUp)"
+          className="sm:col-span-2"
+          error={donationUrlInvalid ? 'Le lien doit être une adresse https://' : undefined}
+        >
+          <Input type="url" value={draft.donationUrl} onChange={(e) => set('donationUrl', e.target.value)} maxLength={500} placeholder="https://…" />
+          <span className="mt-1 block text-xs text-ink-soft">
+            Le portail membre affiche un bouton « Faire un don » vers ce lien. Laisser vide pour masquer le don en ligne.
+          </span>
+        </Field>
+        {error && <ErrorMessage className="sm:col-span-2">{error}</ErrorMessage>}
         <div className="flex items-center justify-end gap-3 sm:col-span-2">
           {saved && !dirty && (
             <span role="status" className="inline-flex items-center gap-1 text-sm text-green-700">
               <Check className="size-4" /> Enregistré
             </span>
           )}
-          <Button type="submit" disabled={!dirty || nameMissing}>
+          <Button type="submit" disabled={!dirty || nameMissing || donationUrlInvalid || saving}>
             Enregistrer
           </Button>
         </div>
@@ -82,13 +132,13 @@ function ChurchCard() {
 }
 
 function AdminsCard() {
+  const tasksHistory = useHistory('tasks')
   const accounts = useAppStore((s) => s.accounts)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const peopleById = usePeopleById()
   const me = useAuthStore((s) => s.session?.user.id)
   const [candidate, setCandidate] = useState('')
-  const [error, setError] = useState('')
-  const [busy, setBusy] = useState(false)
+  const { error, saving: busy, save: run } = useSave()
 
   const label = (personId: string) => {
     const p = peopleById.get(personId)
@@ -98,23 +148,11 @@ function AdminsCard() {
   const admins = accounts.filter((a) => a.role === 'admin').sort(byName)
   const members = accounts.filter((a) => a.role === 'member').sort(byName)
 
-  const run = async (fn: () => Promise<void>) => {
-    setError('')
-    setBusy(true)
-    try {
-      await fn()
-    } catch (err) {
-      setError((err as Error).message)
-    } finally {
-      setBusy(false)
-    }
-  }
-
   const promote = (e: FormEvent) => {
     e.preventDefault()
     const account = accounts.find((a) => a.id === candidate)
     if (!account) return
-    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages.`)) return
+    if (!window.confirm(`Donner le rôle administrateur à ${label(account.personId)} ? Cette personne aura accès à tout, y compris aux dons et aux réglages. Ses rôles délégués seront retirés et ses sessions coupées.`)) return
     void run(async () => {
       await updateAccount(account.id, { role: 'admin' })
       setCandidate('')
@@ -122,15 +160,16 @@ function AdminsCard() {
   }
 
   const demote = (id: string, personId: string) => {
-    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre.`)) return
+    if (!tasksHistory.ready) return
+    if (!window.confirm(`Retirer le rôle administrateur à ${label(personId)} ? Cette personne gardera son accès membre et devra se reconnecter.${assigneeLossNotice(useAppStore.getState(), id)}`)) return
     void run(() => updateAccount(id, { role: 'member' }))
   }
 
   return (
     <Card>
       <CardHeader
-        title="Administrateurs"
-        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les autres comptes n’ont accès qu’au portail membre."
+        title="Super-administrateurs"
+        subtitle="Ils ont accès à tous les modules, aux dons et à ces réglages. Les comptes membres peuvent obtenir des droits limités grâce aux rôles délégués ci-dessous."
       />
       <div className="space-y-4 p-5">
         {admins.length < 2 && (
@@ -148,10 +187,10 @@ function AdminsCard() {
               <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
                 {person && <Avatar person={person} size="sm" />}
                 <div className="min-w-0 flex-1">
-                  <Link to={`/people/${a.personId}`} className="truncate text-sm font-semibold hover:underline">
+                  <Link to={`/people/${a.personId}`} className="block truncate text-sm font-semibold hover:underline">
                     {label(a.personId)}
                   </Link>
-                  <p className="truncate text-xs text-ink-soft">{a.email}</p>
+                  <p className="text-xs break-all text-ink-soft">{a.email}</p>
                 </div>
                 {a.status === 'invited' && <Badge tone="amber">Invitation en attente</Badge>}
                 {isMe ? (
@@ -159,7 +198,7 @@ function AdminsCard() {
                     <ShieldCheck className="size-3" /> Vous
                   </Badge>
                 ) : (
-                  <Button variant="ghost" size="sm" disabled={busy} onClick={() => demote(a.id, a.personId)} aria-label={`Retirer le rôle administrateur à ${label(a.personId)}`}>
+                  <Button variant="ghost" size="sm" disabled={busy || !tasksHistory.ready} onClick={() => demote(a.id, a.personId)} aria-label={`Retirer le rôle administrateur à ${label(a.personId)}`}>
                     <UserMinus className="size-4" /> Retirer
                   </Button>
                 )}
@@ -167,6 +206,8 @@ function AdminsCard() {
             )
           })}
         </ul>
+
+        {!tasksHistory.ready && <HistoryPending error={tasksHistory.error} retry={tasksHistory.retry} />}
 
         <form onSubmit={promote} className="flex flex-wrap items-end gap-2">
           <Field label="Ajouter un administrateur" className="min-w-60 flex-1">
@@ -191,11 +232,7 @@ function AdminsCard() {
           , carte « Accès à l’application ».
         </p>
 
-        {error && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
   )

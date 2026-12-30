@@ -1,14 +1,21 @@
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
+import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
-import { ALL_STATUSES } from '../../components/ui/Badge'
-import { cn } from '../../lib/format'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
+import { todayIn } from '../../lib/churchTime'
+import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import type { Person } from '@rassemble/shared'
+import type { CustomField, CustomValue, CustomValueInput, Person } from '@rassemble/shared'
+import { CustomFieldInputs } from './CustomFieldInputs'
+import { changedValues, customErrors, lostValues, valuesOf } from './customFields'
+import { tagsOf } from './listUtils'
+import { emailError } from './personEmail'
+import { TagToggles } from './TagToggles'
 
-export type PersonDraft = Omit<Person, 'id'>
+/** Admins always receive these fields, so the form treats them as required. */
+export type PersonDraft = Omit<Person, 'id'> & Required<Pick<Person, 'gender' | 'tags' | 'joinedAt'>>
 
 const EMPTY: PersonDraft = {
   firstName: '',
@@ -21,36 +28,49 @@ const EMPTY: PersonDraft = {
   birthdate: '',
   status: 'visiteur',
   tags: ['Nouveau'],
-  joinedAt: new Date().toISOString().slice(0, 10),
+  joinedAt: '',
   notes: '',
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-
 interface Props {
   initial?: Person
-  onSubmit: (draft: PersonDraft) => void
+  /** `customValues`: the custom fields changed in the form. If it rejects, the form stays open and says why. */
+  onSubmit: (draft: PersonDraft, customValues: CustomValueInput[], id: string) => Promise<void>
   onCancel: () => void
 }
 
 /** Add / edit form for a person. Tags can be picked from existing ones or created. */
 export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const people = useAppStore((s) => s.people)
+  const timeZone = useAppStore((s) => s.timeZone)
   const [draft, setDraft] = useState<PersonDraft>(() => {
-    if (!initial) return { ...EMPTY, joinedAt: new Date().toISOString().slice(0, 10) }
+    if (!initial) return { ...EMPTY, joinedAt: todayIn(timeZone) }
     const { id: _id, ...rest } = initial
-    return { ...rest, birthdate: rest.birthdate ?? '', notes: rest.notes ?? '' }
+    return {
+      ...rest,
+      gender: rest.gender ?? EMPTY.gender,
+      tags: rest.tags ?? [],
+      joinedAt: rest.joinedAt ?? todayIn(timeZone),
+      birthdate: rest.birthdate ?? '',
+      notes: rest.notes ?? '',
+    }
   })
+  const customFields = useAppStore((s) => s.customFields)
+  /** As they were when the form opened: only what the admin changes is sent. */
+  const [initialCustom] = useState(() => valuesOf(useAppStore.getState().customValues, initial?.id))
+  const [custom, setCustom] = useState(initialCustom)
+  /** The custom fields touched, by id: their name is still needed if they are deleted meanwhile. */
+  const [edited, setEdited] = useState<Record<string, CustomField>>({})
+  const lost = lostValues(Object.values(edited), customFields, initialCustom, custom).join(', ')
+  const [customFieldErrors, setCustomFieldErrors] = useState<Record<string, string>>({})
   const [newTag, setNewTag] = useState('')
+  const { error, saving, save } = useSave()
   const [errors, setErrors] = useState<Partial<Record<keyof PersonDraft, string>>>({})
 
-  const knownTags = useMemo(() => [...new Set(people.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b, 'fr')), [people])
+  const knownTags = useMemo(() => tagsOf(people), [people])
   const tagChoices = [...new Set([...knownTags, ...draft.tags])]
 
   const set = <K extends keyof PersonDraft>(key: K, value: PersonDraft[K]) => setDraft((d) => ({ ...d, [key]: value }))
-
-  const toggleTag = (tag: string) =>
-    set('tags', draft.tags.includes(tag) ? draft.tags.filter((t) => t !== tag) : [...draft.tags, tag])
 
   const addTag = () => {
     const tag = newTag.trim()
@@ -63,22 +83,33 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     const next: typeof errors = {}
     if (!draft.firstName.trim()) next.firstName = 'Le prénom est requis.'
     if (!draft.lastName.trim()) next.lastName = 'Le nom est requis.'
-    if (draft.email && !EMAIL_RE.test(draft.email)) next.email = 'Adresse e-mail invalide.'
+    const wrongEmail = emailError(draft.email, initial?.email)
+    if (wrongEmail) next.email = wrongEmail
+    const nextCustom = customErrors(customFields, custom)
     setErrors(next)
-    if (Object.keys(next).length) return
-    onSubmit({
+    setCustomFieldErrors(nextCustom)
+    if (Object.keys(next).length || Object.keys(nextCustom).length) return
+    // Enter in a field saves without going past the notice above the buttons.
+    if (lost && !confirm(`Cette saisie ne sera pas enregistrée, son champ vient d’être supprimé : ${lost}. Enregistrer le reste ?`)) return
+    const person = {
       ...draft,
       firstName: draft.firstName.trim(),
       lastName: draft.lastName.trim(),
       email: draft.email.trim(),
       birthdate: draft.birthdate || undefined,
       notes: draft.notes?.trim() || undefined,
-    })
+    }
+    void save((id) => onSubmit(person, changedValues(customFields, initialCustom, custom), id))
+  }
+
+  const setCustomValue = (field: CustomField, value: CustomValue | undefined) => {
+    setCustom((c) => ({ ...c, [field.id]: value }))
+    setEdited((e) => ({ ...e, [field.id]: field }))
   }
 
   return (
     <form onSubmit={submit} noValidate className="space-y-5">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Prénom *" error={errors.firstName}>
           <Input autoFocus value={draft.firstName} onChange={(e) => set('firstName', e.target.value)} />
         </Field>
@@ -101,7 +132,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
           <Input type="date" value={draft.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
         </Field>
         <Field label="Genre">
-          <Select value={draft.gender} onChange={(e) => set('gender', e.target.value as Person['gender'])}>
+          <Select value={draft.gender} onChange={(e) => set('gender', e.target.value as PersonDraft['gender'])}>
             <option value="F">Femme</option>
             <option value="M">Homme</option>
           </Select>
@@ -123,24 +154,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
       <div>
         <span className="mb-1.5 block text-sm font-medium">Tags & rôles</span>
         <div className="flex flex-wrap gap-1.5">
-          {tagChoices.map((tag) => {
-            const on = draft.tags.includes(tag)
-            return (
-              <button
-                key={tag}
-                type="button"
-                aria-pressed={on}
-                onClick={() => toggleTag(tag)}
-                className={cn(
-                  'inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition',
-                  on ? 'border-(--accent) bg-(--accent) text-white' : 'border-line bg-white text-ink-soft hover:border-slate-300',
-                )}
-              >
-                {tag}
-                {on && <X className="size-3" />}
-              </button>
-            )
-          })}
+          <TagToggles choices={tagChoices} selected={draft.tags} onChange={(tags) => set('tags', tags)} />
           <span className="inline-flex items-center gap-1">
             <Input
               value={newTag}
@@ -151,25 +165,33 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
                   addTag()
                 }
               }}
+              aria-label="Nouveau tag"
               placeholder="Nouveau tag"
               className="h-7 w-32 rounded-full py-0 text-xs"
             />
-            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
+            <Button size="sm" variant="ghost" className="min-h-7 px-2" onClick={addTag} aria-label="Ajouter le tag">
               <Plus className="size-3.5" />
             </Button>
           </span>
         </div>
       </div>
 
+      {customFields.length > 0 && <CustomFieldInputs fields={customFields} values={custom} errors={customFieldErrors} onChange={setCustomValue} />}
+
       <Field label="Notes">
         <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations utiles pour l’équipe pastorale…" />
       </Field>
+
+      {lost && <ErrorMessage className="break-words">Champ supprimé pendant votre saisie, qui ne sera pas enregistrée : {lost}. Copiez-la ailleurs si vous en avez besoin.</ErrorMessage>}
+      {error && <ErrorMessage>{error}</ErrorMessage>}
 
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onCancel}>
           Annuler
         </Button>
-        <Button type="submit">{initial ? 'Enregistrer' : 'Ajouter la personne'}</Button>
+        <Button type="submit" disabled={saving}>
+          {initial ? 'Enregistrer' : 'Ajouter la personne'}
+        </Button>
       </div>
     </form>
   )

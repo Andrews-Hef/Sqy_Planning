@@ -1,4 +1,6 @@
-import type { ButtonHTMLAttributes } from 'react'
+import { ExternalLink } from 'lucide-react'
+import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react'
+import { Link } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger'
@@ -12,14 +14,19 @@ const variants: Record<Variant, string> = {
   danger: 'bg-white text-red-600 border border-red-200 hover:bg-red-50',
 }
 
+/** A minimum height: a label that wraps on a narrow screen makes the button taller. `h-fit` keeps a taller neighbour from stretching it. */
 const sizes: Record<Size, string> = {
-  sm: 'h-8 px-3 text-sm gap-1.5',
-  md: 'h-10 px-4 text-sm gap-2',
+  sm: 'h-fit min-h-8 px-3 py-1 text-sm gap-1.5',
+  md: 'h-fit min-h-10 px-4 py-2 text-sm gap-2',
 }
+
+const base =
+  'inline-flex items-center justify-center rounded-full text-center font-semibold transition disabled:pointer-events-none disabled:opacity-50 [&>svg]:shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)'
 
 interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: Variant
   size?: Size
+  ref?: Ref<HTMLButtonElement>
 }
 
 export function Button({ variant = 'primary', size = 'md', className, type = 'button', ...rest }: Props) {
@@ -27,7 +34,7 @@ export function Button({ variant = 'primary', size = 'md', className, type = 'bu
     <button
       type={type}
       className={cn(
-        'inline-flex items-center justify-center rounded-full font-semibold transition disabled:pointer-events-none disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--accent)',
+        base,
         variants[variant],
         sizes[size],
         className,
@@ -37,13 +44,35 @@ export function Button({ variant = 'primary', size = 'md', className, type = 'bu
   )
 }
 
+/** A link that looks like a button: `to` for a page of the app, `href` for another site (new tab). Long labels wrap. */
+export function ButtonLink({
+  variant = 'primary',
+  className,
+  children,
+  ...target
+}: { variant?: Variant; className?: string; children: ReactNode } & ({ to: string } | { href: string })) {
+  const classes = cn(base, variants[variant], sizes.md, 'h-auto min-h-11 py-2.5', className)
+  if ('to' in target)
+    return (
+      <Link to={target.to} className={classes}>
+        {children}
+      </Link>
+    )
+  return (
+    <a href={target.href} target="_blank" rel="noopener noreferrer" className={classes}>
+      {children} <ExternalLink className="size-4 shrink-0" aria-hidden />
+      <span className="sr-only">(nouvel onglet)</span>
+    </a>
+  )
+}
+
 /** Square icon-only button; always pass an aria-label. */
 export function IconButton({ className, type = 'button', ...rest }: ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type={type}
       className={cn(
-        'inline-flex size-8 items-center justify-center rounded-lg text-ink-soft transition hover:bg-slate-100 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg text-ink-soft transition hover:bg-slate-100 hover:text-ink disabled:pointer-events-none disabled:opacity-30',
         className,
       )}
       {...rest}

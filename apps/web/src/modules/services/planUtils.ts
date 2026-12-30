@@ -1,4 +1,12 @@
-import type { Plan, Team, Unavailability } from '@rassemble/shared'
+import { dayFormatter } from '../../lib/churchTime'
+import { plural } from '../../lib/format'
+import type { AssignmentStatus, OpenPosition, Person, Plan, Team, Unavailability } from '@rassemble/shared'
+
+/** As in the API's scheduling rules, both confirmed and pending assignments count as services. */
+export const countsAsService = (status: AssignmentStatus) => status !== 'declined'
+
+/** What deleting a team takes away from the plans. */
+export const assignmentCount = (plans: Plan[], teamId: string) => plans.reduce((n, p) => n + p.assignments.filter((a) => a.teamId === teamId).length, 0)
 
 /**
  * Teams shown on a plan: those serving on its service type, plus any team that
@@ -23,6 +31,52 @@ export function staffing(plan: Plan, teams: Team[]) {
   return { needed, confirmed, pending, declined }
 }
 
+/** Whether this start is from before the day from which the store holds every plan: other plans of its month may be missing. */
+export const isBeforePlans = (date: string, plansSince: string | undefined, timeZone: string) => plansSince !== undefined && dayFormatter(timeZone)(date) < plansSince
+
+/** Its volunteers can no longer be asked for. */
+export const hasStarted = (plan: Plan, now = new Date()) => new Date(plan.date) <= now
+
+/** Whether an admin may open this position to sign-ups: upcoming plan, position still in a team serving on its type. */
+export function canOpen(plan: Plan, team: Team, position: string, now = new Date()) {
+  return !hasStarted(plan, now) && team.serviceTypeIds.includes(plan.serviceTypeId) && team.positions.includes(position)
+}
+
+/** The sign-up opening of a position, if any. */
+export const openPositionOf = (openPositions: OpenPosition[], plan: Plan, team: Team, position: string) =>
+  openPositions.find((o) => o.planId === plan.id && o.teamId === team.id && o.position === position)
+
+/** Seats left on an open position. Someone who declined takes no seat. */
+export function seatsLeft(open: OpenPosition, plan: Plan) {
+  const taken = plan.assignments.filter((a) => a.teamId === open.teamId && a.position === open.position && countsAsService(a.status)).length
+  return Math.max(0, open.seats - taken)
+}
+
+export const seatsLeftLabel = (left: number) => (left === 0 ? 'complet' : plural(left, 'place libre', 'places libres'))
+
+/** Same rule as the API: whoever carries the team's tag, plus its leader. */
+export const isInTeam = (person: Person, team: Team) => person.status !== 'inactif' && (!!person.tags?.includes(team.tag) || team.leaderId === person.id)
+
+export interface Offer {
+  open: OpenPosition
+  plan: Plan
+  team: Team
+  left: number
+}
+
+/** Open positions of someone's teams, by date, on plans where they are not already serving. */
+export function offersFor(person: Person, openPositions: OpenPosition[], plans: Plan[], teams: Team[]): Offer[] {
+  return openPositions
+    .flatMap((open) => {
+      const plan = plans.find((p) => p.id === open.planId)
+      const team = teams.find((t) => t.id === open.teamId)
+      if (!plan || !team || !isInTeam(person, team)) return []
+      if (plan.assignments.some((a) => a.personId === person.id && countsAsService(a.status))) return []
+      return [{ open, plan, team, left: seatsLeft(open, plan) }]
+    })
+    .sort((a, b) => a.plan.date.localeCompare(b.plan.date))
+}
+
 export const totalDuration = (plan: Plan) => plan.items.reduce((n, it) => n + it.durationMin, 0)
 
 /** Start offset in minutes of every item, in order. */
@@ -35,12 +89,6 @@ export function itemOffsets(plan: Plan) {
   })
 }
 
-/** Local calendar day of an ISO date-time, YYYY-MM-DD. */
-export function localDay(iso: string) {
-  const d = new Date(iso)
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
-
 export interface Conflict {
   /** Declared unavailable on that day. */
   unavailable?: Unavailability
@@ -48,14 +96,29 @@ export interface Conflict {
   otherPlan?: { plan: Plan; position: string }
 }
 
-/** Why someone might not be able to serve on `plan` (empty object when free). */
-export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavailabilities: Unavailability[]): Conflict {
-  const day = localDay(plan.date)
+const HOUR_MS = 3_600_000
+
+/**
+ * The plans that start at most `hours` from this one, itself left out. Cheap: finding the church's day of a plan is slow,
+ * and the screens that compare days do it for each volunteer, with years of plans.
+ */
+export function plansAround(plan: Plan, plans: Plan[], hours: number) {
+  const start = Date.parse(plan.date)
+  return plans.filter((p) => p.id !== plan.id && Math.abs(Date.parse(p.date) - start) <= hours * HOUR_MS)
+}
+
+/** The longest day, when the clocks go back. */
+const DAY_HOURS = 25
+
+/** Why someone might not be able to serve on `plan` (empty object when free). Days are those of the church, as in the API. */
+export function conflictFor(personId: string, plan: Plan, plans: Plan[], unavailabilities: Unavailability[], timeZone: string): Conflict {
+  const dayOf = dayFormatter(timeZone)
+  const day = dayOf(plan.date)
   const unavailable = unavailabilities.find((u) => u.personId === personId && u.startDate <= day && day <= u.endDate)
   let otherPlan: Conflict['otherPlan']
-  for (const p of plans) {
-    if (p.id === plan.id || localDay(p.date) !== day) continue
-    const a = p.assignments.find((x) => x.personId === personId && x.status !== 'declined')
+  for (const p of plansAround(plan, plans, DAY_HOURS)) {
+    if (dayOf(p.date) !== day) continue
+    const a = p.assignments.find((x) => x.personId === personId && countsAsService(x.status))
     if (a) {
       otherPlan = { plan: p, position: a.position }
       break

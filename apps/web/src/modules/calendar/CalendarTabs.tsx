@@ -1,17 +1,23 @@
-import { CalendarDays, DoorOpen, UserCheck } from 'lucide-react'
+import { useAccess } from '../../app/useAccess'
+import { CalendarDays, DoorOpen, Inbox, UserCheck, Users } from 'lucide-react'
 import { NavLink } from 'react-router-dom'
 import { cn } from '../../lib/format'
 
 /** Switches between the calendar and the check-in station. */
 export function CalendarTabs() {
+  const { can } = useAccess()
+  const attendance = can('attendance')
+  const events = can('events')
   const tabs = [
-    { to: '/calendar', label: 'Calendrier', icon: CalendarDays, end: true },
-    { to: '/calendar/check-in', label: 'Check-in', icon: UserCheck, end: false },
-    { to: '/calendar/resources', label: 'Salles et matériel', icon: DoorOpen, end: false },
+    { to: '/calendar', label: 'Calendrier', icon: CalendarDays, end: true, shown: true },
+    { to: '/calendar/check-in', label: 'Check-in', icon: UserCheck, end: false, shown: attendance },
+    { to: '/calendar/headcounts', label: 'Comptages', icon: Users, end: false, shown: attendance },
+    { to: '/calendar/resources', label: 'Salles et matériel', icon: DoorOpen, end: false, shown: events },
+    { to: '/calendar/requests', label: 'Demandes', icon: Inbox, end: false, shown: events },
   ]
   return (
     <nav aria-label="Vues de l’agenda" className="mb-6 inline-flex max-w-full overflow-x-auto rounded-full border border-line bg-white p-1">
-      {tabs.map((t) => (
+      {tabs.filter((t) => t.shown).map((t) => (
         <NavLink
           key={t.to}
           to={t.to}

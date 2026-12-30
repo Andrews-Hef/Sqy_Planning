@@ -1,0 +1,66 @@
+# Journal des versions
+
+Les changements notables de Rassemble, version par version. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), numérotation [SemVer](https://semver.org/lang/fr/).
+
+## [0.3.0] - 2026-12-30
+
+### À savoir avant de mettre à jour
+
+- **25 nouvelles migrations** de base : elles s'appliquent seules au démarrage de l'API (`prisma migrate deploy`). Faire une sauvegarde avant.
+- **Nouvelle variable** `APP_TIME_ZONE` (par défaut `Europe/Paris`) : fuseau de l'église pour les dates limites, annonces du jour, retards, etc.
+- **Les deux secrets JWT doivent être différents** : l'API refuse de démarrer si `JWT_ACCESS_SECRET` et `JWT_REFRESH_SECRET` sont identiques.
+- **Licence** : le projet est désormais sous [AGPL-3.0](LICENSE).
+
+### Ajouté
+
+- **Rôles délégués** (mission 53) : des responsabilités par domaine (célébrations, chants, annonces, présences, événements, statistiques, formulaires, parcours…) confiées à des membres depuis les Réglages, cumulables. Guide : [docs/roles-et-permissions.md](docs/roles-et-permissions.md). (#29, #31)
+- **Demandes aux départements** (mission 54) : portail de demandes, circuits de validation réglables, historique par volet. (#28, #43, #57)
+- **Annonces** : proposées depuis le portail, relues par un admin (accepter, corriger, refuser avec un motif), affichées entre deux dates ; texte prêt pour la projection au culte. (#10, #20, #42)
+- **Personnes** : import et export CSV (aperçu, doublons, tout ou rien, fichiers de tableur réels), fusion de fiches en double, foyers, champs personnalisés, listes enregistrées par critères, statistiques de la communauté, données personnelles en JSON. (#8, #13, #15, #16, #51)
+- **Groupes** : rencontres avec réponses, accès libre / sur demande / confidentiel, liens utiles. (#12, #14)
+- **Célébrations** : vue « Grille », abonnement iCalendar personnel, postes ouverts à l'inscription, préférences des bénévoles (dont moments de la journée) et proposition automatique d'affectations. (#12, #13, #15, #33, #47)
+- **Chants** : paroles en sections, arrangements et transposition des accords, import de fichiers .txt, paroles d'un plan en .zip, liens, rapport d'utilisation. (#9, #14, #51)
+- **Agenda** : événements proposés par les membres, comptage des présents sans noms. (#13, #14)
+- **Formulaires** et **parcours de suivi**, **tâches des admins**. (#15, #17)
+- **Journal des modifications** (Réglages, admin) : une ligne par écriture, sans contenu. (#13)
+- **Page publique** `/bienvenue`, désactivée par défaut. (#12)
+- **Dons** : bouton vers un lien SumUp réglé dans les Réglages (aucun paiement dans l'application). (#7)
+- **Déploiement** : sauvegarde automatique de la base et essai de restauration (`deploy/*.sh`), guide de mise en ligne. (#12, #30, #32)
+
+### Modifié
+
+- **Démarrage beaucoup plus léger** : `/api/bootstrap` n'envoie que les données récentes ; historiques, inscrits, discussions, tâches terminées et paroles sont chargés à la demande. (#18, #21, #22, #25, #26, #39, #48, #50)
+- **Temps réel** : seuls les comptes concernés sont prévenus, un rechargement à la fois, reprise automatique après une coupure. (#35, #56)
+- **Connexion** : limites de débit adaptées à toute une salle derrière la même adresse IP. (#36)
+- **Tenue en charge** : un dimanche matin avec 300 téléphones connectés. (#55)
+
+### Corrigé
+
+- Plus d'écrasement silencieux de la modification d'un autre administrateur (fiches, équipes, types, formulaires, préférences…) : un conflit est signalé. (#37, #40, #42, #44)
+- Un bouton pressé de nouveau après une réponse perdue ne refait pas l'action ; aucun doublon d'import après une coupure. (#49, #54)
+- Saisies gardées en cas de refus, petits écrans, boutons nommés pour les lecteurs d'écran. (#34, #52)
+- Lectures sûres pendant une suppression, blocages et dates limites. (#53)
+- Services refusés exclus de l'historique. (#19)
+- Un membre ne reçoit plus ses propres notes de suivi. (#11)
+
+### Sécurité
+
+- Deux passes de sécurité : droits vérifiés sur toutes les routes, données réservées absentes de ce que reçoit un membre. (#45, #58)
+
+### Tests et CI
+
+- Tests en vraie base PostgreSQL lancés dans la CI, scénarios sans données de démonstration, imports en volume. (#23, #46, #49)
+
+## [0.2.0] - 2026-12-20
+
+- Réglages : informations de l'église, gestion des administrateurs.
+- Célébrations : types et équipes configurables, modèles de déroulé, bibliothèque de chants, indisponibilités des bénévoles.
+- Salles et matériel, inscriptions aux événements avec liste d'attente. (#5)
+
+## [0.1.0] - 2026-12-19
+
+- Première version : Accueil, Personnes, Célébrations, Groupes, Agenda & présences, Dons, Portail membre, API NestJS + PostgreSQL, authentification, temps réel, déploiement Docker.
+
+[0.3.0]: https://github.com/Andrews-Hef/Sqy_Planning/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/Andrews-Hef/Sqy_Planning/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/Andrews-Hef/Sqy_Planning/releases/tag/v0.1.0

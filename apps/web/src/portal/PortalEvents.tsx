@@ -1,13 +1,17 @@
 import type { CalendarEvent, Registration } from '@rassemble/shared'
-import { CalendarDays, Clock, MapPin, Ticket } from 'lucide-react'
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { Ticket } from 'lucide-react'
+import { useState, type FormEvent } from 'react'
 import { Badge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
-import { Card } from '../components/ui/Card'
+import { Card, EmptyCard } from '../components/ui/Card'
+import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../components/ui/Field'
-import { addMinutes, formatLongDate, formatShortDate, formatTime } from '../lib/format'
+import { formatShortDate, formatTime, plural } from '../lib/format'
 import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
+import { EventCard } from '../modules/calendar/EventCard'
+import { useSave } from '../lib/useSave'
 import { useAppStore } from '../store/useAppStore'
+import { MyEventRequests } from './MyEventRequests'
 
 /** Member view: events to sign up for, my sign-ups, and what is coming up. */
 export function PortalEvents() {
@@ -50,7 +54,7 @@ export function PortalEvents() {
               <SignUpForm event={e} />
             </EventCard>
           ))}
-          {open.length === 0 && <Card className="px-4 py-6 text-center text-sm text-ink-soft">Aucun événement ne prend d’inscriptions pour l’instant.</Card>}
+          {open.length === 0 && <EmptyCard>Aucun événement ne prend d’inscriptions pour l’instant.</EmptyCard>}
         </div>
       </section>
 
@@ -75,34 +79,9 @@ export function PortalEvents() {
           </Card>
         </section>
       )}
-    </div>
-  )
-}
 
-function EventCard({ event, children }: { event: CalendarEvent; children: ReactNode }) {
-  return (
-    <Card className="p-4">
-      <div className="flex items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-(--accent)/10 text-(--accent)">
-          <CalendarDays className="size-5" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-semibold">{event.title}</h3>
-          <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft">
-            <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5" /> {formatLongDate(event.start)}, {formatTime(event.start)}–{formatTime(addMinutes(event.start, event.durationMin))}
-            </span>
-            {event.location && (
-              <span className="inline-flex items-center gap-1">
-                <MapPin className="size-3.5" /> {event.location}
-              </span>
-            )}
-          </p>
-          {event.description && <p className="mt-2 text-sm">{event.description}</p>}
-        </div>
-      </div>
-      <div className="mt-4 border-t border-line pt-3">{children}</div>
-    </Card>
+      <MyEventRequests />
+    </div>
   )
 }
 
@@ -112,8 +91,8 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm">
       <Badge tone={waiting ? 'amber' : 'green'}>{waiting ? 'Liste d’attente' : 'Inscription confirmée'}</Badge>
-      <span className="text-ink-soft">
-        {registration.seats} place{registration.seats > 1 ? 's' : ''}
+      <span className="min-w-0 text-ink-soft">
+        {plural(registration.seats, 'place')}
         {registration.answer && ` · ${registration.answer}`}
       </span>
       {waiting && <span className="w-full text-xs text-ink-soft">Votre inscription sera confirmée automatiquement si une place se libère.</span>}
@@ -121,6 +100,7 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
         variant="secondary"
         size="sm"
         className="ml-auto"
+        aria-label={`Annuler mon inscription : ${event.title}`}
         onClick={() => confirm(`Annuler votre inscription à « ${event.title} » ?`) && cancelRegistration(registration.id)}
       >
         Annuler mon inscription
@@ -131,18 +111,20 @@ function MyRegistration({ event, registration }: { event: CalendarEvent; registr
 
 function SignUpForm({ event }: { event: CalendarEvent }) {
   const register = useAppStore((s) => s.register)
+  const timeZone = useAppStore((s) => s.timeZone)
   const settings = event.registration!
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
+  const { error, saving, save } = useSave()
   const full = settings.capacity != null && (settings.waitlistSeats > 0 || settings.confirmedSeats + seats > settings.capacity)
 
-  if (!registrationOpen(event)) {
+  if (!registrationOpen(event, timeZone)) {
     return <p className="text-sm text-ink-soft">Les inscriptions sont closes.</p>
   }
 
   const submit = (e: FormEvent) => {
     e.preventDefault()
-    register(event.id, { seats, answer: answer.trim() })
+    void save((id) => register(event.id, { seats, answer: answer.trim() }, id))
   }
 
   return (
@@ -150,7 +132,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
       <p className="flex flex-wrap items-center gap-2 text-sm">
         <Ticket className="size-4 text-(--accent)" />
         <span className="font-medium">{seatsLabel(settings)}</span>
-        {settings.deadline && <span className="text-ink-soft">· jusqu’au {formatShortDate(settings.deadline + 'T12:00:00')}</span>}
+        {settings.deadline && <span className="text-ink-soft">· jusqu’au {formatShortDate(settings.deadline)}</span>}
       </p>
       <div className="flex flex-wrap items-end gap-3">
         {settings.maxPerSignup > 1 && (
@@ -169,10 +151,11 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
             <Input value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={500} />
           </Field>
         )}
-        <Button type="submit" variant={full ? 'secondary' : 'primary'}>
+        <Button type="submit" variant={full ? 'secondary' : 'primary'} disabled={saving}>
           {full ? 'Rejoindre la liste d’attente' : 'Je m’inscris'}
         </Button>
       </div>
+      {error && <ErrorMessage>{error}</ErrorMessage>}
     </form>
   )
 }

@@ -1,10 +1,21 @@
-import { Body, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
+import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
-import { IsDateString, IsIn, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
-import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
-import { PLAN_INCLUDE, toPlan, toTemplate } from '../common/mappers'
+import { IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { Clearable } from '../common/clearable'
+import { lockPlan, lockSchedule } from '../common/locks'
+import { PLAN_INCLUDE, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
+import { MoveDto, moved } from '../common/move'
+import { createOnce, replayed } from '../common/once'
+import { checkPrevious } from '../common/previous'
+import type { Prisma } from '../generated/prisma/client'
+import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
+import { ArrangementsController, ArrangementsService } from './arrangements.controller'
+import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
+import { PreferencesController, PreferencesService } from './preferences.controller'
+import { ProposalController, ProposalService } from './proposal.controller'
 import { ServiceTypesController, SetupService, TeamsController } from './setup.controller'
 import { SongsController, SongsService } from './songs.controller'
 import { UnavailabilitiesController, UnavailabilitiesService } from './unavailabilities.controller'
@@ -16,24 +27,29 @@ class CreatePlanDto {
   @IsOptional() @IsUUID() id?: string
   @IsString() serviceTypeId: string
   @IsString() @MinLength(1) @MaxLength(120) title: string
-  @IsOptional() @IsString() @MaxLength(120) series?: string
+  @Clearable() @IsString() @MaxLength(120) series?: string | null
   @IsDateString() date: string
 }
-class UpdatePlanDto extends PartialType(CreatePlanDto) {}
+class UpdatePlanDto extends PartialType(CreatePlanDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
 
-class CreateItemDto {
+export class CreateItemDto {
   @IsOptional() @IsUUID() id?: string
   @IsIn(KINDS) kind: (typeof KINDS)[number]
   @IsString() @MinLength(1) @MaxLength(200) title: string
   @IsInt() @Min(0) @Max(600) durationMin: number
-  @IsOptional() @IsString() @MaxLength(1000) description?: string
-  @IsOptional() @IsString() personId?: string
-  @IsOptional() @IsString() songId?: string
+  @Clearable() @IsString() @MaxLength(1000) description?: string | null
+  @Clearable() @IsString() personId?: string | null
+  @Clearable() @IsString() songId?: string | null
+  /** For that day only. Empty: the song's default arrangement, and the arrangement's key. */
+  @Clearable() @IsString() arrangementId?: string | null
+  @Clearable() @IsString() @MaxLength(20) songKey?: string | null
 }
-class UpdateItemDto extends PartialType(CreateItemDto) {}
-
-class MoveItemDto {
-  @IsIn([-1, 1]) direction: -1 | 1
+export class UpdateItemDto extends PartialType(CreateItemDto) {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
 }
 
 class CreateAssignmentDto {
@@ -47,27 +63,50 @@ class AssignmentStatusDto {
   @IsIn(STATUSES) status: (typeof STATUSES)[number]
 }
 
+type Tx = Prisma.TransactionClient
+
 @Injectable()
 export class PlansService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly openPositions: OpenPositionsService,
+  ) {}
 
-  private async get(id: string) {
-    const plan = await this.prisma.plan.findUnique({ where: { id }, include: PLAN_INCLUDE })
+  private async find(tx: Tx, id: string) {
+    const plan = await tx.plan.findUnique({ where: { id }, include: PLAN_INCLUDE })
+    return plan && toPlan(plan)
+  }
+
+  private async get(id: string, tx: Tx = this.prisma) {
+    const plan = await this.find(tx, id)
     if (!plan) throw new NotFoundException('Plan introuvable')
-    return toPlan(plan)
+    return plan
   }
 
   /** A new plan starts from its service type's template (or a single section when there is none). */
-  async create(dto: CreatePlanDto) {
-    const type = await this.prisma.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
+  create(user: AuthUser, dto: CreatePlanDto) {
+    return createOnce(
+      this.prisma,
+      { user, kind: 'plan', request: dto },
+      (tx) => this.createIn(tx, dto),
+      (tx, id) => this.find(tx, id),
+    )
+  }
+
+  private async createIn(tx: Tx, dto: CreatePlanDto) {
+    // A check-in refers to either an event or a plan by id. createOnce serializes client-chosen ids.
+    if (dto.id && ((await tx.calendarEvent.count({ where: { id: dto.id } })) || (await tx.checkIn.count({ where: { eventId: dto.id } })))) {
+      throw new ConflictException('Cet élément existe déjà.')
+    }
+    const type = await tx.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
     if (!type) throw new NotFoundException('Type de célébration introuvable')
     const fromType = toTemplate(type.template)
     // A song deleted from the library since the template was saved keeps its title only.
-    const songIds = new Set((await this.prisma.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
+    const songIds = new Set((await tx.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
     const template = fromType.length
       ? fromType.map((it) => ({ ...it, songId: it.songId && songIds.has(it.songId) ? it.songId : undefined }))
       : [{ kind: 'header' as const, title: 'Déroulé', durationMin: 0 }]
-    const plan = await this.prisma.plan.create({
+    const plan = await tx.plan.create({
       data: {
         id: dto.id,
         serviceTypeId: dto.serviceTypeId,
@@ -77,102 +116,181 @@ export class PlansService {
         items: { create: template.map((it, position) => ({ ...it, position })) },
       },
     })
-    return this.get(plan.id)
+    return this.get(plan.id, tx)
   }
 
   async update(id: string, dto: UpdatePlanDto) {
-    await this.get(id)
-    const { id: _id, date, series, ...rest } = dto
-    await this.prisma.plan.update({
-      where: { id },
-      data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
+    const { id: _id, previous: _previous, date, series, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlan(tx, id)
+      const current = await this.get(id, tx)
+      if (checkPrevious(dto, current)) return replayed(current)
+      const plan = await tx.plan.update({
+        where: { id },
+        data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
+      })
+      await checkCountedDate(tx, { planId: id }, plan.date)
+      return this.get(id, tx)
     })
-    return this.get(id)
   }
 
-  async remove(id: string) {
-    await this.get(id)
-    await this.prisma.plan.delete({ where: { id } })
+  async remove(user: AuthUser, id: string) {
+    await this.prisma.$transaction(async (tx) => {
+      await lockSchedule(tx, id, [])
+      const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${id} FOR UPDATE`
+      if (!plans.length) throw new NotFoundException('Plan introuvable')
+      if (!can(user, 'attendance')) {
+        const headcount = await tx.headcount.count({ where: { planId: id } })
+        const checkIns = await tx.checkIn.count({ where: { eventId: id } })
+        if (headcount || checkIns) throw new ForbiddenException('Des présences ont été saisies pour ce plan. Le droit de gestion des présences est nécessaire pour le supprimer.')
+      }
+      await tx.plan.delete({ where: { id } })
+    })
   }
 
   // ── Order of service ──
 
-  async addItem(planId: string, dto: CreateItemDto) {
-    await this.get(planId)
-    const last = await this.prisma.planItem.aggregate({ where: { planId }, _max: { position: true } })
-    await this.prisma.planItem.create({
-      data: { ...dto, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin },
-    })
-    return this.get(planId)
+  async addItem(user: AuthUser, planId: string, dto: CreateItemDto) {
+    const create = async (tx: Tx) => {
+      const song = await this.songChoice(dto, undefined, tx)
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const last = await tx.planItem.aggregate({ where: { planId }, _max: { position: true } })
+      await tx.planItem.create({ data: { ...dto, personId: dto.personId || null, songId: dto.songId || null, description: dto.description || null, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
+      return this.get(planId, tx)
+    }
+    return createOnce(this.prisma, { user, kind: 'planItem', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.planItem.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
   }
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
-    await this.ensureItem(planId, itemId)
-    const { id: _id, personId, songId, description, ...rest } = dto
-    await this.prisma.planItem.update({
-      where: { id: itemId },
-      data: {
-        ...rest,
-        ...(rest.kind === 'header' && { durationMin: 0 }),
-        ...(personId !== undefined && { personId: personId || null }),
-        ...(songId !== undefined && { songId: songId || null }),
-        ...(description !== undefined && { description: description || null }),
-      },
+    const { id: _id, previous: _previous, personId, songId, description, arrangementId, songKey, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlan(tx, planId)
+      const current = await this.ensureItem(planId, itemId, tx)
+      if (checkPrevious(dto, toPlanItem(current))) return replayed(await this.get(planId, tx))
+      await tx.planItem.update({
+        where: { id: itemId },
+        data: {
+          ...rest,
+          ...(rest.kind === 'header' && { durationMin: 0 }),
+          ...(personId !== undefined && { personId: personId || null }),
+          ...(songId !== undefined && { songId: songId || null }),
+          ...(await this.songChoice({ kind: dto.kind, songId, arrangementId, songKey }, current, tx)),
+          ...(description !== undefined && { description: description || null }),
+        },
+      })
+      return this.get(planId, tx)
     })
-    return this.get(planId)
   }
 
   async removeItem(planId: string, itemId: string) {
     await this.ensureItem(planId, itemId)
-    await this.prisma.$transaction(async (tx) => {
+    await this.reorder(planId, async (tx, ids) => {
       await tx.planItem.delete({ where: { id: itemId } })
-      // Keep positions contiguous.
-      const items = await tx.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { id: true } })
-      await Promise.all(items.map((it, position) => tx.planItem.update({ where: { id: it.id }, data: { position } })))
+      return ids.filter((id) => id !== itemId)
     })
     return this.get(planId)
   }
 
-  async moveItem(planId: string, itemId: string, direction: -1 | 1) {
+  async moveItem(planId: string, itemId: string, move: MoveDto) {
     await this.ensureItem(planId, itemId)
-    await this.prisma.$transaction(async (tx) => {
-      const items = await tx.planItem.findMany({ where: { planId }, orderBy: { position: 'asc' }, select: { id: true } })
-      const from = items.findIndex((it) => it.id === itemId)
-      const to = from + direction
-      if (to < 0 || to >= items.length) return
-      ;[items[from], items[to]] = [items[to], items[from]]
-      await Promise.all(items.map((it, position) => tx.planItem.update({ where: { id: it.id }, data: { position } })))
+    const changed = await this.reorder(planId, async (_tx, ids) => {
+      if (!ids.includes(itemId)) throw new NotFoundException('Élément introuvable')
+      const items = ids.map((id) => ({ id }))
+      return moved(items, itemId, move).map((it) => it.id)
     })
-    return this.get(planId)
+    const plan = await this.get(planId)
+    return changed ? plan : replayed(plan)
   }
 
-  private async ensureItem(planId: string, itemId: string) {
-    const item = await this.prisma.planItem.findUnique({ where: { id: itemId }, select: { planId: true } })
+  /**
+   * Gives every item its place, 0 to n, in the order `change` returns. One change at a time per plan:
+   * two quick clicks would otherwise read the same order, and leave two items at the same place.
+   * False when nothing moved.
+   */
+  private reorder(planId: string, change: (tx: Prisma.TransactionClient, ids: string[]) => Promise<string[]>) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const items = await tx.planItem.findMany({ where: { planId }, orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, position: true } })
+      const places = new Map(items.map((it) => [it.id, it.position]))
+      const ids = await change(tx, items.map((it) => it.id))
+      const wrong = [...ids.entries()].filter(([position, id]) => places.get(id) !== position)
+      for (const [position, id] of wrong) await tx.planItem.update({ where: { id }, data: { position } })
+      return wrong.length > 0
+    })
+  }
+
+  /**
+   * Arrangement and key to save for an item (undefined: unchanged). They only exist on songs, and
+   * another song starts again from its own default. The arrangement must be one of the song's.
+   */
+  private async songChoice(dto: Pick<UpdateItemDto, 'kind' | 'songId' | 'arrangementId' | 'songKey'>, current?: { kind: string; songId: string | null }, tx: Tx = this.prisma) {
+    if ((dto.kind ?? current?.kind) !== 'song') return { arrangementId: null, songKey: null }
+    const songId = dto.songId === undefined ? (current?.songId ?? null) : dto.songId || null
+    const unchosen = current && songId === current.songId ? undefined : null
+    const arrangementId = dto.arrangementId === undefined ? unchosen : dto.arrangementId || null
+    if (arrangementId) {
+      const arrangement = await tx.arrangement.findUnique({ where: { id: arrangementId }, select: { songId: true } })
+      if (!arrangement || arrangement.songId !== songId) throw new BadRequestException('Cet arrangement n’existe pas pour ce chant.')
+    }
+    return { arrangementId, songKey: dto.songKey === undefined ? unchosen : dto.songKey?.trim() || null }
+  }
+
+  private async ensureItem(planId: string, itemId: string, tx: Tx = this.prisma) {
+    const item = await tx.planItem.findUnique({ where: { id: itemId } })
     if (!item || item.planId !== planId) throw new NotFoundException('Élément introuvable')
+    return item
   }
 
   // ── Volunteers ──
 
-  async assign(planId: string, dto: CreateAssignmentDto) {
-    await this.get(planId)
-    await this.prisma.assignment.create({ data: { ...dto, planId, status: 'pending' } })
-    return this.get(planId)
+  /**
+   * An admin may schedule anyone, whatever the seats, unavailabilities or preferences. Only a second
+   * assignment on the same plan is refused, even after a refusal: that answer is changed, not replaced.
+   */
+  async assign(user: AuthUser, planId: string, dto: CreateAssignmentDto) {
+    const create = async (tx: Tx) => {
+      await lockSchedule(tx, planId, [dto.personId])
+      const plan = await tx.plan.findUnique({ where: { id: planId }, select: { id: true } })
+      if (!plan) throw new NotFoundException('Plan introuvable')
+      const existing = await tx.assignment.findUnique({ where: { planId_personId: { planId, personId: dto.personId } } })
+      if (existing) throw new ConflictException(`Cette personne est déjà affectée à cette célébration (${existing.position}).`)
+      await tx.assignment.create({ data: { ...dto, planId, status: 'pending' } })
+      return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+    }
+    return createOnce(this.prisma, { user, kind: 'assignment', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.assignment.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
+  }
+
+  /** The assignment, read again once its plan and its person are locked until the end of the transaction. */
+  private async lockAssignment(tx: Prisma.TransactionClient, planId: string, id: string) {
+    const find = async () => {
+      const a = await tx.assignment.findUnique({ where: { id } })
+      if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
+      return a
+    }
+    await lockSchedule(tx, planId, [(await find()).personId])
+    return find()
   }
 
   /** Admins change any status; a member may only answer for themselves. */
   async setStatus(user: AuthUser, planId: string, assignmentId: string, status: (typeof STATUSES)[number]) {
-    const a = await this.prisma.assignment.findUnique({ where: { id: assignmentId } })
-    if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
-    if (!isAdmin(user) && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
-    await this.prisma.assignment.update({ where: { id: assignmentId }, data: { status } })
-    return this.get(planId)
+    const { plan, same } = await this.prisma.$transaction(async (tx) => {
+      const read = () => tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE })
+      const a = await this.lockAssignment(tx, planId, assignmentId)
+      if (!can(user, 'planning') && a.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez répondre que pour vous-même')
+      if (a.status === status) return { plan: await read(), same: true }
+      if (!can(user, 'planning') && status !== 'declined') await this.openPositions.checkReturn(tx, a)
+      await tx.assignment.update({ where: { id: assignmentId }, data: { status } })
+      return { plan: await read(), same: false }
+    })
+    return same ? replayed(toPlanFor(user)(plan)) : toPlanFor(user)(plan)
   }
 
   async unassign(planId: string, assignmentId: string) {
-    const a = await this.prisma.assignment.findUnique({ where: { id: assignmentId } })
-    if (!a || a.planId !== planId) throw new NotFoundException('Affectation introuvable')
-    await this.prisma.assignment.delete({ where: { id: assignmentId } })
-    return this.get(planId)
+    return this.prisma.$transaction(async (tx) => {
+      await this.lockAssignment(tx, planId, assignmentId)
+      await tx.assignment.delete({ where: { id: assignmentId } })
+      return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+    })
   }
 }
 
@@ -180,44 +298,44 @@ export class PlansService {
 export class PlansController {
   constructor(private readonly service: PlansService) {}
 
-  @Roles('admin') @Post()
-  create(@Body() dto: CreatePlanDto) {
-    return this.service.create(dto)
+  @Roles('admin') @Delegate('planning') @Post()
+  create(@CurrentUser() user: AuthUser, @Body() dto: CreatePlanDto) {
+    return this.service.create(user, dto)
   }
 
-  @Roles('admin') @Patch(':id')
+  @Roles('admin') @Delegate('planning') @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdatePlanDto) {
     return this.service.update(id, dto)
   }
 
-  @Roles('admin') @Delete(':id') @HttpCode(204)
-  remove(@Param('id') id: string) {
-    return this.service.remove(id)
+  @Roles('admin') @Delegate('planning') @Delete(':id') @HttpCode(204)
+  remove(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.remove(user, id)
   }
 
-  @Roles('admin') @Post(':id/items')
-  addItem(@Param('id') id: string, @Body() dto: CreateItemDto) {
-    return this.service.addItem(id, dto)
+  @Roles('admin') @Delegate('planning') @Post(':id/items')
+  addItem(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateItemDto) {
+    return this.service.addItem(user, id, dto)
   }
 
-  @Roles('admin') @Patch(':id/items/:itemId')
+  @Roles('admin') @Delegate('planning') @Patch(':id/items/:itemId')
   updateItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: UpdateItemDto) {
     return this.service.updateItem(id, itemId, dto)
   }
 
-  @Roles('admin') @Post(':id/items/:itemId/move') @HttpCode(200)
-  moveItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: MoveItemDto) {
-    return this.service.moveItem(id, itemId, dto.direction)
+  @Roles('admin') @Delegate('planning') @Post(':id/items/:itemId/move') @HttpCode(200)
+  moveItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: MoveDto) {
+    return this.service.moveItem(id, itemId, dto)
   }
 
-  @Roles('admin') @Delete(':id/items/:itemId')
+  @Roles('admin') @Delegate('planning') @Delete(':id/items/:itemId')
   removeItem(@Param('id') id: string, @Param('itemId') itemId: string) {
     return this.service.removeItem(id, itemId)
   }
 
-  @Roles('admin') @Post(':id/assignments')
-  assign(@Param('id') id: string, @Body() dto: CreateAssignmentDto) {
-    return this.service.assign(id, dto)
+  @Roles('admin') @Delegate('planning') @Post(':id/assignments')
+  assign(@CurrentUser() user: AuthUser, @Param('id') id: string, @Body() dto: CreateAssignmentDto) {
+    return this.service.assign(user, id, dto)
   }
 
   /** Open to members (for their own assignments). */
@@ -226,14 +344,14 @@ export class PlansController {
     return this.service.setStatus(user, id, assignmentId, dto.status)
   }
 
-  @Roles('admin') @Delete(':id/assignments/:assignmentId')
+  @Roles('admin') @Delegate('planning') @Delete(':id/assignments/:assignmentId')
   unassign(@Param('id') id: string, @Param('assignmentId') assignmentId: string) {
     return this.service.unassign(id, assignmentId)
   }
 }
 
 @Module({
-  controllers: [PlansController, ServiceTypesController, TeamsController, SongsController, UnavailabilitiesController],
-  providers: [PlansService, SetupService, SongsService, UnavailabilitiesService],
+  controllers: [PlansController, OpenPositionsController, ServiceTypesController, TeamsController, SongsController, ArrangementsController, UnavailabilitiesController, PreferencesController, ProposalController],
+  providers: [PlansService, OpenPositionsService, SetupService, SongsService, ArrangementsService, UnavailabilitiesService, PreferencesService, ProposalService],
 })
 export class ServicesModule {}
