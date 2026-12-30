@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { colorOf, moduleById, type ModuleId } from '../app/modules'
+import { SabbathCard } from '../components/SabbathCard'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
 import { LinkCard } from '../components/ui/LinkCard'
+import { accentStyle } from '../lib/accent'
 import { todayIn } from '../lib/churchTime'
 import { addMinutes, formatTime, isUpcoming, plural } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
@@ -58,6 +60,10 @@ export function PortalHome() {
           {next ? <ScheduleCard key={next.assignment.id} item={next} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
         </Section>
       )}
+
+      <div className="empty:hidden" style={accentStyle(colorOf('calendar'))}>
+        <SabbathCard />
+      </div>
 
       {openForms.length > 0 && (
         <Section module="forms" title="Formulaires">

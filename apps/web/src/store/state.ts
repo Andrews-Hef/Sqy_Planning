@@ -28,7 +28,7 @@ export type State = Data & Status
 export const EMPTY: Data = {
   currentUserId: '',
   timeZone: 'Europe/Paris',
-  organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' },
+  organization: { name: '', city: '', email: '', phone: '', website: '', address: '', donationUrl: '', sunsetCity: '' },
   people: [],
   teams: [],
   serviceTypes: [],

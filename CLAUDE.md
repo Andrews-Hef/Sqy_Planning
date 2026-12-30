@@ -142,6 +142,7 @@ apps/api/
 - Un test en vraie base qui passe par les routes démarre l'API avec `startApi` (`apps/api/src/__tests__/live-api.ts`).
 - Un test qui a besoin d'une base s'appelle `*.db.spec.ts` et efface tout ce qu'il crée ; avant de lire le journal, attendre `api.journalWritten()`. Une migration qui transforme des données ajoute un fichier dans `apps/api/src/__tests__/old-data/`, au nom de la migration qui la précède, et une vérification dans `upgrade.e2e.ts`.
 - Fiches sans activité (`apps/api/src/people/inactive.ts`) : une nouvelle relation de `Person` y dit si elle compte comme une trace (la compilation l'exige). Jamais d'effacement automatique, et jamais la date d'un don.
+- Heures du sabbat : calcul dans `apps/web/src/lib/sunset.ts` et `sabbath.ts`, affichage par `SabbathCard`. Une ville inconnue n'affiche rien : jamais de ville devinée. Une ville ajoutée à `CITIES` ne change plus de nom, il est enregistré.
 - Rappels (`apps/api/src/reminders`) : qui et quand dans `rules.ts`, une seule fois grâce à `reminders_sent`. Le message est vide (texte fixe dans `sw.js`) : ne jamais y mettre un nom ou une date. L'adresse d'un appareil est secrète et vient du navigateur : toujours vérifiée par `isPushAddress`, jamais renvoyée ni journalisée.
 - Dans un test, une date qui doit rester à venir s'écrit avec `YEAR` (`__tests__/future.ts`), jamais avec une année fixe.
 - Un jour AAAA-MM-JJ se vérifie avec `isRealDay` (`apps/api/src/common/days.ts`). Supprimer une fiche fait avancer les listes d'attente (`promote`).

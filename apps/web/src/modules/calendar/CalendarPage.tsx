@@ -3,6 +3,7 @@ import type { CalendarEvent } from '@rassemble/shared'
 import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { SabbathCard } from '../../components/SabbathCard'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
@@ -138,6 +139,7 @@ export function CalendarPage() {
         </Card>
 
         <div className="space-y-6">
+          <SabbathCard />
           {past.ready && (
             <Card>
               <CardHeader title={formatLongDate(selectedDay)} subtitle={plural(selectedEntries.length, 'événement')} />

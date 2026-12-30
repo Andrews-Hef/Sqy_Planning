@@ -15,6 +15,7 @@ import { PublicPageController, PublicPageService } from './public-page.controlle
 export class UpdateOrganizationDto {
   @IsOptional() @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le nom de l’église est obligatoire.' }) @MaxLength(120) name?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(120) city?: string
+  @IsOptional() @Transform(trim) @IsString() @MaxLength(120) sunsetCity?: string
   @IsOptional() @Transform(trim) @ValidateIf((_, v) => v !== '') @IsEmail({}, { message: 'Adresse e-mail invalide.' }) email?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(40) phone?: string
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) website?: string
@@ -39,6 +40,7 @@ export const toOrganization = (o: db.Organization): Organization => ({
   website: o.website,
   address: o.address,
   donationUrl: o.donationUrl,
+  sunsetCity: o.sunsetCity,
 })
 
 @Injectable()

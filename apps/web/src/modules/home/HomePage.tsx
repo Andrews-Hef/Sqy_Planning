@@ -6,6 +6,7 @@ import { colorOf, MODULES, type ModuleId } from '../../app/modules'
 import { Avatar } from '../../components/ui/Avatar'
 import { AssignmentBadge } from '../../components/ui/Badge'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { SabbathCard } from '../../components/SabbathCard'
 import { accentStyle } from '../../lib/accent'
 import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plural } from '../../lib/format'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -44,6 +45,10 @@ export function HomePage() {
         <Kpi module="people" icon={<UserPlus />} label="Nouveaux visiteurs" value={visitors.length} to="/people" />
         <Kpi module="services" icon={<CalendarClock />} label="Célébrations à venir" value={upcoming.length} to="/services" />
         <Kpi module="services" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
+      </div>
+
+      <div className="mb-8 empty:hidden" style={accentStyle(colorOf('calendar'))}>
+        <SabbathCard />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
