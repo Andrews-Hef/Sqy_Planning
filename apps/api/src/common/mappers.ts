@@ -57,7 +57,7 @@ export const toPerson = (p: db.Person): Person => ({
   id: p.id,
   firstName: p.firstName,
   lastName: p.lastName,
-  gender: p.gender,
+  gender: opt(p.gender),
   email: p.email,
   phone: p.phone,
   address: p.address,
@@ -70,7 +70,7 @@ export const toPerson = (p: db.Person): Person => ({
 })
 
 /**
- * What a member may see of someone else: name and status only. No contact
+ * What a member may see of someone else: their name only. No status, contact
  * details, gender, tags or arrival date. Fields are listed one by one so a new
  * column of Person is never shown to members by accident.
  */
@@ -78,7 +78,6 @@ export const toPublicPerson = (p: db.Person): PublicPerson => ({
   id: p.id,
   firstName: p.firstName,
   lastName: p.lastName,
-  status: p.status,
 })
 
 export const HOUSEHOLD_INCLUDE = { members: { select: { personId: true, role: true }, orderBy: { role: 'asc' } } } as const
@@ -180,6 +179,7 @@ export const toServiceType = (t: db.ServiceType): ServiceType => ({
   id: t.id,
   name: t.name,
   defaultTime: t.defaultTime,
+  defaultWeekday: opt(t.defaultWeekday),
   category: t.category,
   template: toTemplate(t.template),
 })
@@ -195,6 +195,7 @@ export function toSections(json: unknown): SongSection[] {
     .map((it) => ({
       type: it.type as SongSection['type'],
       ...(Number.isInteger(it.number) && (it.number as number) > 0 && { number: it.number as number }),
+      ...(Number.isInteger(it.repeat) && (it.repeat as number) > 1 && { repeat: it.repeat as number }),
       text: it.text as string,
     }))
 }

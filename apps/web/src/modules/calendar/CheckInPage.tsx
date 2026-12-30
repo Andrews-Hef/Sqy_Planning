@@ -108,7 +108,6 @@ export function CheckInPage() {
     const person = {
       firstName: visitor.firstName.trim(),
       lastName: visitor.lastName.trim(),
-      gender: 'F' as const,
       email: '',
       phone: '',
       address: '',

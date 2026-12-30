@@ -2,6 +2,22 @@
 
 Les changements notables de Rassemble, version par version. Format inspiré de [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/), numérotation [SemVer](https://semver.org/lang/fr/).
 
+## [Non publié]
+
+### Ajouté
+
+- **Jour habituel** de chaque type de célébration : un nouveau plan propose le prochain samedi, dimanche ou autre jour choisi. Une nouvelle installation commence le samedi.
+- **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
+
+### Modifié
+
+- Nouveau style : une couleur par rubrique. (#60, #62)
+- Le genre d'une fiche est facultatif.
+- Un simple membre ne reçoit plus le statut des autres.
+- 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
+
+Une migration : `20261230120000_jour_habituel_et_genre_facultatif`.
+
 ## [0.3.1] - 2026-12-30
 
 Première version publiée de la série 0.3 : le tag `v0.3.0` n'a produit ni images ni release, car le scan de sécurité a bloqué la publication. Lire aussi « À savoir avant de mettre à jour » de la 0.3.0 ci-dessous.

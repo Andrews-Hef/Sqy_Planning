@@ -33,7 +33,8 @@ class CreatePersonDto {
   @IsOptional() @IsUUID() id?: string
   @IsString() @MinLength(1) @MaxLength(80) firstName: string
   @IsString() @MinLength(1) @MaxLength(80) lastName: string
-  @IsIn(['F', 'M']) gender: 'F' | 'M'
+  /** null: not specified. */
+  @Clearable() @IsIn(['F', 'M']) gender?: 'F' | 'M' | null
   /** Checked by checkNewEmail. */
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) email?: string
   @IsOptional() @IsString() @MaxLength(40) phone?: string

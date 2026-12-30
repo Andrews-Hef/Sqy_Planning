@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { addDays, addMonths, dayFormatter, editedInstant, mondayOf, todayIn, wallClock, zonedInstant } from './churchTime'
+import { addDays, addMonths, dayFormatter, editedInstant, mondayOf, nextWeekday, todayIn, wallClock, zonedInstant } from './churchTime'
 
 const PARIS = 'Europe/Paris'
 
@@ -65,4 +65,12 @@ describe('editedInstant', () => {
     expect(editedInstant('2027-10-31', '02:45', PARIS, second)).toBe('2027-10-31T00:45:00.000Z')
     expect(editedInstant('2027-10-31', '02:30', PARIS)).toBe('2027-10-31T00:30:00.000Z')
   })
+})
+
+it('nextWeekday : le prochain samedi ou dimanche, jamais le jour même', () => {
+  // 2026-12-26 est un samedi.
+  expect(nextWeekday('2026-12-25', 6)).toBe('2026-12-26')
+  expect(nextWeekday('2026-12-26', 6)).toBe('2027-01-02')
+  expect(nextWeekday('2026-12-26', 0)).toBe('2026-12-27')
+  expect(nextWeekday('2026-12-27', 0)).toBe('2027-01-03')
 })

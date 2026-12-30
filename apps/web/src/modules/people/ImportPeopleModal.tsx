@@ -264,7 +264,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
                 ))}
                 <Field label="Genre si non renseigné">
                   <Select value={defaultGender} onChange={(e) => changeDefaultGender(e.target.value as '' | 'F' | 'M')}>
-                    <option value="">— Aucun (ligne en erreur) —</option>
+                    <option value="">— Laisser vide —</option>
                     <option value="F">Femme</option>
                     <option value="M">Homme</option>
                   </Select>

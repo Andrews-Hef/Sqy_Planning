@@ -1,6 +1,6 @@
 import type { Song, SongImportInput, SongImportRequest, SongSection } from '@rassemble/shared'
 import { decodeText, type TextEncoding } from '../../lib/textFile'
-import { fromDraft, hasText, headingsWithMention, parseHeading, parseLyrics, titleSearch, toDraft, type DraftSection } from './songText'
+import { fromDraft, hasText, headingsWithLanguage, parseHeading, parseLyrics, titleSearch, toDraft, type DraftSection } from './songText'
 
 export const MAX_FILES = 100
 export const MAX_FILE_BYTES = 100 * 1024
@@ -107,7 +107,7 @@ export const toFileDraft = (file: Pick<FileDraft, 'id' | 'fileName' | 'encoding'
   sections: splitSong(file.text).map(toDraft),
   splitBlankLines: false,
   canSplitMore: canSplitMore(file.text),
-  mentions: headingsWithMention(file.text),
+  mentions: headingsWithLanguage(file.text),
   edited: false,
 })
 

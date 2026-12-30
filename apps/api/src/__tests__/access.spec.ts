@@ -1,3 +1,4 @@
+import type { Permission } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common'
 import { Reflector } from '@nestjs/core'
@@ -85,8 +86,8 @@ describe('mappers', () => {
     expect(JSON.stringify(p)).not.toMatch(/Louange|2015-09-13|"F"/)
   })
 
-  it('garde le nom et le statut dans la vue publique', () => {
-    expect(toPublicPerson(person)).toEqual({ id: 'p1', firstName: 'Sophie', lastName: 'Martin', status: 'membre' })
+  it('ne garde que le nom dans la vue publique', () => {
+    expect(toPublicPerson(person)).toEqual({ id: 'p1', firstName: 'Sophie', lastName: 'Martin' })
   })
 
   it('convertit un Decimal en nombre', () => {
@@ -134,11 +135,25 @@ describe('GET /bootstrap : fiches des personnes', () => {
     },
   ) as unknown as PrismaService
   const organization = { get: async () => ({ name: 'Église', city: '', email: '', phone: '', website: '', address: '', donationUrl: '' }) } as unknown as OrganizationService
-  const load = (role: 'admin' | 'member') => new BootstrapService(prisma, organization).load({ id: 'u1', email: 'x@exemple.fr', role, personId: 'moi' })
+  const load = (role: 'admin' | 'member', permissions?: Permission[]) =>
+    new BootstrapService(prisma, organization).load({ id: 'u1', email: 'x@exemple.fr', role, personId: 'moi', permissions })
 
-  it('un membre voit les autres sans genre, étiquettes, date d’arrivée ni coordonnées, mais avec le statut', async () => {
+  it('un membre voit les autres sans genre, étiquettes, date d’arrivée, coordonnées ni statut', async () => {
     const other = (await load('member')).people.find((p) => p.id === 'autre')!
-    expect(other).toEqual({ id: 'autre', firstName: 'Marc', lastName: 'Test', status: 'participant' })
+    expect(other).toEqual({ id: 'autre', firstName: 'Marc', lastName: 'Test' })
+  })
+
+  it.each([
+    ['planning', true],
+    ['teams', true],
+    ['events', true],
+    ['attendance', true],
+    ['songs', false],
+    ['announcements', false],
+  ] as const)('le droit « %s » donne le statut des autres : %s', async (permission, seen) => {
+    const other = (await load('member', [permission])).people.find((p) => p.id === 'autre')!
+    expect('status' in other).toBe(seen)
+    expect('email' in other).toBe(false)
   })
 
   it('un membre garde sa propre fiche complète', async () => {

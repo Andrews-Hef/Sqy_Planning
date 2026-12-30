@@ -75,9 +75,9 @@ describe('mise à jour d’une base remplie', () => {
     ])
     // Every team used to serve on every type.
     expect(await read(`SELECT "A", "B" FROM "_ServiceTypeToTeam"`)).toHaveLength(4)
-    expect(await read(`SELECT "id", jsonb_array_length("template") AS steps, "category" FROM "service_types" ORDER BY "id"`)).toEqual([
-      { id: 'st-autre', steps: 0, category: 'culte' },
-      { id: 'st-dimanche', steps: 13, category: 'culte' },
+    expect(await read(`SELECT "id", jsonb_array_length("template") AS steps, "category", "defaultWeekday" FROM "service_types" ORDER BY "id"`)).toEqual([
+      { id: 'st-autre', steps: 0, category: 'culte', defaultWeekday: null },
+      { id: 'st-dimanche', steps: 13, category: 'culte', defaultWeekday: 0 },
     ])
     expect(await read(`SELECT "access" FROM "groups"`)).toEqual([{ access: 'open' }])
   })

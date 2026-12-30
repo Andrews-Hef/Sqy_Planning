@@ -31,6 +31,8 @@ describe('CreateSongDto', () => {
   it('refuse un type inconnu, un numéro invalide et l’ancien champ lyrics', async () => {
     expect((await check(CreateSongDto, { title: 'A', sections: [{ type: 'chorus', text: 'x' }] })).errors).toEqual(['sections'])
     expect((await check(CreateSongDto, { title: 'A', sections: [{ type: 'couplet', number: 0, text: 'x' }] })).errors).toEqual(['sections'])
+    for (const repeat of [0, 1, 100, 1.5]) expect((await check(CreateSongDto, { title: 'A', sections: [{ ...refrain, repeat }] })).errors).toEqual(['sections'])
+    expect((await check(CreateSongDto, { title: 'A', sections: [{ ...refrain, repeat: 2 }] })).errors).toEqual([])
     expect((await check(CreateSongDto, { title: 'A', sections: [refrain], lyrics: 'x' })).errors).toEqual(['lyrics'])
   })
 

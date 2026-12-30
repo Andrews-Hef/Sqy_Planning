@@ -35,8 +35,8 @@ class ChangePasswordDto extends NewPasswordDto {
 }
 
 const MINUTE = 60_000
-/** Everyone in the hall comes out with the same IP address: a Sunday morning must fit in these limits. */
-const HALL = { limit: 100, ttl: MINUTE }
+/** Everyone in the hall comes out with the same IP address: 300 people arriving together must fit in these limits. */
+const HALL = { limit: 400, ttl: MINUTE }
 
 /**
  * Rate-limited per client IP. Password guessing is held back by a second, stricter limit on each

@@ -6,6 +6,8 @@ import { Input, Select, Textarea } from '../../components/ui/Field'
 import { plural } from '../../lib/format'
 import { hasText, parseLyrics, SECTION_TYPES, sectionLabel, toDraft, type DraftSection } from './songText'
 
+const REPEATS = [1, 2, 3, 4]
+
 /** Larger touch targets on phones. */
 const ACTION = 'size-10 sm:size-8'
 
@@ -121,6 +123,19 @@ function SectionRow({
           }}
           className="w-20 bg-white"
         />
+        <Select
+          aria-label={`Répétition de la section ${index + 1}`}
+          value={section.repeat ?? 1}
+          onChange={(e) => onChange({ repeat: Number(e.target.value) > 1 ? Number(e.target.value) : undefined })}
+          className="w-auto bg-white"
+        >
+          {REPEATS.includes(section.repeat ?? 1) ? null : <option value={section.repeat}>x{section.repeat}</option>}
+          {REPEATS.map((n) => (
+            <option key={n} value={n}>
+              {n === 1 ? 'Une fois' : `x${n}`}
+            </option>
+          ))}
+        </Select>
         <div className="ml-auto flex items-center">
           <IconButton className={ACTION} aria-label={`Monter ${name}`} disabled={index === 0} onClick={() => onMove(-1)}>
             <ArrowUp className="size-4" />

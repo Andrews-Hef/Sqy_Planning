@@ -13,14 +13,14 @@ export const SECTION_TYPES: { value: SongSectionType; label: string }[] = [
 
 const LABELS = Object.fromEntries(SECTION_TYPES.map((t) => [t.value, t.label])) as Record<SongSectionType, string>
 
-/** "Couplet 2", "Refrain". */
-export const sectionLabel = (s: Pick<SongSection, 'type' | 'number'>) => (s.number ? `${LABELS[s.type]} ${s.number}` : LABELS[s.type])
+/** "Couplet 2", "Refrain (x2)": read back by parseHeading. */
+export const sectionLabel = (s: Omit<SongSection, 'text'>) => `${LABELS[s.type]}${s.number ? ` ${s.number}` : ''}${s.repeat ? ` (x${s.repeat})` : ''}`
 
 /** A section being edited: `key` only identifies it in the list (not saved). */
 export type DraftSection = SongSection & { key: string }
 
 export const toDraft = (s: SongSection): DraftSection => ({ ...s, key: crypto.randomUUID() })
-export const fromDraft = ({ type, number, text }: DraftSection): SongSection => ({ type, ...(number && { number }), text })
+export const fromDraft = ({ type, number, repeat, text }: DraftSection): SongSection => ({ type, ...(number && { number }), ...(repeat && { repeat }), text })
 
 export const hasText = (s: Pick<SongSection, 'text'>) => s.text.trim() !== ''
 
@@ -53,24 +53,27 @@ const LANGUAGE = '(?:fr|en|es|pt|de|it|nl|français|anglais|espagnol|portugais|a
 const MENTION = new RegExp(`(?:\\s*[([]\\s*(?:(${LANGUAGE})|${REPEAT})\\s*[)\\]]|\\s+${REPEAT})\\s*[:.]?$`, 'i')
 const BRACKETED = /^(?:\[([^[\]]*(?:\[[^[\]]*\])?)\]|\(([^()]*(?:\([^()]*\))?)\))\s*[:.]?$/
 
-interface Heading extends Pick<SongSection, 'type' | 'number'> {
+/** "(x3)" → 3, "bis" → 2, "ter" → 3. */
+const timesIn = (mention: string) => Number(/\d+/.exec(mention)?.[0] ?? (/ter/i.test(mention) ? 3 : 2))
+
+interface Heading extends Omit<SongSection, 'text'> {
   /** The word used, with its language: tells "Refrain" from "Chorus", and "Refrain (FR)" from "Refrain (EN)". */
   word: string
-  /** Says more than a section keeps: a repeat or a language. */
-  hasMention: boolean
+  /** Names a language, which a section does not keep. */
+  hasLanguage: boolean
 }
 
 function readHeading(line: string): Heading | null {
   let rest = line.normalize('NFC').trim()
   if (!rest || rest.length > 30) return null
   let language = ''
-  let hasMention = false
+  let repeat = 1
   for (;;) {
     const mention = MENTION.exec(rest)
     const inside = BRACKETED.exec(rest)
     if (mention) {
-      hasMention = true
       if (mention[1]) language = ` ${fold(mention[1])}`
+      else repeat = timesIn(mention[0])
       rest = rest.slice(0, mention.index).trim()
     } else if (inside) rest = (inside[1] ?? inside[2]).trim()
     else break
@@ -79,20 +82,20 @@ function readHeading(line: string): Heading | null {
   const found = HEADINGS.find(([re]) => re.test(word))
   if (!found) return null
   const n = Number(digits ?? 0)
-  return { type: found[1], ...(n > 0 && { number: n }), word: word + language, hasMention }
+  return { type: found[1], ...(n > 0 && { number: n }), ...(repeat > 1 && { repeat }), word: word + language, hasLanguage: language !== '' }
 }
 
 /**
  * Reads a line such as "Refrain", "Couplet 2 :", "[Pont]", "PRÉ-REFRAIN", "Refrain (x2)" or "Couplet 1 (FR)".
  * Returns null for any other line (lyrics), even one that starts like a heading.
  */
-export function parseHeading(line: string): Pick<SongSection, 'type' | 'number'> | null {
+export function parseHeading(line: string): Omit<SongSection, 'text'> | null {
   const h = readHeading(line)
-  return h && { type: h.type, ...(h.number && { number: h.number }) }
+  return h && { type: h.type, ...(h.number && { number: h.number }), ...(h.repeat && { repeat: h.repeat }) }
 }
 
-/** The headings whose repeat or language is not kept in the sections, as written, each once: to be shown. */
-export const headingsWithMention = (text: string): string[] => [...new Set(text.split(/\r\n?|\n/).flatMap((l) => (readHeading(l)?.hasMention ? [l.trim()] : [])))]
+/** The headings whose language is not kept in the sections, as written, each once: to be shown. */
+export const headingsWithLanguage = (text: string): string[] => [...new Set(text.split(/\r\n?|\n/).flatMap((l) => (readHeading(l)?.hasLanguage ? [l.trim()] : [])))]
 
 /**
  * Splits pasted lyrics into sections, for the user to check before saving.
@@ -102,7 +105,7 @@ export const headingsWithMention = (text: string): string[] => [...new Set(text.
  * - A heading with no text after it ("Refrain" again, to repeat it) copies the text of the last
  *   section of the same type and number, if there is one; otherwise its text stays empty. Sections
  *   announced by the same word come first: with two languages, "Refrain" does not repeat "Chorus".
- * - "(x2)" or "(FR)" after a heading is not kept: a section has nowhere to say so. See headingsWithMention().
+ * - "(x2)" after a heading is kept as a repeat; "(FR)" is not: a section has nowhere to say so. See headingsWithLanguage().
  * - Text without a heading becomes "autre": nothing is guessed.
  * Each line keeps its text; only spaces at the end of lines are removed.
  *
@@ -113,7 +116,7 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
   const out: SongSection[] = []
   /** Word that announced each section of `out`. */
   const words: (string | undefined)[] = []
-  let heading: Omit<Heading, 'hasMention'> | null = null
+  let heading: Omit<Heading, 'hasLanguage'> | null = null
   let body: string[] = []
 
   const add = (text: string) => {
@@ -148,7 +151,7 @@ export function parseLyrics(pasted: string, { keepTitledBlocks = false } = {}): 
     if (h) {
       flush()
       closeEmptyHeading()
-      const { hasMention: _, ...kept } = h
+      const { hasLanguage: _, ...kept } = h
       heading = kept
     } else body.push(line)
   }

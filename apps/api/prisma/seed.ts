@@ -76,7 +76,7 @@ async function main() {
   const publicPage = {
     enabled: false,
     intro: 'Bienvenue ! Nous sommes une communauté ouverte à tous, au cœur de Lyon.\nVenez comme vous êtes : quelqu’un vous accueillera à l’entrée.',
-    schedule: 'Dimanche à 10 h : culte\nMercredi à 19 h 30 : soirée de prière',
+    schedule: 'Samedi à 10 h : culte\nMercredi à 19 h 30 : soirée de prière',
     showDonation: false,
     showAnnouncements: false,
     links: [{ label: 'Notre site', url: 'https://exemple.fr' }],

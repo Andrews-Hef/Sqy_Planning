@@ -24,7 +24,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
 - [ ] Fichiers audio, partitions et documents des groupes : liens seulement, aucun fichier déposé dans l'application.
-- [ ] Données personnelles : la durée de conservation n'est pas décidée.
+- [ ] Données personnelles : le signalement des fiches sans activité depuis 3 ans reste à faire.
 - [ ] Notes de suivi pastoral : un seul champ, lu par tous les admins et les responsables « Personnes ».
 - [ ] API pour d'autres outils : documentée, sans clé d'accès dédiée.
 
@@ -33,7 +33,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 **1. Le groupe**
 
 - [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
-- [ ] Répondre aux 17 questions de [Décisions pour le groupe](#décisions-pour-le-groupe).
+- [ ] Répondre aux questions restantes de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
 - [ ] Rendre obligatoires les tests sur la base avant d'accepter une proposition.
 
@@ -45,8 +45,8 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 **3. Le développement**
 
-- [ ] Design des écrans, gardé pour la fin.
-- [ ] Rappels aux bénévoles, e-mails et notifications, une fois le canal choisi.
+- [x] Design des écrans : une couleur par rubrique, sur toutes les pages.
+- [ ] Rappels aux bénévoles, par e-mail et par notification, au choix de chaque personne ; service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [ ] Plus tard : automatisations, annuaire pour les membres, sortie sécurisée des enfants, assistant IA.
 
@@ -225,20 +225,35 @@ Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvr
 
 ## Décisions pour le groupe
 
-- Membres : gardent-ils le statut (visiteur, inactif) des autres dans ce qu'ils reçoivent ?
-- Dons : le module reste-t-il visible pour les admins ?
-- Annonces : une personne sans compte peut-elle en proposer une ?
-- Envoi des rappels : e-mail, notification ou les deux ? L'e-mail demande un service d'envoi.
-- Données : combien de temps les garder (journal et sauvegardes compris), et qui répond à une demande de suppression ?
+Restent à trancher en groupe :
+
+- Données : qui répond à une demande de suppression ? Combien de temps garder le journal et les sauvegardes ?
 - Sauvegardes : qui garde la copie hors du serveur, et qui lit le journal des sauvegardes chaque semaine ?
-- Préférences : les limites « matin avant 12 h, soir à partir de 18 h » conviennent-elles ?
 - Droits : la licence de chants couvre-t-elle le stockage des paroles pour l'équipe ?
-- Foyers dans l'import et l'export : comment distinguer deux « Famille Martin », et rejoindre un foyer déjà présent ou en créer un autre ?
-- Code postal : un champ personnalisé suffit-il, ou faut-il un vrai champ sur la fiche ?
-- Chants : garder « x2 » dans une section ? Il faudrait un nouveau champ.
-- Nouveau visiteur au pointage : sa fiche est créée avec le genre « femme », faute de question. Le demander, ou permettre de ne rien indiquer ?
-- Lien d’invitation déjà utilisé : la page dit seulement « Ce lien n’est plus valide ». Ajouter « Si vous venez de choisir votre mot de passe, connectez-vous avec lui » ?
-- Limite de 100 connexions par minute et par adresse IP : si 300 personnes se connectent ensemble sur le même Wi-Fi, 207 sont refusées au moins une fois et tout le monde entre en 3 min 20. Passer à 400 (tous entrés en 14 à 40 s, 10 essais par compte conservés) ? En contrepartie, une même adresse peut essayer quatre fois plus de comptes.
-- Demandes aux départements : les autres destinataires d’un volet voient le nom de la personne qui a répondu, jamais l’auteur de la demande. Cela convient-il ?
-- Demandes aux départements : la limite de 20 demandes en cours par personne convient-elle ?
-- Demandes aux départements : dans l’export de la fiche d’une personne, un admin voit le nombre de ses demandes, jamais leur contenu. Cela convient-il ?
+
+### Tranché le 30 décembre 2026
+
+Choix faits par une personne de l'équipe, à signaler au groupe.
+
+Fait :
+
+- [x] Jour de culte : réglable pour chaque type de célébration (samedi, dimanche ou autre). Une nouvelle installation propose le samedi.
+- [x] Statut des autres : un simple membre ne le reçoit plus. Les responsables du planning, des équipes, des événements et des présences le gardent, pour ne pas proposer une personne inactive.
+- [x] Genre : facultatif. Un visiteur créé au pointage n'en a pas.
+- [x] Lien d'invitation déjà utilisé : la page propose de se connecter avec le mot de passe choisi.
+- [x] Connexions : 400 par minute et par adresse IP, toujours 10 par compte.
+- [x] Chants : la répétition d'une section (« x2 ») est gardée.
+
+À faire :
+
+- [ ] Rappels aux bénévoles : e-mail et notifications, au choix de chaque personne. Service d'envoi à choisir.
+- [ ] Conservation : une fiche sans activité depuis 3 ans est signalée à un admin, qui décide. Rien n'est effacé tout seul.
+- [ ] Dons : un droit à part, donné par les super-administrateurs.
+- [ ] Import des foyers : montrer les foyers du même nom, puis en rejoindre un ou en créer un autre.
+
+Gardé tel quel : un compte est nécessaire pour proposer une annonce ; matin avant 12 h et soir à partir de 18 h ; code postal en champ personnalisé ; 20 demandes en cours par personne ; nom de la personne qui répond visible des autres destinataires ; nombre de demandes, sans leur contenu, dans l'export d'une fiche.
+
+### Idées
+
+- Heures du sabbat (coucher du soleil du vendredi et du samedi, d'après la ville) quand le culte est le samedi.
+- Verset du jour sur la page de connexion, dans une traduction libre de droits. Pas prioritaire.
