@@ -7,6 +7,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 ### Ajouté
 
 - **Jour habituel** de chaque type de célébration : un nouveau plan propose le prochain samedi, dimanche ou autre jour choisi. Une nouvelle installation commence le samedi.
+- **Heures du sabbat** sur l'accueil et dans l'agenda, quand la célébration principale est le samedi. Si la ville de l'église n'est pas reconnue, choisir la plus proche dans les Réglages.
 - **Rappels aux bénévoles** par notification : 2 jours avant un service, et 5 jours avant sans réponse. Chacun les active sur son appareil (Portail, Planning). Rien ne part tant que `PUSH_PRIVATE_KEY` et `PUSH_CONTACT` ne sont pas remplis sur le serveur.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 
@@ -20,7 +21,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`.
 
 ## [0.3.1] - 2026-12-30
 

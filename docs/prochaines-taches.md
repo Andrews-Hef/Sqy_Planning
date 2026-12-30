@@ -247,6 +247,7 @@ Fait :
 - [x] Dons : un droit à part, donné compte par compte dans les Réglages. Les administrateurs ne l'ont pas d'office : après la mise à jour, l'un d'eux doit le donner aux bonnes personnes.
 - [x] Import des foyers : l'aperçu montre les foyers du même nom et leurs membres ; il faut choisir d'en rejoindre un ou d'en créer un autre. L'export contient aussi les foyers.
 - [x] Conservation : une fiche sans activité depuis 3 ans est signalée aux super-administrateurs (Accueil et Personnes), qui la gardent ou la suppriment. Rien n'est effacé tout seul. Le compte part de la création de la fiche ; pour les fiches déjà là, de la mise à jour, car leur date de création n'est pas connue.
+- [x] Heures du sabbat : coucher du soleil du vendredi et du samedi, sur l'accueil, l'agenda et l'accueil du portail, quand la célébration principale est le samedi. Calculées sans service extérieur, pour la ville de l'église ou la plus proche, choisie dans les Réglages.
 
 À faire :
 
@@ -257,5 +258,4 @@ Gardé tel quel : un compte est nécessaire pour proposer une annonce ; matin av
 
 ### Idées
 
-- Heures du sabbat (coucher du soleil du vendredi et du samedi, d'après la ville) quand le culte est le samedi.
 - Verset du jour sur la page de connexion, dans une traduction libre de droits. Pas prioritaire.

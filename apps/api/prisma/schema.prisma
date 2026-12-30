@@ -890,6 +890,8 @@ model Organization {
   address     String   @default("")
   /// Lien de paiement SumUp (https), vide si les dons en ligne ne sont pas proposés.
   donationUrl String   @default("")
+  /// Ville dont le coucher du soleil donne les heures du sabbat (apps/web/src/lib/sunset.ts). Vide : `city`.
+  sunsetCity  String   @default("")
   updatedAt   DateTime @updatedAt
 
   @@map("organization")

@@ -95,6 +95,7 @@ export const FIELD_LABELS: Record<string, string> = {
   keepDoubtful: 'Garder les valeurs douteuses',
   completePhones: 'Compléter les téléphones',
   households: 'Foyers',
+  sunsetCity: 'Ville pour les heures du sabbat',
   endpoint: 'Adresse de l’appareil',
   intro: 'Présentation',
   isDefault: 'Arrangement par défaut',

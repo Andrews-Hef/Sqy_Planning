@@ -11,6 +11,8 @@ import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { fullName } from '../../lib/format'
+import { keepsSabbath } from '../../lib/sabbath'
+import { CITIES, knownCity, sunsetCityOf } from '../../lib/sunset'
 import { useHistory } from '../../lib/useHistory'
 import { useOpenForm } from '../../lib/useOpenForm'
 import { useSave } from '../../lib/useSave'
@@ -73,6 +75,8 @@ function ChurchCard() {
   const { changes, dirty, settle } = useOpenForm(organization, trimmed, (waiting) =>
     setDraft((d) => ({ ...organization, ...Object.fromEntries(waiting.map((field) => [field, d[field]])) })),
   )
+  const sabbath = useAppStore((s) => keepsSabbath(s.serviceTypes))
+  const ownCity = knownCity(draft.city)
   const nameMissing = !draft.name.trim()
   // The API checks it too; this only explains the problem before saving.
   const donationUrlInvalid = draft.donationUrl.trim() !== '' && !/^https:\/\/[^\s/]+\.[^\s]+$/i.test(draft.donationUrl.trim())
@@ -95,6 +99,19 @@ function ChurchCard() {
         <Field label="Ville ou campus">
           <Input value={draft.city} onChange={(e) => set('city', e.target.value)} maxLength={120} placeholder="Lyon" />
         </Field>
+        {(sabbath || draft.sunsetCity) && (
+          <Field label="Heures du sabbat : coucher du soleil à" className="sm:col-span-2">
+            <Select value={draft.sunsetCity} onChange={(e) => set('sunsetCity', e.target.value)}>
+              <option value="">{ownCity ? `${ownCity}, la ville ci-dessus` : 'Choisir la ville la plus proche'}</option>
+              {Object.keys(CITIES).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </Select>
+            <span className="mt-1 block text-xs text-ink-soft">
+              {sunsetCityOf(draft) ? 'Affichées sur l’accueil et dans l’agenda, le samedi étant votre jour de culte.' : 'Sans ville, ces heures ne s’affichent pas.'}
+            </span>
+          </Field>
+        )}
         <Field label="E-mail de contact">
           <Input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} placeholder="contact@mon-eglise.fr" />
         </Field>

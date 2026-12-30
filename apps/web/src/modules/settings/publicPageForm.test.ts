@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { cleanSettings, previewPage } from './publicPageForm'
 
 const settings: PublicPageSettings = { enabled: false, intro: '', schedule: '', showDonation: false, showAnnouncements: false, links: [] }
-const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE' }
+const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE', sunsetCity: '' }
 const announcement: Announcement = {
   id: 'a1',
   title: 'Repas',
