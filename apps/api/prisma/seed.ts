@@ -113,7 +113,7 @@ async function main() {
   await prisma.user.createMany({
     data: data.people
       .filter((p) => p.email)
-      .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const), seesDonations: p.email === ADMIN_EMAIL })),
+      .map((p) => ({ email: p.email, passwordHash, personId: p.id, role: p.email === ADMIN_EMAIL ? ('admin' as const) : ('member' as const), seesDonations: p.email === ADMIN_EMAIL, seesPastoral: p.email === ADMIN_EMAIL })),
   })
 
   await prisma.accessRole.createMany({ data: DEFAULT_ACCESS_ROLES })
@@ -126,6 +126,16 @@ async function main() {
       dueDate: t.dueDate ? date(t.dueDate) : null,
       createdAt: date(t.createdAt),
       doneAt: t.doneAt ? date(t.doneAt) : null,
+    })),
+  })
+
+  const noteAbout = data.people.filter((p) => p.email !== ADMIN_EMAIL && p.status === 'membre').slice(0, 2)
+  await prisma.pastoralNote.createMany({
+    data: noteAbout.map((p, i) => ({
+      personId: p.id,
+      authorId: adminId,
+      text: ['Café pris ensemble. Traverse une période chargée au travail : reprendre des nouvelles dans deux semaines.', 'Souhaite rejoindre un groupe de maison. En parler avec le responsable.'][i],
+      createdAt: new Date(Date.now() - (i * 9 + 3) * 86_400_000),
     })),
   })
 

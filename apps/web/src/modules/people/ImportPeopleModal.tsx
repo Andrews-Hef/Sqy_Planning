@@ -29,7 +29,7 @@ const FIELDS: { field: ImportField; label: string }[] = [
   { field: 'status', label: 'Statut' },
   { field: 'tags', label: 'Tags' },
   { field: 'joinedAt', label: 'Arrivé(e) le' },
-  { field: 'notes', label: 'Notes' },
+  { field: 'notes', label: 'Remarques' },
   { field: 'household', label: 'Nom du foyer' },
   { field: 'householdRole', label: 'Rôle dans le foyer' },
 ]

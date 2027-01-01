@@ -20,6 +20,8 @@ export interface MergeContext extends MergeIds {
   actorId: string
   /** Otherwise the gifts move without a word about them. */
   seesDonations: boolean
+  /** Same for the pastoral notes. */
+  seesPastoral: boolean
   /** Confirms people on an event's waiting list when seats are freed. */
   promote: (tx: Tx, eventId: string) => Promise<void>
   /** Custom field → the fiche whose value stays. Empty for a preview. */
@@ -221,6 +223,12 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     label: 'Tâches',
     moved: await tx.task.count({ where: { personId: absorbed } }),
     apply: () => tx.task.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
+  }),
+
+  pastoralNotes: async ({ tx, kept, absorbed, seesPastoral }) => ({
+    label: 'Notes de suivi pastoral',
+    moved: seesPastoral ? await tx.pastoralNote.count({ where: { personId: absorbed } }) : 0,
+    apply: () => tx.pastoralNote.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
   }),
 
   /**

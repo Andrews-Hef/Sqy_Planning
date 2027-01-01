@@ -63,7 +63,7 @@ describe('définition d’un champ', () => {
   })
 
   it('ni celui d’un champ que toute fiche a déjà', () => {
-    for (const name of ['notes', 'Telephone', 'Date de naissance']) expect(nameRefusal(name, [])).toContain('ont déjà')
+    for (const name of ['notes', 'remarques', 'Telephone', 'Date de naissance']) expect(nameRefusal(name, [])).toContain('ont déjà')
   })
 
   it('une liste a au moins un choix, sans doublon ; les autres types n’en ont pas', () => {

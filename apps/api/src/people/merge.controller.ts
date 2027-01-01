@@ -53,7 +53,7 @@ export class MergeService {
   ) {}
 
   private context(tx: Tx, actor: AuthUser, ids: MergeIds, customChoices: MergeRequest['customChoices'] = []): MergeContext {
-    return { ...ids, tx, actorId: actor.id, seesDonations: can(actor, 'giving'), promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
+    return { ...ids, tx, actorId: actor.id, seesDonations: can(actor, 'giving'), seesPastoral: can(actor, 'pastoral') && !Object.values(ids).includes(actor.personId), promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
   }
 
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {
@@ -119,7 +119,7 @@ export class MergeService {
         const { kept, absorbed } = await this.load(tx, ids)
         const data = mergedFields(kept, absorbed, choices)
         if ((data.notes?.length ?? 0) > NOTES_MAX) {
-          throw new BadRequestException(`Les notes réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
+          throw new BadRequestException(`Les remarques réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
         }
         const plans = await planRelations(this.context(tx, actor, ids, customChoices))
         const blockers = plans.flatMap((p) => p.blockers ?? [])

@@ -1,4 +1,4 @@
-import type { AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
+import type { Account, AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
 import { api, type AccessRoleInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
@@ -17,6 +17,8 @@ export interface SettingsActions {
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
   /** Who sees the gifts. */
   setDonationsAccess: (id: string, seesDonations: boolean) => Promise<void>
+  /** Who reads and writes the pastoral notes. */
+  setPastoralAccess: (id: string, seesPastoral: boolean) => Promise<void>
   newAccountLink: (id: string) => Promise<AccountLink>
   removeAccount: (id: string) => Promise<void>
 
@@ -27,56 +29,60 @@ export interface SettingsActions {
   setAccountAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) => Promise<void>
 }
 
-export const settingsActions: Slice<SettingsActions> = ({ get, set }) => ({
-  // ── Church information ──
-  updateOrganization: async (patch) => {
-    const organization = await api.organization.update(patch)
-    set({ organization })
-  },
-  updatePublicPage: async (patch) => {
-    const publicPage = await api.publicPage.update(patch)
-    set({ publicPage })
-  },
-
-  // ── Accounts ──
-  createAccount: async (input) => {
-    const { account, link } = await api.accounts.create(input)
-    set((s) => ({ accounts: put(s.accounts, account) }))
-    return link
-  },
-  updateAccount: async (id, patch) => {
-    const account = await api.accounts.update(id, patch)
-    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }) }))
-  },
-  setDonationsAccess: async (id, seesDonations) => {
-    const account = await api.accounts.setDonationsAccess(id, seesDonations)
-    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
+  const putRight = async (account: Account) => {
+    set((s) => ({ accounts: s.accounts.map((a) => (a.id === account.id ? account : a)) }))
     // One's own rights: this screen is not told of its own changes.
-    if (id === useAuthStore.getState().session?.user.id) await get().load()
-  },
-  newAccountLink: async (id) => {
-    const { account, link } = await api.accounts.newLink(id)
-    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
-    return link
-  },
-  removeAccount: async (id) => {
-    await api.accounts.remove(id)
-    set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
-  },
-  addAccessRole: async (input, id = uid()) => {
-    const role = await api.accessRoles.create({ ...input, id })
-    set((s) => ({ accessRoles: put(s.accessRoles, role) }))
-  },
-  updateAccessRole: async (id, patch) => {
-    const role = await api.accessRoles.update(id, patch)
-    set((s) => ({ accessRoles: put(s.accessRoles, role) }))
-  },
-  removeAccessRole: async (id) => {
-    await api.accessRoles.remove(id)
-    set((s) => ({ accessRoles: s.accessRoles.filter((role) => role.id !== id) }))
-  },
-  setAccountAccessRoles: async (id, accessRoleIds, previous) => {
-    const account = await api.accounts.setAccessRoles(id, accessRoleIds, previous)
-    set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
-  },
-})
+    if (account.id === useAuthStore.getState().session?.user.id) await get().load()
+  }
+
+  return {
+    // ── Church information ──
+    updateOrganization: async (patch) => {
+      const organization = await api.organization.update(patch)
+      set({ organization })
+    },
+    updatePublicPage: async (patch) => {
+      const publicPage = await api.publicPage.update(patch)
+      set({ publicPage })
+    },
+
+    // ── Accounts ──
+    createAccount: async (input) => {
+      const { account, link } = await api.accounts.create(input)
+      set((s) => ({ accounts: put(s.accounts, account) }))
+      return link
+    },
+    updateAccount: async (id, patch) => {
+      const account = await api.accounts.update(id, patch)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)), ...(account.role !== 'admin' && { tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }) }))
+    },
+    setDonationsAccess: async (id, seesDonations) => putRight(await api.accounts.setDonationsAccess(id, seesDonations)),
+    setPastoralAccess: async (id, seesPastoral) => putRight(await api.accounts.setPastoralAccess(id, seesPastoral)),
+    newAccountLink: async (id) => {
+      const { account, link } = await api.accounts.newLink(id)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+      return link
+    },
+    removeAccount: async (id) => {
+      await api.accounts.remove(id)
+      set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
+    },
+    addAccessRole: async (input, id = uid()) => {
+      const role = await api.accessRoles.create({ ...input, id })
+      set((s) => ({ accessRoles: put(s.accessRoles, role) }))
+    },
+    updateAccessRole: async (id, patch) => {
+      const role = await api.accessRoles.update(id, patch)
+      set((s) => ({ accessRoles: put(s.accessRoles, role) }))
+    },
+    removeAccessRole: async (id) => {
+      await api.accessRoles.remove(id)
+      set((s) => ({ accessRoles: s.accessRoles.filter((role) => role.id !== id) }))
+    },
+    setAccountAccessRoles: async (id, accessRoleIds, previous) => {
+      const account = await api.accounts.setAccessRoles(id, accessRoleIds, previous)
+      set((s) => ({ accounts: s.accounts.map((a) => (a.id === id ? account : a)) }))
+    },
+  }
+}

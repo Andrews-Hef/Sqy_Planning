@@ -14,6 +14,7 @@ import { GroupsModule } from './groups/groups.controller'
 import { HeadcountsModule } from './headcounts/headcounts.controller'
 import { JournalModule } from './journal/journal.controller'
 import { OrganizationModule } from './organization/organization.controller'
+import { PastoralModule } from './pastoral/pastoral.controller'
 import { PathwaysModule } from './pathways/pathways.controller'
 import { PeopleModule } from './people/people.controller'
 import { PrismaModule, PrismaService } from './prisma/prisma.service'
@@ -37,7 +38,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, FormsModule, PathwaysModule, JournalModule, StatsModule, RemindersModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, StatsModule, RemindersModule],
   controllers: [HealthController],
 })
 export class AppModule {}

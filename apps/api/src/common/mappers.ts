@@ -22,6 +22,7 @@ import type {
   Household,
   ListCriteria,
   OpenPosition,
+  PastoralNote,
   Pathway,
   PathwayFollowUp,
   Person,
@@ -99,6 +100,17 @@ export const toTask = (t: db.Task): Task => ({
   personId: opt(t.personId),
   createdAt: t.createdAt.toISOString(),
   doneAt: t.doneAt?.toISOString(),
+})
+
+export const NOTE_INCLUDE = { author: { select: { personId: true } } } as const
+
+export const toPastoralNote = (n: db.PastoralNote & { author: { personId: string } | null }): PastoralNote => ({
+  id: n.id,
+  personId: n.personId,
+  text: n.text,
+  authorId: n.author?.personId,
+  createdAt: n.createdAt.toISOString(),
+  editedAt: n.editedAt?.toISOString(),
 })
 
 export const PATHWAY_INCLUDE = { steps: { orderBy: { position: 'asc' } } } as const

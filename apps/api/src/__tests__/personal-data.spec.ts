@@ -8,7 +8,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, DONATIONS_HIDDEN, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, DONATIONS_HIDDEN, PASTORAL_HIDDEN, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -60,6 +60,7 @@ const row = {
       events: [{ kind: 'entered', at: d, step: { name: 'Contact' } }, { kind: 'entered', at: d, step: null }, { kind: 'stopped', at: d, step: null }],
     },
   ],
+  pastoralNotes: [{ text: 'M-pastoralNotes', createdAt: d, editedAt: null }],
   customValues: [
     { text: 'M-customValues', date: null, flag: null, option: null, field: { name: 'Métier' } },
     { text: null, date: d, flag: null, option: null, field: { name: 'Charte' } },
@@ -100,13 +101,22 @@ describe('données d’une personne : rien n’est oublié', () => {
   })
 
   it.each(relations)('la relation %s figure dans le fichier', (relation) => {
-    expect(JSON.stringify(personalData(row, [], 'admin', { seesDonations: true }))).toContain(PROOF[relation] ?? `M-${relation}`)
+    expect(JSON.stringify(personalData(row, [], 'admin', { seesDonations: true, seesPastoral: true }))).toContain(PROOF[relation] ?? `M-${relation}`)
   })
 
   it('les dons ne sortent qu’avec le droit « Dons », sans dire s’il y en a ; chacun a toujours les siens', () => {
     expect(personalData(row, [], 'admin').dons).toBe(DONATIONS_HIDDEN)
     expect(personalData({ ...row, donations: [] }, [], 'admin').dons).toBe(DONATIONS_HIDDEN)
     expect(personalData(row, [], 'self').dons).toHaveLength(1)
+  })
+
+  it('les notes pastorales ne sortent qu’avec leur droit ; la personne sait seulement qu’il y en a', () => {
+    expect(personalData(row, [], 'admin')).toMatchObject({ suiviPastoral: PASTORAL_HIDDEN })
+    expect(personalData({ ...row, pastoralNotes: [] }, [], 'admin')).toMatchObject({ suiviPastoral: PASTORAL_HIDDEN })
+    const own = personalData({ ...row, notes: null }, [], 'self')
+    expect(own).not.toHaveProperty('suiviPastoral')
+    expect(own.notesDeSuivi).toBe(NOTES_HIDDEN)
+    expect(JSON.stringify(own)).not.toContain('M-pastoralNotes')
   })
 
   it('toutes les colonnes de la fiche figurent dans le fichier', () => {
@@ -244,7 +254,7 @@ describe('données d’une personne : droits', () => {
   })
 
   it('ne dit pas que des notes existent quand il n’y en a pas', () => {
-    for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes }, [], 'self').notesDeSuivi).toBe(NOTES_NONE)
+    for (const notes of [null, '', '  ']) expect(personalData({ ...row, notes, pastoralNotes: [] }, [], 'self').notesDeSuivi).toBe(NOTES_NONE)
   })
 
   it('lit le journal d’après le compte de la personne, jamais l’objet modifié', async () => {

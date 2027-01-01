@@ -12,4 +12,5 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   forms: 'Formulaires',
   events: 'Événements',
   giving: 'Dons',
+  pastoral: 'Suivi pastoral',
 }

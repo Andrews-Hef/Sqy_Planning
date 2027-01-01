@@ -5,6 +5,7 @@ import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { AssignmentBadge, Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { useAccess } from '../../app/useAccess'
 import { colorOf } from '../../app/modules'
 import { accentStyle } from '../../lib/accent'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -28,6 +29,7 @@ import { HouseholdCard } from './HouseholdCard'
 import { ageOn } from './householdUtils'
 import { MergePeopleModal } from './MergePeopleModal'
 import { participation, participationSummary } from './participation'
+import { PersonNotesCard } from './pastoral/PersonNotesCard'
 import { PersonPathwaysCard } from './pathways/PersonPathwaysCard'
 import { PersonalDataCard } from './PersonalDataCard'
 import { PersonForm } from './PersonForm'
@@ -42,6 +44,7 @@ const TABS = [
 
 export function PersonDetailPage() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('overview')
+  const { can } = useAccess()
   const { personId } = useParams()
   const navigate = useNavigate()
   const person = useAppStore((s) => s.people.find((p) => p.id === personId))
@@ -72,7 +75,7 @@ export function PersonDetailPage() {
 
   const remove = () => {
     if (!canRemove) return
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées et ses demandes aux départements seront supprimées.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées et ses demandes aux départements seront supprimées, comme ses éventuelles notes de suivi pastoral.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }
@@ -163,7 +166,7 @@ export function PersonDetailPage() {
           <div className="space-y-6 lg:col-span-2">
             {person.notes && (
               <Card>
-                <CardHeader title="Notes" />
+                <CardHeader title="Remarques" />
                 <p className="px-5 py-4 text-sm break-words whitespace-pre-line">{person.notes}</p>
               </Card>
             )}
@@ -272,6 +275,7 @@ export function PersonDetailPage() {
         </div>
 
         <div hidden={tab !== 'followup'} className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+          {can('pastoral') && !isMe && <PersonNotesCard key={`notes-${person.id}`} person={person} />}
           <PersonTasksCard key={`taches-${person.id}`} person={person} history={tasksHistory} />
           <PersonPathwaysCard key={`parcours-${person.id}`} person={person} history={personHistory} />
         </div>

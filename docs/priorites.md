@@ -82,7 +82,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Champs personnalisés sur les fiches | Fait (admin) : aussi dans l'import, l'export et les critères des listes |
 | Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer, champs personnalisés |
 | Personnes | Fusion des fiches en double | Fait |
-| Personnes | Notes de suivi pastoral | Partiel : un champ visible par tous les admins et les responsables « Personnes » |
+| Personnes | Notes de suivi pastoral | Fait : notes datées, lues par les seuls comptes autorisés un par un |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
 | Personnes | Annuaire consultable par les membres | À faire |

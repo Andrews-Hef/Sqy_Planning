@@ -69,6 +69,7 @@ import type {
   SongImportRequest,
   SongInput,
   SongImportResult,
+  PastoralNote,
   Pathway,
   PathwayFollowUp,
   PathwayOutcome,
@@ -252,6 +253,7 @@ export const api = {
     setAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) =>
       request<Account>('PUT', `/accounts/${id}/access-roles`, { accessRoleIds, previous: { accessRoleIds: previous } }),
     setDonationsAccess: (id: string, seesDonations: boolean) => request<Account>('PUT', `/accounts/${id}/donations`, { seesDonations }),
+    setPastoralAccess: (id: string, seesPastoral: boolean) => request<Account>('PUT', `/accounts/${id}/pastoral`, { seesPastoral }),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
   },
@@ -346,6 +348,12 @@ export const api = {
     remove: (id: string) => del(`/person-lists/${id}`),
     /** Who is in the list right now. */
     people: (id: string) => get<PersonListResult>(`/person-lists/${encodeURIComponent(id)}/people`),
+  },
+
+  pastoralNotes: {
+    create: (n: { id: string; personId: string; text: string }) => post<PastoralNote>('/pastoral-notes', n),
+    update: (id: string, n: Changes<Pick<PastoralNote, 'text'>>) => patch<PastoralNote>(`/pastoral-notes/${id}`, n),
+    remove: (id: string) => del(`/pastoral-notes/${id}`),
   },
 
   tasks: {

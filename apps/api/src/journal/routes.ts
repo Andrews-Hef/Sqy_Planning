@@ -29,6 +29,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   accounts: { type: 'account' },
   'accounts/access-roles': { type: 'account', action: 'update' },
   'accounts/donations': { type: 'account', action: 'update' },
+  'accounts/pastoral': { type: 'account', action: 'update' },
   'accounts/link': { type: 'account', action: 'update' },
   announcements: { type: 'announcement' },
   'announcements/review': { type: 'announcement', action: 'update' },
@@ -66,6 +67,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   // Answers the plan, not the new assignment: the line keeps the position taken.
   'open-positions/sign-up': { type: 'openPosition', action: 'update' },
   organization: { type: 'organization' },
+  // Who wrote, never about whom: admins without the right read the journal.
+  'pastoral-notes': { type: 'pastoralNote' },
   pathways: { type: 'pathway' },
   // Entering and leaving have their own types; the lines keep the id of the follow-up.
   'pathways/follow-ups': { type: 'pathwayEntry' },
@@ -137,6 +140,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pastoralNote: 'Note de suivi pastoral',
   pathway: 'Parcours',
   pathwayEntry: 'Entrée dans un parcours',
   pathwayExit: 'Sortie d’un parcours',

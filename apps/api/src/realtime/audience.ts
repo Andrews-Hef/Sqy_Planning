@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common'
-import type { GroupMessage, Permission } from '@rassemble/shared'
+import type { GroupMessage, PastoralNote, Permission } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
 
 export const AUDIENCE = 'realtimeAudience'
@@ -36,3 +36,6 @@ export const checkInAudience: Audience = () => ({ OR: holds('attendance') })
 
 /** The members of the group, and the admins, who see every discussion and its number of messages. */
 export const messageAudience: Audience<Pick<GroupMessage, 'groupId'>> = ({ groupId }) => ({ OR: [{ role: 'admin' }, { person: { memberships: { some: { groupId } } } }] })
+
+/** Those given the right, but not about themselves. A deletion answers nothing: everyone with the right is told. */
+export const pastoralAudience: Audience<Pick<PastoralNote, 'personId'> | undefined> = (note) => ({ seesPastoral: true, ...(note && { personId: { not: note.personId } }) })

@@ -16,7 +16,7 @@ export class PersonalDataService {
       if (!person || (audience === 'self' && person.user?.id !== user.id)) throw new NotFoundException('Personne introuvable')
       const authorId = person.user?.id
       const journal = authorId ? await tx.journalEntry.findMany({ where: { authorId }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
-      const data = personalData(person, journal, audience, { seesDonations: audience === 'self' || can(user, 'giving') })
+      const data = personalData(person, journal, audience, { seesDonations: audience === 'self' || can(user, 'giving'), seesPastoral: can(user, 'pastoral') && personId !== user.personId })
       // The administrative export of a fiche cannot be used to read its owner's private correspondence: only that there is some.
       if (audience === 'admin') return { ...data, demandesAuxDepartements: requestsHidden(authorId ? await tx.departmentRequest.count({ where: { authorId } }) : 0) }
       const requests = await tx.departmentRequest.findMany({ where: { authorId }, orderBy: { createdAt: 'asc' }, select: REQUESTS_SELECT })

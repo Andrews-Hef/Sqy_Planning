@@ -27,7 +27,7 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 | Planning des célébrations | Préparer les plans, gérer postes et affectations, consulter les chants, les indisponibilités et les préférences utiles au planning, sans modifier celles des autres. Supprimer un plan avec des présences saisies demande aussi le droit Présences. Les propositions déléguées ne tiennent pas compte des foyers. **Le motif d’une indisponibilité est lisible tel que la personne l’a écrit : il peut être personnel.** |
 | Annonces | Lire les demandes, les corriger, les accepter ou les refuser, gérer leur diffusion et préparer la projection. |
 | Présences | Consulter les inscriptions, pointer les arrivées et gérer les comptages. |
-| Personnes | Créer et modifier les fiches courantes, **y compris les coordonnées, les étiquettes et les notes de suivi**. Les étiquettes peuvent influer sur les propositions de bénévoles. **Donner l’étiquette d’une équipe à une personne la fait entrer dans cette équipe : elle peut alors s’inscrire à ses postes ouverts.** |
+| Personnes | Créer et modifier les fiches courantes, **y compris les coordonnées, les étiquettes et les remarques**. Les étiquettes peuvent influer sur les propositions de bénévoles. **Donner l’étiquette d’une équipe à une personne la fait entrer dans cette équipe : elle peut alors s’inscrire à ses postes ouverts.** |
 | Parcours de suivi | Gérer les parcours et faire avancer les personnes. L’attribution du suivi à un compte administrateur reste réservée aux super-administrateurs. |
 | Statistiques | Consulter les chiffres agrégés de la communauté. |
 | Formulaires | Gérer les formulaires, lire et exporter toutes les réponses. |
@@ -35,7 +35,9 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 **Les dons ont leur propre droit.** Aucun rôle ne le donne, et un super-administrateur ne l’a pas d’office. Il se donne compte par compte dans **Réglages → Accès aux dons**, à un membre ou à un super-administrateur, soi-même compris. Sans lui : pas de page Dons, et ni l’export d’une fiche ni l’aperçu d’une fusion ne parlent des dons. Chacun voit toujours les siens. Le droit se retire tout de suite, sans couper la session, et chaque changement laisse une ligne dans le journal.
 
-**Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les notes ou réponses concernées. Avant d’attribuer Planning, vérifier la même chose pour les motifs d’indisponibilité (santé, famille…). Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
+**Le suivi pastoral a aussi son propre droit.** Il se donne de la même façon dans **Réglages → Accès au suivi pastoral**. Ceux qui l’ont lisent et écrivent des notes datées, sur la fiche ou dans **Personnes → Suivi pastoral**. Seul l’auteur modifie sa note ; toute personne qui a le droit peut la supprimer. Personne ne voit dans l’application les notes qui parlent de soi, même avec le droit : son fichier de données dit seulement si des notes existent et comment les demander. Le journal dit qui a écrit, jamais sur qui ni quoi. Le rôle délégué « Suivi pastoral » (personnes et parcours) ne donne pas ce droit. Le champ **Remarques** de la fiche reste lu par tous ceux qui gèrent les fiches.
+
+**Attention aux données privées.** Avant d’attribuer Personnes ou Formulaires, vérifier que le responsable peut consulter toutes les remarques ou réponses concernées. Avant d’attribuer Planning, vérifier la même chose pour les motifs d’indisponibilité (santé, famille…). Pour le comptage seul, préférer Présences au rôle Administrateur délégué. Les restrictions sur les groupes confidentiels restent en vigueur.
 
 ## Accès complet et protections
 

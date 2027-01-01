@@ -17,7 +17,7 @@ const FIELD_LABEL: Record<MergeField, string> = {
   status: 'Statut',
   joinedAt: 'Arrivé(e) le',
   tags: 'Étiquettes',
-  notes: 'Notes',
+  notes: 'Remarques',
 }
 const FIELDS = Object.keys(FIELD_LABEL) as MergeField[]
 

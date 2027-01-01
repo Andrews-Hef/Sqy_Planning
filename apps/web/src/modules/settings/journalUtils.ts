@@ -32,6 +32,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',
   organization: 'Informations de l’église',
+  pastoralNote: 'Note de suivi pastoral',
   pathway: 'Parcours',
   pathwayEntry: 'Entrée dans un parcours',
   pathwayExit: 'Sortie d’un parcours',

@@ -30,7 +30,7 @@ export const FIELD_LABEL: Record<ImportField, string> = {
   status: 'Statut',
   tags: 'Tags',
   joinedAt: 'Arrivé(e) le',
-  notes: 'Notes',
+  notes: 'Remarques',
   household: 'Nom du foyer',
   householdRole: 'Rôle dans le foyer',
 }

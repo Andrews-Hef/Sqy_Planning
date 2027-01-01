@@ -103,6 +103,14 @@ describe.skipIf(!url)('fiches sans activité, vraie base', () => {
     }
   })
 
+  it('une note pastorale récente compte, mais sa date n’est jamais montrée', async () => {
+    const [there, gone] = [await oldPerson(), await oldPerson()]
+    await api.prisma.pastoralNote.createMany({ data: [{ personId: there, text: 'x' }, { personId: gone, text: 'x', createdAt: new Date('2019-01-01') }] })
+    const found = await list()
+    expect(found.has(there)).toBe(false)
+    expect(found.get(gone)).toBe('2015-03-04')
+  })
+
   it('« Garder » repart pour trois ans ; réservé aux admins', async () => {
     const id = await oldPerson()
     expect((await api.call('member', 'GET', '/people/inactive')).status).toBe(403)

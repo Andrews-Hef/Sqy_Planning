@@ -64,6 +64,7 @@ class Table {
 /** Relation of Person → its table and column. */
 const LINKS = {
   donations: ['donation', 'personId'],
+  pastoralNotes: ['pastoralNote', 'personId'],
   assignments: ['assignment', 'personId'],
   planItems: ['planItem', 'personId'],
   teamsLed: ['team', 'leaderId'],
@@ -92,6 +93,7 @@ class FakeDb {
   people = new Table()
   tables: Record<TableName, Table> = {
     donation: new Table(),
+    pastoralNote: new Table(),
     assignment: new Table(['planId', 'personId']),
     planItem: new Table(),
     team: new Table(),
@@ -163,7 +165,7 @@ class FakeDb {
 }
 
 const d = (day: number) => new Date(Date.UTC(2026, 0, day, 10))
-const ME: AuthUser = { id: 'u-admin', email: 'x@exemple.fr', role: 'admin', personId: 'p-admin', permissions: ['giving'] }
+const ME: AuthUser = { id: 'u-admin', email: 'x@exemple.fr', role: 'admin', personId: 'p-admin', permissions: ['giving', 'pastoral'] }
 const KEEP: MergeChoices = {
   firstName: 'kept',
   lastName: 'kept',
@@ -223,6 +225,7 @@ describe('fusion : aucune relation oubliée', () => {
 
   const ROW: Record<Relation, Row> = {
     donations: { amount: 12.5 },
+    pastoralNotes: {},
     assignments: { planId: 'p1', teamId: 't1', position: 'Chant', status: 'pending' },
     planItems: {},
     teamsLed: {},
@@ -265,7 +268,7 @@ describe('fusion : aucune relation oubliée', () => {
       expect((await preview()).relations).toEqual([])
       await merge()
     } finally {
-      ME.permissions = ['giving']
+      ME.permissions = ['giving', 'pastoral']
     }
     expect(rows('donation')).toMatchObject([{ personId: 'k' }])
   })
@@ -602,7 +605,7 @@ describe('fusion : demande et droits', () => {
   it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
-    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'plan_items', 'assignments', 'people'])
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'pastoral_notes', 'plan_items', 'assignments', 'people'])
     expect(db.sql.at(-2)).toMatch(/FOR UPDATE k,a/)
     expect(db.sql.at(-1)).toMatch(/"service_types" .*FOR KEY SHARE/)
   })

@@ -1,5 +1,5 @@
 import { createParamDecorator, SetMetadata, type ExecutionContext } from '@nestjs/common'
-import type { AuthUser, Permission, Role } from '@rassemble/shared'
+import type { AuthUser, Permission, PersonalPermission, Role } from '@rassemble/shared'
 
 export const IS_PUBLIC = 'isPublic'
 /** Route reachable without a token. */
@@ -17,5 +17,8 @@ export const isAdmin = (user: AuthUser) => user.role === 'admin'
 /** Only explicit exceptions to @Roles('admin') can be delegated. */
 export const DELEGATIONS = 'delegatedPermissions'
 export const Delegate = (...permissions: Permission[]) => SetMetadata(DELEGATIONS, permissions)
-/** Being an admin gives every right but `giving`. */
-export const can = (user: AuthUser, permission: Permission) => (permission !== 'giving' && isAdmin(user)) || !!user.permissions?.includes(permission)
+/** Given account by account, admins included: with their name on the screens. */
+export const PERSONAL: Record<PersonalPermission, string> = { giving: 'Dons', pastoral: 'Suivi pastoral' }
+export const isPersonal = (permission: Permission): permission is PersonalPermission => permission in PERSONAL
+/** Being an admin gives every right but the personal ones. */
+export const can = (user: AuthUser, permission: Permission) => (!isPersonal(permission) && isAdmin(user)) || !!user.permissions?.includes(permission)

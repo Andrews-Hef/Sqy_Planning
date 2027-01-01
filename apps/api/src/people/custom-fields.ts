@@ -30,7 +30,8 @@ export const nameKey = (name: string) =>
     .trim()
 
 /** The columns every fiche already has: a second one with the same title would be confusing in the CSV file. */
-const BUILT_IN = new Set(Object.values(FIELD_LABEL).map(nameKey))
+/** « Notes »: the title of the remarks in the exports made before 2027. */
+const BUILT_IN = new Set([...Object.values(FIELD_LABEL), 'Notes'].map(nameKey))
 
 /** Why a field cannot take this name, or null. `others`: the names of the other fields. */
 export function nameRefusal(name: string, others: string[]): string | null {

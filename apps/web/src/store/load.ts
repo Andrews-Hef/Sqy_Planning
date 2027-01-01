@@ -17,6 +17,7 @@ const DATA = Object.keys(EMPTY) as (keyof typeof EMPTY)[]
 /** Read in full: the answer replaces these lists. One changed here meanwhile means the answer may be too old. */
 function fullLists(scope: HistoryScope): (keyof HistoryData)[] {
   if (scope === 'tasks' || scope === 'announcements') return [scope]
+  if (scope === 'pastoral') return ['pastoralNotes']
   if (scope.startsWith('groups/') || scope.startsWith('messages/')) return ['groupMessages', 'groupMeetings']
   if (scope.startsWith('pathways/') || scope.startsWith('people/')) return ['pathwayFollowUps']
   if (scope.startsWith('songs/') || scope.startsWith('plans/')) return ['songLyrics']

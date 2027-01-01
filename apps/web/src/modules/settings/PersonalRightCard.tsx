@@ -1,5 +1,6 @@
 import { UserMinus, UserPlus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import type { Account } from '@rassemble/shared'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -9,10 +10,20 @@ import { fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 
-/** The accounts that see the gifts: chosen one by one, admins included. */
-export function DonationsAccessCard() {
+interface Props {
+  title: string
+  subtitle: string
+  /** Said when no account has the right. */
+  nobody: string
+  /** After « Retirer », for a screen reader. */
+  accessName: string
+  has: (account: Account) => boolean | undefined
+  onSet: (accountId: string, given: boolean) => Promise<void>
+}
+
+/** A right given to accounts one by one, admins included. */
+function PersonalRightCard({ title, subtitle, nobody, accessName, has, onSet }: Props) {
   const accounts = useAppStore((s) => s.accounts)
-  const setDonationsAccess = useAppStore((s) => s.setDonationsAccess)
   const peopleById = usePeopleById()
   const [candidate, setCandidate] = useState('')
   const { error, saving, save } = useSave()
@@ -22,23 +33,23 @@ export function DonationsAccessCard() {
     return person ? fullName(person) : 'Fiche supprimée'
   }
   const sorted = [...accounts].sort((a, b) => label(a.personId).localeCompare(label(b.personId), 'fr'))
-  const allowed = sorted.filter((a) => a.seesDonations)
-  const others = sorted.filter((a) => !a.seesDonations)
+  const allowed = sorted.filter(has)
+  const others = sorted.filter((a) => !has(a))
 
   const add = (e: FormEvent) => {
     e.preventDefault()
     void save(async () => {
-      await setDonationsAccess(candidate, true)
+      await onSet(candidate, true)
       setCandidate('')
     })
   }
 
   return (
     <Card>
-      <CardHeader title="Accès aux dons" subtitle="Seules ces personnes voient qui a donné et combien. Un super-administrateur n’y a pas accès d’office. Chacun voit toujours ses propres dons." />
+      <CardHeader title={title} subtitle={subtitle} />
       <div className="space-y-4 p-5">
         {allowed.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">Personne ne voit les dons pour l’instant.</p>
+          <p className="rounded-2xl border border-dashed border-line px-4 py-6 text-center text-sm text-ink-soft">{nobody}</p>
         ) : (
           <ul className="divide-y divide-line rounded-2xl border border-line">
             {allowed.map((a) => {
@@ -50,7 +61,7 @@ export function DonationsAccessCard() {
                     <p className="truncate text-sm font-semibold">{label(a.personId)}</p>
                     <p className="text-xs text-ink-soft">{a.role === 'admin' ? 'Super-administrateur' : 'Membre'}</p>
                   </div>
-                  <Button variant="ghost" size="sm" disabled={saving} onClick={() => void save(() => setDonationsAccess(a.id, false))} aria-label={`Retirer l’accès aux dons à ${label(a.personId)}`}>
+                  <Button variant="ghost" size="sm" disabled={saving} onClick={() => void save(() => onSet(a.id, false))} aria-label={`Retirer ${accessName} à ${label(a.personId)}`}>
                     <UserMinus className="size-4" /> Retirer
                   </Button>
                 </li>
@@ -76,5 +87,31 @@ export function DonationsAccessCard() {
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
     </Card>
+  )
+}
+
+export function DonationsAccessCard() {
+  return (
+    <PersonalRightCard
+      title="Accès aux dons"
+      subtitle="Seules ces personnes voient qui a donné et combien. Un super-administrateur n’y a pas accès d’office. Chacun voit toujours ses propres dons."
+      nobody="Personne ne voit les dons pour l’instant."
+      accessName="l’accès aux dons"
+      has={(a) => a.seesDonations}
+      onSet={useAppStore((s) => s.setDonationsAccess)}
+    />
+  )
+}
+
+export function PastoralAccessCard() {
+  return (
+    <PersonalRightCard
+      title="Accès au suivi pastoral"
+      subtitle="Seules ces personnes lisent et écrivent les notes de suivi pastoral. Un super-administrateur n’y a pas accès d’office, et personne ne lit les notes qui parlent de lui."
+      nobody="Personne ne lit les notes de suivi pastoral pour l’instant."
+      accessName="l’accès au suivi pastoral"
+      has={(a) => a.seesPastoral}
+      onSet={useAppStore((s) => s.setPastoralAccess)}
+    />
   )
 }

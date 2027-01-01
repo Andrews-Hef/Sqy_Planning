@@ -5,7 +5,7 @@ import type { AuthUser, Permission, Role } from '@rassemble/shared'
 import { isPermission } from '../access-roles/rules'
 import type { User } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
-import { can, DELEGATIONS, IS_PUBLIC, ROLES } from './decorators'
+import { can, DELEGATIONS, IS_PUBLIC, isPersonal, PERSONAL, ROLES } from './decorators'
 
 /** Content of access and refresh tokens. `ver` must match User.tokenVersion. */
 export interface TokenPayload {
@@ -15,7 +15,7 @@ export interface TokenPayload {
 
 /** Rights and token version must be read from the same database snapshot. */
 export const SESSION_SELECT = {
-  id: true, email: true, role: true, personId: true, tokenVersion: true, seesDonations: true,
+  id: true, email: true, role: true, personId: true, tokenVersion: true, seesDonations: true, seesPastoral: true,
   accessRoles: { select: { permissions: true } },
 } as const
 
@@ -24,9 +24,9 @@ export const findSessionUser = (prisma: PrismaService, id: string) => prisma.$tr
   { isolationLevel: 'RepeatableRead' },
 )
 
-export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { seesDonations?: boolean; accessRoles?: { permissions: string[] }[] }): AuthUser {
+export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { seesDonations?: boolean; seesPastoral?: boolean; accessRoles?: { permissions: string[] }[] }): AuthUser {
   const delegated = user.role === 'member' ? [...new Set(user.accessRoles?.flatMap((role) => role.permissions))].filter(isPermission) : []
-  const permissions: Permission[] = [...delegated, ...(user.seesDonations ? (['giving'] as const) : [])].sort()
+  const permissions: Permission[] = [...delegated, ...(user.seesDonations ? (['giving'] as const) : []), ...(user.seesPastoral ? (['pastoral'] as const) : [])].sort()
   return {
     id: user.id, email: user.email, role: user.role, personId: user.personId,
     ...(permissions.length && { permissions }),
@@ -77,9 +77,10 @@ export class RolesGuard implements CanActivate {
     if (!roles?.length) return true
     const user: AuthUser | undefined = ctx.switchToHttp().getRequest().user
     const grants = this.reflector.getAllAndOverride<Permission[]>(DELEGATIONS, [ctx.getHandler(), ctx.getClass()])
-    if (grants?.includes('giving')) {
-      if (user && can(user, 'giving')) return true
-      throw new ForbiddenException('Accès réservé aux personnes qui ont le droit « Dons »')
+    const personal = grants?.find(isPersonal)
+    if (personal) {
+      if (user && can(user, personal)) return true
+      throw new ForbiddenException(`Accès réservé aux personnes qui ont le droit « ${PERSONAL[personal]} »`)
     }
     if (user && roles.includes(user.role)) return true
     if (user && roles.includes('admin') && grants?.some((grant) => can(user, grant))) return true

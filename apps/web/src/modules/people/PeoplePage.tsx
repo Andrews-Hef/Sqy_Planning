@@ -1,5 +1,5 @@
 import { useAccess } from '../../app/useAccess'
-import { ChartColumn, Download, FileUp, Route, SearchX, UserPlus } from 'lucide-react'
+import { ChartColumn, Download, FileUp, NotebookPen, Route, SearchX, UserPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -45,6 +45,9 @@ export function PeoplePage() {
           <div className="flex flex-wrap items-center gap-2">
             {can('stats') && <ButtonLink to="/people/stats" variant="secondary" className="min-h-10 py-2">
               <ChartColumn className="size-4" aria-hidden /> Statistiques
+            </ButtonLink>}
+            {can('pastoral') && <ButtonLink to="/people/notes" variant="secondary" className="min-h-10 py-2">
+              <NotebookPen className="size-4" aria-hidden /> Suivi pastoral
             </ButtonLink>}
             {can('pathways') && <ButtonLink to="/people/pathways" variant="secondary" className="min-h-10 py-2">
               <Route className="size-4" aria-hidden /> Parcours
