@@ -41,12 +41,14 @@ import {
   toServicePreference,
   toServiceType,
   toSongFor,
+  toAutomation,
   toTask,
   toTeam,
   toUnavailability,
 } from '../common/mappers'
 import { ANNOUNCEMENTS_ORDER, announcementsWhere } from '../announcements/rules'
 import { turns } from '../common/in-turn'
+import { AUTOMATIONS_ORDER } from '../automations/rules'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { formsWhere } from '../forms/rules'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
@@ -164,6 +166,7 @@ export class BootstrapService {
     })
     // Admins get open tasks only. Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } }) : null
+    const automations = admin ? await this.prisma.automation.findMany({ orderBy: AUTOMATIONS_ORDER }) : null
     // Same for the pathways: a member finds their own in GET /me/data only.
     const pathways = can(user, 'pathways') ? await this.prisma.pathway.findMany({ include: PATHWAY_INCLUDE, orderBy: { name: 'asc' } }) : null
     const followUps = can(user, 'pathways') ? await this.prisma.pathwayFollowUp.findMany({ where: { active: true }, include: FOLLOW_UP_INCLUDE, orderBy: FOLLOW_UPS_ORDER }) : null
@@ -235,6 +238,7 @@ export class BootstrapService {
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
       ...(tasks && { tasks: tasks.map(toTask) }),
+      ...(automations && { automations: automations.map(toAutomation) }),
       ...(pathways && { pathways: pathways.map(toPathway) }),
       ...(followUps && { pathwayFollowUps: followUps.map(toFollowUp) }),
       ...(custom && { customFields: custom.fields, customValues: custom.values }),

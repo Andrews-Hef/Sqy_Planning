@@ -1,4 +1,4 @@
-/** Ce qui est confié à un admin (tâches, suivis d'un parcours) : par son compte, tant qu'il est admin. */
+/** Ce qui est confié à un admin (tâches, automatisations, suivis d'un parcours) : par son compte, tant qu'il est admin. */
 import { BadRequestException } from '@nestjs/common'
 import type { Prisma } from '../generated/prisma/client'
 import { lockAssigned } from './locks'
@@ -16,5 +16,6 @@ export async function checkAssignee(tx: Tx, id: string | null | undefined, refus
 export async function releaseAssigned(tx: Tx, accountId: string) {
   await lockAssigned(tx, accountId)
   await tx.task.updateMany({ where: { assigneeId: accountId }, data: { assigneeId: null } })
+  await tx.automation.updateMany({ where: { assigneeId: accountId }, data: { assigneeId: null } })
   await tx.pathwayFollowUp.updateMany({ where: { assigneeId: accountId }, data: { assigneeId: null } })
 }

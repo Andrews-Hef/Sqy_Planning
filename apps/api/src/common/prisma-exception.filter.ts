@@ -21,6 +21,7 @@ const GONE = {
   eventId: 'cet événement',
   groupId: 'ce groupe',
   roomId: 'la salle choisie',
+  formId: 'le formulaire choisi',
   resourceId: 'la salle ou le matériel choisi',
 } as const
 

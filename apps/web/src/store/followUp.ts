@@ -1,10 +1,10 @@
 import type { Pathway, PathwayFollowUp, PathwayOutcome, Task } from '@rassemble/shared'
-import { api, type PathwayInput, type PathwayUpdate, type PlacementInput, type TaskInput } from '../lib/api'
+import { api, type AutomationChanges, type AutomationInput, type PathwayInput, type PathwayUpdate, type PlacementInput, type TaskInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byName } from '../lib/format'
 import { nullify, put, type Slice } from './slice'
 
-/** Tasks and pathways. */
+/** Tasks, automations and pathways. */
 export interface FollowUpActions {
   // Pathways (admin). Never optimistic: someone else may have moved the same person. Refused, everything is reloaded.
   addPathway: (input: PathwayInput, id: string) => Promise<void>
@@ -21,6 +21,11 @@ export interface FollowUpActions {
   updateTask: (id: string, patch: Changes<TaskInput>) => Promise<void>
   setTaskDone: (id: string, done: boolean) => void
   removeTask: (id: string) => void
+
+  // Automations (admin). Never optimistic: a rule must not look saved when it is not.
+  addAutomation: (input: AutomationInput, id: string) => Promise<void>
+  updateAutomation: (id: string, patch: Changes<AutomationChanges>) => Promise<void>
+  removeAutomation: (id: string) => Promise<void>
 }
 
 export const followUpActions: Slice<FollowUpActions> = ({ set, get, sync, answering }) => {
@@ -50,6 +55,20 @@ export const followUpActions: Slice<FollowUpActions> = ({ set, get, sync, answer
       const discard = () => set((s) => ({ tasks: s.tasks.filter((t) => t.id !== id) }))
       discard()
       sync(api.tasks.remove(id), discard)
+    },
+
+    // ── Automations ──
+    addAutomation: async (input, id) => {
+      const automation = await api.automations.create({ ...input, id })
+      set((s) => ({ automations: put(s.automations, automation) }))
+    },
+    updateAutomation: async (id, patch) => {
+      const automation = await api.automations.update(id, nullify(patch))
+      set((s) => ({ automations: put(s.automations, automation) }))
+    },
+    removeAutomation: async (id) => {
+      await api.automations.remove(id)
+      set((s) => ({ automations: s.automations.filter((a) => a.id !== id) }))
     },
 
     // ── Pathways ──

@@ -4,6 +4,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
+import { runAutomations } from '../automations/rules'
 import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { CalendarModule } from '../calendar/calendar.controller'
 import { RegistrationsService } from '../calendar/registrations.controller'
@@ -81,6 +82,7 @@ export class PeopleService {
         data: { ...rest, id, birthdate: birthdate ? new Date(birthdate) : null, joinedAt: new Date(joinedAt) },
       })
       if (customValues.length) await writeCustomValues(tx, person.id, customValues)
+      if (person.status === 'visiteur') await runAutomations(tx, { trigger: 'newVisitor', personId: person.id })
       return toPerson(person)
     }
     return createOnce(this.prisma, { user, kind: 'person', request: dto }, create, async (tx, personId) => {
@@ -101,6 +103,7 @@ export class PeopleService {
       const same = checkPrevious(fields, toPerson(current))
       checkNewEmail(dto.email, current.email)
       const person = same ? current : await tx.person.update({ where: { id }, data: this.data(dto) })
+      if (current.status !== 'membre' && person.status === 'membre') await runAutomations(tx, { trigger: 'newMember', personId: id })
       const valuesChanged = customValues.length > 0 && (await writeCustomValues(tx, id, customValues))
       return same && !valuesChanged ? replayed(toPerson(person)) : toPerson(person)
     })

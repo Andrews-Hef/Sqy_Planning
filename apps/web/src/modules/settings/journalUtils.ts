@@ -47,6 +47,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   servicePreference: 'Préférences d’un bénévole',
   serviceType: 'Type de célébration',
   song: 'Chant',
+  automation: 'Automatisation',
   task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',

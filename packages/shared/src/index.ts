@@ -132,6 +132,24 @@ export interface PersonListResult {
 }
 
 /** Something the admins have to do. Admins only: like the follow-up notes, never sent to a member. */
+/** newVisitor: a fiche is created as a visitor. newMember: a fiche becomes a member. formResponse: someone answers a form for the first time. */
+export type AutomationTrigger = 'newVisitor' | 'newMember' | 'formResponse'
+
+/** « When this happens, create that task ». */
+export interface Automation {
+  id: string
+  trigger: AutomationTrigger
+  /** With formResponse only. */
+  formId?: string
+  /** Title of the task. */
+  title: string
+  /** Days given to do it. Absent: no due date. */
+  days?: number
+  /** Account of the admin in charge, like in Task. */
+  assigneeId?: string
+  active: boolean
+}
+
 export interface Task {
   id: string
   title: string
@@ -922,6 +940,8 @@ export interface BootstrapData {
   personLists?: PersonList[]
   /** Admins only: open tasks. The full list is available with GET /history/tasks. */
   tasks?: Task[]
+  /** Admins only. */
+  automations?: Automation[]
   /** Those who manage the pathways only, by name. */
   pathways?: Pathway[]
   /** Those who manage the pathways only: those going on. The page of a pathway or of a person reads those over. */
@@ -1049,6 +1069,7 @@ export type JournalType =
   | 'accessRole'
   | 'account'
   | 'announcement'
+  | 'automation'
   | 'assignment'
   | 'calendarSubscription'
   | 'checkIn'

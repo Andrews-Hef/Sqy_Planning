@@ -1,4 +1,4 @@
-import type { CustomFieldType, CustomValueInput, Household, HouseholdMember, HouseholdRole, ImportRequest, ImportResult, MergeRequest, Person, PersonList } from '@rassemble/shared'
+import type { AutomationTrigger, CustomFieldType, CustomValueInput, Household, HouseholdMember, HouseholdRole, ImportRequest, ImportResult, MergeRequest, Person, PersonList } from '@rassemble/shared'
 import { api, type CustomFieldInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byName } from '../lib/format'
@@ -51,16 +51,24 @@ export const peopleActions: Slice<PeopleActions> = ({ set, get, sync }) => {
     return list.id
   }
 
+  /** This screen is not told of its own changes: read the task that one of them has just created. */
+  const readNewTasks = async (trigger: AutomationTrigger) => {
+    if (get().automations.some((a) => a.active && a.trigger === trigger)) await get().load()
+  }
+
   return {
     // ── People ──
     addPerson: async (input, id, customValues = []) => {
       const person = await api.people.create({ ...input, id, customValues })
       set((s) => ({ people: put(s.people, person), customValues: withValues(s.customValues, person.id, customValues) }))
+      if (person.status === 'visiteur') await readNewTasks('newVisitor')
       return person.id
     },
     updatePerson: async (id, patch, customValues = []) => {
+      const before = get().people.find((p) => p.id === id)?.status
       const person = await api.people.update(id, { ...nullify(patch), customValues })
       set((s) => ({ people: put(s.people, person), customValues: withValues(s.customValues, id, customValues) }))
+      if (person.status === 'membre' && before !== 'membre') await readNewTasks('newMember')
     },
     removePerson: (id) => {
       set((s) => ({

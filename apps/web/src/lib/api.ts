@@ -73,6 +73,7 @@ import type {
   SongImportRequest,
   SongInput,
   SongImportResult,
+  Automation,
   PastoralNote,
   Pathway,
   PathwayFollowUp,
@@ -173,6 +174,10 @@ export type EventRequestInput = Pick<EventRequest, 'title' | 'start' | 'duration
 
 /** People counted: the total, and the optional detail. */
 export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
+
+export type AutomationInput = Omit<Automation, 'id' | 'active'>
+/** What starts an automation does not change. */
+export type AutomationChanges = Pick<Automation, 'title' | 'days' | 'assigneeId' | 'active'>
 
 /** What an admin types for a task. */
 export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
@@ -358,6 +363,12 @@ export const api = {
     create: (n: { id: string; personId: string; text: string }) => post<PastoralNote>('/pastoral-notes', n),
     update: (id: string, n: Changes<Pick<PastoralNote, 'text'>>) => patch<PastoralNote>(`/pastoral-notes/${id}`, n),
     remove: (id: string) => del(`/pastoral-notes/${id}`),
+  },
+
+  automations: {
+    create: (a: AutomationInput & { id: string }) => post<Automation>('/automations', a),
+    update: (id: string, a: Changes<AutomationChanges>) => patch<Automation>(`/automations/${id}`, a),
+    remove: (id: string) => del(`/automations/${id}`),
   },
 
   tasks: {

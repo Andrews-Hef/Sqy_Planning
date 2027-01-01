@@ -58,6 +58,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.personList = async () => ({ path: '/person-lists', body: { name: RUN, criteria: { status: 'membre' } } })
   paths.customField = async () => ({ path: '/custom-fields', body: { name: `${RUN} champ`, type: 'choice', options: [{ name: 'A' }, { name: 'B' }] } })
   paths.pastoralNote = async () => ({ path: '/pastoral-notes', body: { personId: api.ids.member, text: RUN } })
+  paths.automation = async () => ({ path: '/automations', body: { trigger: 'newMember', title: RUN, days: 3 } })
   paths.task = async () => ({ path: '/tasks', body: { title: RUN } })
   const newPathway = () => ({ name: `${RUN} ${newId()}`, steps: [{ name: 'Un', days: 7 }, { name: 'Deux' }] })
   paths.pathway = async () => ({ path: '/pathways', body: newPathway() })
@@ -114,7 +115,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   afterAll(async () => {
     await prisma.creation.deleteMany({ where: { id: { in: sent } } })
     await prisma.accessRole.deleteMany({ where: { name: RUN } })
-    for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'task', 'song'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: RUN } })
+    for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'automation', 'task', 'song'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: RUN } })
     await prisma.headcount.deleteMany({ where: { id: { in: sent } } })
     await prisma.donation.deleteMany({ where: { id: { in: sent } } })
     await prisma.calendarEvent.deleteMany({ where: { title: RUN } })

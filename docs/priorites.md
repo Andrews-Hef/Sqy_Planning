@@ -84,7 +84,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Fusion des fiches en double | Fait |
 | Personnes | Notes de suivi pastoral | Fait : notes datées, lues par les seuls comptes autorisés un par un |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
-| Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
+| Personnes | Automatisations (message de bienvenue, tâche créée) | En partie : une tâche se crée pour un visiteur, un nouveau membre ou une réponse à un formulaire. Message de bienvenue : attend le choix pour les e-mails |
 | Personnes | Annuaire consultable par les membres | Fait : chacun choisit d'y figurer et ce qu'il montre |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
