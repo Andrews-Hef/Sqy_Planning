@@ -1,11 +1,11 @@
-import type { Group, GroupJoinRequest, GroupLink, GroupMeeting, MeetingAnswer } from '@rassemble/shared'
-import { api, type GroupLinkInput, type MeetingInput, type NewMeetingInput } from '../lib/api'
+import type { Group, GroupJoinRequest, GroupLink, GroupMeeting, MeetingAnswer, StoredFile } from '@rassemble/shared'
+import { api, type FileOwner, type GroupLinkInput, type MeetingInput, type NewMeetingInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withMessageCount, withoutSettledRequests } from '../modules/groups/groupUtils'
 import { withAnswer } from '../modules/groups/meetingUtils'
 import { nullify, put, type Slice } from './slice'
 
-/** Groups, their meetings and their links. */
+/** Groups, their meetings, links and files, and the files of the songs. */
 export interface GroupsActions {
   // Groups
   /** Returns its id. */
@@ -38,6 +38,10 @@ export interface GroupsActions {
   addGroupLink: (groupId: string, input: GroupLinkInput, id: string) => Promise<void>
   updateGroupLink: (link: GroupLink, input: Changes<GroupLinkInput>) => Promise<void>
   removeGroupLink: (link: GroupLink) => void
+
+  // Files of a group or of a song
+  addFile: (owner: FileOwner, file: File, id: string) => Promise<void>
+  removeFile: (file: StoredFile) => void
 }
 
 export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
@@ -62,6 +66,7 @@ export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
         groupMessages: s.groupMessages.filter((m) => m.groupId !== id),
         groupMeetings: s.groupMeetings.filter((m) => m.groupId !== id),
         groupLinks: s.groupLinks.filter((l) => l.groupId !== id),
+        files: s.files.filter((f) => f.groupId !== id),
         groupRequests: s.groupRequests.filter((r) => r.groupId !== id),
       }))
       sync(api.groups.remove(id))
@@ -157,6 +162,16 @@ export const groupsActions: Slice<GroupsActions> = ({ set, get, sync }) => {
     removeGroupLink: (link) => {
       set((s) => ({ groupLinks: s.groupLinks.filter((l) => l.id !== link.id) }))
       sync(api.groups.removeLink(link.groupId, link.id))
+    },
+
+    // ── Files ──
+    addFile: async (owner, file, id) => {
+      const created = await api.files.add(owner, file, id)
+      set((s) => ({ files: put(s.files, created) }))
+    },
+    removeFile: (file) => {
+      set((s) => ({ files: s.files.filter((f) => f.id !== file.id) }))
+      sync(api.files.remove(file))
     },
   }
 }

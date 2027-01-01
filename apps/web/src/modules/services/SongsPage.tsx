@@ -23,6 +23,7 @@ import { ArrangementsPanel } from './ArrangementsPanel'
 import { ImportSongsModal } from './ImportSongsModal'
 import { ServicesNav } from './ServicesNav'
 import { isWebLink, MAX_SONG_LINKS } from './songArrangements'
+import { SongFiles } from './SongFiles'
 import { SongLinks } from './SongLinks'
 import { SongSectionsEditor } from './SongSectionsEditor'
 import { fromDraft, hasText, lyricsFileName, sectionLabel, similarTitles, songToText, toDraft, type DraftSection } from './songText'
@@ -221,6 +222,8 @@ export function SongSheet({ song, uses, history, lyrics, onEdit }: SongSheetProp
       )}
 
       <ArrangementsPanel song={song} />
+
+      <SongFiles songId={song.id} canManage />
 
       <History uses={uses} history={history} />
 

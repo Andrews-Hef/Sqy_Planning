@@ -692,6 +692,7 @@ model Group {
   links       GroupLink[]
   access      GroupAccess        @default(open)
   requests    GroupJoinRequest[]
+  files       StoredFile[]
 
   @@map("groups")
 }
@@ -744,6 +745,35 @@ model GroupMessage {
 }
 
 /// Lien utile partagé dans un groupe : une adresse web, jamais un fichier.
+/// Fichier déposé (PDF ou audio), sur un chant ou dans un groupe : l'un des deux, jamais les deux.
+model StoredFile {
+  id        String       @id @default(uuid())
+  songId    String?
+  song      Song?        @relation(fields: [songId], references: [id], onDelete: Cascade)
+  groupId   String?
+  group     Group?       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  name      String
+  /// Reconnu dans le contenu, jamais repris de l'envoi.
+  type      String
+  /// En octets.
+  size      Int
+  createdAt DateTime     @default(now())
+  content   FileContent?
+
+  @@index([songId])
+  @@index([groupId])
+  @@map("files")
+}
+
+/// À part, pour que lire une liste de fichiers ne charge jamais leur contenu.
+model FileContent {
+  fileId String     @id
+  file   StoredFile @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  bytes  Bytes
+
+  @@map("file_contents")
+}
+
 model GroupLink {
   id        String   @id @default(uuid())
   groupId   String
@@ -1009,6 +1039,7 @@ model Song {
   createdAt    DateTime      @default(now())
   planItems    PlanItem[]
   arrangements Arrangement[]
+  files        StoredFile[]
 
   @@map("songs")
 }

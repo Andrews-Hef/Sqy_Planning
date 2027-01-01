@@ -62,6 +62,9 @@ export const holdFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advi
 /** Two simultaneous requests cannot both take the last room. */
 export const lockBookings = (tx: Tx) => hold(tx, 'resource-bookings')
 
+/** Two files sent together cannot both take the last place. */
+export const lockFiles = (tx: Tx) => hold(tx, 'files')
+
 /** Serializes sign-ups of one event, so two people cannot both take the last seat. */
 export const lockEvent = (tx: Tx, eventId: string) => hold(tx, `registrations:${eventId}`)
 

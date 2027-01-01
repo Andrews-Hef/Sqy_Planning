@@ -82,6 +82,8 @@ Rappels de service : à 18 h, heure de l'église, au plus un jour en retard si l
 
 `sauvegarder.sh` écrit `rassemble-<date>T<heure UTC>Z.dump` et relit le fichier en entier. Ensuite seulement, il supprime ses sauvegardes de plus de 14 jours. Pour changer le dossier ou la durée : `BACKUP_DIR` et `BACKUP_KEEP_DAYS`.
 
+**Place sur le disque.** Les fichiers des chants et des groupes sont dans la base : chaque sauvegarde en contient une copie. L'application en accepte 1 Go en tout ; avec 14 jours de sauvegardes, prévoir donc jusqu'à 15 Go de plus.
+
 `essayer-sauvegarde.sh` restaure la dernière sauvegarde dans une base temporaire, compte les tables et les lignes, puis supprime cette base. Il ne touche pas à la vraie base, mais demande autant de place qu'elle sur le disque.
 
 En cas d'échec, les scripts écrivent « ÉCHEC » dans le journal et rendent un code de sortie non nul, mais **personne n'est prévenu** : lire le journal chaque semaine tant qu'il n'y a pas d'alerte.

@@ -42,12 +42,14 @@ import {
   toServiceType,
   toSongFor,
   toAutomation,
+  toStoredFile,
   toTask,
   toTeam,
   toUnavailability,
 } from '../common/mappers'
 import { ANNOUNCEMENTS_ORDER, announcementsWhere } from '../announcements/rules'
 import { turns } from '../common/in-turn'
+import { filesWhere } from '../files/rules'
 import { AUTOMATIONS_ORDER } from '../automations/rules'
 import { APP_TIME_ZONE, today } from '../calendar/rules'
 import { formsWhere } from '../forms/rules'
@@ -164,6 +166,7 @@ export class BootstrapService {
       where: admin ? {} : { group: { members: { some: own } } },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     })
+    const files = await this.prisma.storedFile.findMany({ where: filesWhere(user, served, now), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
     // Admins get open tasks only. Members never receive tasks, not even those about them.
     const tasks = admin ? await this.prisma.task.findMany({ where: { doneAt: null }, orderBy: { createdAt: 'asc' } }) : null
     const automations = admin ? await this.prisma.automation.findMany({ orderBy: AUTOMATIONS_ORDER }) : null
@@ -221,6 +224,7 @@ export class BootstrapService {
       groupMessages: groupMessages.map(toGroupMessage),
       groupMeetings: groupMeetings.map(toGroupMeetingFor(user)),
       groupLinks: groupLinks.map(toGroupLink),
+      files: files.map(toStoredFile),
       groupRequests: joinRequests.filter((r) => visibleGroups.some((g) => g.id === r.groupId)).map(toJoinRequest),
       events: eventRows.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),

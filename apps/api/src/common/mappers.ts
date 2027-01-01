@@ -41,6 +41,7 @@ import type {
   SongLyrics,
   SongSection,
   Automation,
+  StoredFile,
   Task,
   Team,
   TemplateItem,
@@ -366,6 +367,8 @@ export const toJoinRequest = (r: db.GroupJoinRequest): GroupJoinRequest => ({
   status: r.status,
   createdAt: r.createdAt.toISOString(),
 })
+
+export const toStoredFile = ({ id, songId, groupId, name, type, size }: db.StoredFile): StoredFile => ({ id, songId: opt(songId), groupId: opt(groupId), name, type: type as StoredFile['type'], size })
 
 export const toGroupLink = (l: db.GroupLink): GroupLink => ({ id: l.id, groupId: l.groupId, title: l.title, url: l.url, note: l.note })
 

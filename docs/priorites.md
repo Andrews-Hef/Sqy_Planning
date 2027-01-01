@@ -54,7 +54,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. Titres « Refrain (x2) » ou « Couplet 1 (FR) » reconnus. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
 | Chants | Arrangements, tonalités et transposition | Fait | Plusieurs arrangements par chant, tonalité du jour, grille transposable en Do Ré Mi ou C D E |
-| Chants | Fichiers audio et partitions pour répéter | Partiel | Jusqu'à 10 liens nommés par chant. Aucun fichier déposé dans l'application |
+| Chants | Fichiers audio et partitions pour répéter | Fait | Par chant : 10 liens nommés et 10 fichiers (PDF, MP3, M4A, 15 Mo au plus), lus par l'équipe du jour |
 | Chants | Envoi du déroulé et des chants vers ProPresenter | Partiel | Export en texte ou ZIP. [Création automatique d’une playlist](playlist-propresenter.md) possible pour les présentations existantes, à tester puis à développer. Essai d’import des paroles à faire (tâche 2.1) |
 | Groupes | Création et gestion de groupes | Fait | |
 | Groupes | Calendrier du groupe et réponses de présence | Fait | Seuls le responsable et les admins voient les noms |
@@ -94,7 +94,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait. Le portail affiche le dernier message et charge la [discussion complète](prochaines-taches.md#mission-51--discussions-des-groupes-à-la-demande) à l’ouverture du groupe. |
-| Groupes | Partage de fichiers et de liens | Partiel : liens (20 par groupe), pas de fichiers |
+| Groupes | Partage de fichiers et de liens | Fait : 20 liens et 20 fichiers par groupe (PDF, MP3, M4A, 15 Mo au plus) |
 | Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | Fait |
 | Agenda | Sortie sécurisée des enfants | À faire |
