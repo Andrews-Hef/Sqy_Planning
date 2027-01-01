@@ -117,7 +117,7 @@ const row = (over: Partial<db.Announcement> = {}): db.Announcement => ({
   authorId: 'p2',
   createdAt: new Date('2026-12-01T10:00:00Z'),
   reviewedAt: null,
-  changedAt: null,
+  changedAt: null, notifiedAt: null,
   ...over,
 })
 

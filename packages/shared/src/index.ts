@@ -773,6 +773,19 @@ export interface ReminderSettings {
   publicKey: string | null
 }
 
+/** What someone wants to receive on a device. */
+export interface ReminderChoices {
+  services: boolean
+  announcements: boolean
+}
+
+/** A device, as its browser describes it. The keys encrypt what is sent to it. */
+export interface ReminderDevice {
+  endpoint: string
+  p256dh: string
+  auth: string
+}
+
 export interface CalendarSubscriptionLink {
   token: string
   createdAt: string

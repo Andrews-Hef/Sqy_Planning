@@ -53,17 +53,17 @@ Corrigé pendant l'essai du 21/12 :
 
 Le 24/12/2026, sur un Mac, sans HTTPS et avec des téléphones simulés : 300 téléphones tiennent sur 2 processeurs (95 % des chargements en moins de 1,6 s, 95 % des pointages en moins de 51 ms, environ 550 Mo pour l'API). Serveur conseillé d'après ces mesures : 2 processeurs et 2 Go de mémoire.
 
-## Rappels aux bénévoles
+## Notifications : services et annonces
 
-Facultatif. Sans ces deux réglages, rien n'est envoyé et la carte « Mes rappels » n'apparaît pas.
+Facultatif. Sans ces deux réglages, rien n'est envoyé et la carte « Mes notifications » n'apparaît pas.
 
 1. Dans le `.env` du serveur : `PUSH_PRIVATE_KEY` reçoit le résultat de `openssl rand -hex 32`, `PUSH_CONTACT` l'adresse `https://` du site.
 2. Relancer l'API : `docker compose -f docker-compose.prod.yml up -d`.
-3. Dans le portail, Planning, « Mes rappels », activer un appareil. Sur iPhone et iPad, ouvrir d'abord Rassemble depuis l'écran d'accueil.
+3. Dans le portail, Planning ou Annonces, « Mes notifications », cocher ce qu'on veut recevoir sur cet appareil. Sur iPhone et iPad, ouvrir d'abord Rassemble depuis l'écran d'accueil.
 
-Garder cette clé : en changer oblige chacun à réactiver ses rappels. Le serveur doit pouvoir joindre en HTTPS les services de Google, Apple, Mozilla et Microsoft. Ils apprennent qu'un appareil reçoit un signal, jamais un nom ni une date : le message est vide.
+Garder cette clé : en changer oblige chacun à réactiver ses rappels. Le serveur doit pouvoir joindre en HTTPS les services de Google, Apple, Mozilla et Microsoft. Ils apprennent qu'un appareil reçoit un signal, jamais pourquoi : le message est une seule lettre, chiffrée.
 
-Envoi à 18 h, heure de l'église, au plus un jour en retard si le serveur était arrêté. **Pas encore essayé avec un vrai envoi.**
+Rappels de service : à 18 h, heure de l'église, au plus un jour en retard si le serveur était arrêté. Annonces : le premier jour où elles paraissent sur le portail, entre 9 h et 20 h, une seule fois, et une seule notification pour plusieurs annonces. **Pas encore essayé avec un vrai envoi.**
 
 ## Sauvegarde automatique
 

@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { ReminderSettings } from '@rassemble/shared'
+import type { ReminderChoices, ReminderSettings } from '@rassemble/shared'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as push from '../reminders/push'
 import { RemindersService } from '../reminders/reminders.service'
@@ -15,6 +15,8 @@ import { startApi } from './live-api'
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 const address = (name: string) => `https://fcm.googleapis.com/fcm/send/${RUN}-${name}`
+/** Example of RFC 8291. */
+const KEYS = { p256dh: 'BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4', auth: 'BTBZMqHH6r4Tts7J_aSIgg' }
 /** Saturday, 10:00 in Paris. */
 const DATE = new Date('2037-01-10T09:00:00Z')
 const TWO_DAYS_BEFORE = new Date('2037-01-08T17:05:00Z')
@@ -25,13 +27,15 @@ describe.skipIf(!url)('rappels, vraie base', () => {
   let service: RemindersService
   let place: { planId: string; teamId: string }
   let woken: string[] = []
+  let kinds: push.MessageKind[] = []
   let outcome: push.PushOutcome = 'sent'
 
   beforeAll(async () => {
     vi.stubEnv('PUSH_PRIVATE_KEY', '1f'.repeat(32))
     vi.stubEnv('PUSH_CONTACT', 'https://exemple.fr')
-    vi.spyOn(push, 'wake').mockImplementation(async (_keys, to) => {
-      woken.push(to)
+    vi.spyOn(push, 'wake').mockImplementation(async (_keys, to, kind) => {
+      woken.push(to.endpoint)
+      kinds.push(kind)
       return outcome
     })
     api = await startApi(url!, RUN)
@@ -43,6 +47,7 @@ describe.skipIf(!url)('rappels, vraie base', () => {
   })
   beforeEach(async () => {
     woken = []
+    kinds = []
     outcome = 'sent'
     await api.prisma.assignment.deleteMany({ where: { planId: place.planId } })
     await api.prisma.reminderDevice.deleteMany({ where: { endpoint: { contains: RUN } } })
@@ -56,7 +61,7 @@ describe.skipIf(!url)('rappels, vraie base', () => {
   })
 
   const assign = (status: 'pending' | 'confirmed' | 'declined', personId = api.ids.member) => api.prisma.assignment.create({ data: { ...place, personId, position: 'Son', status } })
-  const turnOn = (name: string, who: 'admin' | 'member' = 'member') => api.call(who, 'PUT', '/reminders/devices', { endpoint: address(name) })
+  const turnOn = (name: string, who: 'admin' | 'member' = 'member', choices: Partial<ReminderChoices> = {}) => api.call<ReminderChoices>(who, 'PUT', '/reminders/devices', { endpoint: address(name), ...KEYS, ...choices })
 
   it('un seul rappel par service, sur chaque appareil ; un autre si la célébration change de jour', async () => {
     await assign('confirmed')
@@ -101,7 +106,8 @@ describe.skipIf(!url)('rappels, vraie base', () => {
 
   it('chacun gère ses appareils ; un appareil suit la dernière personne connectée ; dix au plus', async () => {
     expect((await api.call<ReminderSettings>('member', 'GET', '/reminders')).data).toEqual({ publicKey: service.keys!.publicKey })
-    expect((await api.call('member', 'PUT', '/reminders/devices', { endpoint: 'https://localhost/x' })).status).toBe(400)
+    expect((await api.call('member', 'PUT', '/reminders/devices', { endpoint: 'https://localhost/x', ...KEYS })).status).toBe(400)
+    expect((await api.call('member', 'PUT', '/reminders/devices', { endpoint: address('x'), p256dh: 'x', auth: 'x' })).status).toBe(400)
     const owners = async () => (await api.prisma.reminderDevice.findMany({ where: { endpoint: { contains: RUN } }, select: { user: { select: { personId: true } } } })).map((d) => d.user.personId)
 
     await turnOn('partagé')
@@ -114,5 +120,33 @@ describe.skipIf(!url)('rappels, vraie base', () => {
 
     for (let i = 0; i < 12; i++) await turnOn(`n${i}`)
     expect(await owners()).toHaveLength(10)
+  })
+
+  it('une annonce se signale une fois, de jour, et seulement à qui l’a demandé', async () => {
+    await turnOn('services')
+    expect((await turnOn('annonces', 'admin', { services: false, announcements: true })).data).toEqual({ services: false, announcements: true })
+    // Opened again without a choice: nothing is lost.
+    expect((await turnOn('annonces', 'admin')).data).toEqual({ services: false, announcements: true })
+    const announce = (over: object = {}) =>
+      api.prisma.announcement.create({ data: { title: RUN, body: 'x', contact: 'x', startDate: new Date('2037-01-10'), endDate: new Date('2037-01-12'), channels: ['portail'], status: 'accepted', ...over } })
+    try {
+      await announce()
+      await announce({ status: 'pending' })
+      await announce({ channels: ['site'] })
+      await announce({ startDate: new Date('2037-01-11') })
+      await announce({ startDate: new Date('2037-01-01'), endDate: new Date('2037-01-09') })
+      expect(await service.sendAnnouncements(new Date('2037-01-10T07:59:00Z'))).toBe(0)
+      expect((await Promise.all([service.sendAnnouncements(DATE), service.sendAnnouncements(DATE)])).sort()).toEqual([0, 1])
+      expect([woken, kinds]).toEqual([[address('annonces')], ['announcement']])
+      // The next day: the one that was still to come.
+      const tomorrow = new Date(DATE.getTime() + 24 * 3600_000)
+      expect(await service.sendAnnouncements(tomorrow)).toBe(1)
+      expect(await service.sendAnnouncements(tomorrow)).toBe(0)
+
+      await assign('confirmed', api.ids.admin)
+      expect(await service.send(TWO_DAYS_BEFORE)).toBe(0)
+    } finally {
+      await api.prisma.announcement.deleteMany({ where: { title: RUN } })
+    }
   })
 })

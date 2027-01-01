@@ -9,6 +9,8 @@ import type {
   CalendarSubscription,
   CalendarSubscriptionLink,
   InvitationInfo,
+  ReminderChoices,
+  ReminderDevice,
   ReminderSettings,
   Role,
   Assignment,
@@ -465,7 +467,8 @@ export const api = {
   /** Notifications before a service, on one's own devices. */
   reminders: {
     get: () => get<ReminderSettings>('/reminders'),
-    add: (endpoint: string) => request<{ on: boolean }>('PUT', '/reminders/devices', { endpoint }),
+    /** Without `choices`: those already made for this device, as answered. */
+    add: (device: ReminderDevice, choices?: ReminderChoices) => request<ReminderChoices>('PUT', '/reminders/devices', { ...device, ...choices }),
     remove: (endpoint: string) => post<{ on: boolean }>('/reminders/devices/remove', { endpoint }),
   },
   calendarSubscription: {

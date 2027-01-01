@@ -7,6 +7,15 @@ const DAY_MS = 24 * 3600_000
 /** At this time of the church, so that nobody is woken up. */
 const SENT_AT = '18:00'
 
+/** Announcements leave as soon as they are shown, but at a decent hour. */
+const DAYTIME = { from: '09:00', to: '20:00' }
+
+/** The church's day whose announcements may be told now, or null during the evening and the night. */
+export function announcementsDay(now: Date): string | null {
+  const { date, time } = wallClock(now)
+  return time >= DAYTIME.from && time < DAYTIME.to ? date : null
+}
+
 export type ReminderKind = 'answer' | 'service'
 
 /** answer: still waiting for a reply. service: whoever serves, or may still serve. */

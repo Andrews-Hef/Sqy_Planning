@@ -34,29 +34,38 @@ self.addEventListener('fetch', (event) => {
 })
 
 /*
- * Reminder before a service. The message received is empty, on purpose: the push
- * services of Google, Apple and Mozilla learn nothing. So the text is the same for
- * everyone, and the details are in the app, once signed in.
+ * Notifications. The message received is a single encrypted letter, on purpose: the
+ * push services of Google, Apple and Mozilla learn nothing. So the text is the same
+ * for everyone, and the details are in the app, once signed in.
  */
+const SERVICE = {
+  title: 'Rappel de service',
+  body: 'Vous avez un service bientôt. Ouvrez Rassemble pour voir le jour ou répondre.',
+  tag: 'service',
+  page: '/portal/schedule',
+}
+const ANNOUNCEMENT = {
+  title: 'Nouvelle annonce',
+  body: 'Il y a du nouveau dans les annonces. Ouvrez Rassemble pour les lire.',
+  tag: 'announcement',
+  page: '/portal/announcements',
+}
+
 self.addEventListener('push', (event) => {
-  event.waitUntil(
-    self.registration.showNotification('Rappel de service', {
-      body: 'Vous avez un service bientôt. Ouvrez Rassemble pour voir le jour ou répondre.',
-      icon: '/apple-touch-icon.png',
-      tag: 'service',
-      lang: 'fr',
-    }),
-  )
+  // Same letters as MESSAGE, in apps/api/src/reminders/push.ts. No message: a device known before there were any.
+  const { title, body, tag, page } = event.data?.text() === 'a' ? ANNOUNCEMENT : SERVICE
+  event.waitUntil(self.registration.showNotification(title, { body, tag, data: page, icon: '/apple-touch-icon.png', lang: 'fr' }))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  const page = event.notification.data ?? SERVICE.page
   event.waitUntil(
     self.clients.matchAll({ type: 'window' }).then(async (windows) => {
       const [open] = windows
-      if (!open) return self.clients.openWindow('/portal/schedule')
+      if (!open) return self.clients.openWindow(page)
       await open.focus()
-      return open.navigate('/portal/schedule')
+      return open.navigate(page)
     }),
   )
 })
