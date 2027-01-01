@@ -2,6 +2,7 @@ import type { Plan } from '@rassemble/shared'
 import { Modal } from '../../components/ui/Modal'
 import { useAppStore } from '../../store/useAppStore'
 import { ArrangementView } from './ArrangementView'
+import { SongFiles } from './SongFiles'
 import { SongLinks } from './SongLinks'
 import { playedAs } from './songArrangements'
 
@@ -26,6 +27,7 @@ export function PlanChartsModal({ open, onClose, plan }: { open: boolean; onClos
                   {song && song.arrangements.length > 1 && arrangement && <span className="font-normal text-ink-soft"> · {arrangement.name}</span>}
                 </h3>
                 {song && <SongLinks song={song} />}
+                {song && <SongFiles songId={song.id} />}
                 {arrangement ? (
                   <ArrangementView arrangement={arrangement} playedKey={key} />
                 ) : (

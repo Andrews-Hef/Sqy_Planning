@@ -11,6 +11,7 @@ import { useHistory } from '../lib/useHistory'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
 import { GroupChat } from '../modules/groups/GroupChat'
+import { GroupFiles } from '../modules/groups/GroupFiles'
 import { GroupLinks } from '../modules/groups/GroupLinks'
 import { GroupMeetings } from '../modules/groups/GroupMeetings'
 import { GroupRequests } from '../modules/groups/GroupRequests'
@@ -135,6 +136,7 @@ export function PortalGroup() {
       <GroupRequests group={group} />
       {isMember && <GroupMeetings group={group} history={discussion} />}
       {isMember && <GroupLinks group={group} />}
+      {isMember && <GroupFiles group={group} />}
       {isMember ? (
         <Card className="flex h-[60vh] min-h-96 flex-col">
           {discussion.ready ? (

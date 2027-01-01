@@ -43,6 +43,7 @@ function withoutGroups(data: BootstrapData, hidden: Set<string>) {
     groupMessages: data.groupMessages.filter(keep),
     groupMeetings: data.groupMeetings.filter(keep),
     groupLinks: data.groupLinks.filter(keep),
+    files: data.files.filter((f) => !f.groupId || !hidden.has(f.groupId)),
     groupRequests: data.groupRequests.filter(keep),
   }
 }
@@ -178,7 +179,7 @@ export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'ref
           const lost = new Set(current.groups?.filter((g) => g.memberIds.includes(current.currentUserId) &&
             !data.groups?.some((next) => next.id === g.id && next.memberIds.includes(data.currentUserId))).map((g) => g.id))
           if (lost.size) {
-            set({ history, ...withoutGroups(current, lost), groups: data.groups, groupRequests: data.groupRequests, groupLinks: data.groupLinks })
+            set({ history, ...withoutGroups(current, lost), groups: data.groups, groupRequests: data.groupRequests, groupLinks: data.groupLinks, files: data.files })
           } else set({ history })
           if (current.status !== 'ready') set({ status: 'error', error: failed[0][1].message })
           else if (toast && !(busy && isBusy(toast))) set({ error: toast.message })

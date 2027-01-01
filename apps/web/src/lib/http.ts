@@ -22,7 +22,9 @@ export const isBusy = (err: unknown) => err instanceof ApiError && err.status ==
 
 /** Beyond this, a read counts as an interruption: on a phone that changes network, the answer may never come. Never for a write, which may be saved. */
 const READ_LIMIT_MS = 60_000
-export const readLimit = () => AbortSignal.timeout(READ_LIMIT_MS)
+/** A file of 15 MB takes longer on a slow phone. */
+const FILE_LIMIT_MS = 5 * 60_000
+export const readLimit = (file = false) => AbortSignal.timeout(file ? FILE_LIMIT_MS : READ_LIMIT_MS)
 
 const isJson = (res: Response) => res.headers.get('content-type')?.includes('json') ?? false
 
@@ -39,9 +41,11 @@ export async function send(path: string, init: RequestInit): Promise<Response> {
 export const postJson = (path: string, body: unknown, signal?: AbortSignal) =>
   send(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal })
 
-/** CSV downloads come back as text. Throws ConnectionError when the answer is cut before its end. */
+const isFile = (res: Response) => /^(application\/pdf|audio\/)/.test(res.headers.get('content-type') ?? '')
+
+/** CSV downloads come back as text, files of songs and groups as they are. Throws ConnectionError when the answer is cut before its end. */
 export const readBody = <T>(res: Response): Promise<T> =>
-  (isJson(res) ? res.json() : res.text()).catch(() => {
+  (isJson(res) ? res.json() : isFile(res) ? res.blob() : res.text()).catch(() => {
     throw new ConnectionError()
   })
 

@@ -547,7 +547,18 @@ export interface GroupMeeting {
   responses?: { personId: string; answer: MeetingAnswer }[]
 }
 
-/** A useful link shared in a group: an address only, never a file. */
+/** A file put on a song or in a group: one of the two ids. Its content is read with GET /files/:id. */
+export interface StoredFile {
+  id: string
+  songId?: string
+  groupId?: string
+  name: string
+  type: 'application/pdf' | 'audio/mpeg' | 'audio/mp4'
+  /** In bytes. */
+  size: number
+}
+
+/** A useful link shared in a group: an address only. */
 export interface GroupLink {
   id: string
   groupId: string
@@ -907,6 +918,8 @@ export interface BootstrapData {
   groupMeetings: GroupMeeting[]
   /** Members: only for the groups they belong to. Oldest first. */
   groupLinks: GroupLink[]
+  /** Of the songs given above, and of the user's groups (every group for an admin). */
+  files: StoredFile[]
   /** The user's own requests, plus the pending ones they can review (leader: their groups; admin: all). */
   groupRequests: GroupJoinRequest[]
   /** By start, from the first of last month on, plus the older ones that came from one of `eventRequests`. */
@@ -1082,6 +1095,7 @@ export type JournalType =
   | 'formOpening'
   | 'group'
   | 'groupLink'
+  | 'file'
   | 'headcount'
   | 'household'
   | 'meeting'

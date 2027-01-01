@@ -17,6 +17,12 @@ const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 /** Marks what only the other person, their group or the admins may read. */
 const hidden = (what: string) => `cache_${what}_${RUN}`
+const pdf = (name: string) => {
+  const form = new FormData()
+  form.set('name', name)
+  form.set('file', new Blob(['%PDF-1.7 essai']))
+  return form
+}
 const START = `${YEAR}-01-06T09:00:00.000Z`
 const DAY = `${YEAR}-01-06`
 
@@ -49,6 +55,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const type = await make(null, 'POST', '/service-types', { name: RUN, defaultTime: '10:00' })
     const team = await make(null, 'POST', '/teams', { name: RUN, positions: ['a', 'b'], serviceTypeIds: [type.id] })
     const song = await make(null, 'POST', '/songs', { title: hidden('chant'), sections: [{ type: 'couplet', text: hidden('paroles') }] })
+    await make(null, 'POST', `/songs/${song.id}/files`, pdf(hidden('fichier')))
     const plan = await make(null, 'POST', '/plans', { serviceTypeId: type.id, title: RUN, date: START })
     await make(null, 'POST', `/plans/${plan.id}/items`, { kind: 'song', title: RUN, durationMin: 3, songId: song.id })
     const { assignments } = await make<Plan>(null, 'POST', `/plans/${plan.id}/assignments`, { personId: other, teamId: team.id, position: 'a' })
@@ -60,6 +67,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
       await make(asOther, 'POST', `/groups/${id}/messages`, { text: hidden('message') })
       const [meeting] = await make<GroupMeeting[]>(asOther, 'POST', `/groups/${id}/meetings`, { date: DAY, startTime: '10:00', endTime: '11:00', note: hidden('rencontre') })
       const link = await make<GroupLink>(asOther, 'POST', `/groups/${id}/links`, { title: hidden('lien'), url: 'https://exemple.fr' })
+      const file = await make(asOther, 'POST', `/groups/${id}/files`, pdf(hidden('document')))
       reads.push(`/groups/${id}/messages`, `/history/groups/${id}`)
       const refused = access === 'confidential' ? 404 : 403
       const path = `/groups/${id}`
@@ -69,6 +77,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
         ['PUT', `${path}/meetings/${meeting.id}/response`, { answer: 'yes' }, refused],
         ['PATCH', `${path}/meetings/${meeting.id}`, { note: 'x' }, refused],
         ['DELETE', `${path}/links/${link.id}`, undefined, refused],
+        ['DELETE', `${path}/files/${file.id}`, undefined, refused],
         ['DELETE', `${path}/members/${other}`, undefined, refused],
       ] satisfies typeof writes
     }
@@ -173,9 +182,9 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
 
   /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
   const READS: Record<RolePermission, string[]> = {
-    songs: ['chant', 'paroles'],
+    songs: ['chant', 'fichier', 'paroles'],
     teams: [],
-    planning: ['chant', 'motif', 'paroles'],
+    planning: ['chant', 'fichier', 'motif', 'paroles'],
     announcements: ['annonce', 'archive'],
     attendance: ['reponse'],
     people: ['adresse', 'etiquette', 'mail', 'note', 'suivi', 'tel', 'ville'],

@@ -12,6 +12,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Notes de suivi pastoral** datées, sur la fiche et dans Personnes → Suivi pastoral. Le droit se donne compte par compte dans les Réglages ; personne ne l'a au départ. Chacun peut demander les notes qui parlent de soi, mais ne les lit pas dans l'application.
 - **Notification pour une nouvelle annonce**, au choix de chacun (Portail, Annonces ou Planning). Les rappels de service déjà activés continuent ; les annonces sont à cocher. Ce qui est déjà publié n'est pas signalé.
 - **Annuaire des membres** dans le portail. Personne n'y figure au départ : chacun choisit d'y être et ce qu'il montre (téléphone, e-mail, ville, jour d'anniversaire). Ni les mineurs ni les fiches inactives n'y apparaissent.
+- **Fichiers** des chants et des groupes : partitions en PDF et enregistrements MP3 ou M4A, à écouter ou à télécharger. Ils sont gardés dans la base, donc dans les sauvegardes, qui grossissent d'autant (1 Go de fichiers au plus en tout).
 - **Automatisations** (Tâches → Automatisations) : une tâche se crée toute seule quand un visiteur est ajouté, quand quelqu'un devient membre ou répond à un formulaire. Un import n'en crée aucune.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 
@@ -28,7 +29,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`, `20270101130000_fichiers`.
 
 ## [0.3.1] - 2026-12-30
 

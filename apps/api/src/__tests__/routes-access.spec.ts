@@ -71,6 +71,9 @@ const ROUTES = {
     'DELETE unavailabilities/:id',
   ],
   leader: [
+    'POST groups/:groupId/files',
+    'DELETE groups/:groupId/files/:id',
+    'GET files/:id',
     'POST groups/:groupId/links',
     'DELETE groups/:groupId/links/:id',
     'PATCH groups/:groupId/links/:id',
@@ -190,6 +193,8 @@ const ROUTES = {
     'POST songs',
     'DELETE songs/:id',
     'PATCH songs/:id',
+    'POST songs/:songId/files',
+    'DELETE songs/:songId/files/:id',
     'POST songs/:songId/arrangements',
     'DELETE songs/:songId/arrangements/:id',
     'PATCH songs/:songId/arrangements/:id',
@@ -288,7 +293,7 @@ describe('droits de chaque route', () => {
     allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
       'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
-    allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/arrangements',
+    allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/files', 'DELETE songs/:songId/files/:id', 'POST songs/:songId/arrangements',
       'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
     allow('planning', 'POST plans', 'PATCH plans/:id', 'DELETE plans/:id', 'POST plans/:id/assignments', 'DELETE plans/:id/assignments/:assignmentId',
       'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move',

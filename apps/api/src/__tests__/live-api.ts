@@ -52,7 +52,9 @@ export async function startApi(databaseUrl: string, run: string) {
   const tokens = { admin: await signIn(ids.admin, 'admin'), member: await signIn(ids.member, 'member') }
 
   async function callAs<T = unknown>(token: string, method: string, path: string, body?: unknown) {
-    const res = await fetch(`${base}/api${path}`, { method, headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+    // A form (a file) gives its own type.
+    const form = body instanceof FormData
+    const res = await fetch(`${base}/api${path}`, { method, headers: { authorization: `Bearer ${token}`, ...(!form && { 'content-type': 'application/json' }) }, body: form ? body : body === undefined ? undefined : JSON.stringify(body) })
     const text = await res.text()
     return { status: res.status, text, data: (text.startsWith('{') || text.startsWith('[') ? JSON.parse(text) : text) as T }
   }
@@ -70,5 +72,5 @@ export async function startApi(databaseUrl: string, run: string) {
     vi.unstubAllEnvs()
   }
 
-  return { prisma, ids, newPerson, signIn, journalWritten, callAs, call: <T = unknown>(who: Who, method: string, path: string, body?: unknown) => callAs<T>(tokens[who], method, path, body), stop }
+  return { base, prisma, ids, newPerson, signIn, journalWritten, callAs, call: <T = unknown>(who: Who, method: string, path: string, body?: unknown) => callAs<T>(tokens[who], method, path, body), stop }
 }

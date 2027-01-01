@@ -47,6 +47,7 @@ export const EMPTY: Data = {
   messageCounts: [],
   groupMeetings: [],
   groupLinks: [],
+  files: [],
   groupRequests: [],
   events: [],
   resources: [],

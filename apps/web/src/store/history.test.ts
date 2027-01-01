@@ -625,7 +625,7 @@ describe('discussion d’un groupe', () => {
   })
   const preview = message('dernier')
   const elsewhere = message('ailleurs', 'h')
-  const snapshot = () => bootstrap({ groupRequests: [], groupLinks: [], currentUserId: 'p', groups: [group('g'), group('h')], groupMessages: [preview, elsewhere] })
+  const snapshot = () => bootstrap({ groupRequests: [], groupLinks: [], files: [], currentUserId: 'p', groups: [group('g'), group('h')], groupMessages: [preview, elsewhere] })
 
   it('ouvre la discussion complète en gardant les autres aperçus', async () => {
     vi.spyOn(api, 'bootstrap').mockResolvedValue(snapshot())

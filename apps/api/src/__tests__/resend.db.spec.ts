@@ -42,6 +42,12 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   }
   const send = <T = { message?: string }>({ who = 'admin', method, path, body }: Sending) => api.call<T>(who, method, path, body)
 
+  const pdf = () => {
+    const form = new FormData()
+    form.set('name', `${RUN}.pdf`)
+    form.set('file', new Blob(['%PDF-1.7 essai']))
+    return form
+  }
   const newType = () => make('/service-types', { name: RUN, defaultTime: '10:00' })
   const newTeam = (serviceTypeIds: string[] = []) => make<Team>('/teams', { name: RUN, positions: ['Chant', 'Son'], serviceTypeIds })
   const newPlan = async (serviceTypeId?: string) => make<Plan>('/plans', { serviceTypeId: serviceTypeId ?? (await newType()).id, title: RUN, date: START })
@@ -185,6 +191,14 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'PATCH groups/links': async () => {
       const { id } = await newGroup()
       return patch(`/groups/${id}/links/${(await make(`/groups/${id}/links`, { title: 'x', url: 'https://exemple.fr' })).id}`, { note: 'x' }, { note: '' })
+    },
+    'DELETE groups/files': async () => {
+      const { id } = await newGroup()
+      return remove(`/groups/${id}/files/${(await make(`/groups/${id}/files`, pdf())).id}`)
+    },
+    'DELETE songs/files': async () => {
+      const { id } = await newSong()
+      return remove(`/songs/${id}/files/${(await make(`/songs/${id}/files`, pdf())).id}`)
     },
     'DELETE groups/links': async () => {
       const { id } = await newGroup()

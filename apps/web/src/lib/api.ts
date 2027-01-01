@@ -74,6 +74,7 @@ import type {
   SongInput,
   SongImportResult,
   Automation,
+  StoredFile,
   PastoralNote,
   Pathway,
   PathwayFollowUp,
@@ -118,12 +119,13 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
     method,
     ...(path.startsWith('/department-requests') && { cache: 'no-store' as const }),
     headers: {
-      ...(body !== undefined && { 'content-type': 'application/json' }),
+      // The browser writes the type of a form itself, with its separator.
+      ...(body !== undefined && !(body instanceof FormData) && { 'content-type': 'application/json' }),
       ...(token && { authorization: `Bearer ${token}` }),
       ...(socketId && { 'x-socket-id': socketId }),
     },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    signal: method === 'GET' ? readLimit() : undefined,
+    body: body === undefined || body instanceof FormData ? body : JSON.stringify(body),
+    signal: method === 'GET' ? readLimit(path.startsWith('/files/')) : undefined,
   }).catch(interrupted)
 
   checkSession()
@@ -178,6 +180,10 @@ export type HeadcountValues = Pick<Headcount, 'total' | 'adults' | 'children'>
 export type AutomationInput = Omit<Automation, 'id' | 'active'>
 /** What starts an automation does not change. */
 export type AutomationChanges = Pick<Automation, 'title' | 'days' | 'assigneeId' | 'active'>
+
+/** What a file belongs to: one of the two. */
+export type FileOwner = Pick<StoredFile, 'songId' | 'groupId'>
+const filesPath = ({ songId, groupId }: FileOwner) => (songId ? `/songs/${songId}/files` : `/groups/${groupId}/files`)
 
 /** What an admin types for a task. */
 export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
@@ -363,6 +369,19 @@ export const api = {
     create: (n: { id: string; personId: string; text: string }) => post<PastoralNote>('/pastoral-notes', n),
     update: (id: string, n: Changes<Pick<PastoralNote, 'text'>>) => patch<PastoralNote>(`/pastoral-notes/${id}`, n),
     remove: (id: string) => del(`/pastoral-notes/${id}`),
+  },
+
+  files: {
+    add: (owner: FileOwner, file: File, id: string) => {
+      const form = new FormData()
+      form.set('id', id)
+      form.set('name', file.name)
+      form.set('file', file)
+      return post<StoredFile>(filesPath(owner), form)
+    },
+    /** Its content. */
+    read: (id: string) => get<Blob>(`/files/${id}`),
+    remove: (file: StoredFile) => del(`${filesPath(file)}/${file.id}`),
   },
 
   automations: {

@@ -85,7 +85,9 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
 
-**Liens d'un groupe** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Liens utiles » → « Ajouter » partage une adresse web avec un titre et une note. Seuls les membres du groupe et les admins les voient ; 20 liens au plus par groupe, sans envoi de fichier.
+**Liens d'un groupe** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Liens utiles » → « Ajouter » partage une adresse web avec un titre et une note. Seuls les membres du groupe et les admins les voient ; 20 liens au plus par groupe.
+
+**Fichiers des chants et des groupes** : PDF, MP3 ou M4A, 15 Mo au plus chacun. Sur la fiche d'un chant (10 au plus), ils sont lus par l'équipe des plans où le chant est prévu, dans « Accords ». Dans un groupe (20 au plus), par ses membres ; son responsable et les admins les ajoutent ou les suppriment. Les partitions et les enregistrements sont souvent protégés : déposer seulement ce que l'église a le droit de partager.
 
 **Entrée dans un groupe** : libre, sur demande ou confidentielle, au choix de l'admin. Le responsable traite les demandes depuis le portail.
 

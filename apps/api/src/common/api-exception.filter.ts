@@ -1,4 +1,4 @@
-import { type ArgumentsHost, Catch, HttpException, HttpStatus, Logger } from '@nestjs/common'
+import { type ArgumentsHost, Catch, HttpException, HttpStatus, Logger, PayloadTooLargeException } from '@nestjs/common'
 import { BaseExceptionFilter } from '@nestjs/core'
 import { STATUS_CODES } from 'node:http'
 import { logSafe } from './log-safe'
@@ -18,6 +18,8 @@ const frenchMessage = (status: number) => MESSAGES[status] ?? (status >= 500 ? '
 function isFromFramework(err: HttpException) {
   // Nest wraps Express errors (unreadable JSON, body too large…) and keeps the original as the cause.
   if (err.cause instanceof Error) return true
+  // Same for a form with a file (multer), without the cause.
+  if (err instanceof PayloadTooLargeException) return true
   return err.message === STATUS_CODES[err.getStatus()] || err.message === 'Forbidden resource' || /^Cannot [A-Z]+ \//.test(err.message)
 }
 
