@@ -48,6 +48,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   serviceType: 'Type de célébration',
   song: 'Chant',
   automation: 'Automatisation',
+  childPickup: 'Sortie d’un enfant',
   file: 'Fichier',
   task: 'Tâche',
   team: 'Équipe',

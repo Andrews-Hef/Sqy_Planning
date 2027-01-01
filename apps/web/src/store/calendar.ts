@@ -1,4 +1,4 @@
-import type { CalendarEvent, EventRequest, Headcount, Resource } from '@rassemble/shared'
+import type { CalendarEvent, CheckIn, ChildArrival, EventRequest, Headcount, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byStart, nullify, put, uid, type Slice } from './slice'
@@ -32,6 +32,12 @@ export interface CalendarActions {
   cancelRegistration: (id: string) => void
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
+  /** Checks a child in. Returns the code for the parent: it is given only once. */
+  checkInChild: (input: { personId: string; eventId: string; eventName: string; date: string; withId?: string }, id: string) => Promise<ChildArrival>
+  /** Not optimistic: nobody leaves before the server has found the code. Returns the children given back. */
+  giveBackWithCode: (eventId: string, code: string) => Promise<CheckIn[]>
+  giveBackWithoutCode: (checkInId: string, pickedUpBy: string) => Promise<void>
+  cancelGiveBack: (checkInId: string) => Promise<void>
 
   // Headcounts, without names (admin)
   /** Not optimistic: refused when someone else has just counted the same event. */
@@ -51,6 +57,8 @@ export interface CalendarActions {
 
 export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
+
+  const putCheckIns = (...rows: CheckIn[]) => set((s) => ({ checkIns: rows.reduce(put, s.checkIns) }))
 
   return {
     // ── Calendar & check-ins ──
@@ -140,6 +148,19 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       set((s) => ({ checkIns: s.checkIns.filter((c) => c.id !== checkInId) }))
       sync(api.checkIns.remove(checkInId))
     },
+    checkInChild: async (input, id) => {
+      const arrival = await api.checkIns.createChild({ ...input, id })
+      const { code: _code, ...checkIn } = arrival
+      putCheckIns(checkIn)
+      return arrival
+    },
+    giveBackWithCode: async (eventId, code) => {
+      const left = await api.checkIns.leaveWithCode(eventId, code)
+      putCheckIns(...left)
+      return left
+    },
+    giveBackWithoutCode: async (id, pickedUpBy) => putCheckIns(await api.checkIns.leaveWithoutCode(id, pickedUpBy)),
+    cancelGiveBack: async (id) => putCheckIns(await api.checkIns.cancelLeave(id)),
 
     addHeadcount: async (input, id) => {
       const created = await api.headcounts.create({ ...input, id })

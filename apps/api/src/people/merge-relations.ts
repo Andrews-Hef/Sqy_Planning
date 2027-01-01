@@ -7,12 +7,16 @@ import { ConflictException } from '@nestjs/common'
 import type { MergeSource } from '@rassemble/shared'
 import { APP_TIME_ZONE } from '../calendar/rules'
 import { PREFERENCE_INCLUDE } from '../common/mappers'
-import type { Prisma } from '../generated/prisma/client'
+import type { CheckIn, Prisma } from '../generated/prisma/client'
 import { toCustomValue } from './custom-fields'
 import { removeIfEmpty } from './households.controller'
 import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latest, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
 type Tx = Prisma.TransactionClient
+
+/** A code already given to a parent keeps working. */
+const childFields = ({ kept, absorbed }: Pair<CheckIn>) =>
+  !kept.childCode && absorbed.childCode ? { childCode: absorbed.childCode, childLeftAt: absorbed.childLeftAt, childPickedUpBy: absorbed.childPickedUpBy } : {}
 
 export interface MergeContext extends MergeIds {
   tx: Tx
@@ -172,7 +176,7 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
       moved: alone.length,
       merged: pairs.length,
       apply: async () => {
-        for (const p of pairs) await tx.checkIn.update({ where: { id: p.kept.id }, data: { checkedInAt: earliestArrival(p.kept.checkedInAt, p.absorbed.checkedInAt) } })
+        for (const p of pairs) await tx.checkIn.update({ where: { id: p.kept.id }, data: { checkedInAt: earliestArrival(p.kept.checkedInAt, p.absorbed.checkedInAt), ...childFields(p) } })
         await tx.checkIn.deleteMany({ where: { personId: absorbed, eventId: { in: keysOf(pairs) } } })
         await tx.checkIn.updateMany({ where: { personId: absorbed }, data: { personId: kept } })
       },

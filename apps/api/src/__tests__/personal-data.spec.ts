@@ -41,7 +41,7 @@ const row = {
   meetingResponses: [{ answer: 'maybe', updatedAt: d, meeting: { start: d, group: { id: 'g1', name: 'M-meetingResponses', access: 'open' } } }],
   messages: [{ text: 'M-messages', sentAt: d, group: { id: 'g1', name: 'Groupe', access: 'open' } }],
   registrations: [{ seats: 2, answer: 'M-registrations', status: 'waitlist', createdAt: d, event: { title: 'Repas', start: d, registrationQuestion: 'Allergies ?' } }],
-  checkIns: [{ eventName: 'M-checkIns', date: d, checkedInAt: null }],
+  checkIns: [{ eventName: 'M-checkIns', date: d, checkedInAt: null, childLeftAt: null, childPickedUpBy: '' }],
   donations: [{ amount: { toString: () => '12.50' }, fund: 'missions', method: 'cheque', date: d, recurring: false }],
   announcements: [
     { title: 'M-announcements', body: 'Texte', startDate: d, endDate: d, contact: 'Zoé', eventDate: null, eventTime: null, location: '', audience: '', link: '', channels: ['portail'], status: 'rejected', rejectionReason: 'Motif', createdAt: d, reviewedAt: d },

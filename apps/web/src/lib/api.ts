@@ -20,6 +20,7 @@ import type {
   BootstrapData,
   CalendarEvent,
   CheckIn,
+  ChildArrival,
   CommunityStats,
   CustomField,
   CustomFieldType,
@@ -527,6 +528,11 @@ export const api = {
   checkIns: {
     create: (c: Omit<New<CheckIn>, 'checkedInAt'>) => post<CheckIn>('/check-ins', c),
     remove: (id: string) => del(`/check-ins/${id}`),
+    /** `withId`: check-in of a brother or sister, for the same code. */
+    createChild: (c: Omit<New<CheckIn>, 'checkedInAt' | 'child'> & { withId?: string }) => post<ChildArrival>('/check-ins/children', c),
+    leaveWithCode: (eventId: string, code: string) => post<CheckIn[]>('/check-ins/children/leave', { eventId, code }),
+    leaveWithoutCode: (id: string, pickedUpBy: string) => post<CheckIn>(`/check-ins/${id}/leave`, { pickedUpBy }),
+    cancelLeave: (id: string) => post<CheckIn>(`/check-ins/${id}/return`),
   },
 
   /** Admins only. */

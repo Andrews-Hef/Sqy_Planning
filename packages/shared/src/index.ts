@@ -640,6 +640,18 @@ export interface CheckIn {
   date: string
   /** When the person actually arrived (ISO). */
   checkedInAt?: string
+  /** A child left in care: its parent was given a code, never shown again. */
+  child?: {
+    /** When the child was given back (ISO). Absent: still here. */
+    leftAt?: string
+    /** Given back without the code: to whom. */
+    pickedUpBy?: string
+  }
+}
+
+/** Answer to the arrival of a child: the only time the code is given. */
+export interface ChildArrival extends CheckIn {
+  code: string
 }
 
 /**
@@ -1083,6 +1095,7 @@ export type JournalType =
   | 'account'
   | 'announcement'
   | 'automation'
+  | 'childPickup'
   | 'assignment'
   | 'calendarSubscription'
   | 'checkIn'

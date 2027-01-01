@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser } from '@rassemble/shared'
+import type { AuthUser, ChildArrival } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -22,15 +22,16 @@ import {
 } from 'class-validator'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
-import { holdPeople, lockBookings, lockEvent, lockRow } from '../common/locks'
+import { holdPeople, lockBookings, lockChildCodes, lockEvent, lockRow } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
 import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
-import type { Prisma } from '../generated/prisma/client'
+import type { CheckIn, Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkInAudience, Concerns } from '../realtime/audience'
+import { newCode, readCode } from './child-code'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
 import { bookingConflicts, EVENT_CATEGORIES, eventFields } from './rules'
@@ -82,6 +83,22 @@ class CheckInDto {
   @IsString() @MaxLength(200) eventName: string
   @IsDateString() date: string
 }
+
+class ChildCheckInDto extends CheckInDto {
+  /** Check-in of a brother or sister: same code. */
+  @IsOptional() @IsString() @MaxLength(64) withId?: string
+}
+
+class ChildCodeDto {
+  @IsString() @MaxLength(64) eventId: string
+  @IsString() @IsNotEmpty({ message: 'Entrez le code du parent.' }) @MaxLength(20) code: string
+}
+
+class PickupDto {
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Indiquez à qui l’enfant est remis.' }) @MaxLength(100) pickedUpBy: string
+}
+
+const NO_CHECK_IN = 'Pointage introuvable'
 
 type Tx = Prisma.TransactionClient
 
@@ -219,27 +236,108 @@ export class CalendarService {
 
   /** Idempotent: checking someone in twice returns the existing check-in. */
   checkIn(user: AuthUser, dto: CheckInDto) {
-    const find = (tx: Tx) => tx.checkIn.findUnique({ where: { personId_eventId: { personId: dto.personId, eventId: dto.eventId } } })
-    const create = async (tx: Tx) => {
-      // Hold the target so it cannot be deleted while recording attendance on it.
-      const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${dto.eventId} FOR SHARE`
-      if (!events.length) {
-        const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${dto.eventId} FOR SHARE`
-        if (!plans.length && !isAdmin(user)) throw new NotFoundException('Événement introuvable')
-      }
-      // Two tablets may send the same person at the same time.
-      await holdPeople(tx, [dto.personId])
-      return toCheckIn((await find(tx)) ?? (await tx.checkIn.create({ data: { ...dto, date: new Date(dto.date), checkedInAt: new Date() } })))
+    return createOnce(
+      this.prisma,
+      { user, kind: 'checkIn', request: dto },
+      async (tx) => toCheckIn(await this.arrive(tx, user, dto)),
+      async (tx) => {
+        const row = await this.findCheckIn(tx, dto)
+        return row && toCheckIn(row)
+      },
+    )
+  }
+
+  private findCheckIn(tx: Tx, { personId, eventId }: CheckInDto) {
+    return tx.checkIn.findUnique({ where: { personId_eventId: { personId, eventId } } })
+  }
+
+  private async arrive(tx: Tx, user: AuthUser, { id, personId, eventId, eventName, date }: CheckInDto) {
+    // Hold the target so it cannot be deleted while recording attendance on it.
+    const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${eventId} FOR SHARE`
+    if (!events.length) {
+      const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${eventId} FOR SHARE`
+      if (!plans.length && !isAdmin(user)) throw new NotFoundException('Événement introuvable')
     }
-    return createOnce(this.prisma, { user, kind: 'checkIn', request: dto }, create, async (tx) => {
-      const row = await find(tx)
-      return row && toCheckIn(row)
+    // Two tablets may send the same person at the same time.
+    await holdPeople(tx, [personId])
+    return (await this.findCheckIn(tx, { personId, eventId, eventName, date })) ?? (await tx.checkIn.create({ data: { id, personId, eventId, eventName, date: new Date(date), checkedInAt: new Date() } }))
+  }
+
+  /** Checks a child in, already counted or not, and gives the code for the parent. */
+  childArrives(user: AuthUser, dto: ChildCheckInDto) {
+    const answer = (row: CheckIn) => ({ ...toCheckIn(row), code: row.childCode! })
+    return createOnce<ChildArrival, ChildCheckInDto>(
+      this.prisma,
+      { user, kind: 'checkIn', request: dto },
+      async (tx) => {
+        const row = await this.arrive(tx, user, dto)
+        await lockChildCodes(tx, dto.eventId)
+        const current = await tx.checkIn.findUniqueOrThrow({ where: { id: row.id } })
+        if (current.childCode) throw new ConflictException('Cet enfant a déjà un code pour cet événement.')
+        return answer(await tx.checkIn.update({ where: { id: row.id }, data: { childCode: dto.withId ? await this.codeOf(tx, dto.eventId, dto.withId) : await this.freeCode(tx, dto.eventId) } }))
+      },
+      async (tx) => {
+        const row = await this.findCheckIn(tx, dto)
+        return row?.childCode ? answer(row) : null
+      },
+    )
+  }
+
+  private async codeOf(tx: Tx, eventId: string, id: string) {
+    const sibling = await tx.checkIn.findFirst({ where: { id, eventId, childLeftAt: null } })
+    if (!sibling?.childCode) throw new ConflictException('Le premier enfant de cette famille n’est plus là : donnez un nouveau code.')
+    return sibling.childCode
+  }
+
+  private async freeCode(tx: Tx, eventId: string) {
+    const taken = new Set((await tx.checkIn.findMany({ where: { eventId, childCode: { not: null } }, select: { childCode: true } })).map((c) => c.childCode))
+    let code = newCode()
+    while (taken.has(code)) code = newCode()
+    return code
+  }
+
+  /** Every child of this code who is still here is given back. */
+  async childrenLeave({ eventId, code }: ChildCodeDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockChildCodes(tx, eventId)
+      const rows = await tx.checkIn.findMany({ where: { eventId, childCode: readCode(code) }, orderBy: { checkedInAt: 'asc' } })
+      if (!rows.length) throw new NotFoundException('Ce code ne correspond à aucun enfant. Ne laissez pas partir l’enfant sans avoir vérifié.')
+      const here = rows.filter((r) => !r.childLeftAt)
+      if (!here.length) throw new ConflictException('Ce code a déjà servi : les enfants sont notés comme partis.')
+      const left = []
+      for (const { id } of here) left.push(toCheckIn(await tx.checkIn.update({ where: { id }, data: { childLeftAt: new Date(), childPickedUpBy: '' } })))
+      return left
+    })
+  }
+
+  /** The code was lost: whoever takes the child is written down. */
+  childLeaves(id: string, { pickedUpBy }: PickupDto) {
+    return this.changeChild(id, (row) => {
+      if (row.childLeftAt) throw new ConflictException('Cet enfant est déjà noté comme parti.')
+      return { childLeftAt: new Date(), childPickedUpBy: pickedUpBy }
+    })
+  }
+
+  /** Noted as gone by mistake. The code works again. */
+  childStays(id: string) {
+    return this.changeChild(id, (row) => (row.childLeftAt ? { childLeftAt: null, childPickedUpBy: '' } : null))
+  }
+
+  private changeChild(id: string, change: (row: CheckIn) => Prisma.CheckInUpdateInput | null) {
+    return this.prisma.$transaction(async (tx) => {
+      const found = await tx.checkIn.findUnique({ where: { id } })
+      if (!found?.eventId || !found.childCode) throw new NotFoundException(NO_CHECK_IN)
+      await lockChildCodes(tx, found.eventId)
+      const row = await tx.checkIn.findUnique({ where: { id } })
+      if (!row) throw new NotFoundException(NO_CHECK_IN)
+      const data = change(row)
+      return data ? toCheckIn(await tx.checkIn.update({ where: { id }, data })) : replayed(toCheckIn(row))
     })
   }
 
   async undoCheckIn(id: string) {
     const { count } = await this.prisma.checkIn.deleteMany({ where: { id } })
-    if (!count) throw new NotFoundException('Pointage introuvable')
+    if (!count) throw new NotFoundException(NO_CHECK_IN)
   }
 }
 
@@ -271,6 +369,34 @@ export class CalendarController {
   @Post('check-ins')
   checkIn(@CurrentUser() user: AuthUser, @Body() dto: CheckInDto) {
     return this.service.checkIn(user, dto)
+  }
+
+  @Delegate('attendance')
+  @Concerns(checkInAudience)
+  @Post('check-ins/children')
+  childArrives(@CurrentUser() user: AuthUser, @Body() dto: ChildCheckInDto) {
+    return this.service.childArrives(user, dto)
+  }
+
+  @Delegate('attendance')
+  @Concerns(checkInAudience)
+  @Post('check-ins/children/leave') @HttpCode(200)
+  childrenLeave(@Body() dto: ChildCodeDto) {
+    return this.service.childrenLeave(dto)
+  }
+
+  @Delegate('attendance')
+  @Concerns(checkInAudience)
+  @Post('check-ins/:id/leave') @HttpCode(200)
+  childLeaves(@Param('id') id: string, @Body() dto: PickupDto) {
+    return this.service.childLeaves(id, dto)
+  }
+
+  @Delegate('attendance')
+  @Concerns(checkInAudience)
+  @Post('check-ins/:id/return') @HttpCode(200)
+  childStays(@Param('id') id: string) {
+    return this.service.childStays(id)
   }
 
   @Delegate('attendance')
