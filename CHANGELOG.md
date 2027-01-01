@@ -10,6 +10,10 @@ Première version publiée de la série 0.3 : le tag `v0.3.0` n'a produit ni ima
 
 - `mysql2` forcé en version 3.25 ou plus (CVE-2026-139877, injection SQL). Ce paquet n'est utilisé que par la CLI Prisma : l'application n'utilise pas MySQL. (#61)
 
+### Modifié
+
+- **Image Docker de l'API allégée** : les dépendances passent d'environ 430 à 190 Mo. Sont retirés TypeScript, l'interface de Prisma Studio, les outils `prisma dev` (dont PGlite) et les moteurs des autres bases que PostgreSQL. La CI lance désormais l'image sur un vrai PostgreSQL (migrations puis démarrage). (#71)
+
 ### CI
 
 - Les artifacts `.dockerbuild` du workflow Release sont conservés 3 jours au lieu de 90. (#61)
