@@ -85,7 +85,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Notes de suivi pastoral | Fait : notes datées, lues par les seuls comptes autorisés un par un |
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | À faire |
-| Personnes | Annuaire consultable par les membres | À faire |
+| Personnes | Annuaire consultable par les membres | Fait : chacun choisit d'y figurer et ce qu'il montre |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
 | Célébrations | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de célébration, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |

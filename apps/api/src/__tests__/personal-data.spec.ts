@@ -28,7 +28,7 @@ const row = {
   tags: ['Accueil'],
   joinedAt: d, keptSince: new Date('2026-01-01'),
   notes: 'NOTE-PRIVEE',
-  user: { id: 'u1', accessRoles: [{ id: 'ID-ROLE', name: 'Responsable accueil', permissions: ['attendance'] }, { id: 'ID-ROLE-2', name: 'Responsable louange', permissions: ['songs'] }], calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, reminderDevices: [{ createdAt: d, endpoint: 'SECRET-APPAREIL' }], email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
+  user: { id: 'u1', accessRoles: [{ id: 'ID-ROLE', name: 'Responsable accueil', permissions: ['attendance'] }, { id: 'ID-ROLE-2', name: 'Responsable louange', permissions: ['songs'] }], calendarSubscription: { createdAt: d, tokenHash: 'SECRET-ABONNEMENT' }, reminderDevices: [{ createdAt: d, endpoint: 'SECRET-APPAREIL' }], directoryEntry: { showPhone: true, showEmail: false, showCity: false, showBirthday: false, createdAt: d }, email: 'zoe.compte@exemple.fr', role: 'member', createdAt: d, lastLoginAt: d, inviteExpiresAt: null, _count: { tasks: 3, pathwayFollowUps: 2 }, passwordHash: 'SECRET-HASH', inviteTokenHash: 'SECRET-JETON', tokenVersion: 987654 },
   household: { role: 'adulte', createdAt: d, household: { name: 'M-household' } },
   assignments: [{ position: 'Chant', status: 'confirmed', plan: { title: 'M-assignments', date: d }, team: { name: 'Louange' } }],
   planItems: [{ title: 'M-planItems', plan: { title: 'Culte', date: d } }],

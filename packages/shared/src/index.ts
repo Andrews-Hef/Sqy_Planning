@@ -1188,3 +1188,31 @@ export interface StatsMonth {
 }
 
 export type * from './department-requests'
+
+/** What someone shows in the members' directory, besides their name. */
+export interface DirectoryChoices {
+  showPhone: boolean
+  showEmail: boolean
+  showCity: boolean
+  showBirthday: boolean
+}
+
+export interface DirectoryPerson {
+  id: string
+  firstName: string
+  lastName: string
+  phone?: string
+  email?: string
+  city?: string
+  /** MM-DD: the year is never given. */
+  birthday?: string
+}
+
+/** The members who chose to appear in it, in alphabetical order. */
+export interface Directory {
+  /** null: whoever asks is not in it. */
+  mine: DirectoryChoices | null
+  /** Under 18: cannot appear in it. */
+  minor: boolean
+  people: DirectoryPerson[]
+}

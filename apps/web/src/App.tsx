@@ -6,6 +6,7 @@ import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
 import { PortalForm } from './portal/PortalForm'
+import { PortalDirectory } from './portal/PortalDirectory'
 import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
@@ -61,6 +62,7 @@ export default function App() {
           <Route path="events" element={<PortalEvents />} />
           <Route path="groups" element={<PortalGroups />} />
           <Route path="groups/:groupId" element={<PortalGroup />} />
+          <Route path="directory" element={<PortalDirectory />} />
           <Route path="give" element={<PortalGive />} />
           <Route path="forms/:formId" element={<PortalForm />} />
           <Route path="requests" element={<RequestDeskPage />} />

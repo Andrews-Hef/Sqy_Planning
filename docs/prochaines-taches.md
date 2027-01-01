@@ -6,7 +6,7 @@
 
 ## Où on en est (1er janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **50 sont faites, 9 partielles et 5 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **51 sont faites, 9 partielles et 4 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
 
 ### Fait
 
@@ -18,6 +18,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
 - [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
 - [x] Notes de suivi pastoral : datées, lues par les seuls comptes autorisés un par un.
+- [x] Annuaire des membres : personne n'y figure sans l'avoir choisi, réservé aux majeurs.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
 - [x] Mise en ligne : installation, mise à jour, sauvegarde et restauration essayées en local.
 
@@ -52,7 +53,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Notifications des nouvelles annonces, au choix de chacun.
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
-- [ ] Plus tard : automatisations, annuaire pour les membres, sortie sécurisée des enfants, assistant IA.
+- [ ] Plus tard : automatisations, sortie sécurisée des enfants, assistant IA.
 
 **4. Avant l'ouverture**
 
