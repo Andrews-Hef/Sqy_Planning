@@ -175,9 +175,10 @@ export class AnnouncementsService {
         eventDate: current.eventDate && day(current.eventDate),
         eventTime: current.eventTime,
       })
-      const updated = await tx.announcement.update({ where: { id }, data })
-      if (current.status !== 'accepted' || !changesForMembers(toAnnouncement(current), toAnnouncement(updated))) return toAnnouncement(updated)
-      return toAnnouncement(await tx.announcement.update({ where: { id }, data: { changedAt: new Date() } }))
+      // Written once: a second update of the row would also lock its author's fiche, and cross with its deletion.
+      const sent = Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined))
+      const changed = current.status === 'accepted' && changesForMembers(toAnnouncement(current), toAnnouncement({ ...current, ...sent }))
+      return toAnnouncement(await tx.announcement.update({ where: { id }, data: { ...data, ...(changed && { changedAt: new Date() }) } }))
     })
   }
 

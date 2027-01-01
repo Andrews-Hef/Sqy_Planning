@@ -35,7 +35,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
 - [x] Relire et accepter les propositions 63 à 70.
-- [ ] Relire et accepter les propositions 71 à 76, dans cet ordre : suivi pastoral, notifications, annuaire, automatisations, fichiers, sortie des enfants.
+- [ ] Relire et accepter les propositions 71 à 75 puis 77, dans cet ordre : suivi pastoral, notifications, annuaire, automatisations, fichiers, sortie des enfants.
 - [ ] Avant la mise à jour : une sauvegarde. Après : donner les droits « Dons » et « Suivi pastoral » aux bonnes personnes.
 - [ ] Répondre aux questions restantes de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
