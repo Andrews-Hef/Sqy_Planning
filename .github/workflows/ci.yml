@@ -63,3 +63,24 @@ jobs:
         run: |
           docker build -f apps/api/Dockerfile -t rassemble-api .
           docker build -f apps/web/Dockerfile -t rassemble-web .
+      - name: Taille des images
+        run: docker image ls 'rassemble-*'
+      # L'image de l'API est allégée (apps/api/Dockerfile) : on vérifie qu'elle applique les
+      # migrations sur une base neuve, démarre, et lit la base.
+      - name: Lancer l'image de l'API sur un vrai PostgreSQL
+        run: |
+          docker network create essai
+          docker run -d --name db --network essai -e POSTGRES_USER=essai -e POSTGRES_PASSWORD=mot-de-passe-jetable -e POSTGRES_DB=rassemble postgres:17.12-alpine
+          for i in $(seq 30); do docker exec db pg_isready -U essai -d rassemble && break; sleep 2; done
+          docker run -d --name api --network essai -p 3000:3000 \
+            -e DATABASE_URL=postgresql://essai:mot-de-passe-jetable@db:5432/rassemble \
+            -e JWT_ACCESS_SECRET="$(openssl rand -hex 32)" -e JWT_REFRESH_SECRET="$(openssl rand -hex 32)" \
+            rassemble-api
+          for i in $(seq 60); do
+            if curl -fsS http://localhost:3000/api/organization; then echo; docker logs api; exit 0; fi
+            [ "$(docker inspect -f '{{.State.Running}}' api)" = true ] || break
+            sleep 2
+          done
+          echo "::error::L'image de l'API ne démarre pas"
+          docker logs api
+          exit 1
