@@ -32,12 +32,13 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
         : all.pathwayFollowUps,
       // A song deleted elsewhere loses its lyrics too.
       songLyrics: part.songLyrics ? merged(part.songLyrics, all.songLyrics.filter((l) => scope !== `songs/${l.id}`)) : all.songLyrics,
+      pastoralNotes: part.pastoralNotes ?? all.pastoralNotes,
       // The event's full list replaces its previous one, even when everyone has cancelled.
       registrations: part.registrations && scope.startsWith('events/')
         ? [...part.registrations, ...all.registrations.filter((r) => r.eventId !== scope.slice('events/'.length))]
         : all.registrations,
     }),
-    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [] },
+    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [], pastoralNotes: data.pastoralNotes ?? [] },
   )
 
 /** A full discussion can be newer than the count returned with the previews. */

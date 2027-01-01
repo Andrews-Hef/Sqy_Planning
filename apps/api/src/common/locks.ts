@@ -16,7 +16,7 @@
  *     then which teams serve on which types: lockServing, before the row of the team or of the type
  *  5. rows, a parent before its children:
  *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
- *     follow-ups of a pathway, order-of-service items, assignments
+ *     follow-ups of a pathway, pastoral notes, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *     then only, to rewrite the preferences of a fiche: holdTypes
  *
@@ -139,7 +139,7 @@ export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
 export const holdTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR KEY SHARE`
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'pastoral_notes' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */
@@ -173,6 +173,7 @@ export async function lockPeople(tx: Tx, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "tasks" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "forms" WHERE "id" IN (SELECT "formId" FROM "form_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "pastoral_notes" WHERE "personId" = ANY(${ids}) OR "authorId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`

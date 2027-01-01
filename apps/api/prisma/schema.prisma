@@ -32,6 +32,8 @@ model User {
   role            Role      @default(member)
   /// Voit et enregistre les dons de la communauté. Donné compte par compte, administrateurs compris.
   seesDonations   Boolean   @default(false)
+  /// Lit et écrit les notes de suivi pastoral. Donné compte par compte, administrateurs compris.
+  seesPastoral    Boolean   @default(false)
   /// Fiche de l'annuaire liée au compte.
   personId        String    @unique
   person          Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
@@ -43,6 +45,7 @@ model User {
   accessRoles          AccessRole[]
   departmentRequests   DepartmentRequest[]
   reminderDevices      ReminderDevice[]
+  pastoralNotes        PastoralNote[]
 
   @@map("users")
 }
@@ -134,9 +137,28 @@ model Person {
   customValues      CustomValue[]
   pathwayFollowUps  PathwayFollowUp[]
   formResponses     FormResponse[]
+  pastoralNotes     PastoralNote[]
 
   @@index([lastName])
   @@map("people")
+}
+
+/// Note datée de suivi pastoral. Lue seulement par les comptes qui ont le droit (User.seesPastoral), jamais par la personne concernée.
+model PastoralNote {
+  id        String    @id @default(uuid())
+  personId  String
+  person    Person    @relation(fields: [personId], references: [id], onDelete: Cascade)
+  /// Seul l'auteur modifie sa note. Vide : compte retiré.
+  authorId  String?
+  author    User?     @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  text      String
+  createdAt DateTime  @default(now())
+  /// Dernière modification du texte, s'il y en a eu une.
+  editedAt  DateTime?
+
+  @@index([personId])
+  @@index([authorId])
+  @@map("pastoral_notes")
 }
 
 enum HouseholdRole {

@@ -86,6 +86,11 @@ const ROUTES = {
     'DELETE access-roles/:id',
     'PUT accounts/:id/access-roles',
     'PUT accounts/:id/donations',
+    'PUT accounts/:id/pastoral',
+    'GET history/pastoral',
+    'POST pastoral-notes',
+    'PATCH pastoral-notes/:id',
+    'DELETE pastoral-notes/:id',
     'POST accounts',
     'DELETE accounts/:id',
     'PATCH accounts/:id',
@@ -221,7 +226,7 @@ describe('droits de chaque route', () => {
   let token: string
   /** Rights of the only account, a member. */
   let permissions: string[] = []
-  let seesDonations = false
+  let personal: { seesDonations?: boolean; seesPastoral?: boolean } = {}
   let role = 'member'
 
   beforeAll(async () => {
@@ -231,7 +236,7 @@ describe('droits de chaque route', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
-        user: { findUnique: async () => ({ ...member, role, seesDonations, accessRoles: [{ permissions }] }) },
+        user: { findUnique: async () => ({ ...member, role, ...personal, accessRoles: [{ permissions }] }) },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -269,6 +274,7 @@ describe('droits de chaque route', () => {
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
     allow('giving', 'POST donations', 'GET history/donations')
+    allow('pastoral', 'GET history/pastoral', 'POST pastoral-notes', 'PATCH pastoral-notes/:id', 'DELETE pastoral-notes/:id')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
       'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
@@ -300,20 +306,20 @@ describe('droits de chaque route', () => {
     permissions = []
   })
 
-  it('le droit « Dons » seul n’ouvre que les routes des dons, et un admin ne les a pas sans lui', async () => {
+  it.each([['giving', { seesDonations: true }, 2], ['pastoral', { seesPastoral: true }, 4]])('le droit personnel « %s » seul n’ouvre que ses routes, et un admin ne les a pas sans lui', async (right, given, count) => {
     const headers = { authorization: `Bearer ${token}` }
-    const gifts = ROUTES.admin.filter((route) => delegations[route]?.includes('giving'))
-    expect(gifts).toHaveLength(2)
-    seesDonations = true
-    expect(await others(ROUTES.admin.filter((route) => !gifts.includes(route)), 403, headers)).toEqual([])
-    for (const route of gifts) expect(await call(route, headers)).not.toBe(403)
-    seesDonations = false
+    const routes = ROUTES.admin.filter((route) => delegations[route]?.includes(right))
+    expect(routes).toHaveLength(count)
+    personal = given
+    expect(await others(ROUTES.admin.filter((route) => !routes.includes(route)), 403, headers)).toEqual([])
+    for (const route of routes) expect(await call(route, headers)).not.toBe(403)
+    personal = {}
     role = 'admin'
-    expect(await others(gifts, 403, headers)).toEqual([])
+    expect(await others(routes, 403, headers)).toEqual([])
     role = 'member'
     // A role that would name it gives nothing: it is not one of the rights of a role.
-    permissions = ['giving']
-    expect(await others(gifts, 403, headers)).toEqual([])
+    permissions = [right]
+    expect(await others(routes, 403, headers)).toEqual([])
     permissions = []
   })
 })

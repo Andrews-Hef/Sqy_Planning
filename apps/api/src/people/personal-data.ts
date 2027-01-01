@@ -103,6 +103,8 @@ export const PERSONAL_DATA_SELECT = {
     },
     orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }],
   },
+  // Not who wrote them: that is someone else.
+  pastoralNotes: { select: { text: true, createdAt: true, editedAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
   customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
   formResponses: {
     select: {
@@ -165,10 +167,12 @@ export const NOTES_NONE = 'Aucune note de suivi n’est enregistrée à votre su
 export const TASKS_HIDDEN = 'Les responsables ont noté des tâches à votre sujet. Elles ne figurent pas dans ce fichier : vous pouvez les demander à un administrateur.'
 /** Said whether there are any or not: only those who see the gifts may know. */
 export const DONATIONS_HIDDEN = 'Seules les personnes qui ont le droit « Dons » exportent les dons.'
+/** Said whether there are any or not. */
+export const PASTORAL_HIDDEN = 'Seules les personnes qui ont le droit « Suivi pastoral » exportent ces notes, et jamais celles qui parlent d’elles.'
 export const TASKS_NONE = 'Aucune tâche n’est enregistrée à votre sujet.'
 
 /** `admin`: includes the follow-up notes and the tasks about the person. `self`: only says whether there are any. */
-export function personalData(p: PersonalDataRow, journal: JournalRow[], audience: 'admin' | 'self', { seesDonations = audience === 'self', now = new Date() } = {}) {
+export function personalData(p: PersonalDataRow, journal: JournalRow[], audience: 'admin' | 'self', { seesDonations = audience === 'self', seesPastoral = false, now = new Date() } = {}) {
   const memberOf = new Set(p.memberships.map((m) => m.groupId))
   /** Someone who left a confidential group keeps their messages and answers, but the file no longer names it. */
   const groupName = (g: { id: string; name: string; access: string }) => (audience === 'self' && g.access === 'confidential' && !memberOf.has(g.id) ? GROUP_HIDDEN : g.name)
@@ -191,7 +195,8 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     },
     // The person's own data: they get them too, but only the fields filled in for them.
     champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: valueText(v) })),
-    notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() ? NOTES_HIDDEN : NOTES_NONE,
+    notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() || p.pastoralNotes.length ? NOTES_HIDDEN : NOTES_NONE,
+    ...(audience === 'admin' && { suiviPastoral: seesPastoral ? p.pastoralNotes.map((n) => ({ note: n.text, ecriteLe: instant(n.createdAt), modifieeLe: instant(n.editedAt) })) : PASTORAL_HIDDEN }),
     taches:
       audience === 'admin'
         ? p.tasks.map((t) => ({ titre: t.title, detail: t.details, dateLimite: day(t.dueDate), creeeLe: instant(t.createdAt), faiteLe: instant(t.doneAt) }))

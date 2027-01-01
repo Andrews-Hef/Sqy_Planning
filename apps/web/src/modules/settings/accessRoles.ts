@@ -10,7 +10,7 @@ export const PERMISSION_DETAILS: Record<RolePermission, string> = {
   planning: 'Préparer les célébrations, affecter les bénévoles, consulter leurs disponibilités et préférences, consulter les chants.',
   announcements: 'Gérer les annonces et relire les propositions.',
   attendance: 'Pointer et compter les présences, consulter les inscriptions aux événements.',
-  people: 'Créer et modifier les fiches des personnes, y compris les notes. Les comptes, champs personnalisés, listes, imports, exports, suppressions et fusions restent réservés aux super-administrateurs.',
+  people: 'Créer et modifier les fiches des personnes, y compris les remarques, mais pas les notes de suivi pastoral. Les comptes, champs personnalisés, listes, imports, exports, suppressions et fusions restent réservés aux super-administrateurs.',
   pathways: 'Gérer les parcours et les suivis des personnes.',
   stats: 'Consulter les statistiques de la communauté.',
   forms: 'Gérer les formulaires, lire et exporter toutes leurs réponses.',

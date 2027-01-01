@@ -40,7 +40,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   beforeAll(async () => {
     api = await startApi(url!, RUN)
     other = await api.newPerson('Autre')
-    reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['announcements', 'donations', 'events', 'plans', 'tasks'].map((what) => `/history/${what}`)]
+    reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['announcements', 'donations', 'events', 'pastoral', 'plans', 'tasks'].map((what) => `/history/${what}`)]
     asOther = await api.signIn(other, 'member')
     const field = await make(null, 'POST', '/custom-fields', { name: hidden('champ'), type: 'text' })
     await make(null, 'PATCH', `/people/${other}`, { email: `cache_mail_${RUN}@exemple.fr`, phone: hidden('tel'), address: hidden('adresse'), city: hidden('ville'), notes: hidden('note'), tags: [hidden('etiquette')], customValues: [{ fieldId: field.id, value: hidden('valeur') }] })
@@ -86,6 +86,8 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const followUp = await make(null, 'POST', `/pathways/${pathway.id}/follow-ups`, { personId: other })
     await make(null, 'POST', `/pathway-follow-ups/${followUp.id}/end`, { outcome: 'completed' })
     finished = followUp.id
+    await make(null, 'POST', '/pastoral-notes', { personId: other, text: hidden('pastoral') })
+    await make(null, 'POST', '/pastoral-notes', { personId: api.ids.member, text: hidden('pastoral') })
     await make(null, 'POST', '/person-lists', { name: hidden('liste'), criteria: { status: 'membre' } })
     const questions = [{ title: 'q', type: 'text', required: false }]
     const draft = await make<Form>(null, 'POST', '/forms', { title: hidden('brouillon'), questions })
@@ -149,6 +151,10 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     // Another admin, who is not a recipient, reads none of it.
     const asAdmin = await api.signIn(await api.newPerson(), 'admin')
     for (const path of reads) expect((await api.callAs(asAdmin, 'GET', path)).text, path).not.toMatch(/cache_(volet|sollicitation)/)
+    // An admin reads the pastoral notes only once given the right.
+    await api.prisma.user.updateMany({ where: { person: { lastName: RUN, firstName: 'Test' }, role: 'admin' }, data: { seesPastoral: false } })
+    for (const path of reads) expect((await api.callAs(asAdmin, 'GET', path)).text, path).not.toContain(hidden('pastoral'))
+    expect((await api.call('admin', 'GET', '/history/pastoral')).text).toContain(hidden('pastoral'))
   })
 
   it('ne peut rien changer à la place d’un autre, même avec les bons ids', async () => {

@@ -40,6 +40,7 @@ beforeEach(async () => {
     role: 'member',
     personId: 'p1',
     seesDonations: false,
+    seesPastoral: false,
     tokenVersion: 0,
     inviteTokenHash: hashToken(LINK),
     inviteExpiresAt: new Date(Date.now() + 3600_000),

@@ -3,8 +3,9 @@ import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { allAnnouncementsWhere, ANNOUNCEMENTS_ORDER, isOver } from '../announcements/rules'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
-import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
+import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, NOTE_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPastoralNote, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
+import { NOTES_ORDER, notesWhere } from '../pastoral/rules'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { PLANS_ORDER, pastPlansWhere } from '../services/rules'
@@ -23,6 +24,12 @@ export class HistoryController {
   @Get('donations')
   async donations(): Promise<Partial<HistoryData>> {
     return { donations: (await this.prisma.donation.findMany({ orderBy: { date: 'desc' } })).map(toDonation) }
+  }
+
+  @Delegate('pastoral')
+  @Get('pastoral')
+  async pastoral(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
+    return { pastoralNotes: (await this.prisma.pastoralNote.findMany({ where: notesWhere(user), include: NOTE_INCLUDE, orderBy: NOTES_ORDER })).map(toPastoralNote) }
   }
 
   /** With everyone's unavailabilities for those who schedule: an old plan warns of them too. */

@@ -701,8 +701,10 @@ export type Role = 'admin' | 'member'
 /** Capabilities granted by custom roles. Full administration remains a separate account type. */
 export type RolePermission = 'songs' | 'teams' | 'planning' | 'announcements' | 'attendance' | 'people' | 'pathways' | 'stats' | 'forms' | 'events'
 
-/** `giving` is granted account by account, never by a role: an admin does not have it without being given it. */
-export type Permission = RolePermission | 'giving'
+/** Granted account by account, never by a role: an admin does not have them without being given them. */
+export type PersonalPermission = 'giving' | 'pastoral'
+
+export type Permission = RolePermission | PersonalPermission
 
 export interface AccessRole {
   id: string
@@ -731,6 +733,8 @@ export interface Account {
   accessRoleIds?: string[]
   /** Sees who gave and how much. */
   seesDonations?: boolean
+  /** Reads and writes the pastoral notes. */
+  seesPastoral?: boolean
   id: string
   personId: string
   email: string
@@ -924,10 +928,23 @@ export interface BootstrapData {
 export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'groupMeetings' | 'donations' | 'plans' | 'registrations' | 'tasks' | 'events' | 'unavailabilities' | 'announcements' | 'pathwayFollowUps'> & {
   /** Never in /bootstrap, whoever asks. */
   songLyrics?: SongLyrics[]
+  /** Never in /bootstrap either: only for those given the right, and never those about themselves. Latest first. */
+  pastoralNotes?: PastoralNote[]
 }
 
-/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal), the lyrics of a song, those of the songs of a plan. */
-export type HistoryScope = 'donations' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}` | `songs/${string}` | `plans/${string}/songs`
+/** A dated note about someone, read only by the accounts given the right « Suivi pastoral ». */
+export interface PastoralNote {
+  id: string
+  personId: string
+  text: string
+  /** Fiche of its author, the only one who may change it. Absent: the account was removed. */
+  authorId?: string
+  createdAt: string
+  editedAt?: string
+}
+
+/** Every donation, every plan (and unavailability), every task, every event, one event with its check-ins and registrations (or the check-ins of a plan), every announcement, every pastoral note, the follow-ups of a pathway, the check-ins, the plans and the follow-ups of a person, the messages and meetings of a group (`messages/` in the portal), the lyrics of a song, those of the songs of a plan. */
+export type HistoryScope = 'donations' | 'pastoral' | 'plans' | 'tasks' | 'events' | 'announcements' | `pathways/${string}` | `events/${string}` | `people/${string}` | `groups/${string}` | `messages/${string}` | `songs/${string}` | `plans/${string}/songs`
 
 /** Socket.IO event name sent after any change: clients reload their data. */
 export type RealtimeEvent = 'invalidate'
@@ -1040,6 +1057,7 @@ export type JournalType =
   | 'pathway'
   | 'pathwayEntry'
   | 'pathwayExit'
+  | 'pastoralNote'
   | 'pathwayFollowUp'
   | 'person'
   | 'personList'

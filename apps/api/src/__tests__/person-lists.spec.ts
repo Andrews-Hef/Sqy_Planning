@@ -283,7 +283,7 @@ describe('PersonListsService', () => {
     const lines = (await service.exportCsv('l')).trim().split('\r\n')
     expect(lines).toHaveLength(2)
     expect(lines[0]).toContain('"Prénom";"Nom"')
-    expect(lines[0]).toMatch(/"Notes";"Nom du foyer";"Rôle dans le foyer";"Métier"$/)
+    expect(lines[0]).toMatch(/"Remarques";"Nom du foyer";"Rôle dans le foyer";"Métier"$/)
     expect(lines[1]).toContain('"b";"Test"')
     expect(lines[1]).toMatch(/"Métier de b"$/)
   })

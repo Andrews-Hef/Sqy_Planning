@@ -20,7 +20,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
 import { AccessRolesCard } from './AccessRolesCard'
-import { DonationsAccessCard } from './DonationsAccessCard'
+import { DonationsAccessCard, PastoralAccessCard } from './PersonalRightCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
 import { PublicPageCard } from './PublicPageCard'
 
@@ -34,6 +34,7 @@ export function SettingsPage() {
       <AdminsCard />
       <AccessRolesCard />
       <DonationsAccessCard />
+      <PastoralAccessCard />
       <Card>
         <CardHeader title="Demandes aux départements" subtitle="Choisissez les destinataires, les questions et l’ordre des validations dans le portail membre." />
         <div className="p-5">

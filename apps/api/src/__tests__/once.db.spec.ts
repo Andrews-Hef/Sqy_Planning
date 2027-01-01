@@ -57,6 +57,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.household = async () => ({ path: '/households', body: { name: RUN, members: [{ personId: await api.newPerson(), role: 'adulte' }] } })
   paths.personList = async () => ({ path: '/person-lists', body: { name: RUN, criteria: { status: 'membre' } } })
   paths.customField = async () => ({ path: '/custom-fields', body: { name: `${RUN} champ`, type: 'choice', options: [{ name: 'A' }, { name: 'B' }] } })
+  paths.pastoralNote = async () => ({ path: '/pastoral-notes', body: { personId: api.ids.member, text: RUN } })
   paths.task = async () => ({ path: '/tasks', body: { title: RUN } })
   const newPathway = () => ({ name: `${RUN} ${newId()}`, steps: [{ name: 'Un', days: 7 }, { name: 'Deux' }] })
   paths.pathway = async () => ({ path: '/pathways', body: newPathway() })

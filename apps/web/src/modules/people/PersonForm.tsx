@@ -178,8 +178,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
 
       {customFields.length > 0 && <CustomFieldInputs fields={customFields} values={custom} errors={customFieldErrors} onChange={setCustomValue} />}
 
-      <Field label="Notes">
-        <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations utiles pour l’équipe pastorale…" />
+      <Field label="Remarques">
+        <Textarea value={draft.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Informations pratiques, lues par tous ceux qui gèrent les fiches…" />
       </Field>
 
       {lost && <ErrorMessage className="break-words">Champ supprimé pendant votre saisie, qui ne sera pas enregistrée : {lost}. Copiez-la ailleurs si vous en avez besoin.</ErrorMessage>}

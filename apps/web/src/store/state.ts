@@ -1,4 +1,4 @@
-import type { BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics } from '@rassemble/shared'
+import type { BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics, PastoralNote } from '@rassemble/shared'
 
 interface Status {
   requestDesk?: RequestDesk
@@ -20,6 +20,8 @@ export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick
   people: Person[]
   /** Those read by the open pages only: see `useSongLyrics`. */
   songLyrics: SongLyrics[]
+  /** Read by the page or the fiche that shows them, with the right to. */
+  pastoralNotes: PastoralNote[]
 }
 
 /** What every action may read and change, whatever its domain. */
@@ -36,6 +38,7 @@ export const EMPTY: Data = {
   openPositions: [],
   songs: [],
   songLyrics: [],
+  pastoralNotes: [],
   unavailabilities: [],
   servicePreferences: [],
   checkIns: [],

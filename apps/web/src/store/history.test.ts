@@ -41,6 +41,7 @@ describe('withHistory', () => {
       tasks: [],
       pathwayFollowUps: [],
       songLyrics: [],
+      pastoralNotes: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })

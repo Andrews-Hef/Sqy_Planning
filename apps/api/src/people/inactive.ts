@@ -32,6 +32,7 @@ const TRACES: Record<PersonRelation, Prisma.Sql | null> = {
   checkIns: Prisma.sql`SELECT "personId", "date" FROM "check_ins"`,
   // Apart: see inactivePeople.
   donations: null,
+  pastoralNotes: null,
   unavailabilities: Prisma.sql`SELECT "personId", "endDate"::timestamp FROM "unavailabilities"`,
   registrations: Prisma.sql`SELECT r."personId", GREATEST(r."createdAt", e."start") FROM "registrations" r JOIN "events" e ON e."id" = r."eventId"`,
   announcements: Prisma.sql`SELECT "authorId", "createdAt" FROM "announcements" WHERE "authorId" IS NOT NULL`,
@@ -49,13 +50,14 @@ const TRACES: Record<PersonRelation, Prisma.Sql | null> = {
 const ALL_TRACES = Prisma.join(Object.values(TRACES).filter((t) => t !== null), ' UNION ALL ')
 
 /**
- * The fiches without any trace since `before`, the oldest first. A recent gift keeps a fiche out of the
- * list, but an old one is never what `last` shows: whoever reads it may not have the right to the gifts.
+ * The fiches without any trace since `before`, the oldest first. A recent gift or pastoral note keeps a fiche
+ * out of the list, but an old one is never what `last` shows: whoever reads it may not have the right to them.
  */
 export const inactivePeople = (db: Prisma.TransactionClient, before: Date) => db.$queryRaw<{ id: string; last: Date }[]>`
   WITH "traces"("personId", "at") AS (${ALL_TRACES}),
        "seen" AS (SELECT "personId", max("at") AS "at" FROM "traces" GROUP BY "personId"),
-       "gifts" AS (SELECT "personId", max("date") AS "at" FROM "donations" WHERE "personId" IS NOT NULL GROUP BY "personId")
+       "private"("personId", "at") AS (SELECT "personId", "date" FROM "donations" WHERE "personId" IS NOT NULL UNION ALL SELECT "personId", "createdAt" FROM "pastoral_notes"),
+       "gifts" AS (SELECT "personId", max("at") AS "at" FROM "private" GROUP BY "personId")
   SELECT p."id", GREATEST(p."joinedAt"::timestamp, s."at") AS "last"
   FROM "people" p
   LEFT JOIN "seen" s ON s."personId" = p."id"

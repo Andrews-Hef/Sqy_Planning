@@ -9,7 +9,7 @@ import { DownloadDataButton } from './DownloadDataButton'
 export function PersonalDataCard({ person }: { person: Person }) {
   return (
     <Card>
-      <CardHeader title="Données personnelles" subtitle="Tout ce que l’application conserve sur cette personne, notes comprises." />
+      <CardHeader title="Données personnelles" subtitle="Tout ce que l’application conserve sur cette personne, remarques comprises." />
       <div className="px-5 py-4">
         <DownloadDataButton
           className="w-full"
