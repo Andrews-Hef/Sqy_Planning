@@ -13,6 +13,9 @@ export function isShownOn(a: { status: string; channels: string[]; startDate: st
   return a.status === 'accepted' && a.channels.includes('portail') && a.startDate <= day && day <= a.endDate
 }
 
+/** What the portal shows everyone on `day`: first and last day included, like isShownOn. */
+export const shownOnPortalWhere = (day: string): Prisma.AnnouncementWhereInput => ({ ...PORTAL, startDate: { lte: new Date(day) }, endDate: { gte: new Date(day) } })
+
 /** Announcements the public page may show on `day`: accepted, for the website, first and last day included. */
 export function siteAnnouncementsWhere(day: string): Prisma.AnnouncementWhereInput {
   const d = new Date(day)

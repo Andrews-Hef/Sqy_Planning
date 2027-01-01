@@ -1,15 +1,22 @@
-import { Bell, BellOff } from 'lucide-react'
+import type { ReminderChoices } from '@rassemble/shared'
 import { useEffect, useState } from 'react'
-import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { api } from '../lib/api'
 import { deviceState, subscribeDevice, unsubscribeDevice, type DeviceState } from '../lib/reminders'
 
-/** Notifications before a service, on this device. Nothing at all while the site has no keys for them. */
+const NONE: ReminderChoices = { services: false, announcements: false }
+
+const CHOICES: { key: keyof ReminderChoices; label: string; hint: string }[] = [
+  { key: 'services', label: 'Mes services', hint: '2 jours avant, et 5 jours avant si je n’ai pas encore répondu.' },
+  { key: 'announcements', label: 'Les nouvelles annonces', hint: 'Le jour où elles paraissent, entre 9 h et 20 h.' },
+]
+
+/** What this device is told about. Nothing at all while the site has no keys for notifications. */
 export function RemindersSection() {
   const [publicKey, setPublicKey] = useState<string | null>(null)
   const [state, setState] = useState<DeviceState | null>(null)
+  const [choices, setChoices] = useState(NONE)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -18,12 +25,13 @@ export function RemindersSection() {
     const read = async () => {
       const { publicKey } = await api.reminders.get()
       if (!publicKey) return
-      const device = await deviceState(publicKey)
+      const { state, device } = await deviceState(publicKey)
       // The server may have lost it meanwhile (a backup restored…).
-      if (device.endpoint) await api.reminders.add(device.endpoint)
+      const known = device ? await api.reminders.add(device) : NONE
       if (cancelled) return
       setPublicKey(publicKey)
-      setState(device.state)
+      setChoices(known)
+      setState(state)
     }
     // Optional, and read at each visit: a failure is not worth an alert.
     read().catch(() => {})
@@ -34,11 +42,31 @@ export function RemindersSection() {
 
   if (!publicKey || !state) return null
 
-  const run = async (change: () => Promise<DeviceState>) => {
+  /** The device is subscribed with the first choice, and forgotten with the last. */
+  const apply = async (wanted: ReminderChoices) => {
+    const { device } = await deviceState(publicKey)
+    if (!wanted.services && !wanted.announcements) {
+      if (device) await api.reminders.remove(device.endpoint)
+      await unsubscribeDevice()
+      setChoices(NONE)
+      return setState('off')
+    }
+    const subscribed = device ?? (await subscribeDevice(publicKey))
+    if (!subscribed) return setState((await deviceState(publicKey)).state)
+    try {
+      setChoices(await api.reminders.add(subscribed, wanted))
+      setState('on')
+    } catch (err) {
+      if (!device) await unsubscribeDevice()
+      throw err
+    }
+  }
+
+  const choose = async (key: keyof ReminderChoices, on: boolean) => {
     setError('')
     setBusy(true)
     try {
-      setState(await change())
+      await apply({ ...choices, [key]: on })
     } catch (err) {
       setError((err as Error).message)
     } finally {
@@ -46,44 +74,23 @@ export function RemindersSection() {
     }
   }
 
-  const turnOn = () =>
-    run(async () => {
-      const endpoint = await subscribeDevice(publicKey)
-      if (!endpoint) return (await deviceState(publicKey)).state
-      try {
-        await api.reminders.add(endpoint)
-      } catch (err) {
-        await unsubscribeDevice()
-        throw err
-      }
-      return 'on'
-    })
-
-  const turnOff = () =>
-    run(async () => {
-      const { endpoint } = await deviceState(publicKey)
-      if (endpoint) await api.reminders.remove(endpoint)
-      await unsubscribeDevice()
-      return 'off'
-    })
-
   return (
     <section>
-      <h2 className="mb-3 font-semibold">Mes rappels</h2>
+      <h2 className="mb-3 font-semibold">Mes notifications</h2>
       <Card className="space-y-3 p-4 text-sm">
-        <p className="text-ink-soft">Une notification 2 jours avant un service, et 5 jours avant si vous n’avez pas encore répondu. Elle ne donne aucun détail : tout est dans Rassemble.</p>
-        {state === 'on' && (
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <p role="status">Rappels activés sur cet appareil.</p>
-            <Button size="sm" variant="secondary" disabled={busy} onClick={() => void turnOff()}>
-              <BellOff className="size-4" /> Désactiver
-            </Button>
-          </div>
-        )}
-        {state === 'off' && (
-          <Button size="sm" disabled={busy} onClick={() => void turnOn()}>
-            <Bell className="size-4" /> Activer sur cet appareil
-          </Button>
+        {(state === 'on' || state === 'off') && (
+          <fieldset disabled={busy} className="space-y-3">
+            <legend className="mb-3 text-ink-soft">Me prévenir sur cet appareil. La notification ne donne aucun détail : tout est dans Rassemble.</legend>
+            {CHOICES.map(({ key, label, hint }) => (
+              <label key={key} className="flex min-h-11 items-start gap-3">
+                <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-(--accent)" checked={choices[key]} onChange={(e) => void choose(key, e.target.checked)} />
+                <span>
+                  <span className="block font-medium">{label}</span>
+                  <span className="block text-ink-soft">{hint}</span>
+                </span>
+              </label>
+            ))}
+          </fieldset>
         )}
         {state === 'blocked' && <p>Les notifications de ce site sont bloquées. Autorisez-les dans les réglages de votre navigateur, puis revenez ici.</p>}
         {state === 'install' && <p>Sur iPhone et iPad, ajoutez d’abord Rassemble à l’écran d’accueil, puis ouvrez cette page depuis son icône.</p>}

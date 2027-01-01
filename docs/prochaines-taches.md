@@ -49,6 +49,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [x] Design des écrans : une couleur par rubrique, sur toutes les pages.
 - [x] Rappels aux bénévoles par notification, activés par chacun sur son appareil (Portail, Planning).
+- [x] Notifications des nouvelles annonces, au choix de chacun.
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [ ] Plus tard : automatisations, annuaire pour les membres, sortie sécurisée des enfants, assistant IA.
@@ -254,7 +255,7 @@ Fait :
 À faire :
 
 - [ ] Rappels par e-mail : service d'envoi à choisir. Les règles (qui, quand, une seule fois) sont dans `apps/api/src/reminders` ; il reste le choix de chaque personne et l'envoi.
-- [ ] Rappels par notification : créer la clé sur le serveur ([mode d'emploi](mise-en-ligne.md#rappels-aux-bénévoles)), puis essayer sur un vrai iPhone et un vrai Android.
+- [ ] Rappels par notification : créer la clé sur le serveur ([mode d'emploi](mise-en-ligne.md#notifications--services-et-annonces)), puis essayer sur un vrai iPhone et un vrai Android.
 
 Gardé tel quel : un compte est nécessaire pour proposer une annonce ; matin avant 12 h et soir à partir de 18 h ; code postal en champ personnalisé ; 20 demandes en cours par personne ; nom de la personne qui répond visible des autres destinataires ; nombre de demandes, sans leur contenu, dans l'export d'une fiche.
 

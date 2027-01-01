@@ -63,7 +63,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Synchronisation avec un agenda externe | Fait | Adresse secrète par personne, en lecture seule. À essayer avec Google, Apple et Outlook une fois en ligne |
 | Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète se charge à l’ouverture de l’événement dans l’administration. [Mesure sur cinq ans de données fictives](prochaines-taches.md#mission-49--inscriptions-au-démarrage) |
 | Communication | E-mails aux membres et modèles | À faire | |
-| Communication | Notifications sur téléphone | En partie | Seulement les rappels de service |
+| Communication | Notifications sur téléphone | En partie | Services et nouvelles annonces, au choix de chacun. À essayer sur de vrais téléphones |
 | Communication | Annonces dans le portail et sur le site | Fait | Portail : en cours, à venir, et passées sur demande, avec les nouveautés signalées. Page publique : entre les dates choisies, si l'option est cochée |
 | Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
 | Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |

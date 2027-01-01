@@ -11,6 +11,7 @@ import { AnnouncementForm, EditAnnouncementForm } from '../modules/announcements
 import { announcementsByPhase } from '../modules/announcements/announcementUtils'
 import { useAppStore } from '../store/useAppStore'
 import { PastAnnouncements } from './PastAnnouncements'
+import { RemindersSection } from './RemindersSection'
 
 /** Member view: what is announced now and to come, what is over on demand; propose an announcement, follow my requests. */
 export function PortalAnnouncements() {
@@ -68,6 +69,8 @@ export function PortalAnnouncements() {
 
       <AnnouncementList title="En ce moment" announcements={current} empty="Aucune annonce en ce moment." />
       <AnnouncementList title="À venir" announcements={upcoming} empty="Rien d’annoncé pour la suite." upcoming />
+
+      <RemindersSection />
 
       {mine.length > 0 && (
         <section>

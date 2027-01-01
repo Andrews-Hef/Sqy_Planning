@@ -52,11 +52,17 @@ model User {
 
 /// Appareil où la personne a accepté les notifications. Son adresse suffit pour le joindre : jamais renvoyée ni journalisée.
 model ReminderDevice {
-  id        String   @id @default(uuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  endpoint  String   @unique
-  createdAt DateTime @default(now())
+  id            String   @id @default(uuid())
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  endpoint      String   @unique
+  /// Clés données par le navigateur pour chiffrer le message. Vides : appareil d'avant les annonces, réveillé sans message.
+  p256dh        String?
+  auth          String?
+  /// Ce que la personne veut recevoir sur cet appareil.
+  services      Boolean  @default(true)
+  announcements Boolean  @default(false)
+  createdAt     DateTime @default(now())
 
   @@index([userId])
   @@map("reminder_devices")
@@ -1061,6 +1067,8 @@ model Announcement {
   reviewedAt      DateTime?
   /// Dernier changement de ce que les membres lisent, une fois l'annonce acceptée. Vide : jamais modifiée depuis.
   changedAt       DateTime?
+  /// Quand les appareils ont été prévenus : une seule fois par annonce.
+  notifiedAt      DateTime?
 
   @@index([status, startDate])
   @@index([authorId])

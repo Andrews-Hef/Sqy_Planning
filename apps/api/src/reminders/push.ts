@@ -1,9 +1,9 @@
 /**
- * Notifications sur un appareil (Web Push), sans aucun contenu : le service de Google, d'Apple ou de Mozilla
- * apprend seulement qu'un appareil est à réveiller. Le texte, le même pour tous, est dans apps/web/public/sw.js.
- * Without content nothing is to be encrypted: a signed request (VAPID, RFC 8292) is enough.
+ * Notifications sur un appareil (Web Push). Le message est une seule lettre, chiffrée : service ou annonce. Google,
+ * Apple ou Mozilla apprennent seulement qu'un appareil est à réveiller. Les textes, les mêmes pour tous, sont dans
+ * apps/web/public/sw.js. Signed request: VAPID, RFC 8292. Encryption: RFC 8291.
  */
-import { createECDH, createPrivateKey, sign, type KeyObject } from 'node:crypto'
+import { createCipheriv, createECDH, createPrivateKey, ECDH, hkdfSync, randomBytes, sign, type KeyObject } from 'node:crypto'
 
 const TOKEN_LIFE_S = 12 * 3600
 /** The push service gives up after that: the reminder would come too late. */
@@ -52,12 +52,58 @@ export function authorization({ publicKey, privateKey, contact }: PushKeys, addr
   return `vapid t=${content}.${signature}, k=${publicKey}`
 }
 
+/** One letter each, so that the length says nothing. Read by sw.js. */
+export const MESSAGE = { service: 's', announcement: 'a' } as const
+export type MessageKind = keyof typeof MESSAGE
+
+/** `p256dh` and `auth`: null on a device known before messages had a content. */
+export interface Device {
+  endpoint: string
+  p256dh: string | null
+  auth: string | null
+}
+
+/** True for the two keys a browser gives: a point of the curve, and 16 bytes. */
+export function areDeviceKeys(p256dh: string, auth: string): boolean {
+  if (!/^[\w-]{87}$/.test(p256dh) || !/^[\w-]{22}$/.test(auth)) return false
+  try {
+    ECDH.convertKey(p256dh, 'prime256v1', 'base64url')
+    return true
+  } catch {
+    return false
+  }
+}
+
+const RECORD_SIZE = 4096
+
+/** Body only this device can read. `own` and `salt` are new each time; tests give them. */
+export function encrypt(text: string, p256dh: string, auth: string, own = newKey(), salt = randomBytes(16)): Buffer<ArrayBuffer> {
+  const theirs = Buffer.from(p256dh, 'base64url')
+  const ours = own.getPublicKey()
+  const derive = (secret: Uint8Array, by: Uint8Array, info: string | Buffer, length: number) => Buffer.from(hkdfSync('sha256', secret, by, info, length))
+  const secret = derive(own.computeSecret(theirs), Buffer.from(auth, 'base64url'), Buffer.concat([Buffer.from('WebPush: info\0'), theirs, ours]), 32)
+  const cipher = createCipheriv('aes-128-gcm', derive(secret, salt, 'Content-Encoding: aes128gcm\0', 16), derive(secret, salt, 'Content-Encoding: nonce\0', 12))
+  const size = Buffer.alloc(5)
+  size.writeUInt32BE(RECORD_SIZE)
+  size[4] = ours.length
+  // 2: the last record, and the only one.
+  return Buffer.concat([salt, size, ours, cipher.update(Buffer.concat([Buffer.from(text), Buffer.from([2])])), cipher.final(), cipher.getAuthTag()])
+}
+
+function newKey() {
+  const key = createECDH('prime256v1')
+  key.generateKeys()
+  return key
+}
+
 /** gone: the person turned notifications off, or removed the app. */
 export type PushOutcome = 'sent' | 'gone' | 'failed'
 
-export async function wake(keys: PushKeys, address: string): Promise<PushOutcome> {
+export async function wake(keys: PushKeys, { endpoint, p256dh, auth }: Device, kind: MessageKind): Promise<PushOutcome> {
   try {
-    const res = await fetch(address, { method: 'POST', headers: { authorization: authorization(keys, address), ttl: String(KEPT_S), urgency: 'normal' }, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) })
+    const headers = { authorization: authorization(keys, endpoint), ttl: String(KEPT_S), urgency: 'normal' }
+    const content = p256dh && auth ? { headers: { ...headers, 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream' }, body: encrypt(MESSAGE[kind], p256dh, auth) } : { headers }
+    const res = await fetch(endpoint, { method: 'POST', ...content, redirect: 'error', signal: AbortSignal.timeout(TIMEOUT_MS) })
     await res.body?.cancel()
     if (res.ok) return 'sent'
     return res.status === 404 || res.status === 410 ? 'gone' : 'failed'

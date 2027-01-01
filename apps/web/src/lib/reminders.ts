@@ -1,3 +1,4 @@
+import type { ReminderDevice } from '@rassemble/shared'
 import { useAuthStore } from '../store/useAuthStore'
 import { isInstalled, phonePlatform } from './install'
 
@@ -17,22 +18,27 @@ export const sameKey = (key: ArrayBuffer | null | undefined, publicKey: string) 
   return a.length === b.length && a.every((byte, i) => byte === b[i])
 }
 
-export async function deviceState(publicKey: string): Promise<{ state: DeviceState; endpoint?: string }> {
+const describe = (subscription: PushSubscription): ReminderDevice => {
+  const { keys } = subscription.toJSON()
+  return { endpoint: subscription.endpoint, p256dh: keys?.p256dh ?? '', auth: keys?.auth ?? '' }
+}
+
+export async function deviceState(publicKey: string): Promise<{ state: DeviceState; device?: ReminderDevice }> {
   if (!supported()) return { state: phonePlatform(navigator) === 'ios' && !isInstalled() ? 'install' : 'unsupported' }
   const worker = await registration()
   if (!worker) return { state: 'unsupported' }
   if (Notification.permission === 'denied') return { state: 'blocked' }
   const current = await worker.pushManager.getSubscription()
-  return current && sameKey(current.options.applicationServerKey, publicKey) ? { state: 'on', endpoint: current.endpoint } : { state: 'off' }
+  return current && sameKey(current.options.applicationServerKey, publicKey) ? { state: 'on', device: describe(current) } : { state: 'off' }
 }
 
-/** Asks the browser, which asks the person. Returns the address of this device, or null when they refuse. */
-export async function subscribeDevice(publicKey: string): Promise<string | null> {
+/** Asks the browser, which asks the person. Returns this device, or null when they refuse. */
+export async function subscribeDevice(publicKey: string): Promise<ReminderDevice | null> {
   if ((await Notification.requestPermission()) !== 'granted') return null
   const worker = await registration()
   if (!worker) return null
   await (await worker.pushManager.getSubscription())?.unsubscribe()
-  return (await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64url(publicKey) })).endpoint
+  return describe(await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: fromBase64url(publicKey) }))
 }
 
 export async function unsubscribeDevice() {
