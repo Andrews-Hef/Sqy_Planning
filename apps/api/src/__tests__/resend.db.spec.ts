@@ -283,6 +283,8 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
       const { arrangements } = await make<{ arrangements: Arrangement[] }>(`/songs/${id}/arrangements`, { name: 'x' })
       return remove(`/songs/${id}/arrangements/${arrangements[1].id}`)
     },
+    'PATCH automations': async () => patch(`/automations/${(await make('/automations', { trigger: 'newMember', title: RUN })).id}`, { days: 3 }, { days: null }),
+    'DELETE automations': async () => remove(`/automations/${(await make('/automations', { trigger: 'newMember', title: RUN })).id}`),
     'PATCH tasks fait': async () => ({ method: 'PATCH', path: `/tasks/${(await make('/tasks', { title: RUN })).id}`, body: { done: true } }),
     'PATCH tasks': async () => patch(`/tasks/${(await make('/tasks', { title: RUN })).id}`, { details: 'x' }, { details: '' }),
     'DELETE tasks': async () => remove(`/tasks/${(await make('/tasks', { title: RUN })).id}`),
@@ -302,7 +304,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     const named = { name: { startsWith: RUN } }
     const titled = { title: { startsWith: RUN } }
     await api.prisma.accessRole.deleteMany({ where: named })
-    for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'task', 'song', 'calendarEvent'] as const) await (api.prisma[table] as typeof api.prisma.task).deleteMany({ where: titled })
+    for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'automation', 'task', 'song', 'calendarEvent'] as const) await (api.prisma[table] as typeof api.prisma.task).deleteMany({ where: titled })
     await api.prisma.pathwayFollowUp.deleteMany({ where: { pathway: named } })
     for (const table of ['household', 'personList', 'group', 'team', 'serviceType', 'resource', 'pathway', 'customField'] as const) await (api.prisma[table] as typeof api.prisma.group).deleteMany({ where: named })
     if (church) await api.prisma.organization.update({ where: { id: 1 }, data: church })

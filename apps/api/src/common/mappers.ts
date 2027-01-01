@@ -40,6 +40,7 @@ import type {
   SongLink,
   SongLyrics,
   SongSection,
+  Automation,
   Task,
   Team,
   TemplateItem,
@@ -100,6 +101,16 @@ export const toTask = (t: db.Task): Task => ({
   personId: opt(t.personId),
   createdAt: t.createdAt.toISOString(),
   doneAt: t.doneAt?.toISOString(),
+})
+
+export const toAutomation = (a: db.Automation): Automation => ({
+  id: a.id,
+  trigger: a.trigger,
+  formId: opt(a.formId),
+  title: a.title,
+  days: a.days ?? undefined,
+  assigneeId: opt(a.assigneeId),
+  active: a.active,
 })
 
 export const NOTE_INCLUDE = { author: { select: { personId: true } } } as const

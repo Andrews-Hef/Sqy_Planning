@@ -55,6 +55,7 @@ function snapshot(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<
     accounts: data.accounts ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
     households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [],
     customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [],
+    automations: data.automations ?? [],
     pathways: data.pathways ?? [],
   }
 }

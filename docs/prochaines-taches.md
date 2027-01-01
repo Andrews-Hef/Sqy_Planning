@@ -6,7 +6,7 @@
 
 ## Où on en est (1er janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **51 sont faites, 9 partielles et 4 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **51 sont faites, 10 partielles et 3 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
 
 ### Fait
 
@@ -24,6 +24,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 ### Commencé, à compléter
 
+- [ ] Automatisations : tâches créées toutes seules, faites. Message de bienvenue : attend le choix pour les e-mails.
 - [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
 - [ ] Fichiers audio, partitions et documents des groupes : liens seulement, aucun fichier déposé dans l'application.
 - [ ] Données personnelles : fiches sans activité depuis 3 ans signalées ; durée de garde du journal et des sauvegardes à décider.
@@ -53,7 +54,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Notifications des nouvelles annonces, au choix de chacun.
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
-- [ ] Plus tard : automatisations, sortie sécurisée des enfants, assistant IA.
+- [ ] Plus tard : sortie sécurisée des enfants, assistant IA.
 
 **4. Avant l'ouverture**
 

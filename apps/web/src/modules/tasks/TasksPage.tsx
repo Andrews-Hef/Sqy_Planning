@@ -1,7 +1,7 @@
 import type { Task } from '@rassemble/shared'
-import { ListChecks, Plus } from 'lucide-react'
+import { ListChecks, Plus, Zap } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '../../components/ui/Button'
+import { Button, ButtonLink } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
@@ -25,9 +25,14 @@ export function TasksPage() {
         title="Tâches"
         subtitle="Visibles des administrateurs seulement"
         actions={
-          <Button disabled={!history.ready} onClick={() => setDraft({})}>
-            <Plus className="size-4" /> Nouvelle tâche
-          </Button>
+          <>
+            <ButtonLink to="/tasks/automations" variant="secondary">
+              <Zap className="size-4" aria-hidden /> Automatisations
+            </ButtonLink>
+            <Button disabled={!history.ready} onClick={() => setDraft({})}>
+              <Plus className="size-4" /> Nouvelle tâche
+            </Button>
+          </>
         }
       />
 

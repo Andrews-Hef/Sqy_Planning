@@ -33,6 +33,7 @@ import { SongsPage } from '../modules/services/SongsPage'
 import { JournalPage } from '../modules/settings/JournalPage'
 import { RequestSettingsPage } from '../modules/settings/RequestSettingsPage'
 import { SettingsPage } from '../modules/settings/SettingsPage'
+import { AutomationsPage } from '../modules/tasks/AutomationsPage'
 import { TasksPage } from '../modules/tasks/TasksPage'
 
 /** Every page of the back office. Loaded by AdminArea, for admins only. */
@@ -70,6 +71,7 @@ export default function AdminRoutes() {
         {can('forms') && <Route path="forms/new" element={<FormEditPage />} />}
         {can('forms') && <Route path="forms/:formId" element={<FormDetailPage />} />}
         {can('forms') && <Route path="forms/:formId/edit" element={<FormEditPage />} />}
+        {full && <Route path="tasks/automations" element={<AutomationsPage />} />}
         {full && <Route path="tasks" element={<TasksPage />} />}
         {full && <Route path="settings" element={<SettingsPage />} />}
         {full && <Route path="settings/requests" element={<RequestSettingsPage />} />}

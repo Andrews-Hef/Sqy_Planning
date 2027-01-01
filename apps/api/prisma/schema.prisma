@@ -47,6 +47,7 @@ model User {
   reminderDevices      ReminderDevice[]
   pastoralNotes        PastoralNote[]
   directoryEntry       DirectoryEntry?
+  automations          Automation[]
 
   @@map("users")
 }
@@ -280,6 +281,38 @@ model CustomValue {
 
 /// Tâche des admins. Le détail peut parler d'une personne : comme les notes, jamais envoyé à un membre.
 /// Une tâche n'est supprimée que par un admin : les deux liens sont vidés quand leur cible disparaît.
+enum AutomationTrigger {
+  /// Fiche créée avec le statut Visiteur (pas à l'import).
+  newVisitor
+  /// Fiche qui passe au statut Membre.
+  newMember
+  /// Première réponse de quelqu'un au formulaire choisi.
+  formResponse
+}
+
+/// Règle « quand ceci arrive, créer cette tâche » (src/automations/).
+model Automation {
+  id         String            @id @default(uuid())
+  trigger    AutomationTrigger
+  /// Seulement pour formResponse : le formulaire suivi.
+  formId     String?
+  form       Form?             @relation(fields: [formId], references: [id], onDelete: Cascade)
+  /// Titre de la tâche créée.
+  title      String
+  /// Jours laissés pour la faire. Vide : sans date limite.
+  days       Int?
+  /// Compte admin qui la reçoit. Vidé aussi quand le compte n'est plus admin.
+  assigneeId String?
+  assignee   User?             @relation(fields: [assigneeId], references: [id], onDelete: SetNull)
+  active     Boolean           @default(true)
+  createdAt  DateTime          @default(now())
+
+  @@index([trigger])
+  @@index([formId])
+  @@index([assigneeId])
+  @@map("automations")
+}
+
 model Task {
   id         String    @id @default(uuid())
   title      String
@@ -403,17 +436,18 @@ enum FormQuestionType {
 
 /// Formulaire créé par un admin. Un membre ne le reçoit qu'ouvert, et sa date limite non passée.
 model Form {
-  id        String         @id @default(uuid())
-  title     String
-  intro     String         @default("")
+  id          String         @id @default(uuid())
+  title       String
+  intro       String         @default("")
   /// Dernier jour pour répondre (inclus, fuseau APP_TIME_ZONE).
-  deadline  DateTime?      @db.Date
-  status    FormStatus     @default(draft)
+  deadline    DateTime?      @db.Date
+  status      FormStatus     @default(draft)
   /// Augmente à chaque changement des questions : une réponse écrite sur l'ancienne version est refusée.
-  revision  Int            @default(1)
-  createdAt DateTime       @default(now())
-  questions FormQuestion[]
-  responses FormResponse[]
+  revision    Int            @default(1)
+  createdAt   DateTime       @default(now())
+  questions   FormQuestion[]
+  responses   FormResponse[]
+  automations Automation[]
 
   @@map("forms")
 }

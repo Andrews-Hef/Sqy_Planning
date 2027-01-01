@@ -3,6 +3,7 @@ import { OmitType, PartialType } from '@nestjs/swagger'
 import type { AuthUser, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
+import { runAutomations } from '../automations/rules'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
@@ -241,9 +242,11 @@ export class FormResponsesService {
       const read = readResponse(form.questions, answers)
       if ('errors' in read) throw new BadRequestException(read.errors)
       const key = { formId: id, personId: user.personId }
+      const first = !(await tx.formResponse.count({ where: key }))
       const response = await tx.formResponse.upsert({ where: { formId_personId: key }, create: key, update: { updatedAt: new Date() } })
       await tx.formAnswer.deleteMany({ where: { responseId: response.id } })
       await tx.formAnswer.createMany({ data: read.lines.map((line) => ({ ...line, responseId: response.id })) })
+      if (first) await runAutomations(tx, { trigger: 'formResponse', formId: id, personId: user.personId })
       return toFormResponse(await tx.formResponse.findUniqueOrThrow({ where: { id: response.id }, include: RESPONSE_INCLUDE }))
     })
   }

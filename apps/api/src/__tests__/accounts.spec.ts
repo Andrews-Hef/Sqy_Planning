@@ -65,6 +65,7 @@ describe('retirer des droits', () => {
       $queryRaw: async () => [],
       user: { findUnique: async () => row, count: async () => others, update: write, delete: write },
       task: { updateMany: async () => ({ count: 0 }) },
+      automation: { updateMany: async () => ({ count: 0 }) },
       pathwayFollowUp: { updateMany: async () => ({ count: 0 }) },
     }
     return { service: new AccountsService(prisma as unknown as PrismaService), write }
