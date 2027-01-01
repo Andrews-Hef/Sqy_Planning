@@ -97,7 +97,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Groupes | Partage de fichiers et de liens | Fait : 20 liens et 20 fichiers par groupe (PDF, MP3, M4A, 15 Mo au plus) |
 | Groupes | Groupes confidentiels | Fait |
 | Agenda | Comptage simple, sans noms | Fait |
-| Agenda | Sortie sécurisée des enfants | À faire |
+| Agenda | Sortie sécurisée des enfants | Fait : code remis au parent à l'arrivée, demandé à la sortie. Pas d'étiquette à imprimer |
 | Agenda | Réservation de salles et de matériel | Fait |
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |

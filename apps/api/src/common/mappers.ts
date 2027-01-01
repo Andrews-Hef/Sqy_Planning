@@ -463,6 +463,8 @@ export const toCheckIn = (c: db.CheckIn): CheckIn => ({
   eventName: c.eventName,
   date: c.date.toISOString(),
   checkedInAt: c.checkedInAt?.toISOString(),
+  // Never the code itself: it would no longer prove anything.
+  ...(c.childCode && { child: { leftAt: c.childLeftAt?.toISOString(), pickedUpBy: c.childPickedUpBy || undefined } }),
 })
 
 export const toHeadcount = (h: db.Headcount): Headcount => ({

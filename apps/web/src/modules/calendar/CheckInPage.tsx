@@ -1,6 +1,7 @@
-import { CalendarX, Check, RotateCcw, UserPlus } from 'lucide-react'
-import { useMemo, useState, type FormEvent } from 'react'
+import { Baby, CalendarX, Check, RotateCcw, UserPlus } from 'lucide-react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import type { CheckIn, Person } from '@rassemble/shared'
 import { Avatar } from '../../components/ui/Avatar'
 import { MembershipBadge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -16,6 +17,8 @@ import { useAccess } from '../../app/useAccess'
 import { bothHistories, useHistory, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { ChildCodePanel, type Family } from './ChildCodePanel'
+import { ChildrenCard } from './ChildrenCard'
 import { CalendarTabs } from './CalendarTabs'
 import { isBeforePlans } from '../services/planUtils'
 import { useCalendarEntries } from './calendarUtils'
@@ -30,6 +33,7 @@ export function CheckInPage() {
   const allCheckIns = useAppStore((s) => s.checkIns)
   const checkIn = useAppStore((s) => s.checkIn)
   const undoCheckIn = useAppStore((s) => s.undoCheckIn)
+  const checkInChild = useAppStore((s) => s.checkInChild)
   const addPerson = useAppStore((s) => s.addPerson)
   const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
@@ -37,6 +41,9 @@ export function CheckInPage() {
   const [query, setQuery] = useState('')
   const [visitor, setVisitor] = useState({ firstName: '', lastName: '' })
   const { error, saving, save } = useSave()
+  const [family, setFamily] = useState<Family>()
+  const child = useSave()
+  const lastChild = useRef('')
 
   // Check-in-able entries from a week ago to two weeks ahead.
   const [now] = useState(() => Date.now())
@@ -66,6 +73,7 @@ export function CheckInPage() {
     [allCheckIns, event],
   )
   const present = new Set(checkIns.map((c) => c.personId))
+  const withCode = new Set(checkIns.filter((c) => c.child).map((c) => c.personId))
 
   const results = useMemo(() => {
     const q = normalize(query.trim())
@@ -102,6 +110,22 @@ export function CheckInPage() {
     setQuery('')
   }
 
+  const doCheckInChild = async (person: Person) => {
+    // After a lost answer, the same child keeps the same id, and so the same code. Another child needs its own.
+    if (lastChild.current !== person.id) child.renew()
+    lastChild.current = person.id
+    const done = await child.save(async (id) => {
+      const arrival = await checkInChild({ personId: person.id, eventId: event.id, eventName: event.title, date: event.start, withId: family?.withId }, id)
+      setFamily({ withId: family?.withId ?? arrival.id, code: arrival.code, names: [...(family?.names ?? []), fullName(person)] })
+    })
+    if (done) setQuery('')
+  }
+
+  const undo = (c: CheckIn, name: string) => {
+    if (c.child && !c.child.leftAt && !confirm(`${name} est noté comme encore là, et son parent a un code. Annuler quand même son arrivée ?`)) return
+    undoCheckIn(c.id)
+  }
+
   const addVisitor = async (e: FormEvent) => {
     e.preventDefault()
     if (!visitor.firstName.trim() || !visitor.lastName.trim()) return
@@ -131,7 +155,7 @@ export function CheckInPage() {
           <label htmlFor="checkin-event" className="mb-1.5 block text-sm font-medium">
             Événement
           </label>
-          <Select id="checkin-event" value={event.id} onChange={(e) => setParams({ event: e.target.value })}>
+          <Select id="checkin-event" value={event.id} disabled={!!family} onChange={(e) => setParams({ event: e.target.value })}>
             {candidates.map((e) => (
               <option key={e.id} value={e.id}>
                 {formatShortDate(e.start)} · {formatTime(e.start)} — {e.title}
@@ -148,6 +172,7 @@ export function CheckInPage() {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <div className="space-y-6 lg:col-span-3">
+          {family && <ChildCodePanel family={family} onDone={() => setFamily(undefined)} />}
           <Card className="p-5">
             <SearchInput
               large
@@ -183,13 +208,24 @@ export function CheckInPage() {
                           <Check className="size-4" /> Pointer
                         </Button>
                       )}
+                      {!withCode.has(p.id) && (
+                        <IconButton disabled={child.saving} aria-label={`Confier ${fullName(p)} : pointer et donner un code au parent`} title="Enfant confié : donner un code au parent" onClick={() => void doCheckInChild(p)}>
+                          <Baby className="size-5" />
+                        </IconButton>
+                      )}
                     </li>
                   )
                 })}
                 {results.length === 0 && <li className="py-4 text-center text-sm text-ink-soft">Aucune personne trouvée.{can('people') && ' Ajoutez un visiteur ci-dessous.'}</li>}
               </ul>
             )}
+            {child.error && <ErrorMessage className="mt-3">{child.error}</ErrorMessage>}
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-ink-soft">
+              <Baby className="size-4 shrink-0" aria-hidden /> Enfant confié : pointe l’arrivée et donne un code au parent, demandé à la sortie.
+            </p>
           </Card>
+
+          {history.ready && <ChildrenCard key={event.id} eventId={event.id} checkIns={checkIns} />}
 
           {can('people') && <Card className="p-5">
             <h2 className="mb-3 flex items-center gap-2 font-semibold">
@@ -221,7 +257,7 @@ export function CheckInPage() {
                   <Avatar person={p} size="sm" />
                   <span className="flex-1 truncate text-sm font-medium">{fullName(p)}</span>
                   {c.checkedInAt && <span className="text-xs text-ink-soft tabular-nums">{formatTime(c.checkedInAt)}</span>}
-                  <IconButton aria-label={`Annuler le pointage de ${fullName(p)}`} onClick={() => undoCheckIn(c.id)}>
+                  <IconButton aria-label={`Annuler le pointage de ${fullName(p)}`} onClick={() => undo(c, fullName(p))}>
                     <RotateCcw className="size-3.5" />
                   </IconButton>
                 </li>

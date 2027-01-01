@@ -102,6 +102,10 @@ const ROUTES = {
     'POST accounts/:id/link',
     'POST announcements/:id/review',
     'POST check-ins',
+    'POST check-ins/children',
+    'POST check-ins/children/leave',
+    'POST check-ins/:id/leave',
+    'POST check-ins/:id/return',
     'DELETE check-ins/:id',
     'POST custom-fields',
     'DELETE custom-fields/:id',
@@ -288,7 +292,7 @@ describe('droits de chaque route', () => {
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
       'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
-    allow('attendance', 'POST check-ins', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
+    allow('attendance', 'POST check-ins', 'POST check-ins/children', 'POST check-ins/children/leave', 'POST check-ins/:id/leave', 'POST check-ins/:id/return', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
       'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
       'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')

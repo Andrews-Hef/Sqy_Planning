@@ -66,6 +66,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.form = async () => ({ path: '/forms', body: { title: RUN, questions: [{ title: 'Q', type: 'choice', required: false, options: [{ name: 'A' }, { name: 'B' }] }] } })
   paths.donation = async () => ({ path: '/donations', body: { amount: 10, fund: 'offrandes', method: 'especes', recurring: false } })
   paths.event = async () => ({ path: '/events', body: newEvent() })
+  paths.childCheckIn = async () => ({ ...(await paths.checkIn()), path: '/check-ins/children' })
   paths.checkIn = async () => ({ path: '/check-ins', body: { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await make('/events', newEvent())).id, eventName: RUN } })
   paths.registration = async () => ({ who: 'member', path: `/events/${(await make('/events', newEvent({ registration: { capacity: 5, maxPerSignup: 2, deadline: null, question: '' } }))).id}/registrations`, body: { seats: 2 } })
   paths.resource = async () => ({ path: '/resources', body: { name: RUN, kind: 'room' } })

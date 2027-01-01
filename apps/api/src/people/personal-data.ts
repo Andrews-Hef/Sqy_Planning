@@ -53,7 +53,7 @@ export const PERSONAL_DATA_SELECT = {
     select: { seats: true, answer: true, status: true, createdAt: true, event: { select: { title: true, start: true, registrationQuestion: true } } },
     orderBy: { createdAt: 'asc' },
   },
-  checkIns: { select: { eventName: true, date: true, checkedInAt: true }, orderBy: { date: 'asc' } },
+  checkIns: { select: { eventName: true, date: true, checkedInAt: true, childLeftAt: true, childPickedUpBy: true }, orderBy: { date: 'asc' } },
   donations: { select: { amount: true, fund: true, method: true, date: true, recurring: true }, orderBy: { date: 'asc' } },
   announcements: {
     select: {
@@ -266,7 +266,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
         return { question: answers[0].question.title, reponses: answers.map(valueText) }
       }),
     })),
-    presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt) })),
+    presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt), ...(c.childLeftAt && { enfantPartiLe: instant(c.childLeftAt), remisSansCodeA: c.childPickedUpBy || null }) })),
     dons: seesDonations ? p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })) : DONATIONS_HIDDEN,
     annonces: p.announcements.map((a) => ({
       titre: a.title,

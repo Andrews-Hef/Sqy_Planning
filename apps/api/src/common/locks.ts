@@ -62,6 +62,9 @@ export const holdFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advi
 /** Two simultaneous requests cannot both take the last room. */
 export const lockBookings = (tx: Tx) => hold(tx, 'resource-bookings')
 
+/** Two children arriving together cannot get the same code, unless they are of one family. */
+export const lockChildCodes = (tx: Tx, eventId: string) => hold(tx, `children:${eventId}`)
+
 /** Two files sent together cannot both take the last place. */
 export const lockFiles = (tx: Tx) => hold(tx, 'files')
 

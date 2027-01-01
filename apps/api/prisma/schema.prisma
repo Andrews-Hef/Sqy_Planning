@@ -930,6 +930,13 @@ model CheckIn {
   date        DateTime
   checkedInAt DateTime?
 
+  /// Enfant confié à l'arrivée : code remis au parent, demandé à la sortie. Le même pour une fratrie.
+  childCode       String?
+  /// Sortie de l'enfant. Vide : toujours là.
+  childLeftAt     DateTime?
+  /// Sortie sans le code : à qui l'enfant a été remis.
+  childPickedUpBy String    @default("")
+
   @@unique([personId, eventId])
   @@index([eventId])
   @@map("check_ins")

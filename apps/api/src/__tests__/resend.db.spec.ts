@@ -7,7 +7,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { Account, AccountLink, Announcement, Arrangement, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
+import type { Account, AccountLink, Announcement, Arrangement, ChildArrival, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { DepartmentRequestSettings, Organization, Prisma, PublicPage } from '../generated/prisma/client'
 import { YEAR } from './future'
@@ -53,6 +53,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   const newPlan = async (serviceTypeId?: string) => make<Plan>('/plans', { serviceTypeId: serviceTypeId ?? (await newType()).id, title: RUN, date: START })
   const newGroup = (more: object = {}) => make<Group>('/groups', { name: RUN, category: 'maison', ...more })
   const newEvent = (more: object = {}) => make('/events', { title: RUN, category: 'communaute', start: START, durationMin: 60, checkInEnabled: true, ...more })
+  const child = async () => make<ChildArrival>('/check-ins/children', { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await newEvent()).id, eventName: RUN })
   const newSong = () => make<Song>('/songs', { title: RUN, sections: [{ type: 'couplet', text: 'Paroles inventées' }] })
   const newField = () => make<CustomField>('/custom-fields', { name: `${RUN} ${randomUUID().slice(0, 8)}`, type: 'choice', options: [{ name: 'Rouge' }] })
   const newForm = () => make<Form>('/forms', { title: RUN, questions: [{ title: 'Q', type: 'text', required: false }] })
@@ -135,6 +136,16 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE announcements': async () => remove(`/announcements/${(await newAnnouncement()).id}`, 'member'),
     'POST calendar/subscription': async () => post('/calendar/subscription', {}, 'member'),
     'DELETE calendar/subscription': async () => remove('/calendar/subscription', 'member'),
+    'POST check-ins/children/leave': async () => {
+      const { eventId, code } = await child()
+      return post('/check-ins/children/leave', { eventId, code })
+    },
+    'POST check-ins/leave': async () => post(`/check-ins/${(await child()).id}/leave`, { pickedUpBy: 'x' }),
+    'POST check-ins/return': async () => {
+      const { id } = await child()
+      await make(`/check-ins/${id}/leave`, { pickedUpBy: 'x' })
+      return post(`/check-ins/${id}/return`)
+    },
     'DELETE check-ins': async () => remove(`/check-ins/${(await make('/check-ins', { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await newEvent()).id, eventName: RUN })).id}`),
     'PATCH custom-fields': async () => {
       const { id, options } = await newField()
@@ -334,6 +345,8 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'POST accounts': [409, 'Cette personne a déjà un accès. S’il vous manque son lien d’invitation, rechargez la page, puis créez un nouveau lien depuis sa fiche.'],
     // The password is saved, but a used link is never told apart from a wrong one.
     'POST auth/links': [404, 'Ce lien n’est plus valide'],
+    'POST check-ins/children/leave': [409, 'Ce code a déjà servi'],
+    'POST check-ins/leave': [409, 'Cet enfant est déjà noté comme parti.'],
     'POST event-requests/reject': [409, 'Cette demande a déjà été refusée.'],
     'POST groups/requests/review accepter': [409, 'elle a déjà été acceptée, ou retirée par son auteur'],
     'POST groups/requests/review refuser': [409, 'Cette demande a déjà été refusée.'],

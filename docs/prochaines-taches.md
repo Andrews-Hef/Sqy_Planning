@@ -6,7 +6,7 @@
 
 ## Où on en est (1er janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **53 sont faites, 8 partielles et 3 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **54 sont faites, 8 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
 
 ### Fait
 
@@ -35,6 +35,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
 - [x] Relire et accepter les propositions 63 à 70.
+- [ ] Relire et accepter les propositions 71 à 75 puis 77, dans cet ordre : suivi pastoral, notifications, annuaire, automatisations, fichiers, sortie des enfants.
 - [ ] Avant la mise à jour : une sauvegarde. Après : donner les droits « Dons » et « Suivi pastoral » aux bonnes personnes.
 - [ ] Répondre aux questions restantes de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
@@ -53,7 +54,9 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Notifications des nouvelles annonces, au choix de chacun.
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
-- [ ] Plus tard : sortie sécurisée des enfants, assistant IA.
+- [x] Automatisations, fichiers des chants et des groupes, sortie sécurisée des enfants.
+- [ ] Import des personnes directement depuis un fichier Excel (.xlsx). Aujourd'hui, l'import de 1 000 fiches d'un coup existe (Personnes → Importer), mais il faut d'abord enregistrer le tableau en CSV.
+- [ ] Plus tard : assistant IA.
 
 **4. Avant l'ouverture**
 
