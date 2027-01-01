@@ -27,6 +27,7 @@ const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; 
 /** Pages opened from the home page, without a tab of their own but in the colour of their category. */
 const PORTAL_PAGES: { to: string; module: ModuleId }[] = [
   { to: '/portal/forms', module: 'forms' },
+  { to: '/portal/directory', module: 'people' },
 ]
 
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */

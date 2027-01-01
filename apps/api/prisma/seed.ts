@@ -118,6 +118,9 @@ async function main() {
 
   await prisma.accessRole.createMany({ data: DEFAULT_ACCESS_ROLES })
 
+  const listed = await prisma.user.findMany({ where: { person: { status: 'membre' } }, orderBy: { email: 'asc' }, take: 8, select: { id: true } })
+  await prisma.directoryEntry.createMany({ data: listed.map(({ id }, i) => ({ userId: id, showPhone: i % 2 === 0, showEmail: i % 3 === 0, showCity: true, showBirthday: i % 4 === 0 })) })
+
   const { id: adminId } = await prisma.user.findUniqueOrThrow({ where: { email: ADMIN_EMAIL } })
   await prisma.task.createMany({
     data: data.tasks.map(({ mine, ...t }) => ({

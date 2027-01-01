@@ -9,6 +9,8 @@ import type {
   CalendarSubscription,
   CalendarSubscriptionLink,
   InvitationInfo,
+  Directory,
+  DirectoryChoices,
   ReminderChoices,
   ReminderDevice,
   ReminderSettings,
@@ -465,6 +467,10 @@ export const api = {
   },
 
   /** Notifications before a service, on one's own devices. */
+  directory: {
+    get: () => get<Directory>('/directory'),
+    choose: (choices: DirectoryChoices & { listed: boolean }) => request<Directory>('PUT', '/directory/me', choices),
+  },
   reminders: {
     get: () => get<ReminderSettings>('/reminders'),
     /** Without `choices`: those already made for this device, as answered. */

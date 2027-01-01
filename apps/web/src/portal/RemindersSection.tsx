@@ -1,6 +1,7 @@
 import type { ReminderChoices } from '@rassemble/shared'
 import { useEffect, useState } from 'react'
 import { Card } from '../components/ui/Card'
+import { ChoiceLine } from '../components/ui/ChoiceLine'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { api } from '../lib/api'
 import { deviceState, subscribeDevice, unsubscribeDevice, type DeviceState } from '../lib/reminders'
@@ -82,13 +83,7 @@ export function RemindersSection() {
           <fieldset disabled={busy} className="space-y-3">
             <legend className="mb-3 text-ink-soft">Me prévenir sur cet appareil. La notification ne donne aucun détail : tout est dans Rassemble.</legend>
             {CHOICES.map(({ key, label, hint }) => (
-              <label key={key} className="flex min-h-11 items-start gap-3">
-                <input type="checkbox" className="mt-0.5 size-5 shrink-0 accent-(--accent)" checked={choices[key]} onChange={(e) => void choose(key, e.target.checked)} />
-                <span>
-                  <span className="block font-medium">{label}</span>
-                  <span className="block text-ink-soft">{hint}</span>
-                </span>
-              </label>
+              <ChoiceLine key={key} label={label} hint={hint} checked={choices[key]} onChange={(on) => void choose(key, on)} />
             ))}
           </fieldset>
         )}

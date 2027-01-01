@@ -61,6 +61,8 @@ const ROUTES = {
     'POST open-positions/:id/sign-up',
     'PATCH plans/:id/assignments/:assignmentId',
     'DELETE registrations/:id',
+    'GET directory',
+    'PUT directory/me',
     'GET reminders',
     'PUT reminders/devices',
     'POST reminders/devices/remove',

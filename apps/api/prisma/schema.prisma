@@ -46,6 +46,7 @@ model User {
   departmentRequests   DepartmentRequest[]
   reminderDevices      ReminderDevice[]
   pastoralNotes        PastoralNote[]
+  directoryEntry       DirectoryEntry?
 
   @@map("users")
 }
@@ -66,6 +67,21 @@ model ReminderDevice {
 
   @@index([userId])
   @@map("reminder_devices")
+}
+
+/// Présence dans l'annuaire des membres, choisie par la personne elle-même. Pas de ligne : elle n'y figure pas.
+model DirectoryEntry {
+  userId       String   @id
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// Ce qu'elle montre, en plus de son nom. Les valeurs restent sur la fiche.
+  showPhone    Boolean  @default(false)
+  showEmail    Boolean  @default(false)
+  showCity     Boolean  @default(false)
+  /// Jour et mois seulement, jamais l'année.
+  showBirthday Boolean  @default(false)
+  createdAt    DateTime @default(now())
+
+  @@map("directory_entries")
 }
 
 /// Rôle personnalisable, attribué uniquement à des comptes membres.

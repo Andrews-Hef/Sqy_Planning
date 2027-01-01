@@ -90,6 +90,11 @@ export function PortalHome() {
         <LinkCard to="/portal/requests" title="Faire une demande" heading>
           Contacter un département, suivre mes demandes et lire les réponses.
         </LinkCard>
+        <AccentZone color={colorOf('people')}>
+          <LinkCard to="/portal/directory" title="Annuaire des membres" heading>
+            Retrouver quelqu’un, et choisir si vous y figurez.
+          </LinkCard>
+        </AccentZone>
         {donationUrl && (
           <AccentZone color={colorOf('giving')}>
             <LinkCard to="/portal/give" title="Soutenir la communauté" heading>
