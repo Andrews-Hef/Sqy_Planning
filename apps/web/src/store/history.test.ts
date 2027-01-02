@@ -42,6 +42,7 @@ describe('withHistory', () => {
       pathwayFollowUps: [],
       songLyrics: [],
       pastoralNotes: [],
+      allocations: [],
       donations: [gift('b'), gift('a', 2), gift('en-cours')],
       checkIns: [arrival('c')],
     })
@@ -52,6 +53,12 @@ describe('withHistory', () => {
     const merged = withHistory(data, new Map([['events/e', { registrations: [signup('a'), signup('b')] }]]))
     expect(merged.registrations).toEqual([signup('a'), signup('b'), signup('ailleurs', 'f')])
     expect(withHistory(merged, new Map([['events/e', { registrations: [] }]])).registrations).toEqual([signup('ailleurs', 'f')])
+  })
+
+  it('remplace les répartitions de l’événement, sans toucher à celles des autres', () => {
+    const split = (id: string, eventId: string) => ({ id, eventId, name: id, shown: false, slots: [], placements: [] })
+    const data = { ...nothing, allocations: [split('supprimée', 'e'), split('ailleurs', 'f')] }
+    expect(withHistory(data, new Map([['events/e', { allocations: [split('bus', 'e')] }]])).allocations).toEqual([split('bus', 'e'), split('ailleurs', 'f')])
   })
 
   it('complète événements (par date), rencontres et indisponibilités sans doublon ; la version lue l’emporte', () => {

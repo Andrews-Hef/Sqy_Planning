@@ -81,6 +81,7 @@ const CLEARABLE = [
   'ItemPartDto.technicalNotes',
   'LeadDto.leadName',
   'LeadDto.personId',
+  'PlacementDto.slotId',
   'RegistrationSettingsDto.capacity',
   'RegistrationSettingsDto.deadline',
   'RoleLeadDto.leadName',

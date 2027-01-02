@@ -161,6 +161,12 @@ export class BootstrapService {
       admin ? this.prisma.personList.findMany({ orderBy: { name: 'asc' } }) : Promise.resolve(null),
     ])
 
+    // Theirs only, and only of the splits shown to those signed up: never the slot of someone else.
+    const myPlaces = await this.prisma.allocationPlacement.findMany({
+      where: { registration: { ...own, status: 'confirmed', event: events }, slot: { allocation: { shown: true } } },
+      orderBy: [{ slot: { allocation: { createdAt: 'asc' } } }, { allocationId: 'asc' }],
+      select: { registrationId: true, slot: { select: { name: true, allocation: { select: { name: true } } } } },
+    })
     // Members: their own only.
     const servicePreferences = await this.prisma.servicePreference.findMany({ where: mine, include: PREFERENCE_INCLUDE })
     // Members never receive headcounts.
@@ -246,6 +252,7 @@ export class BootstrapService {
       events: eventRows.map((e) => toEvent(e, counts)),
       resources: resources.map(toResource),
       registrations: registrations.map(toRegistration),
+      myPlaces: myPlaces.map((p) => ({ registrationId: p.registrationId, allocation: p.slot.allocation.name, slot: p.slot.name })),
       checkIns: [],
       donations: donations.map(toDonation),
       announcements: announcements.map(toAnnouncementFor(user)),

@@ -38,6 +38,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { checkInAudience, Concerns } from '../realtime/audience'
 import { newCode, readCode } from './child-code'
 import { EventImportController, EventImportService } from './event-import.controller'
+import { AllocationsController, AllocationsService } from './allocations.controller'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
 import { bookingConflicts, eventFields, MAX_DURATION_MIN, MAX_SERIES_DAYS } from './rules'
@@ -538,8 +539,8 @@ export class CalendarController {
 }
 
 @Module({
-  controllers: [CalendarController, EventImportController, ResourcesController, RegistrationsController, SubscriptionController],
-  providers: [CalendarService, EventImportService, ResourcesService, RegistrationsService, SubscriptionService],
+  controllers: [CalendarController, EventImportController, ResourcesController, RegistrationsController, AllocationsController, SubscriptionController],
+  providers: [CalendarService, EventImportService, ResourcesService, RegistrationsService, AllocationsService, SubscriptionService],
   exports: [CalendarService, RegistrationsService],
 })
 export class CalendarModule {}

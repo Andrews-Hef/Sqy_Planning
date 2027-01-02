@@ -8,6 +8,7 @@ import { cn, formatLongDate, formatTimes, plural } from '../lib/format'
 import { useSave } from '../lib/useSave'
 import { registrationOpen, wouldWait } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
+import { MyPlaces } from './MyPlaces'
 import { sameTimes } from './news'
 import { SeatsField } from './SignUp'
 
@@ -126,6 +127,7 @@ function DayRow({ day, time, registration, open, checked, onCheck }: RowProps) {
             {waits ? 'Liste d’attente' : 'Place réservée'}
             {registration.seats > 1 && ` · ${registration.seats} places`}
           </Badge>
+          <MyPlaces registrationId={registration.id} />
         </div>
         <Button
           variant="ghost"

@@ -86,6 +86,11 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
 
     const event = await make<CalendarEvent>(null, 'POST', '/events', { title: RUN, category: 'communaute', start: START, durationMin: 60, checkInEnabled: true, registration: { maxPerSignup: 2, question: 'q' } })
     const signUp = await make(asOther, 'POST', `/events/${event.id}/registrations`, { seats: 1, answer: hidden('reponse') })
+    // The split of the others, even shown to those signed up: neither its name nor theirs, nor any slot.
+    const bus = { id: randomUUID(), name: hidden('emplacement') }
+    const split = await make(null, 'POST', `/events/${event.id}/allocations`, { name: hidden('repartition'), slots: [bus] })
+    await make(null, 'PUT', `/allocations/${split.id}/placements/${signUp.id}`, { slotId: bus.id })
+    await make(null, 'PATCH', `/allocations/${split.id}`, { shown: true })
     // Over for years: no longer in /bootstrap.
     await make(null, 'POST', '/announcements', { title: hidden('archive'), body: 'x', startDate: '2020-01-05', endDate: '2020-01-05', contact: 'x', channels: ['culte'], accept: true })
     const announcement = await make(asOther, 'POST', '/announcements', { title: hidden('annonce'), body: 'x', startDate: DAY, endDate: DAY, contact: 'x', channels: ['portail'] })
@@ -194,12 +199,12 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     teams: ['statut'],
     planning: ['chant', 'fichier', 'motif', 'paroles', 'statut'],
     announcements: ['annonce', 'archive'],
-    attendance: ['reponse', 'statut'],
+    attendance: ['emplacement', 'repartition', 'reponse', 'statut'],
     people: ['adresse', 'etiquette', 'mail', 'note', 'statut', 'suivi', 'tel', 'ville'],
     pathways: ['parcours', 'suivi fini'],
     stats: [],
     forms: ['brouillon', 'formulaire'],
-    events: ['demande', 'reponse', 'statut'],
+    events: ['demande', 'emplacement', 'repartition', 'reponse', 'statut'],
   }
 
   it.each(PERMISSIONS)('le droit « %s » seul ne lit que ce qu’il gère', async (permission) => {

@@ -129,7 +129,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
 
   it('un identifiant inconnu rend une liste vide', async () => {
     expect(await read(`groups/${randomUUID()}`)).toEqual({ groupMessages: [], groupMeetings: [] })
-    expect(await read(`events/${randomUUID()}`)).toEqual({ events: [], checkIns: [], registrations: [] })
+    expect(await read(`events/${randomUUID()}`)).toEqual({ events: [], checkIns: [], registrations: [], allocations: [] })
     expect(await read(`people/${randomUUID()}`)).toEqual({ checkIns: [], plans: [], pathwayFollowUps: [] })
   })
 

@@ -20,6 +20,7 @@ import { byLastName, cn, formatDateYear, formatLongDate, formatShortDate, format
 import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
+import { AllocationsSection } from './AllocationsSection'
 import { registrationOpen, seatsLabel } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { registrationsCsv } from './registrationsCsv'
@@ -32,6 +33,7 @@ export function EventRegistrationsPage() {
   const events = useAppStore((s) => s.events)
   const navigate = useNavigate()
   const all = useAppStore((s) => s.registrations)
+  const allocations = useAppStore((s) => s.allocations)
   const checkIns = useAppStore((s) => s.checkIns)
   const timeZone = useAppStore((s) => s.timeZone)
   const peopleById = usePeopleById()
@@ -71,7 +73,7 @@ export function EventRegistrationsPage() {
 
   const exportCsv = () => {
     const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
-    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question), `inscriptions-${name}-${dayFormatter(timeZone)(event.start)}.csv`)
+    downloadCsv(registrationsCsv(registrations, peopleById, settings?.question, allocations.filter((a) => a.eventId === event.id)), `inscriptions-${name}-${dayFormatter(timeZone)(event.start)}.csv`)
   }
 
   return (
@@ -168,6 +170,8 @@ export function EventRegistrationsPage() {
           {can('events') && <AddRegistration eventId={event.id} maxPerSignup={settings.maxPerSignup} question={settings.question} taken={new Set(registrations.map((r) => r.personId))} />}
         </div>
       )}
+
+      {settings && history.ready && <AllocationsSection eventId={event.id} confirmed={confirmed} />}
 
       <EventFormModal open={editing} onClose={() => setEditing(false)} event={event} />
     </>

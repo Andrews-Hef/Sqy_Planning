@@ -238,6 +238,10 @@ async function main() {
   })
   await prisma.resourceBooking.createMany({ data: data.events.flatMap((e) => e.bookings.map((b) => ({ ...b, eventId: e.id }))) })
   await prisma.registration.createMany({ data: data.registrations.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
+  for (const { placements, slots, ...a } of data.allocations) {
+    await prisma.allocation.create({ data: { ...a, slots: { create: slots.map((s, position) => ({ ...s, position })) } } })
+    await prisma.allocationPlacement.createMany({ data: placements.map((p) => ({ ...p, allocationId: a.id })) })
+  }
   await prisma.checkIn.createMany({
     data: data.checkIns.map((c) => ({
       ...c,
