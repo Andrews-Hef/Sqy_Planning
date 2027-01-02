@@ -7,7 +7,7 @@ import { useAppStore } from './useAppStore'
 const plan: Plan = { id: 'p', serviceTypeId: 't', title: 'Culte', series: 'Avent', date: '2027-01-03T09:30:00.000Z', moment: 'morning', items: [], assignments: [] }
 const event = { id: 'e', title: 'Repas', category: 'communaute', start: '2027-01-10T11:30:00.000Z', durationMin: 60, location: '', description: 'Un plat', checkInEnabled: false, bookings: [] } as CalendarEvent
 
-const announcement: Announcement = { id: 'a', title: 'Repas', body: 'Lu', startDate: '2027-01-01', endDate: '2027-01-05', contact: 'Accueil', location: '', audience: '', link: '', channels: ['portail'], status: 'pending', authorId: 'x', createdAt: '2026-12-01T10:00:00.000Z' }
+const announcement: Announcement = { id: 'a', kind: 'information', title: 'Repas', body: 'Lu', startDate: '2027-01-01', endDate: '2027-01-05', contact: 'Accueil', location: '', audience: '', link: '', channels: ['portail'], status: 'pending', authorId: 'x', createdAt: '2026-12-01T10:00:00.000Z' }
 
 /** JSON drops undefined: what the API would really receive. */
 const sent = (body: unknown) => JSON.parse(JSON.stringify(body)) as unknown
@@ -41,7 +41,7 @@ describe('champ vidé à l’écran', () => {
 describe('annonce acceptée ou refusée', () => {
   const { id: _id, authorId: _author, createdAt: _date, ...shown } = announcement
   /** The date and time it has not are sent too: one added since then is a change. */
-  const previous = { ...shown, eventDate: null, eventTime: null, rejectionReason: null }
+  const previous = { ...shown, eventId: null, eventDate: null, eventTime: null, rejectionReason: null }
 
   it('part avec ce que l’écran montrait', async () => {
     const review = vi.spyOn(api.announcements, 'review').mockResolvedValue({ ...announcement, status: 'accepted' })
@@ -190,9 +190,9 @@ describe('tâches et suivis d’un admin rétrogradé', () => {
 })
 
 describe('annonces', () => {
-  const saved: Announcement = { id: 'a', title: 'Repas', body: 'Texte', startDate: '2027-01-01', endDate: '2027-01-10', contact: 'C', location: '', audience: '', link: '', channels: ['portail'], status: 'pending' }
-  const { title, body, startDate, endDate, contact, location, audience, link, channels } = saved
-  const input = { title, body, startDate, endDate, contact, location, audience, link, channels }
+  const saved: Announcement = { id: 'a', kind: 'information', title: 'Repas', body: 'Texte', startDate: '2027-01-01', endDate: '2027-01-10', contact: 'C', location: '', audience: '', link: '', channels: ['portail'], status: 'pending' }
+  const { kind, title, body, startDate, endDate, contact, location, audience, link, channels } = saved
+  const input = { kind, title, body, startDate, endDate, contact, location, audience, link, channels }
 
   it('n’affiche une annonce qu’une fois enregistrée, et transmet le refus au formulaire', async () => {
     useAppStore.setState({ announcements: [saved], error: null })

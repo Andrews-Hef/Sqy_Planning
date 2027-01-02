@@ -1,5 +1,5 @@
 import type { Announcement } from '@rassemble/shared'
-import { CalendarDays, Check, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
+import { CalendarDays, Check, CopyPlus, Download, Megaphone, Pencil, Plus, Projector, Trash2, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { RefuseModal } from '../../components/requests/RefuseModal'
 import { RequestAuthor } from '../../components/requests/RequestAuthor'
@@ -12,12 +12,13 @@ import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { Tabs, type TabItem } from '../../components/ui/Tabs'
 import { todayIn } from '../../lib/churchTime'
 import { downloadBlob } from '../../lib/download'
+import type { AnnouncementInput } from '../../lib/api'
 import { plural } from '../../lib/format'
 import { useHistory, type History } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnouncementCard } from './AnnouncementCard'
 import { AnnouncementForm, EditAnnouncementForm } from './AnnouncementForm'
-import { announcementText, projectionText } from './announcementUtils'
+import { announcementText, nextOf, projectionText } from './announcementUtils'
 import { CopyButton } from './CopyButton'
 import { WeeklyAnnouncements } from './WeeklyAnnouncements'
 
@@ -32,7 +33,8 @@ export function AnnouncementsPage() {
   const timeZone = useAppStore((s) => s.timeZone)
   const [tab, setTab] = useState<Tab>('pending')
   const [weekly, setWeekly] = useState(false)
-  const [creating, setCreating] = useState(false)
+  /** What the new one starts from: nothing, or an earlier one. */
+  const [creating, setCreating] = useState<Partial<AnnouncementInput> | null>(null)
   /** Here and not in its card: when somebody accepts it meanwhile, the card changes tab but the form stays. */
   const [editing, setEditing] = useState<Announcement | null>(null)
   /** Also here, with the announcement as it was read. Kept once closed: the reason typed is still there after reading it again. */
@@ -77,7 +79,7 @@ export function AnnouncementsPage() {
             <Button variant="secondary" onClick={() => setPreparingProjection(true)}>
               <Projector className="size-4" /> Préparer la projection
             </Button>
-            <Button onClick={() => setCreating(true)}>
+            <Button onClick={() => setCreating({})}>
               <Plus className="size-4" /> Nouvelle annonce
             </Button>
           </div>
@@ -99,20 +101,21 @@ export function AnnouncementsPage() {
           <div className="space-y-3">
             <h2 className="sr-only">{tabs.find((t) => t.id === tab)?.label}</h2>
             {list.map((a) => (
-              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} onRefuse={() => setRefusal({ read: a, open: true })} />
+              <AdminAnnouncement key={a.id} announcement={a} onEdit={() => setEditing(a)} onReuse={() => setCreating(nextOf(a, todayIn(timeZone)))} onRefuse={() => setRefusal({ read: a, open: true })} />
             ))}
           </div>
         )}
       </Tabs>
 
       {weekly && <WeeklyAnnouncements announcements={announcements} timeZone={timeZone} onClose={() => setWeekly(false)} />}
-      <Modal open={creating} onClose={() => setCreating(false)} title="Nouvelle annonce (acceptée)" size="lg">
+      <Modal open={creating !== null} onClose={() => setCreating(null)} title="Nouvelle annonce (acceptée)" size="lg">
         <AnnouncementForm
+          initial={creating ?? undefined}
           submitLabel="Publier l’annonce"
-          onCancel={() => setCreating(false)}
+          onCancel={() => setCreating(null)}
           onSubmit={async (input, id) => {
             await addAnnouncement(input, id)
-            setCreating(false)
+            setCreating(null)
             setTab('current')
           }}
         />
@@ -177,7 +180,7 @@ function ProjectionModal({ announcements, history, timeZone, onClose }: { announ
   )
 }
 
-function AdminAnnouncement({ announcement: a, onEdit, onRefuse }: { announcement: Announcement; onEdit: () => void; onRefuse: () => void }) {
+function AdminAnnouncement({ announcement: a, onEdit, onReuse, onRefuse }: { announcement: Announcement; onEdit: () => void; onReuse: () => void; onRefuse: () => void }) {
   const acceptAnnouncement = useAppStore((s) => s.acceptAnnouncement)
   const removeAnnouncement = useAppStore((s) => s.removeAnnouncement)
 
@@ -201,6 +204,11 @@ function AdminAnnouncement({ announcement: a, onEdit, onRefuse }: { announcement
       <Button size="sm" variant="secondary" aria-label={`Corriger « ${a.title} »`} onClick={onEdit}>
         <Pencil className="size-4" /> Corriger
       </Button>
+      {a.status === 'accepted' && (
+        <Button size="sm" variant="secondary" aria-label={`Reprendre « ${a.title} »`} title="En publier une nouvelle à partir de celle-ci" onClick={onReuse}>
+          <CopyPlus className="size-4" /> Reprendre
+        </Button>
+      )}
       <CopyButton text={announcementText(a, 'culte')} label="Copier pour le culte" about={a.title} />
       <CopyButton text={announcementText(a, 'site')} label="Copier pour le site" about={a.title} />
       <Button

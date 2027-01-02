@@ -62,7 +62,7 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
         </Button>
       )}
       {!readOnly && plan.items.length > 0 && (
-        <Button size="sm" variant="ghost" className="mt-2" aria-label={`Déroulé et technique : ${about}`} onClick={() => setSheet(true)}>
+        <Button size="sm" variant="ghost" className="mt-2 -ml-3" aria-label={`Déroulé et technique : ${about}`} onClick={() => setSheet(true)}>
           <ListOrdered className="size-4" /> Déroulé et technique
         </Button>
       )}

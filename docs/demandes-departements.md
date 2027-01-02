@@ -46,7 +46,7 @@ Cet ordre est un exemple modifiable. Déplacer une étape change son ordre d’a
 
 ## Préparer les annonces de la semaine
 
-Pour échanger avec l’équipe, utiliser le volet **Communication**. Pour proposer directement un texte à diffuser, suivre le lien vers le **formulaire d’annonce**. Seules les annonces saisies dans l’outil Annonces alimentent la synthèse. Aucun échange privé n’y est recopié automatiquement.
+Pour échanger avec l’équipe, utiliser le volet **Communication**. Pour proposer directement un texte à diffuser, ouvrir **Actualités → Proposer**. Seules les annonces saisies dans l’outil Annonces alimentent la synthèse. Aucun échange privé n’y est recopié automatiquement.
 
 Dans **Annonces → Préparer la semaine**, choisir une semaine du lundi au dimanche, éventuellement un jour et un support. Les annonces encore à relire sont séparées. La synthèse retient une seule fois chaque annonce acceptée dont la période de diffusion recoupe la sélection, même si elle a commencé le mois précédent. Elle exclut les champs Contact et Lien. Relire le contenu libre avant de le copier. La copie ne déclenche aucun envoi.
 

@@ -1,17 +1,19 @@
 import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
-import { useState, type FormEvent } from 'react'
+import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
-import { Field, Input, Textarea } from '../../components/ui/Field'
+import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { changesSince } from '../../lib/changes'
 import { todayIn } from '../../lib/churchTime'
-import { cn } from '../../lib/format'
+import { cn, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { announcementInput, CHANNELS, LIMITS } from './announcementUtils'
+import { announcementInput, CHANNELS, KINDS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
+  kind: 'information',
+  eventId: undefined,
   title: '',
   body: '',
   startDate: '',
@@ -24,6 +26,12 @@ const EMPTY: AnnouncementInput = {
   link: '',
   channels: [],
 }
+
+const chip = (on: boolean) =>
+  cn(
+    'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition',
+    on ? 'border-(--accent) bg-(--accent)/10 text-ink' : 'border-line text-ink-soft hover:bg-(--accent)/5',
+  )
 
 /** What is wrong with the form, field by field (the API checks the same rules, and the link). */
 function problems(d: AnnouncementInput, member: boolean, today: string) {
@@ -42,6 +50,8 @@ function problems(d: AnnouncementInput, member: boolean, today: string) {
 
 interface Props {
   announcement?: Announcement
+  /** A new one, already partly filled in. */
+  initial?: Partial<AnnouncementInput>
   /** Members cannot pick an end date in the past. */
   member?: boolean
   submitLabel: string
@@ -51,10 +61,13 @@ interface Props {
 }
 
 /** The announcement form, for members (proposal) and admins (direct creation or correction). */
-export function AnnouncementForm({ announcement, member = false, submitLabel, onSubmit, onCancel }: Props) {
-  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? announcementInput(announcement) : EMPTY)
+export function AnnouncementForm({ announcement, initial, member = false, submitLabel, onSubmit, onCancel }: Props) {
+  const [draft, setDraft] = useState<AnnouncementInput>(announcement ? announcementInput(announcement) : { ...EMPTY, ...initial })
   const [tried, setTried] = useState(false)
   const { error, setError, saving, save } = useSave()
+  const id = useId()
+  /** An event of the calendar brings its own date and place; what a member proposes with a date is an event. */
+  const dated = !draft.eventId && !(member && !announcement)
   const set = <K extends keyof AnnouncementInput>(k: K, v: AnnouncementInput[K]) => setDraft((d) => ({ ...d, [k]: v }))
   const today = todayIn(useAppStore((s) => s.timeZone))
   const errors = problems(draft, member, today)
@@ -67,7 +80,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
     setTried(true)
     setError('')
     if (Object.keys(errors).length) return
-    const input = {
+    const input: AnnouncementInput = {
       ...draft,
       title: draft.title.trim(),
       body: draft.body.trim(),
@@ -95,6 +108,21 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       </Field>
 
       <fieldset>
+        <legend className="mb-1.5 text-sm font-medium text-ink">De quoi s’agit-il ?</legend>
+        <div className="flex flex-wrap gap-2">
+          {KINDS.map((k) => (
+            <label key={k.id} className={chip(draft.kind === k.id)}>
+              <input type="radio" name={`${id}-kind`} checked={draft.kind === k.id} onChange={() => set('kind', k.id)} className="accent-(--accent)" />
+              {k.label}
+            </label>
+          ))}
+        </div>
+        {draft.kind === 'priere' && <p className="mt-2 text-sm text-ink-soft">Demandez leur accord aux personnes citées. Évitez « Sur le site » : tout le monde peut le lire.</p>}
+      </fieldset>
+
+      {!member && <EventField value={draft.eventId} onChange={(v) => set('eventId', v)} />}
+
+      <fieldset>
         <legend className="mb-1.5 text-sm font-medium text-ink">Période de diffusion * (premier et dernier jour compris)</legend>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Field label="Du" error={show('startDate')}>
@@ -114,10 +142,7 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
             return (
               <label
                 key={c.id}
-                className={cn(
-                  'inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium transition',
-                  on ? 'border-(--accent) bg-(--accent)/10 text-ink' : 'border-line text-ink-soft hover:bg-(--accent)/5',
-                )}
+                className={chip(on)}
               >
                 <input type="checkbox" checked={on} onChange={() => toggle(c.id)} className="accent-(--accent)" />
                 {c.label}
@@ -133,19 +158,23 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
       </Field>
 
       <details className="rounded-2xl border border-line px-4 py-3" open={Boolean(announcement?.eventDate || announcement?.location || announcement?.audience || announcement?.link)}>
-        <summary className="cursor-pointer text-sm font-medium">Détails facultatifs : événement, public, lien</summary>
+        <summary className="cursor-pointer text-sm font-medium">Détails facultatifs : {dated ? 'date, lieu, ' : ''}public, lien</summary>
         <div className="mt-3 space-y-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Field label="Date de l’événement" error={show('eventDate')}>
-              <Input type="date" value={draft.eventDate ?? ''} onChange={(e) => set('eventDate', e.target.value || undefined)} />
-            </Field>
-            <Field label="Heure">
-              <Input type="time" value={draft.eventTime ?? ''} onChange={(e) => set('eventTime', e.target.value || undefined)} />
-            </Field>
-          </div>
-          <Field label="Lieu">
-            <Input value={draft.location} onChange={(e) => set('location', e.target.value)} maxLength={LIMITS.location} />
-          </Field>
+          {dated && (
+            <>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Date de l’événement" error={show('eventDate')}>
+                  <Input type="date" value={draft.eventDate ?? ''} onChange={(e) => set('eventDate', e.target.value || undefined)} />
+                </Field>
+                <Field label="Heure">
+                  <Input type="time" value={draft.eventTime ?? ''} onChange={(e) => set('eventTime', e.target.value || undefined)} />
+                </Field>
+              </div>
+              <Field label="Lieu">
+                <Input value={draft.location} onChange={(e) => set('location', e.target.value)} maxLength={LIMITS.location} />
+              </Field>
+            </>
+          )}
           <Field label="Public concerné">
             <Input value={draft.audience} onChange={(e) => set('audience', e.target.value)} maxLength={LIMITS.audience} placeholder="Ex. Jeunes de 15 à 25 ans" />
           </Field>
@@ -164,6 +193,26 @@ export function AnnouncementForm({ announcement, member = false, submitLabel, on
         <Button type="submit" disabled={saving}>{submitLabel}</Button>
       </div>
     </form>
+  )
+}
+
+/** The event of the calendar it is about: its date, time and place are never typed twice, and follow it. */
+function EventField({ value, onChange }: { value?: string; onChange: (id?: string) => void }) {
+  const events = useAppStore((s) => s.events)
+  const choices = events.filter((e) => e.id === value || isUpcoming(e.start))
+  if (choices.length === 0) return null
+  return (
+    <Field label="Événement de l’agenda">
+      <Select value={value ?? ''} onChange={(e) => onChange(e.target.value || undefined)}>
+        <option value="">Aucun</option>
+        {choices.map((e) => (
+          <option key={e.id} value={e.id}>
+            {formatShortDate(e.start)}, {formatTime(e.start)} : {e.title}
+          </option>
+        ))}
+      </Select>
+      <span className="mt-1 block text-xs text-ink-soft">La date, l’heure et le lieu sont repris de l’événement, et suivent s’il change.</span>
+    </Field>
   )
 }
 

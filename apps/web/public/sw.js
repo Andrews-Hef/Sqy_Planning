@@ -42,13 +42,13 @@ const SERVICE = {
   title: 'Rappel de service',
   body: 'Vous avez un service bientôt. Ouvrez Rassemble pour voir le jour ou répondre.',
   tag: 'service',
-  page: '/portal/schedule',
+  page: '/portal/agenda',
 }
 const ANNOUNCEMENT = {
   title: 'Nouvelle annonce',
-  body: 'Il y a du nouveau dans les annonces. Ouvrez Rassemble pour les lire.',
+  body: 'Il y a du nouveau dans les actualités. Ouvrez Rassemble pour les lire.',
   tag: 'announcement',
-  page: '/portal/announcements',
+  page: '/portal/news',
 }
 
 self.addEventListener('push', (event) => {

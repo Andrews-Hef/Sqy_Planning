@@ -59,7 +59,7 @@ Facultatif. Sans ces deux réglages, rien n'est envoyé et la carte « Mes notif
 
 1. Dans le `.env` du serveur : `PUSH_PRIVATE_KEY` reçoit le résultat de `openssl rand -hex 32`, `PUSH_CONTACT` l'adresse `https://` du site.
 2. Relancer l'API : `docker compose -f docker-compose.prod.yml up -d`.
-3. Dans le portail, Planning ou Annonces, « Mes notifications », cocher ce qu'on veut recevoir sur cet appareil. Sur iPhone et iPad, ouvrir d'abord Rassemble depuis l'écran d'accueil.
+3. Dans le portail, Mon agenda → « Mes notifications », cocher ce qu'on veut recevoir sur cet appareil. Sur iPhone et iPad, ouvrir d'abord Rassemble depuis l'écran d'accueil.
 
 Garder cette clé : en changer oblige chacun à réactiver ses rappels. Le serveur doit pouvoir joindre en HTTPS les services de Google, Apple, Mozilla et Microsoft. Ils apprennent qu'un appareil reçoit un signal, jamais pourquoi : le message est une seule lettre, chiffrée.
 

@@ -50,8 +50,9 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 **3. Le développement**
 
 - [x] Design des écrans : une couleur par rubrique, sur toutes les pages.
-- [x] Rappels aux bénévoles par notification, activés par chacun sur son appareil (Portail, Planning).
+- [x] Rappels aux bénévoles par notification, activés par chacun sur son appareil (Portail, Mon agenda).
 - [x] Notifications des nouvelles annonces, au choix de chacun.
+- [x] Portail : « Mon agenda » réunit ce à quoi chacun s'est engagé, « Actualités » réunit annonces et événements. Une annonce peut être reliée à un événement, ou être un sujet de prière.
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [x] Automatisations, fichiers des chants et des groupes, sortie sécurisée des enfants.

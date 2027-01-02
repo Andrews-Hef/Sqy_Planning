@@ -886,6 +886,7 @@ model CalendarEvent {
   registrations Registration[]
   request       EventRequest?
   headcount     Headcount?
+  announcements Announcement[]
 
   @@index([start])
   @@map("events")
@@ -1156,8 +1157,17 @@ enum AnnouncementChannel {
 }
 
 /// Annonce proposée par un membre (ou créée par un admin), à diffuser entre deux dates incluses.
+enum AnnouncementKind {
+  information
+  priere
+}
+
 model Announcement {
   id              String                @id @default(uuid())
+  kind            AnnouncementKind      @default(information)
+  /// Événement de l'agenda annoncé : la date, l'heure et le lieu ci-dessous sont alors les siens, recopiés à chaque changement.
+  eventId         String?
+  event           CalendarEvent?        @relation(fields: [eventId], references: [id], onDelete: Cascade)
   title           String
   body            String
   /// Premier et dernier jour de diffusion (inclus, fuseau APP_TIME_ZONE).
@@ -1188,6 +1198,7 @@ model Announcement {
 
   @@index([status, startDate])
   @@index([authorId])
+  @@index([eventId])
   @@map("announcements")
 }
 

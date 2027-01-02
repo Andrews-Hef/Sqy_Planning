@@ -27,9 +27,10 @@
  * them (lockPlansOf), and before their items.
  *
  * Taken alone, hence outside this order: one type of
- * service (setup.controller.ts), one room or equipment (resources.controller.ts), one announcement, one headcount, one
+ * service (setup.controller.ts), one room or equipment (resources.controller.ts), one headcount, one
  * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
  * the import of songs.
+ * One announcement comes after the event it is about (announcements.controller.ts), as when that event moves.
  * One gift comes after the fiche it is given to (giving.controller.ts), as when a fiche is deleted.
  */
 import { Prisma } from '../generated/prisma/client'

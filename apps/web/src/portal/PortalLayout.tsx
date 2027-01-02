@@ -1,4 +1,4 @@
-import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, Megaphone, MessagesSquare, Ticket, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, CalendarCheck, HandCoins, House, KeyRound, LogOut, Megaphone, MessagesSquare, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
 import { colorOf, type ModuleId } from '../app/modules'
@@ -17,9 +17,8 @@ import { InstallHelp } from './InstallHelp'
 
 const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; module: ModuleId }[] = [
   { to: '/portal', label: 'Accueil', icon: House, end: true, module: 'home' },
-  { to: '/portal/schedule', label: 'Planning', icon: CalendarCheck, end: false, module: 'services' },
-  { to: '/portal/announcements', label: 'Annonces', icon: Megaphone, end: false, module: 'announcements' },
-  { to: '/portal/events', label: 'Événements', icon: Ticket, end: false, module: 'calendar' },
+  { to: '/portal/agenda', label: 'Mon agenda', icon: CalendarCheck, end: false, module: 'calendar' },
+  { to: '/portal/news', label: 'Actualités', icon: Megaphone, end: false, module: 'announcements' },
   { to: '/portal/groups', label: 'Groupes', icon: MessagesSquare, end: false, module: 'groups' },
   { to: '/portal/give', label: 'Don', icon: HandCoins, end: false, module: 'giving' },
 ]
@@ -108,15 +107,14 @@ export function PortalLayout() {
 
       {/* Mobile tab bar */}
       <nav aria-label="Portail" className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-30 flex glass rounded-4xl p-1.5 sm:hidden">
-        {/* No room for a sixth: the home page has a card for giving. */}
-        {tabs.filter((t) => t.module !== 'giving').map((t) => (
+        {tabs.map((t) => (
           <NavLink
             key={t.to}
             to={t.to}
             end={t.end}
             style={accentStyle(colorOf(t.module))}
             className={({ isActive }) =>
-              cn('flex flex-1 flex-col items-center gap-0.5 py-1 text-xs font-semibold', isActive ? 'text-(--accent)' : 'text-ink-soft')
+              cn('flex flex-auto flex-col items-center gap-0.5 py-1 text-xs font-semibold whitespace-nowrap', isActive ? 'text-(--accent)' : 'text-ink-soft')
             }
           >
             {({ isActive }) => (

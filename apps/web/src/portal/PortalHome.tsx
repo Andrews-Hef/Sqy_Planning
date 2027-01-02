@@ -6,16 +6,15 @@ import { AccentZone } from '../components/ui/AccentZone'
 import { EmptyCard } from '../components/ui/Card'
 import { LinkCard } from '../components/ui/LinkCard'
 import { accentStyle } from '../lib/accent'
-import { todayIn } from '../lib/churchTime'
-import { isUpcoming, plural } from '../lib/format'
-import { isShownOn } from '../modules/announcements/announcementUtils'
-import { useCalendarEntries } from '../modules/calendar/calendarUtils'
+import { plural } from '../lib/format'
 import { useAppStore } from '../store/useAppStore'
+import { AgendaItemCard } from './AgendaItemCard'
+import { newsItems } from './news'
 import { NewsCard } from './NewsCard'
 import { MyDataCard } from './MyDataCard'
 import { OpenForms } from './OpenForms'
 import { ScheduleCard } from './ScheduleCard'
-import { useMySchedule } from './useMySchedule'
+import { useMyAgenda } from './useMyAgenda'
 import { useOpenForms } from './useOpenForms'
 
 export function PortalHome() {
@@ -23,16 +22,13 @@ export function PortalHome() {
   const groups = useAppStore((s) => s.groups)
   const openForms = useOpenForms()
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
-  const entries = useCalendarEntries()
-  const { upcoming } = useMySchedule()
+  const { items, toAnswer: pending } = useMyAgenda()
+  const events = useAppStore((s) => s.events)
   const announcements = useAppStore((s) => s.announcements)
-  const today = todayIn(useAppStore((s) => s.timeZone))
-  const shown = announcements.filter((a) => isShownOn(a, today))
+  const news = newsItems(announcements, events, useAppStore((s) => s.timeZone))
 
   const myGroups = groups.filter((g) => me && g.memberIds.includes(me.id))
-  const pending = upcoming.filter((x) => x.assignment.status === 'pending')
-  const next = upcoming.find((x) => x.assignment.status === 'confirmed')
-  const events = entries.filter((e) => isUpcoming(e.start))
+  const [next] = items
 
   return (
     <div className="space-y-9">
@@ -40,12 +36,12 @@ export function PortalHome() {
         <h1 className="text-3xl font-bold tracking-tight">Bonjour {me?.firstName}</h1>
         {/* Said again after each answer: the card just answered leaves the first list. */}
         <p className="mt-1 text-ink-soft" aria-live="polite">
-          {pending.length > 0 ? `${plural(pending.length, 'service attend', 'services attendent')} votre réponse.` : upcoming.length > 0 && 'Vous avez répondu à toutes les demandes de service.'}
+          {pending.length > 0 ? `${plural(pending.length, 'service attend', 'services attendent')} votre réponse.` : items.length > 0 && `${plural(items.length, 'rendez-vous prévu', 'rendez-vous prévus')} dans votre agenda.`}
         </p>
       </div>
 
       {pending.length > 0 && (
-        <Section module="services" title="À vous de répondre" link={pending.length > 2 ? '/portal/schedule' : undefined} linkLabel={`Voir les ${pending.length} demandes`}>
+        <Section module="services" title="À vous de répondre" link={pending.length > 2 ? '/portal/agenda' : undefined} linkLabel={`Voir les ${pending.length} demandes`}>
           <div className="space-y-3">
             {pending.slice(0, 2).map((x) => (
               <ScheduleCard key={x.assignment.id} item={x} />
@@ -54,11 +50,11 @@ export function PortalHome() {
         </Section>
       )}
 
-      <NewsCard announcements={shown} events={events} />
+      <NewsCard {...news} />
 
       {(next || pending.length === 0) && (
-        <Section module="services" title="Mon prochain service" link="/portal/schedule" linkLabel="Tout mon planning">
-          {next ? <ScheduleCard key={next.assignment.id} item={next} /> : <EmptyCard>Aucun service prévu pour le moment.</EmptyCard>}
+        <Section module="calendar" title="Mon prochain rendez-vous" link="/portal/agenda" linkLabel="Tout mon agenda">
+          {next ? <AgendaItemCard key={next.id} item={next} /> : <EmptyCard>Rien de prévu pour le moment.</EmptyCard>}
         </Section>
       )}
 

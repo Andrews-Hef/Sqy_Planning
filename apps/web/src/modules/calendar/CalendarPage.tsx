@@ -1,6 +1,6 @@
 import { useAccess } from '../../app/useAccess'
 import type { CalendarEvent } from '@rassemble/shared'
-import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, FileUp, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, FileUp, MapPin, Megaphone, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SabbathCard } from '../../components/SabbathCard'
@@ -15,6 +15,7 @@ import { cn, formatLongDate, formatMonth, formatShortDate, formatTime, formatTim
 import { bothHistories, useHistory, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { AnnounceEventModal } from '../announcements/AnnounceEventModal'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
@@ -37,6 +38,7 @@ export function CalendarPage() {
   const [importing, setImporting] = useState(false)
   const [opened, setOpened] = useState<CalendarEntry | null>(null)
   const [editing, setEditing] = useState<CalendarEvent | null>(null)
+  const [announcing, setAnnouncing] = useState<CalendarEvent | null>(null)
 
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
@@ -170,7 +172,12 @@ export function CalendarPage() {
           setOpened(null)
           setEditing(event)
         }}
+        onAnnounce={(event) => {
+          setOpened(null)
+          setAnnouncing(event)
+        }}
       />
+      {announcing && <AnnounceEventModal event={announcing} onClose={() => setAnnouncing(null)} />}
       <EventFormModal open={editing !== null} onClose={() => setEditing(null)} event={editing ?? undefined} />
     </>
   )
@@ -199,7 +206,7 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
   )
 }
 
-function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void }) {
+function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void; onAnnounce: (event: CalendarEvent) => void }) {
   const { can } = useAccess()
   const removeEvent = useAppStore((s) => s.removeEvent)
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
@@ -207,8 +214,10 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
   const resources = useAppStore((s) => s.resources)
   const headcounts = useAppStore((s) => s.headcounts)
+  const announcements = useAppStore((s) => s.announcements)
   const { error, saving, save } = useSave()
   if (!entry) return null
+  const announced = event && announcements.filter((a) => a.eventId === event.id)
   const booked = (event?.bookings ?? [])
     .map((b) => {
       const r = resources.find((x) => x.id === b.resourceId)
@@ -217,7 +226,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
     .filter(Boolean)
   const cat = EVENT_CATEGORIES[entry.category]
   const remove = async () => {
-    if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${deletionNotice(headcounts, entry.id)}`)) return
+    if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${announced?.length ? ' Son annonce sera supprimée aussi.' : ''}${deletionNotice(headcounts, entry.id)}`)) return
     if (await save(() => removeEvent(entry.id))) onClose()
   }
 
@@ -236,6 +245,11 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
           {can('events') && event && (
             <Button variant="secondary" onClick={() => onEdit(event)}>
               <Pencil className="size-4" /> Modifier
+            </Button>
+          )}
+          {can('announcements') && event && isUpcoming(event.start) && announced?.length === 0 && (
+            <Button variant="secondary" onClick={() => onAnnounce(event)}>
+              <Megaphone className="size-4" /> Annoncer
             </Button>
           )}
           {can('planning') && entry.kind === 'plan' && (
@@ -271,6 +285,11 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
             <UserCheck className="size-4" /> {history.ready ? plural(attendance, 'présence enregistrée', 'présences enregistrées') : <HistoryPending inline error={history.error} retry={history.retry} />}
           </div>
         )}
+        {announced?.map((a) => (
+          <div key={a.id} className="flex items-center gap-2">
+            <Megaphone className="size-4 shrink-0" /> <span className="min-w-0">Annoncé du {formatShortDate(a.startDate)} au {formatShortDate(a.endDate)}</span>
+          </div>
+        ))}
         {event?.registration && (
           <div className="flex items-center gap-2">
             <Ticket className="size-4" /> {seatsLabel(event.registration)}

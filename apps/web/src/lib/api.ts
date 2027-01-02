@@ -166,7 +166,7 @@ export type AccessRoleInput = Omit<AccessRole, 'id'>
 /** What a member types in the announcement form (status and author are set by the server). */
 export type AnnouncementInput = Pick<
   Announcement,
-  'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
+  'kind' | 'eventId' | 'title' | 'body' | 'startDate' | 'endDate' | 'contact' | 'eventDate' | 'eventTime' | 'location' | 'audience' | 'link' | 'channels'
 >
 
 /** What the group's leader types: date and times on the church's clock. */

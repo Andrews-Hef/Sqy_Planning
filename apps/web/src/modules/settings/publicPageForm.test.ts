@@ -6,6 +6,7 @@ const settings: PublicPageSettings = { enabled: false, intro: '', schedule: '', 
 const organization: Organization = { name: 'Église test', city: 'Lyon', email: 'secret@exemple.fr', phone: '04', website: '', address: '1 rue X', donationUrl: 'https://pay.sumup.com/b2c/QEXEMPLE', sunsetCity: '' }
 const announcement: Announcement = {
   id: 'a1',
+  kind: 'information',
   title: 'Repas',
   body: 'Texte',
   startDate: '2026-12-20',

@@ -48,7 +48,7 @@ function Dialog({ onClose, title, children, footer, size = 'md' }: Props) {
           </IconButton>
         </div>
         <div className="px-5 py-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        {footer && <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
       </div>
     </div>,
     document.body,
