@@ -1182,8 +1182,11 @@ export interface ImportRow {
 }
 
 export interface ImportPreview {
-  encoding: 'utf-8' | 'windows-1252' | 'utf-16'
-  delimiter: ',' | ';' | '\t'
+  /** Of a text file. */
+  encoding?: 'utf-8' | 'windows-1252' | 'utf-16'
+  delimiter?: ',' | ';' | '\t'
+  /** Of an Excel file: the sheet that was read. */
+  sheet?: string
   headers: string[]
   mapping: ImportMapping
   /** About the columns: several possible ones for a field, or left out although they are filled. */

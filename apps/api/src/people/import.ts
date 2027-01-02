@@ -6,6 +6,7 @@ import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget
 import { ageOn } from '../common/days'
 import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
+import { isWorkbook, readXlsx } from './xlsx'
 import type { StoredValue } from './custom-fields'
 
 export const MAX_ROWS = 1000
@@ -284,11 +285,41 @@ export interface AnalyzedRow extends ImportRow {
 }
 
 export interface ReadFile {
-  encoding: CsvEncoding
-  delimiter: CsvDelimiter
+  /** Of a text file. An Excel file has a sheet instead. */
+  encoding?: CsvEncoding
+  delimiter?: CsvDelimiter
+  sheet?: string
+  /** What was left out of the file before reading its columns. */
+  notices: string[]
   headers: string[]
   rows: string[][]
   lines: number[]
+}
+
+/** Not a text, or a damaged one. The database refuses this character. */
+const unreadable = (format: string) => new CsvError(`Le fichier contient des caractères illisibles. Enregistrez-le de nouveau en ${format}.`)
+
+function readText(bytes: Buffer) {
+  const { text, encoding } = decodeCsv(bytes)
+  if (text.includes('\0')) throw unreadable('CSV (UTF-8)')
+  return { encoding, notices: [], ...parseCsv(text) }
+}
+
+/** Rows a title may take above the table. */
+const MAX_TITLE_ROWS = 10
+
+function readWorkbook(bytes: Buffer) {
+  const { sheet, others, rows, lines } = readXlsx(bytes, MAX_ROWS + MAX_TITLE_ROWS)
+  if (rows.some((r) => r.some((c) => c.includes('\0')))) throw unreadable('Excel (.xlsx)')
+  const notices = others.length ? [`Seule la feuille « ${sheet} » est lue. Pour importer aussi ${quoteAll(others)}, mettez chaque feuille dans son propre fichier.`] : []
+  // A name alone above the table (Numbers adds one): an import always needs several columns.
+  const top = rows.slice(0, MAX_TITLE_ROWS + 1).findIndex((r) => r.filter((c) => c.trim()).length > 1)
+  if (top > 0) {
+    notices.push(`Les titres des colonnes sont lus sur la ligne ${lines[top]}. Ignoré au-dessus : ${quoteAll(rows.slice(0, top).map((r) => r.find((c) => c.trim())!.trim().slice(0, 80)))}.`)
+    rows.splice(0, top)
+    lines.splice(0, top)
+  }
+  return { sheet, notices, rows, lines }
 }
 
 /** base64 → headers and data rows. Throws CsvError with a French message. */
@@ -296,10 +327,7 @@ export function readFile(base64: string): ReadFile {
   const bytes = Buffer.from(base64, 'base64')
   if (bytes.length === 0) throw new CsvError('Le fichier est vide.')
   if (bytes.length > MAX_BYTES) throw new CsvError(TOO_BIG)
-  const { text, encoding } = decodeCsv(bytes)
-  // Not a text file, or a damaged one. The database refuses this character.
-  if (text.includes('\0')) throw new CsvError('Le fichier contient des caractères illisibles. Enregistrez-le de nouveau en CSV (UTF-8).')
-  const { delimiter, rows, lines } = parseCsv(text)
+  const { rows, lines, ...source } = isWorkbook(bytes) ? readWorkbook(bytes) : readText(bytes)
   if (rows.length === 0) throw new CsvError('Le fichier est vide.')
   const [headers, ...data] = rows
   if (data.length === 0) throw new CsvError('Le fichier ne contient que la ligne de titres.')
@@ -309,7 +337,7 @@ export function readFile(base64: string): ReadFile {
       `Le fichier contient ${thousands(data.length)} lignes : ${thousands(MAX_ROWS)} au maximum par import. Découpez-le en ${files} fichiers de ${thousands(MAX_ROWS)} lignes au plus, en recopiant la ligne de titres en haut de chacun, puis importez-les l’un après l’autre.`,
     )
   }
-  return { encoding, delimiter, headers: headers.map((h) => unneutralize(h.trim()).trim()), rows: data, lines: lines.slice(1) }
+  return { ...source, headers: headers.map((h) => unneutralize(h.trim()).trim()), rows: data, lines: lines.slice(1) }
 }
 
 const nameKey = (p: { firstName: string; lastName: string }) => `${fold(p.firstName)}|${fold(p.lastName)}`
