@@ -172,6 +172,9 @@ type New<T extends { id: string }> = Omit<T, 'id'> & { id?: string }
 
 export type AccessRoleInput = Omit<AccessRole, 'id'>
 
+/** `accessRoleIds`: delegated roles, for a member only. */
+export type AccountInput = Pick<Account, 'personId' | 'email' | 'role' | 'accessRoleIds'>
+
 /** What a member types in the announcement form (status and author are set by the server). */
 export type AnnouncementInput = Pick<
   Announcement,
@@ -280,7 +283,7 @@ export const api = {
     get<JournalPage>(`/journal?${new URLSearchParams({ ...filters, ...(cursor && { cursor: String(cursor) }) })}`),
 
   accounts: {
-    create: (a: { personId: string; email: string; role: Role }) => post<{ account: Account; link: AccountLink }>('/accounts', a),
+    create: (a: AccountInput) => post<{ account: Account; link: AccountLink }>('/accounts', a),
     update: (id: string, a: { email?: string; role?: Role }) => patch<Account>(`/accounts/${id}`, a),
     setAccessRoles: (id: string, accessRoleIds: string[], previous: string[]) =>
       request<Account>('PUT', `/accounts/${id}/access-roles`, { accessRoleIds, previous: { accessRoleIds: previous } }),

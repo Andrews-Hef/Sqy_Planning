@@ -1,5 +1,5 @@
 import type { Account, AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
-import { api, type AccessRoleInput } from '../lib/api'
+import { api, type AccessRoleInput, type AccountInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
 import { put, uid, type Slice } from './slice'
@@ -14,7 +14,7 @@ export interface SettingsActions {
   updatePublicPage: (patch: Changes<PublicPageSettings>) => Promise<void>
 
   // Accounts (admin). Not optimistic: the server creates the one-time link.
-  createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
+  createAccount: (input: AccountInput) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
   /** Who sees the gifts. */
   setDonationsAccess: (id: string, seesDonations: boolean) => Promise<void>

@@ -1,6 +1,7 @@
-import type { AccountLink, Person, Role } from '@rassemble/shared'
-import { KeyRound, Link2, Mail, ShieldCheck, UserMinus } from 'lucide-react'
+import type { Account, AccountLink, Person } from '@rassemble/shared'
+import { KeyRound, Link2, Mail, ShieldCheck, SlidersHorizontal, UserMinus } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
@@ -11,10 +12,10 @@ import { formatDateYear, formatRelative, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
+import { PermissionSummary, RoleAssignmentEditor, RolePicker } from '../settings/AccessRoleForms'
+import { ACCESS_LEVELS, accessLevel, assignedRoles, effectivePermissions, someMissing, type AccessLevel } from '../settings/accessRoles'
 import { assigneeLossNotice } from '../tasks/taskUtils'
 import { ViewAsButton } from './ViewAsButton'
-
-const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Super-administrateur' }
 
 /** Who can sign in to the app, from a person's page (admins only). */
 export function AccessCard({ person, tasksReady }: { person: Person; tasksReady: boolean }) {
@@ -25,16 +26,34 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
   const createAccount = useAppStore((s) => s.createAccount)
   const updateAccount = useAppStore((s) => s.updateAccount)
   const newAccountLink = useAppStore((s) => s.newAccountLink)
+  const setAccountAccessRoles = useAppStore((s) => s.setAccountAccessRoles)
   const removeAccount = useAppStore((s) => s.removeAccount)
 
   const [email, setEmail] = useState(person.email ?? '')
-  const [role, setRole] = useState<Role>('member')
+  const [level, setLevel] = useState<AccessLevel>('member')
+  const [roleIds, setRoleIds] = useState<string[]>([])
+  /** As it was when its roles were opened: they are compared to it. */
+  const [assigning, setAssigning] = useState<Account>()
   const [link, setLink] = useState<{ link: AccountLink; kind: 'invite' | 'reset' } | null>(null)
   const { error, saving: busy, save } = useSave()
 
   const create = (e: FormEvent) => {
     e.preventDefault()
-    void save(async () => setLink({ link: await createAccount({ personId: person.id, email, role }), kind: 'invite' }))
+    const access = level === 'delegated' ? { role: 'member' as const, accessRoleIds: roleIds } : { role: level }
+    void save(async () => setLink({ link: await createAccount({ personId: person.id, email, ...access }), kind: 'invite' }))
+  }
+
+  const changeLevel = async (account: Account, next: AccessLevel) => {
+    if (next === 'admin') {
+      if (confirm('Donner un accès complet, y compris aux réglages (sauf aux dons) ? Les rôles délégués seront retirés et les sessions coupées.')) await save(() => updateAccount(account.id, { role: 'admin' }))
+      return
+    }
+    if (account.role === 'admin') {
+      if (!tasksReady || (givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`))) return
+      if (!(await save(() => updateAccount(account.id, { role: 'member' })))) return
+    }
+    if (next === 'delegated') setAssigning(useAppStore.getState().accounts.find((a) => a.id === account.id))
+    else if (account.accessRoleIds?.length && confirm(`Retirer toutes ses responsabilités à ${person.firstName} ? Ses sessions ouvertes seront coupées.`)) await save(() => setAccountAccessRoles(account.id, [], account.accessRoleIds ?? []))
   }
 
   const isMe = account?.id === me
@@ -48,13 +67,17 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
             <Field label="E-mail de connexion">
               <Input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
             </Field>
-            <Field label="Accès de base">
-              <Select value={role} onChange={(e) => setRole(e.target.value as Role)}>
-                <option value="member">Membre (portail)</option>
-                <option value="admin">Super-administrateur (accès complet)</option>
-              </Select>
+            <Field label="Accès">
+              <LevelSelect value={level} onChange={setLevel} />
             </Field>
-            <Button type="submit" className="w-full" disabled={busy}>
+            {level === 'delegated' && (
+              <>
+                <RolePicker roleIds={roleIds} onChange={setRoleIds} />
+                <ManageRolesLink />
+              </>
+            )}
+            {level === 'admin' && <p className="rounded-xl bg-amber-50 p-3 text-amber-800">Accès complet, y compris aux réglages et aux accès des autres (sauf aux dons).</p>}
+            <Button type="submit" className="w-full" disabled={busy || (level === 'delegated' && (!roleIds.length || someMissing(roles, roleIds)))}>
               <KeyRound className="size-4" /> Créer l’accès
             </Button>
           </form>
@@ -67,7 +90,7 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
                   <ShieldCheck className="size-3" /> Super-administrateur
                 </Badge>
               )}
-              {roles.filter((r) => account.accessRoleIds?.includes(r.id)).map((r) => <Badge key={r.id}>{r.name}</Badge>)}
+              {assignedRoles(roles, account).map((r) => <Badge key={r.id}>{r.name}</Badge>)}
               {isMe && <Badge>Vous</Badge>}
             </div>
 
@@ -82,26 +105,24 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
               </div>
             </dl>
 
-            <Field label="Accès de base">
-              <Select
-                value={account.role}
+            <Field label="Accès">
+              <LevelSelect
+                value={accessLevel(account)}
                 disabled={isMe || busy || (account.role === 'admin' && !tasksReady)}
                 title={isMe ? 'Vous ne pouvez pas modifier votre propre rôle' : undefined}
-                onChange={(e) => {
-                  const next = e.target.value as Role
-                  if (next === 'admin' && !confirm('Donner un accès complet, y compris aux réglages (sauf aux dons) ? Les rôles délégués seront retirés et les sessions coupées.')) return
-                  if (next === 'member' && !tasksReady) return
-                  if (next === 'member' && givenNotice && !confirm(`Retirer le rôle administrateur à ${person.firstName} ?${givenNotice}`)) return
-                  void save(() => updateAccount(account.id, { role: next }))
-                }}
-              >
-                {(Object.keys(ROLE_LABEL) as Role[]).map((r) => (
-                  <option key={r} value={r}>
-                    {ROLE_LABEL[r]}
-                  </option>
-                ))}
-              </Select>
+                onChange={(next) => void changeLevel(account, next)}
+              />
             </Field>
+
+            {accessLevel(account) === 'delegated' && (
+              <div className="space-y-3">
+                <PermissionSummary permissions={effectivePermissions(roles, account.accessRoleIds ?? [])} />
+                <Button variant="secondary" className="w-full" disabled={busy} onClick={() => setAssigning(account)}>
+                  <SlidersHorizontal className="size-4" aria-hidden /> Modifier les responsabilités
+                </Button>
+                <ManageRolesLink />
+              </div>
+            )}
 
             {!link && (
               <div className="flex flex-col gap-2">
@@ -140,9 +161,28 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
+      {assigning && <RoleAssignmentEditor account={assigning} name={fullName(person)} onClose={() => setAssigning(undefined)} />}
     </Card>
   )
 }
+
+function LevelSelect({ value, onChange, ...rest }: { value: AccessLevel; onChange: (level: AccessLevel) => void; disabled?: boolean; title?: string }) {
+  return (
+    <Select value={value} onChange={(e) => onChange(e.target.value as AccessLevel)} {...rest}>
+      {Object.entries(ACCESS_LEVELS).map(([level, label]) => (
+        <option key={level} value={level}>
+          {label}
+        </option>
+      ))}
+    </Select>
+  )
+}
+
+const ManageRolesLink = () => (
+  <Link to="/settings#roles" className="inline-block font-semibold text-(--accent) hover:underline">
+    Gérer les rôles
+  </Link>
+)
 
 /** The one-time link, shown once: copy it or send it from the admin's own mail app. */
 function LinkBox({ person, email, link, kind, onDone }: { person: Person; email: string; link: AccountLink; kind: 'invite' | 'reset'; onDone: () => void }) {

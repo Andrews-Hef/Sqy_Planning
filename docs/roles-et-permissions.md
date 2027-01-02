@@ -6,6 +6,10 @@ Un membre peut assurer plusieurs responsabilités avec le même compte. Par exem
 
 ## Attribuer une responsabilité
 
+**Le plus simple : depuis la fiche de la personne**, carte **Accès à l’application**. Choisir **Membre avec des responsabilités**, puis cocher les rôles. Cela marche à la création de l’accès, pendant que l’invitation est en attente, et plus tard.
+
+**Depuis les Réglages**, pour voir tous les comptes ensemble :
+
 1. Vérifier que la personne a déjà un compte membre. Si besoin, créer son accès depuis sa fiche.
 2. En tant que super-administrateur, ouvrir **Réglages → Rôles délégués → Attributions**.
 3. Rechercher la personne par son nom ou son adresse de connexion. Choisir **Attribuer** ou **Modifier**.
