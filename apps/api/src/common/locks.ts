@@ -16,7 +16,7 @@
  *  4. a plan's volunteers, then each volunteer: lockSchedule
  *     then which teams serve on which types: lockServing, before the row of the team or of the type
  *  5. rows, a parent before its children:
- *     households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
+ *     a request for an account, households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
  *     follow-ups of a pathway, pastoral notes, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *     then only, to rewrite the preferences of a fiche: holdTypes
@@ -32,7 +32,7 @@
  * Taken alone, hence outside this order: one type of
  * service (setup.controller.ts), one room or equipment (resources.controller.ts), one headcount, one
  * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
- * the import of songs.
+ * the import of songs, the sending of a request for an account.
  * One announcement comes after the event it is about (announcements.controller.ts), as when that event moves.
  * One gift comes after the fiche it is given to (giving.controller.ts), as when a fiche is deleted.
  */
@@ -56,6 +56,14 @@ export const lockAccount = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "i
 
 /** Before invalidating the sessions of everyone holding a changed role, in the same order as lockPeople. */
 export const lockRoleAccounts = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" IN (SELECT "B" FROM "_AccessRoleToUser" WHERE "A" = ${id}) ORDER BY "id" FOR UPDATE`
+
+/** Serializes the requests for an account: their number is limited. */
+export const lockAccountRequests = (tx: Tx) => hold(tx, 'account-requests')
+
+/** Before deciding on a request for an account: two admins cannot both do it. False when it has been decided already. */
+export async function lockAccountRequest(tx: Tx, id: string) {
+  return (await tx.$queryRaw<Row[]>`SELECT "id" FROM "account_requests" WHERE "id" = ${id} FOR UPDATE`).length > 0
+}
 
 const FIELDS = 'custom-fields'
 

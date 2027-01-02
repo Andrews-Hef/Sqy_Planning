@@ -137,8 +137,19 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE donations': async () => remove(`/donations/${(await newGift()).id}`),
     'PUT accounts/donations': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/donations`, body: { seesDonations: true } }),
     'POST accounts/link': async () => post(`/accounts/${(await newAccount()).account.id}/link`),
+    'POST accounts/view-as': async () => {
+      const personId = await api.newPerson()
+      await api.signIn(personId, 'member')
+      return post(`/accounts/${(await api.prisma.user.findUniqueOrThrow({ where: { personId } })).id}/view-as`)
+    },
     'DELETE accounts': async () => remove(`/accounts/${(await newAccount()).account.id}`),
     'POST auth/links': async () => post(`/auth/links/${(await newAccount()).link.token}`, { password: randomUUID() }),
+    'PATCH account-requests/settings': async () => patch('/account-requests/settings', { enabled: !church?.acceptsAccountRequests }, { enabled: !!church?.acceptsAccountRequests }),
+    'POST account-requests/reject': async () => {
+      const seen = { firstName: 'Test', lastName: RUN, email: `${RUN}@exemple.fr`, phone: '', message: '' }
+      const { id } = await api.prisma.accountRequest.create({ data: { ...seen, passwordHash: 'x' } })
+      return post(`/account-requests/${id}/reject`, { previous: seen })
+    },
     'PATCH announcements': async () => ({ ...patch(`/announcements/${(await newAnnouncement()).id}`, { title: `${RUN} b` }, { title: RUN }), who: 'member' }),
     'POST announcements/review accepter': async () => post(`/announcements/${(await newAnnouncement()).id}/review`, { status: 'accepted', previous: { status: 'pending', rejectionReason: null } }),
     'POST announcements/review refuser': async () => post(`/announcements/${(await newAnnouncement()).id}/review`, { status: 'rejected', reason: 'x', previous: { status: 'pending', rejectionReason: null } }),
@@ -375,6 +386,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
 
   /** Everything else gives the same answer twice. Removed twice: « … introuvable », which is true. */
   const REFUSED: Record<string, [status: number, message: string]> = {
+    'POST account-requests/reject': [409, 'Cette demande vient d’être traitée par un autre administrateur.'],
     'POST accounts': [409, 'Cette personne a déjà un accès. S’il vous manque son lien d’invitation, rechargez la page, puis créez un nouveau lien depuis sa fiche.'],
     // The password is saved, but a used link is never told apart from a wrong one.
     'POST auth/links': [404, 'Ce lien n’est plus valide'],
@@ -392,7 +404,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   }
   const NOTHING_LEFT = ['DELETE calendar/subscription', 'DELETE groups/members']
   /** A secret is never kept: each sending gives a new one, and the last one works. */
-  const NEW_SECRET = ['POST accounts/link', 'POST calendar/subscription']
+  const NEW_SECRET = ['POST accounts/link', 'POST accounts/view-as', 'POST calendar/subscription']
   /** Only its date changes. */
   const REPLACED = ['PUT forms/response']
 

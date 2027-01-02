@@ -31,6 +31,9 @@ export const namedAudience: Audience<object> = (result) => {
 /** Same accounts as `can(user, permission)`. */
 const holds = (permission: Permission): Prisma.UserWhereInput[] => [{ role: 'admin' }, { accessRoles: { some: { permissions: { has: permission } } } }]
 
+/** Those who have full access. */
+export const adminAudience: Audience = () => ({ role: 'admin' })
+
 /** Those who manage attendance. Nobody receives their own check-ins: they are only read with GET /history. */
 export const checkInAudience: Audience = () => ({ OR: holds('attendance') })
 

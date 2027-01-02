@@ -5,7 +5,7 @@ import { WebSocketGateway, WebSocketServer, type OnGatewayConnection, type OnGat
 import type { RealtimeEvent } from '@rassemble/shared'
 import { tap, type Observable } from 'rxjs'
 import type { Server, Socket } from 'socket.io'
-import type { TokenPayload } from '../auth/guards'
+import { readSession } from '../auth/session'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { AUDIENCE, type Audience } from './audience'
@@ -39,7 +39,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
     private readonly prisma: PrismaService,
   ) {}
 
-  /** Refused before « connect », so the client knows it must renew its token first. Same rule as JwtAuthGuard: a token of a session cut since is worth nothing. */
+  /** Refused before « connect », so the client knows it must renew its token first. Same rule as JwtAuthGuard: a token of a session cut since is worth nothing. « Voir comme » has no live connection. */
   afterInit(server: Server) {
     server.use((socket: Socket, next) => {
       this.open(socket).then(
@@ -65,7 +65,7 @@ export class RealtimeGateway implements OnGatewayInit, OnGatewayConnection {
   }
 
   private async open(socket: Socket) {
-    const { sub, ver } = await this.jwt.verifyAsync<TokenPayload>(String(socket.handshake.auth?.token), { secret: process.env.JWT_ACCESS_SECRET })
+    const { sub, ver } = await readSession(this.jwt, String(socket.handshake.auth?.token), process.env.JWT_ACCESS_SECRET)
     const user = await this.prisma.user.findUnique({ where: { id: sub }, select: { tokenVersion: true } })
     if (user?.tokenVersion !== ver) throw new Error('Session coupée')
     socket.data = { userId: sub, ver } satisfies SocketSession
@@ -116,7 +116,8 @@ export class InvalidateInterceptor implements NestInterceptor {
     const req = ctx.switchToHttp().getRequest()
     const isWrite = req && !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
     const isAuth = req?.url?.startsWith('/api/auth')
-    if (req?.method === 'GET' && req.url === '/api/bootstrap') this.gateway.reading(req.user.id)
+    // Not for a super-admin who looks through this account: nothing is kept in its name.
+    if (req?.method === 'GET' && req.url === '/api/bootstrap' && !req.user.viewedBy) this.gateway.reading(req.user.id)
     return next.handle().pipe(
       tap((result) => {
         if (!isWrite || isAuth) return

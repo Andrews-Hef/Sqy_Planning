@@ -6,7 +6,7 @@ import type { DepartmentRequestActions } from './departmentRequests'
 import { pageData } from './history'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
-import { useAuthStore } from './useAuthStore'
+import { currentAccess } from './useAuthStore'
 import { useConnectionStore } from './useConnectionStore'
 
 /** A member receives nothing of the others' fiches but their names. The status is not shown to them: anyone counts as active. */
@@ -53,7 +53,7 @@ function snapshot(data: BootstrapData, parts: ReadonlyMap<HistoryScope, Partial<
   return {
     ...EMPTY, ...data, ...pageData(data, parts),
     people: data.people.map((p) => ({ ...NAME_ONLY, ...p })),
-    statuses: data.statuses ?? [], accounts: data.accounts ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
+    statuses: data.statuses ?? [], accounts: data.accounts ?? [], accountRequests: data.accountRequests ?? [], accessRoles: data.accessRoles ?? [], permissions: data.permissions ?? [],
     households: data.households ?? [], headcounts: data.headcounts ?? [], personLists: data.personLists ?? [],
     customFields: data.customFields ?? [], customValues: data.customValues ?? [], formCounts: data.formCounts ?? [],
     automations: data.automations ?? [],
@@ -93,14 +93,14 @@ export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'ref
 
   return {
     load: async () => {
-      const userId = useAuthStore.getState().session?.user.id
+      const userId = currentAccess()?.user.id
       if (get().requestPage) void get().refreshRequests()
       let loadId = ++loads
       let baseline = get()
       // Whatever was saved here meanwhile: the answer may have been read before it, and this screen is not told of its own changes.
       const writesOvertook = () => DATA.some((key) => get()[key] !== baseline[key])
       // Only the latest refresh for this session can replace the snapshot.
-      const outdated = () => loads !== loadId || useAuthStore.getState().session?.user.id !== userId
+      const outdated = () => loads !== loadId || currentAccess()?.user.id !== userId
       // Automatic retries keep the current screen instead of blinking.
       const { interrupted, busy, setBusy } = useConnectionStore.getState()
       if (get().status !== 'ready' && !interrupted && !busy) set({ status: 'loading' })

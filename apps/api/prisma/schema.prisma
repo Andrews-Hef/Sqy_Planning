@@ -1074,19 +1074,21 @@ model Donation {
 
 /// Informations de l'église (une seule ligne, id = 1).
 model Organization {
-  id          Int      @id @default(1)
-  name        String   @default("Mon église")
+  id                     Int      @id @default(1)
+  name                   String   @default("Mon église")
   /// Ville ou campus, affiché sous le nom.
-  city        String   @default("")
-  email       String   @default("")
-  phone       String   @default("")
-  website     String   @default("")
-  address     String   @default("")
+  city                   String   @default("")
+  email                  String   @default("")
+  phone                  String   @default("")
+  website                String   @default("")
+  address                String   @default("")
   /// Lien de paiement SumUp (https), vide si les dons en ligne ne sont pas proposés.
-  donationUrl String   @default("")
+  donationUrl            String   @default("")
   /// Ville dont le coucher du soleil donne les heures du sabbat (apps/web/src/lib/sunset.ts). Vide : `city`.
-  sunsetCity  String   @default("")
-  updatedAt   DateTime @updatedAt
+  sunsetCity             String   @default("")
+  /// Une personne sans compte peut en demander un (/inscription). Jamais dans GET /organization.
+  acceptsAccountRequests Boolean  @default(false)
+  updatedAt              DateTime @updatedAt
 
   @@map("organization")
 }
@@ -1323,6 +1325,26 @@ model EventRequest {
 
   @@index([authorId, status])
   @@map("event_requests")
+}
+
+// ─── Demandes de compte ───────────────────────────────────────────────────
+
+/// Demande faite sans compte, à valider par un super-administrateur. Ni compte ni fiche avant l'acceptation ; effacée dès la décision.
+/// Aucun lien vers une fiche : l'adresse n'est pas vérifiée.
+model AccountRequest {
+  id           String   @id @default(uuid())
+  firstName    String
+  lastName     String
+  /// En minuscules, comme celle d'un compte. Une seule demande par adresse : la première reste.
+  email        String   @unique
+  phone        String   @default("")
+  message      String   @default("")
+  /// Devient celui du compte à l'acceptation. Jamais renvoyé ni journalisé.
+  passwordHash String
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("account_requests")
 }
 
 // ─── Demandes aux départements ────────────────────────────────────────────

@@ -10,7 +10,7 @@ import { byName, cn, plural } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { effectivePermissions, PERMISSION_DETAILS, PERMISSIONS, ROLE_NAME_MAX, sameSelection } from './accessRoles'
+import { effectivePermissions, PERMISSION_DETAILS, PERMISSIONS, ROLE_NAME_MAX, sameSelection, someMissing } from './accessRoles'
 
 export function PermissionSummary({ permissions }: { permissions: RolePermission[] }) {
   return permissions.length ? (
@@ -87,6 +87,44 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
   )
 }
 
+/** Delegated roles to tick, and what they give together. */
+export function RolePicker({ roleIds, onChange }: { roleIds: string[]; onChange: (roleIds: string[]) => void }) {
+  const roles = useAppStore((s) => s.accessRoles)
+  return (
+    <>
+      <fieldset>
+        <legend className="mb-2 font-semibold">Rôles délégués</legend>
+        {roles.length === 0 && <p className="text-sm text-ink-soft">Aucun rôle disponible. Créez d’abord un rôle.</p>}
+        <ul className="space-y-2">
+          {[...roles].sort(byName).map((role) => (
+            <li key={role.id}>
+              <label className={cn('flex cursor-pointer items-start gap-3 rounded-2xl border p-3', roleIds.includes(role.id) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-(--accent)/5')}>
+                <input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => onChange(roleIds.includes(role.id) ? roleIds.filter((id) => id !== role.id) : [...roleIds, role.id])} className="mt-1 size-4 shrink-0 accent-(--accent)" />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold break-words">{role.name}</span>
+                  <span className="mt-1 block text-xs text-ink-soft">{role.permissions.map((p) => PERMISSION_LABELS[p]).join(' · ')}</span>
+                </span>
+              </label>
+            </li>
+          ))}
+        </ul>
+        {someMissing(roles, roleIds) && (
+          <ErrorMessage>
+            Un rôle sélectionné a été supprimé.{' '}
+            <button type="button" className="font-semibold underline" onClick={() => onChange(roleIds.filter((id) => roles.some((role) => role.id === id)))}>
+              Continuer sans lui
+            </button>
+          </ErrorMessage>
+        )}
+      </fieldset>
+      <section className="space-y-2 rounded-2xl border border-line bg-(--accent)/5 p-3" aria-live="polite">
+        <h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-(--accent)" aria-hidden /> Droits cumulés après enregistrement</h3>
+        <PermissionSummary permissions={effectivePermissions(roles, roleIds)} />
+      </section>
+    </>
+  )
+}
+
 export function RoleAssignmentEditor({ account, name, onClose }: { account: Account; name: string; onClose: () => void }) {
   const roles = useAppStore((s) => s.accessRoles)
   const setAccountAccessRoles = useAppStore((s) => s.setAccountAccessRoles)
@@ -94,8 +132,7 @@ export function RoleAssignmentEditor({ account, name, onClose }: { account: Acco
   const [roleIds, setRoleIds] = useState(previous)
   const { error, saving, save } = useSave()
   const dirty = !sameSelection(roleIds, previous)
-  // The role may have been removed before another administrator confirmed this assignment.
-  const missing = roleIds.some((id) => !roles.some((role) => role.id === id))
+  const missing = someMissing(roles, roleIds)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -110,28 +147,7 @@ export function RoleAssignmentEditor({ account, name, onClose }: { account: Acco
           <p className="text-base font-semibold break-words">{name}</p>
           <p className="text-sm break-all text-ink-soft">{account.email}</p>
         </div>
-        <fieldset>
-          <legend className="mb-2 font-semibold">Rôles délégués</legend>
-          {roles.length === 0 && <p className="text-sm text-ink-soft">Aucun rôle disponible. Créez d’abord un rôle.</p>}
-          <ul className="space-y-2">
-            {[...roles].sort(byName).map((role) => (
-              <li key={role.id}>
-                <label className={cn('flex cursor-pointer items-start gap-3 rounded-2xl border p-3', roleIds.includes(role.id) ? 'border-(--accent)/45 bg-(--accent)/5' : 'border-line hover:bg-(--accent)/5')}>
-                  <input type="checkbox" checked={roleIds.includes(role.id)} onChange={() => setRoleIds((ids) => ids.includes(role.id) ? ids.filter((id) => id !== role.id) : [...ids, role.id])} className="mt-1 size-4 shrink-0 accent-(--accent)" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold break-words">{role.name}</span>
-                    <span className="mt-1 block text-xs text-ink-soft">{role.permissions.map((p) => PERMISSION_LABELS[p]).join(' · ')}</span>
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-          {missing && <ErrorMessage>Un rôle sélectionné a été supprimé. Fermez puis rouvrez cette fenêtre.</ErrorMessage>}
-        </fieldset>
-        <section className="space-y-2 rounded-2xl border border-line bg-(--accent)/5 p-3" aria-live="polite">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><ShieldCheck className="size-4 text-(--accent)" aria-hidden /> Droits cumulés après enregistrement</h3>
-          <PermissionSummary permissions={effectivePermissions(roles, roleIds)} />
-        </section>
+        <RolePicker roleIds={roleIds} onChange={setRoleIds} />
         {dirty && (
           <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />

@@ -72,7 +72,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Portail | Application pour les membres | Fait | S'installe depuis le navigateur, en HTTPS. À essayer sur un vrai iPhone et un vrai Android |
 | Portail | Page vitrine avec les liens vers SumUp et les autres sites | Fait | Adresse /bienvenue, désactivée par défaut |
 | Général | Interface en français | Fait | |
-| Général | Rôles et droits d'accès | Fait | [Rôles cumulables configurables dans Réglages](roles-et-permissions.md), dix domaines. L’accès complet et les fonctions sensibles restent réservés aux super-administrateurs |
+| Général | Rôles et droits d'accès | Fait | [Rôles cumulables configurables dans Réglages](roles-et-permissions.md), dix domaines. L’accès complet et les fonctions sensibles restent réservés aux super-administrateurs, qui peuvent voir l'application comme un membre, en lecture seule |
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre, date d'arrivée et statut ne sont plus envoyés aux simples membres. L'export des données d'une personne est fait. Les fiches sans activité depuis 3 ans sont signalées, jamais effacées toutes seules. Manque la durée de conservation du journal et des sauvegardes, à décider |
 | Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
@@ -88,6 +88,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Parcours de suivi (nouveau visiteur, adhésion) | Fait : étapes, délai conseillé, responsable. Aucun rappel envoyé |
 | Personnes | Automatisations (message de bienvenue, tâche créée) | En partie : une tâche se crée pour un visiteur, un nouveau membre ou une réponse à un formulaire. Message de bienvenue : attend le choix pour les e-mails |
 | Personnes | Annuaire consultable par les membres | Fait : chacun choisit d'y figurer et ce qu'il montre |
+| Personnes | Demander un compte soi-même | Fait : désactivé au départ, chaque demande est validée par un super-administrateur. Aucun e-mail n'est envoyé ni vérifié |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
 | Cultes | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
 | Cultes | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de culte, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |

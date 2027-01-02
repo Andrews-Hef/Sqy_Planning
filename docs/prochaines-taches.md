@@ -16,7 +16,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
 - [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
-- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
+- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité, « Voir comme » en lecture seule.
 - [x] Notes de suivi pastoral : datées, lues par les seuls comptes autorisés un par un.
 - [x] Annuaire des membres : personne n'y figure sans l'avoir choisi, réservé aux majeurs.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
@@ -288,10 +288,12 @@ Fait :
 - [x] Conservation : une fiche sans activité depuis 3 ans est signalée aux super-administrateurs (Accueil et Personnes), qui la gardent ou la suppriment. Rien n'est effacé tout seul. Le compte part de la création de la fiche ; pour les fiches déjà là, de la mise à jour, car leur date de création n'est pas connue.
 - [x] Heures du sabbat : coucher du soleil du vendredi et du samedi, sur l'accueil, l'agenda et l'accueil du portail, quand le culte principal est le samedi. Calculées sans service extérieur, pour la ville de l'église ou la plus proche, choisie dans les Réglages.
 - [x] « Célébration » s'appelle « Culte ». Chaque samedi part de la trame de l'église (école du sabbat puis culte), avec les besoins techniques et les vidéos à projeter.
+- [x] Comptes : chacun peut demander le sien, un super-administrateur valide. Une demande sans réponse après 90 jours est signalée, jamais effacée toute seule.
 
 À faire :
 
 - [ ] Trame du sabbat : la mettre sur le site existant (Cultes → « Équipes et types » → « Mettre la trame du sabbat »).
+- [ ] Demandes de compte : les activer sur le site (Réglages → « Demandes de compte ») quand l'équipe est prête à y répondre.
 - [ ] Rappels par e-mail : service d'envoi à choisir. Les règles (qui, quand, une seule fois) sont dans `apps/api/src/reminders` ; il reste le choix de chaque personne et l'envoi.
 - [ ] Rappels par notification : créer la clé sur le serveur ([mode d'emploi](mise-en-ligne.md#notifications--services-et-annonces)), puis essayer sur un vrai iPhone et un vrai Android.
 

@@ -1,6 +1,6 @@
 import type { AccessRole, Account } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
-import { assignedRoles, effectivePermissions, matchesAccount, matchesRole, sameSelection } from './accessRoles'
+import { accessLevel, assignedRoles, effectivePermissions, matchesAccount, matchesRole, sameSelection, someMissing } from './accessRoles'
 
 const roles: AccessRole[] = [
   { id: 'a', name: 'Équipe de louange', permissions: ['teams', 'songs'] },
@@ -9,6 +9,18 @@ const roles: AccessRole[] = [
 const account: Account = { id: 'u', personId: 'p', email: 'membre@example.org', role: 'member', status: 'active', accessRoleIds: ['a', 'b'] }
 
 describe('rôles délégués', () => {
+  it('dit le niveau d’accès : un membre sans rôle n’a pas de responsabilité', () => {
+    expect(accessLevel(account)).toBe('delegated')
+    expect(accessLevel({ ...account, accessRoleIds: [] })).toBe('member')
+    expect(accessLevel({ ...account, accessRoleIds: undefined })).toBe('member')
+    expect(accessLevel({ ...account, role: 'admin', accessRoleIds: [] })).toBe('admin')
+  })
+
+  it('repère un rôle supprimé entre-temps', () => {
+    expect(someMissing(roles, ['a', 'absent'])).toBe(true)
+    expect(someMissing(roles, ['a', 'b'])).toBe(false)
+  })
+
   it('cumule les droits sans compter deux fois le même droit', () => {
     expect(effectivePermissions(roles, ['b', 'a', 'absent'])).toEqual(['songs', 'teams', 'planning'])
     expect(effectivePermissions(roles, ['b'])).toEqual(['songs', 'planning'])

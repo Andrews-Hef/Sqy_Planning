@@ -4,6 +4,7 @@ import type { AuthUser, Group, HistoryData } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
 import { MEETING_INCLUDE, toGroupMeetingFor, toGroupMessage, toJoinRequest } from '../common/mappers'
@@ -273,6 +274,7 @@ export class GroupsController {
     return this.service.removeMember(user, id, personId)
   }
 
+  @VisibleAs()
   @Get(':id/messages')
   messages(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.service.messages(user, id)

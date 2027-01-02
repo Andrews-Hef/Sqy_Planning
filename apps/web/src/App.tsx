@@ -5,6 +5,7 @@ import { loadAdminRoutes } from './app/loadAdminRoutes'
 import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
+import { SignUpPage } from './auth/SignUpPage'
 import { PortalForm } from './portal/PortalForm'
 import { PortalDirectory } from './portal/PortalDirectory'
 import { PortalGive } from './portal/PortalGive'
@@ -18,12 +19,12 @@ import { PublicPage } from './public/PublicPage'
 import { sessionKey } from './lib/sessionKey'
 import { useFocusKeeper } from './lib/useFocusKeeper'
 import { useAppStore } from './store/useAppStore'
-import { useAuthStore } from './store/useAuthStore'
+import { useCurrentUser } from './store/useAuthStore'
 
 export default function App() {
-  const session = useAuthStore((s) => s.session)
+  const user = useCurrentUser()
   const { pathname } = useLocation()
-  const isAdmin = session?.user.role === 'admin'
+  const isAdmin = user?.role === 'admin'
   const delegated = useAppStore((s) => s.permissions.length > 0)
   useFocusKeeper()
 
@@ -44,16 +45,17 @@ export default function App() {
   // Public page: same content for everyone, signed in or not.
   if (/^\/bienvenue\/?$/.test(pathname)) return <PublicPage />
 
-  if (!session) {
+  if (!user) {
     return (
       <Routes>
+        <Route path="inscription" element={<SignUpPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
     )
   }
 
   return (
-    <DataGate key={sessionKey(session.user)}>
+    <DataGate key={sessionKey(user)}>
       <Routes>
         <Route path="portal" element={<PortalLayout />}>
           <Route index element={<PortalHome />} />

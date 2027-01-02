@@ -1,9 +1,10 @@
-import type { Account, AccountLink, ChoiceList, ListChoice, Organization, PublicPageSettings, Role } from '@rassemble/shared'
-import { api, type AccessRoleInput, type ListChoiceInput } from '../lib/api'
+import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, ChoiceList, ListChoice, Organization, PublicPageSettings, Role } from '@rassemble/shared'
+import { api, type AccessRoleInput, type AccountInput, type ListChoiceInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
 import { put, uid, type Slice } from './slice'
 import { useAuthStore } from './useAuthStore'
+import { useViewAsStore } from './useViewAsStore'
 
 /** Church information, public page and accounts. */
 export interface SettingsActions {
@@ -20,7 +21,7 @@ export interface SettingsActions {
   removeListChoice: (list: ChoiceList, id: string, replacement?: string, confirmedLoss?: number) => Promise<void>
 
   // Accounts (admin). Not optimistic: the server creates the one-time link.
-  createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
+  createAccount: (input: AccountInput) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
   /** Who sees the gifts. */
   setDonationsAccess: (id: string, seesDonations: boolean) => Promise<void>
@@ -28,6 +29,14 @@ export interface SettingsActions {
   setPastoralAccess: (id: string, seesPastoral: boolean) => Promise<void>
   newAccountLink: (id: string) => Promise<AccountLink>
   removeAccount: (id: string) => Promise<void>
+  /** Shows the app as this person sees it, read only. `name`: theirs, for the banner. */
+  viewAs: (id: string, name: string) => Promise<void>
+
+  // Requests for an account (admin)
+  updateAccountRequestSettings: (patch: Changes<AccountRequestSettings>) => Promise<void>
+  /** Creates the account, with a new fiche or for the one given; `previous`: what the admin read. */
+  acceptAccountRequest: (requestId: string, choice: { personId?: string; previous: AccountRequestSeen }, id: string) => Promise<Account>
+  rejectAccountRequest: (requestId: string, previous: AccountRequestSeen) => Promise<void>
 
   // Delegated access (super-admin only).
   addAccessRole: (input: AccessRoleInput, id?: string) => Promise<void>
@@ -44,6 +53,7 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
   }
 
   const putChoice = (list: ChoiceList, choice: ListChoice) => set((s) => ({ [list]: put(s[list], choice) }))
+  const without = (requests: AccountRequest[], id: string) => requests.filter((r) => r.id !== id)
 
   return {
     // ── Church information ──
@@ -90,6 +100,23 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
       await api.accounts.remove(id)
       set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
     },
+    viewAs: async (id, name) => useViewAsStore.getState().start(await api.accounts.viewAs(id), name),
+
+    // ── Requests for an account ──
+    updateAccountRequestSettings: async (patch) => {
+      const accountRequestSettings = await api.accountRequests.updateSettings(patch)
+      set({ accountRequestSettings })
+    },
+    acceptAccountRequest: async (requestId, choice, id) => {
+      const { account, person } = await api.accountRequests.accept(requestId, { ...choice, id })
+      set((s) => ({ accountRequests: without(s.accountRequests, requestId), accounts: put(s.accounts, account), people: put(s.people, person) }))
+      return account
+    },
+    rejectAccountRequest: async (requestId, previous) => {
+      await api.accountRequests.reject(requestId, previous)
+      set((s) => ({ accountRequests: without(s.accountRequests, requestId) }))
+    },
+
     addAccessRole: async (input, id = uid()) => {
       const role = await api.accessRoles.create({ ...input, id })
       set((s) => ({ accessRoles: put(s.accessRoles, role) }))

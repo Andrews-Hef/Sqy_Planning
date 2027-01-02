@@ -815,6 +815,15 @@ export interface AuthUser {
   role: Role
   /** The directory entry linked to this account. */
   personId: string
+  /** Account of the super-admin who looks through this one (« Voir comme »): read only, without the personal rights. */
+  viewedBy?: string
+}
+
+/** « Voir comme »: an access of its own, short and never renewed. `user`: the person seen. */
+export interface ViewAsSession {
+  accessToken: string
+  expiresInMs: number
+  user: AuthUser
 }
 
 export interface AuthResponse {
@@ -840,6 +849,49 @@ export interface Account {
   /** Expiry of the pending invitation or reset link, if any. */
   linkExpiresAt?: string
 }
+
+/** Asked by someone without an account; neither an account nor a fiche before an admin accepts it. The address is not checked. */
+export interface AccountRequest {
+  id: string
+  firstName: string
+  lastName: string
+  /** The one they will sign in with. */
+  email: string
+  phone: string
+  message: string
+  createdAt: string
+}
+
+export interface AccountRequestInput {
+  id: string
+  firstName: string
+  lastName: string
+  email: string
+  phone: string
+  message: string
+  password: string
+}
+
+export interface AccountRequestSettings {
+  /** Anyone may ask for an account from the sign-in page. */
+  enabled: boolean
+}
+
+/** Always the same, whether or not the address is already known. */
+export interface AccountRequestReceipt {
+  received: true
+}
+
+export interface AccountRequestAcceptance {
+  /** The account created. */
+  id: string
+  /** Existing fiche to link; absent: a new one is created. */
+  personId?: string
+  previous: AccountRequestSeen
+}
+
+/** What the screen showed of the request, and of the fiche chosen. */
+export type AccountRequestSeen = Omit<AccountRequest, 'id' | 'createdAt'> & { person?: Pick<AccountRequest, 'firstName' | 'lastName' | 'email' | 'phone'> }
 
 /** One-time link (invitation or password reset), shown once to the admin. */
 export interface AccountLink {
@@ -1035,6 +1087,10 @@ export interface BootstrapData {
   customValues?: PersonCustomValue[]
   /** Admins only: settings of the public page. */
   publicPage?: PublicPageSettings
+  /** Admins only: requests for an account to accept or refuse. */
+  accountRequests?: AccountRequest[]
+  /** Admins only. */
+  accountRequestSettings?: AccountRequestSettings
 }
 
 /**
@@ -1181,6 +1237,8 @@ export type JournalType =
   | 'requestSettings'
   | 'accessRole'
   | 'account'
+  | 'accountRequest'
+  | 'accountRequestSettings'
   | 'announcement'
   | 'automation'
   | 'childPickup'
@@ -1222,6 +1280,7 @@ export type JournalType =
   | 'task'
   | 'team'
   | 'unavailability'
+  | 'viewAs'
 
 /** Who did what, when, on which object. Never what the object contained. */
 export interface JournalEntry {

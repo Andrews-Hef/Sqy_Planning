@@ -6,7 +6,11 @@ Un membre peut assurer plusieurs responsabilités avec le même compte. Par exem
 
 ## Attribuer une responsabilité
 
-1. Vérifier que la personne a déjà un compte membre. Si besoin, créer son accès depuis sa fiche.
+**Le plus simple : depuis la fiche de la personne**, carte **Accès à l’application**. Choisir **Membre avec des responsabilités**, puis cocher les rôles. Cela marche à la création de l’accès, pendant que l’invitation est en attente, et plus tard.
+
+**Depuis les Réglages**, pour voir tous les comptes ensemble :
+
+1. Vérifier que la personne a déjà un compte membre. Si besoin, créer son accès depuis sa fiche. Si les demandes de compte sont ouvertes, la personne peut aussi demander le sien ; un super-administrateur l’accepte dans **Réglages → Demandes de compte**, toujours sans rôle.
 2. En tant que super-administrateur, ouvrir **Réglages → Rôles délégués → Attributions**.
 3. Rechercher la personne par son nom ou son adresse de connexion. Choisir **Attribuer** ou **Modifier**.
 4. Cocher les rôles voulus et relire **Droits cumulés après enregistrement**. Décocher tous les rôles pour revenir au seul portail membre.
@@ -41,11 +45,21 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 ## Accès complet et protections
 
-Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail. Les listes déroulantes (statuts, catégories d’événements, types de groupes) en font partie : aucun rôle délégué ne les modifie.
+Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail. Les listes déroulantes (statuts, catégories d’événements, types de groupes) en font partie : aucun rôle délégué ne les modifie.
 
 Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations et son accès aux dons. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 
 L’API contrôle les droits à chaque requête, même si une personne saisit directement une adresse. Deux modifications concurrentes de la même liste de rôles peuvent nécessiter de rouvrir le formulaire. Le journal enregistre les changements sans recopier les notes des fiches.
+
+## Voir l’application comme une autre personne
+
+Pour comprendre ce qu’une personne voit, un super-administrateur ouvre sa fiche, puis **Accès à l’application → Voir comme**. Ce droit ne se délègue pas.
+
+- **Lecture seule** : l’API refuse toute modification, même si un bouton reste affiché.
+- **30 minutes** au plus, dans cet onglet seulement. « Quitter » ou un rechargement de la page ramène à son propre compte. Le mode s’arrête aussi dès que l’un des deux comptes change (mot de passe, rôle, accès retiré).
+- **Une ligne dans le journal** au début : qui a regardé, et la fiche de la personne vue.
+- **Restent masqués** : ses dons, les notes de suivi pastoral, les demandes aux départements, « Mes données », l’abonnement à l’agenda et les notifications. Les exports sont fermés. L’écran ne se met pas à jour tout seul.
+- On peut voir un membre ou un responsable délégué. Ni un autre super-administrateur, ni une personne qui n’a pas encore accepté son invitation.
 
 ## Repères pour les contributeurs
 

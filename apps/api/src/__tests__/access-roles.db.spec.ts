@@ -111,6 +111,31 @@ describe.skipIf(!url)('rôles délégués, vraie base', () => {
     expect((await call('DELETE', `/access-roles/${a.id}`)).status).toBe(204)
   })
 
+  it('accès créé avec ses rôles, ou pas créé du tout', async () => {
+    const [a, b] = [await makeRole(['songs']), await makeRole(['songs', 'stats'])]
+    const create = async (input: object, token?: string) => {
+      const personId = await api.newPerson()
+      const body = { personId, email: `${personId}@exemple.fr`, role: 'member', ...input }
+      const answer = token ? await api.callAs<{ account: Account; link: { token: string } }>(token, 'POST', '/accounts', body) : await call<{ account: Account; link: { token: string } }>('POST', '/accounts', body)
+      return { answer, created: await api.prisma.user.count({ where: { personId } }) }
+    }
+    const { answer } = await create({ accessRoleIds: [b.id, a.id] })
+    expect(answer).toMatchObject({ status: 201, data: { account: { status: 'invited', accessRoleIds: [a.id, b.id].sort() } } })
+    // Still invited: its roles can already change, and its link keeps working.
+    expect(await assign(answer.data.account.id, [b.id], [a.id, b.id])).toMatchObject({ status: 200, data: { status: 'invited', accessRoleIds: [b.id] } })
+    expect((await call('GET', `/auth/links/${answer.data.link.token}`)).status).toBe(200)
+    expect(await create({})).toMatchObject({ answer: { status: 201, data: { account: { accessRoleIds: [] } } } })
+
+    expect(await create({ accessRoleIds: [a.id, randomUUID()] })).toMatchObject({ answer: { status: 409, data: { message: expect.stringContaining('n’existe plus') } }, created: 0 })
+    expect(await create({ role: 'admin', accessRoleIds: [a.id] })).toMatchObject({ answer: { status: 400 }, created: 0 })
+    expect(await create({ accessRoleIds: [a.id, a.id] })).toMatchObject({ answer: { status: 400 }, created: 0 })
+    expect(await create({ accessRoleIds: null })).toMatchObject({ answer: { status: 400 }, created: 0 })
+    // Every delegable right at once still gives no say on accesses.
+    const delegate = await newAccount()
+    await assign(delegate.id, [(await makeRole([...PERMISSIONS])).id])
+    expect(await create({ accessRoleIds: [a.id] }, await tokenFor(delegate.id))).toMatchObject({ answer: { status: 403 }, created: 0 })
+  })
+
   it('sépare les données et opérations de chaque domaine, même avec plusieurs rôles', async () => {
     const { id } = await newAccount()
     const first = await makeRole(['stats'])

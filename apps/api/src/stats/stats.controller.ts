@@ -2,6 +2,7 @@ import { BadRequestException, Controller, Get, Header, Injectable, Module, Query
 import type { CommunityStats } from '@rassemble/shared'
 import { IsDateString, Matches } from 'class-validator'
 import { Delegate, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { wallClock, zonedInstant } from '../groups/rules'
 import { listChoices } from '../list-choices/choices'
@@ -69,6 +70,7 @@ export class StatsService {
 export class StatsController {
   constructor(private readonly service: StatsService) {}
 
+  @VisibleAs()
   @Get()
   @Header('cache-control', 'no-store')
   community(@Query() query: StatsQueryDto) {

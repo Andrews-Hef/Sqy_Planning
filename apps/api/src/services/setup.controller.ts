@@ -20,6 +20,7 @@ import {
   ValidateNested,
 } from 'class-validator'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { Clearable } from '../common/clearable'
 import { SABBATH_TEMPLATE } from '../common/defaults'
 import { POSTURES, TEAM_INCLUDE, TECHNICAL_NEEDS, toServiceType, toTeam } from '../common/mappers'
@@ -267,6 +268,7 @@ export class ServiceTypesController {
   constructor(private readonly service: SetupService) {}
 
   /** The order of service to start from, for a type that already exists. */
+  @VisibleAs()
   @Get('sabbath-template')
   sabbathTemplate() {
     return SABBATH_TEMPLATE

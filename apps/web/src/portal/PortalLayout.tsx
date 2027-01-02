@@ -13,6 +13,7 @@ import { usePageScroll } from '../lib/pageScroll'
 import { usePageTitle } from '../lib/pageTitle'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
+import { useViewing } from '../store/useViewAsStore'
 import { InstallHelp } from './InstallHelp'
 
 const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; module: ModuleId }[] = [
@@ -38,6 +39,7 @@ export function PortalLayout() {
   const currentUserId = useAppStore((s) => s.currentUserId)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
   const isAdmin = useIsAdmin()
+  const viewing = useViewing()
   const delegated = useAppStore((s) => s.permissions.length > 0)
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
@@ -51,7 +53,7 @@ export function PortalLayout() {
 
   return (
     <AccentZone color={color} className="min-h-full accent-page pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-10">
-      <header className="glass sticky top-[calc(0.5rem+env(safe-area-inset-top))] z-30 mx-2 mt-2 max-w-2xl rounded-3xl sm:mx-auto">
+      <header className="glass sticky top-[calc(0.5rem+max(var(--banner,0px),env(safe-area-inset-top)))] z-30 mx-2 mt-2 max-w-2xl rounded-3xl sm:mx-auto">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
           <Logo />
           {(isAdmin || delegated) && (
@@ -67,13 +69,18 @@ export function PortalLayout() {
               <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
-          <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">
-            <KeyRound className="size-4" />
-          </IconButton>
-          <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
-          <IconButton onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">
-            <LogOut className="size-4" />
-          </IconButton>
+          {/* Theirs, not ours to touch: the banner leaves this mode. */}
+          {!viewing && (
+            <>
+              <IconButton onClick={() => setChangingPassword(true)} aria-label="Changer mon mot de passe" title="Changer mon mot de passe">
+                <KeyRound className="size-4" />
+              </IconButton>
+              <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
+              <IconButton onClick={logout} aria-label="Se déconnecter" title="Se déconnecter">
+                <LogOut className="size-4" />
+              </IconButton>
+            </>
+          )}
         </div>
         {/* Desktop tabs */}
         <nav aria-label="Portail" className="mx-auto hidden max-w-2xl gap-1 px-4 pb-2 sm:flex">

@@ -5,6 +5,7 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
 import { runAutomations } from '../automations/rules'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { holdForm, holdPeople, lockForm } from '../common/locks'
@@ -293,6 +294,7 @@ export class FormsController {
     return this.service.remove(id, dto)
   }
 
+  @VisibleAs()
   @Get(':id/responses')
   responses(@Param('id') id: string) {
     return this.service.responses(id)

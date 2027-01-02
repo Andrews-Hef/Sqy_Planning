@@ -6,6 +6,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Ajouté
 
+- **Demander un compte** depuis la page de connexion. Un super-administrateur accepte (nouvelle fiche « Visiteur », ou fiche existante sans compte) ou refuse ; avant cela, la personne ne peut pas se connecter. **Désactivé au départ** : Réglages → « Demandes de compte ». L'application n'envoie pas d'e-mail : prévenir la personne soi-même.
 - **Trame du sabbat** : école du sabbat à 9 h 30, puis culte à 11 h, avec durées, postures (assis, debout, à genoux) et rôles. Chaque nouveau culte en part, déjà rempli. Une nouvelle installation l'a d'office. **Sur une installation existante** : Cultes → « Équipes et types » → modifier le type « Culte » → « Mettre la trame du sabbat », puis enregistrer. Les cultes déjà préparés ne changent pas.
 - **Qui fait quoi** : le nom du prédicateur, des chantres, des officiants… se saisit une fois et se met sur toutes les lignes du rôle. Un invité ou plusieurs personnes s'écrivent librement.
 - **Technique et projection** : pour chaque moment du culte, micros et matériel, commentaire pour la technique, vidéos et images à projeter (un lien, ou la description du fichier apporté). « Fiche technique » les réunit, à lire ou à copier.
@@ -27,6 +28,8 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.
 - **Annoncer un événement** (Agenda, ouvrir l'événement) : le formulaire est déjà rempli. La date, l'heure et le lieu suivent l'événement s'il change, et **supprimer l'événement supprime son annonce**.
 - **Sujets de prière** : un type d'annonce à part. « Reprendre » publie la suivante à partir de la précédente, par exemple chaque semaine avec d'autres noms.
+- **Responsabilités depuis la fiche** (Accès à l'application) : « Membre », « Membre avec des responsabilités » (rôles à cocher, avec leurs droits) ou « Super-administrateur », dès l'invitation ou plus tard. Les attributions des Réglages restent.
+- **Voir comme** (fiche d'une personne → Accès à l'application) : un super-administrateur voit l'application comme cette personne, pour comprendre un problème. Lecture seule, 30 minutes au plus, noté dans le journal. Ses dons, le suivi pastoral, ses demandes aux départements et ses données personnelles restent masqués.
 - **Dons** : un don saisi par erreur peut être corrigé ou supprimé, par les seuls comptes qui ont le droit « Dons ». Le journal en garde la trace.
 
 ### Corrigé

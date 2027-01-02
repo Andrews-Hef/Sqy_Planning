@@ -3,6 +3,7 @@ import type { AuthUser, Plan, PlanProposal } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsString, MaxLength, ValidateNested } from 'class-validator'
 import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, TEAM_INCLUDE, toPlan } from '../common/mappers'
@@ -114,6 +115,7 @@ export class ProposalService {
 export class ProposalController {
   constructor(private readonly service: ProposalService) {}
 
+  @VisibleAs()
   @Get()
   preview(@CurrentUser() user: AuthUser, @Param('id') id: string) {
     return this.service.preview(user, id)

@@ -27,6 +27,10 @@ export const JOURNALED: Record<string, RouteRule> = {
   'department-requests/settings': { type: 'requestSettings', action: 'update' },
   'access-roles': { type: 'accessRole' },
   accounts: { type: 'account' },
+  // Creates the account, and the fiche when there was none. A refusal erases the request.
+  'account-requests/accept': { type: 'account' },
+  'account-requests/reject': { type: 'accountRequest', action: 'delete' },
+  'account-requests/settings': { type: 'accountRequestSettings' },
   'accounts/access-roles': { type: 'account', action: 'update' },
   'accounts/donations': { type: 'account', action: 'update' },
   'accounts/pastoral': { type: 'account', action: 'update' },
@@ -121,6 +125,8 @@ export const NOT_JOURNALED: Record<string, string> = {
   'department-requests': 'demande privée',
   'department-requests/withdraw': 'retrait d’une demande privée',
   'department-requests/parts/decision': 'échange privé avec un département',
+  'account-requests': 'demande d’une personne sans compte : elle figure dans la liste à valider',
+  'accounts/view-as': 'ligne écrite par la route elle-même, avant de donner l’accès',
   'auth/login': 'connexion',
   'auth/refresh': 'connexion',
   'forms/response': 'réponse d’une personne pour elle-même : le journal ne garde pas qui a répondu, ni qui a retiré sa réponse',
@@ -137,6 +143,8 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',
   account: 'Compte',
+  accountRequest: 'Demande de compte',
+  accountRequestSettings: 'Ouverture des demandes de compte',
   announcement: 'Annonce',
   assignment: 'Affectation d’un bénévole',
   calendarSubscription: 'Abonnement à l’agenda',
@@ -178,6 +186,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',
+  viewAs: 'Application vue comme une autre personne',
 }
 
 /** The only reads that leave a line: an admin taking personal data out of the app. */

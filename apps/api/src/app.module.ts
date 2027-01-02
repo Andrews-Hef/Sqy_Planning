@@ -1,6 +1,7 @@
 import { Controller, Get, Module } from '@nestjs/common'
 import { AnnouncementsModule } from './announcements/announcements.controller'
 import { AccessRolesModule } from './access-roles/access-roles.controller'
+import { AccountRequestsModule } from './account-requests/account-requests.controller'
 import { AccountsModule } from './accounts/accounts.controller'
 import { AuthModule } from './auth/auth.module'
 import { Public } from './auth/decorators'
@@ -42,7 +43,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccountRequestsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule],
   controllers: [HealthController],
 })
 export class AppModule {}

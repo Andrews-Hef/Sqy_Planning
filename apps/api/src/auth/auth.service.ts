@@ -2,11 +2,12 @@ import { BadRequestException, Injectable, NotFoundException, UnauthorizedExcepti
 import { JwtService } from '@nestjs/jwt'
 import type { AuthResponse, InvitationInfo } from '@rassemble/shared'
 import { PrismaService } from '../prisma/prisma.service'
-import { findSessionUser, SESSION_SELECT, toAuthUser, type TokenPayload } from './guards'
 import { hashPassword, verifyPassword } from './passwords'
+import { findSessionUser, readSession, SESSION_SELECT, toAuthUser, type SessionUser, type TokenPayload } from './session'
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
+const WAITING = 'Votre demande de compte attend encore la validation d’un responsable. Vous pourrez vous connecter dès qu’elle sera acceptée.'
 const LINK_INVALID = 'Ce lien n’est plus valide. Si vous venez de choisir votre mot de passe, connectez-vous avec lui. Sinon, demandez un nouveau lien à un administrateur.'
 
 /** How precise the last visit of an open session is. */
@@ -23,21 +24,32 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string): Promise<AuthResponse> {
+    const address = email.trim().toLowerCase()
     const user = await this.prisma.$transaction(
-      (tx) => tx.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { ...SESSION_SELECT, passwordHash: true } }),
+      (tx) => tx.user.findUnique({ where: { email: address }, select: { ...SESSION_SELECT, passwordHash: true } }),
       { isolationLevel: 'RepeatableRead' },
     )
     const ok = await verifyPassword(user?.passwordHash ?? (await this.dummyHash), password)
     // Same error whether the e-mail exists, the invitation is pending or the password is wrong.
-    if (!user?.passwordHash || !ok) throw new UnauthorizedException(INVALID)
+    if (!user?.passwordHash || !ok) throw new UnauthorizedException((await this.isWaiting(address, password)) ? WAITING : INVALID)
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
     return this.issue(user)
+  }
+
+  /**
+   * Only whoever chose the password of a request learns that it is waiting. Asked after every refusal, even when the
+   * address has an account: otherwise, asking for an account in someone's name would tell whether they have one.
+   */
+  private async isWaiting(email: string, password: string) {
+    const request = await this.prisma.accountRequest.findUnique({ where: { email }, select: { passwordHash: true } })
+    const ok = await verifyPassword(request?.passwordHash ?? (await this.dummyHash), password)
+    return !!request && ok
   }
 
   async refresh(refreshToken: string): Promise<AuthResponse> {
     let payload: TokenPayload
     try {
-      payload = await this.jwt.verifyAsync<TokenPayload>(refreshToken, { secret: process.env.JWT_REFRESH_SECRET })
+      payload = await readSession(this.jwt, refreshToken, process.env.JWT_REFRESH_SECRET)
     } catch {
       throw new UnauthorizedException('Session expirée, reconnectez-vous')
     }
@@ -84,7 +96,7 @@ export class AuthService {
     return this.issue(updated)
   }
 
-  private async issue(user: NonNullable<Awaited<ReturnType<typeof findSessionUser>>>): Promise<AuthResponse> {
+  private async issue(user: SessionUser): Promise<AuthResponse> {
     const payload: TokenPayload = { sub: user.id, ver: user.tokenVersion }
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(payload, { secret: process.env.JWT_ACCESS_SECRET, expiresIn: (process.env.JWT_ACCESS_TTL ?? '15m') as never }),
