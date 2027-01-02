@@ -134,7 +134,26 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   const remove = (path: string, who?: Who): Sending => ({ method: 'DELETE', path, who })
   const post = (path: string, body: object = {}, who?: Who): Sending => ({ method: 'POST', path, body, who })
 
+  /** One bus, and someone signed up. */
+  const newSplit = async () => {
+    const event = await newEvent({ registration: { maxPerSignup: 2, question: '' } })
+    const signUp = await make(`/events/${event.id}/registrations`, { seats: 1 }, 'member')
+    const slot = { id: randomUUID(), name: 'Bus 1' }
+    const split = await make(`/events/${event.id}/allocations`, { name: 'Bus', slots: [slot] })
+    return { path: `/allocations/${split.id}`, slot, signUp }
+  }
+
   const cases: Record<string, () => Promise<Sending>> = {
+    'PATCH allocations': async () => {
+      const { path, slot } = await newSplit()
+      return patch(path, { slots: [slot, { id: randomUUID(), name: 'Bus 2' }] }, { slots: [slot] })
+    },
+    'DELETE allocations': async () => remove((await newSplit()).path),
+    'PUT allocations/placements': async () => {
+      const { path, slot, signUp } = await newSplit()
+      return { method: 'PUT', path: `${path}/placements/${signUp.id}`, body: { slotId: slot.id } }
+    },
+    'POST allocations/auto': async () => post(`${(await newSplit()).path}/auto`),
     'PATCH access-roles': async () => patch(`/access-roles/${(await make('/access-roles', { name: RUN, permissions: ['songs'] })).id}`, { permissions: ['teams'] }, { permissions: ['songs'] }),
     'DELETE access-roles': async () => remove(`/access-roles/${(await make('/access-roles', { name: `${RUN} b`, permissions: ['songs'] })).id}`),
     'DELETE api-keys': async () => remove(`/api-keys/${(await make<CreatedApiKey>('/api-keys', { name: RUN, contents: ['events'] })).apiKey.id}`),
@@ -431,12 +450,13 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE list-choices': [404, 'Ce choix n’existe plus.'],
     'DELETE open-positions': [404, 'Ce poste n’est plus ouvert aux inscriptions.'],
     'DELETE forms/response': [404, 'Vous n’avez pas de réponse à ce formulaire.'],
+    'DELETE allocations': [404, 'Cette répartition n’existe plus.'],
   }
   const NOTHING_LEFT = ['DELETE private-messages/messages', 'DELETE calendar/subscription', 'DELETE groups/members']
   /** A secret is never kept: each sending gives a new one, and the last one works. */
   const NEW_SECRET = ['POST accounts/link', 'POST accounts/view-as', 'POST calendar/subscription']
-  /** Only its date changes. */
-  const REPLACED = ['PUT forms/response']
+  /** Only its date changes, or the count of what this very sending did. */
+  const REPLACED = ['PUT forms/response', 'POST allocations/auto']
 
   it.each(Object.keys(cases))('%s', async (name) => {
     const sending = await cases[name]()

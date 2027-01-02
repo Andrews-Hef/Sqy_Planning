@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Donation, Form, Group, GroupLink, GroupMeeting, Headcount, Household, ListChoice, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Allocation, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Donation, Form, Group, GroupLink, GroupMeeting, Headcount, Household, ListChoice, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -58,6 +58,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.stop()
   })
 
+  const SLOTS = [randomUUID(), randomUUID()]
+  const slot = (n: 1 | 2, name: string) => ({ id: SLOTS[n - 1], name })
   /** Each case: what is edited, one of its fields and what two admins make of it, and another field changed meanwhile. */
   const cases: [string, () => Promise<{ path: string; opened: object }>, string, unknown, unknown, object][] = [
     ['droits d’un rôle', async () => accessRole(), 'permissions', ['songs', 'teams'], ['planning'], { name: `${RUN} renommé` }],
@@ -83,6 +85,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['adresse d’un lien de groupe', async () => groupLink(), 'url', 'https://exemple.fr/a', 'https://exemple.fr/b', { note: 'Note' }],
     ['texte d’une annonce', async () => announcement(), 'body', 'Texte A', 'Texte B', { location: 'Salle' }],
     ['lieux de diffusion d’une annonce', async () => announcement(), 'channels', ['portail', 'site'], ['culte'], { contact: 'Accueil' }],
+    ['emplacements d’une répartition', async () => split(), 'slots', [slot(1, 'Bus A')], [slot(2, 'Bus B')], { name: 'Cars' }],
     ['description d’un événement', async () => event(), 'description', 'Texte A', 'Texte B', { location: 'Salle' }],
     ['salles d’un événement', async () => event(), 'bookings', [{ resourceId: ROOM, quantity: 1 }], [], { title: `${RUN} renommé` }],
     ['date d’un culte', async () => plan(), 'date', `${YEAR}-01-12T09:00:00.000Z`, `${YEAR}-01-19T09:00:00.000Z`, { series: 'Série' }],
@@ -100,6 +103,10 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   const event = async (more: object = {}) => {
     const { data } = await send<CalendarEvent>('POST', '/events', { title: `${RUN} événement`, category: 'communaute', start: `${YEAR}-01-05T18:00:00.000Z`, durationMin: 60, checkInEnabled: false, ...more })
     return { path: `/events/${data.id}`, opened: data }
+  }
+  const split = async () => {
+    const { data } = await send<Allocation>('POST', `${(await event()).path}/allocations`, { name: 'Bus', slots: [slot(1, 'Bus 1')] })
+    return { path: `/allocations/${data.id}`, opened: data }
   }
   const plan = async () => {
     const { data } = await send<Plan>('POST', '/plans', { title: `${RUN} culte`, serviceTypeId: ((await type()).opened as ServiceType).id, date: `${YEAR}-01-05T09:00:00.000Z` })

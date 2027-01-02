@@ -72,6 +72,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.childCheckIn = async () => ({ ...(await paths.checkIn()), path: '/check-ins/children' })
   paths.checkIn = async () => ({ path: '/check-ins', body: { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await make('/events', newEvent())).id, eventName: RUN } })
   paths.registration = async () => ({ who: 'member', path: `/events/${(await make('/events', newEvent({ registration: { capacity: 5, maxPerSignup: 2, deadline: null, question: '' } }))).id}/registrations`, body: { seats: 2 } })
+  paths.allocation = async () => ({ path: `/events/${(await make('/events', newEvent())).id}/allocations`, body: { name: 'Bus', slots: [{ id: newId(), name: 'Bus 1', capacity: 50 }] } })
   paths.resource = async () => ({ path: '/resources', body: { name: RUN, kind: 'room' } })
   paths.headcount = async () => ({ path: '/headcounts', body: { eventId: (await make('/events', newEvent({ start: past }))).id, total: 12 } })
   paths.announcement = async () => ({ who: 'member', path: '/announcements', body: { title: RUN, body: 'x', contact: 'x', channels: ['portail'], startDate: `${YEAR}-01-01`, endDate: `${YEAR}-01-08` } })

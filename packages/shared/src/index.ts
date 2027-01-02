@@ -756,6 +756,41 @@ export interface Registration {
   createdAt: string // ISO datetime
 }
 
+/** A way of splitting the people signed up to an event: buses, rooms, tables. */
+export interface Allocation {
+  id: string
+  eventId: string
+  name: string
+  /** Whether each person sees their own place in the portal. */
+  shown: boolean
+  /** In the order chosen. */
+  slots: AllocationSlot[]
+  /** Confirmed sign-ups only, whole ones: the others are still to be placed. */
+  placements: Placement[]
+}
+
+export interface AllocationSlot {
+  id: string
+  name: string
+  /** Absent: no limit. */
+  capacity?: number
+}
+
+export interface Placement {
+  registrationId: string
+  slotId: string
+}
+
+/** After placing automatically: how many people found a place, and how many did not. */
+export type AutoPlacement = Allocation & { placed: number; unplaced: number }
+
+/** My own place in a split shown to those signed up. */
+export interface MyPlace {
+  registrationId: string
+  allocation: string
+  slot: string
+}
+
 export interface CheckIn {
   id: string
   personId: string
@@ -1179,6 +1214,8 @@ export interface BootstrapData {
   resources: Resource[]
   /** The user's own only, for the events above (which carry the counts). */
   registrations: Registration[]
+  /** The reader's own places, in the splits shown to those signed up. */
+  myPlaces?: MyPlace[]
   /** The user's own. */
   donations: Donation[]
   /**
@@ -1236,6 +1273,8 @@ export type HistoryData = Pick<BootstrapData, 'checkIns' | 'groupMessages' | 'gr
   songLyrics?: SongLyrics[]
   /** Never in /bootstrap either: only for those given the right, and never those about themselves. Latest first. */
   pastoralNotes?: PastoralNote[]
+  /** Never in /bootstrap either: only with the whole list of sign-ups of an event. */
+  allocations?: Allocation[]
 }
 
 /** A dated note about someone, read only by the accounts given the right « Suivi pastoral ». */
@@ -1377,6 +1416,7 @@ export type JournalType =
   | 'account'
   | 'accountRequest'
   | 'accountRequestSettings'
+  | 'allocation'
   | 'announcement'
   | 'apiKey'
   | 'automation'

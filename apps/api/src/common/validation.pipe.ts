@@ -5,6 +5,9 @@ import { isClearable } from './clearable'
 /** French name of every field a request may contain. Checked by validation.spec.ts: add new fields here. */
 export const FIELD_LABELS: Record<string, string> = {
   action: 'Action',
+  shown: 'Montrer aux inscrits',
+  slotId: 'Emplacement',
+  slots: 'Emplacements',
   departments: 'Départements',
   circuits: 'Circuits de validation',
   recipientIds: 'Destinataires',

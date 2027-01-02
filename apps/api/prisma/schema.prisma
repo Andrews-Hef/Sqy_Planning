@@ -1026,6 +1026,7 @@ model CalendarEvent {
   registrations Registration[]
   request       EventRequest?
   headcount     Headcount?
+  allocations   Allocation[]
   announcements Announcement[]
 
   @@index([start])
@@ -1085,9 +1086,56 @@ model Registration {
   status    RegistrationStatus @default(confirmed)
   createdAt DateTime           @default(now())
 
+  placements AllocationPlacement[]
+
   @@unique([eventId, personId])
   @@index([eventId, status, createdAt])
   @@map("registrations")
+}
+
+/// Répartition des inscrits d'un événement (bus, chambres, tables).
+model Allocation {
+  id        String           @id @default(uuid())
+  eventId   String
+  event     CalendarEvent    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name      String
+  /// « Montrer aux inscrits » : chacun voit alors son propre emplacement.
+  shown     Boolean          @default(false)
+  createdAt DateTime         @default(now())
+  slots     AllocationSlot[]
+
+  @@index([eventId])
+  @@map("allocations")
+}
+
+model AllocationSlot {
+  id           String                @id @default(uuid())
+  allocationId String
+  allocation   Allocation            @relation(fields: [allocationId], references: [id], onDelete: Cascade)
+  name         String
+  /// Nombre de places, null = sans limite.
+  capacity     Int?
+  position     Int
+  placements   AllocationPlacement[]
+
+  @@unique([id, allocationId])
+  @@index([allocationId, position])
+  @@map("allocation_slots")
+}
+
+/// Une inscription va en entier dans un seul emplacement par répartition.
+model AllocationPlacement {
+  allocationId   String
+  registrationId String
+  registration   Registration   @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  slotId         String
+  /// L'emplacement est forcément de la même répartition.
+  slot           AllocationSlot @relation(fields: [slotId, allocationId], references: [id, allocationId], onDelete: Cascade)
+
+  @@id([allocationId, registrationId])
+  @@index([slotId])
+  @@index([registrationId])
+  @@map("allocation_placements")
 }
 
 model CheckIn {

@@ -1,5 +1,5 @@
 import { SetMetadata } from '@nestjs/common'
-import type { GroupMessage, PastoralNote, Permission } from '@rassemble/shared'
+import type { Allocation, GroupMessage, PastoralNote, Permission } from '@rassemble/shared'
 import type { Prisma } from '../generated/prisma/client'
 
 export const AUDIENCE = 'realtimeAudience'
@@ -42,3 +42,6 @@ export const messageAudience: Audience<Pick<GroupMessage, 'groupId'>> = ({ group
 
 /** Those given the right, but not about themselves. A deletion answers nothing: everyone with the right is told. */
 export const pastoralAudience: Audience<Pick<PastoralNote, 'personId'> | undefined> = (note) => ({ seesPastoral: true, ...(note && { personId: { not: note.personId } }) })
+
+/** Those who read every sign-up of the event, and those signed up to it, who may see their own place. */
+export const allocationAudience: Audience<Pick<Allocation, 'eventId'>> = ({ eventId }) => ({ OR: [...holds('events'), ...holds('attendance'), { person: { registrations: { some: { eventId } } } }] })

@@ -9,6 +9,7 @@ import { formatShortDate, plural } from '../lib/format'
 import { useSave } from '../lib/useSave'
 import { registrationOpen, seatsLabel, wouldWait } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
+import { MyPlaces } from './MyPlaces'
 
 /** Whether there is something to show about signing up: the form, or the place I already have. */
 export function useSignUp(days: CalendarEvent[]): boolean {
@@ -33,6 +34,7 @@ export function MyRegistration({ event, registration }: { event: CalendarEvent; 
         {plural(registration.seats, 'place')}
         {registration.answer && ` · ${registration.answer}`}
       </span>
+      <MyPlaces registrationId={registration.id} />
       {waiting && <span className="w-full text-xs text-ink-soft">Votre inscription sera confirmée automatiquement si une place se libère.</span>}
       <Button
         variant="secondary"

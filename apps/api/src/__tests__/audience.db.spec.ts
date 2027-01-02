@@ -10,7 +10,7 @@ import type { GroupMessage } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma } from '../generated/prisma/client'
-import { adminAudience, checkInAudience, messageAudience } from '../realtime/audience'
+import { adminAudience, allocationAudience, checkInAudience, messageAudience } from '../realtime/audience'
 import { RealtimeGateway } from '../realtime/realtime.gateway'
 import { startApi } from './live-api'
 
@@ -77,6 +77,24 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
     })
     expect(changed).toEqual(['admin', 'attendance'])
     expect(await told(checkInAudience(undefined))).toEqual(changed)
+  })
+
+  it('répartition des inscrits : ceux qui lisent toutes les inscriptions, et les inscrits', async () => {
+    const eventId = randomUUID()
+    await api.prisma.calendarEvent.create({ data: { id: eventId, title: run, category: 'culte', start: new Date(Date.now() + 86_400_000), durationMin: 60, registrationEnabled: true, registrations: { create: { personId: accounts.get('arrivé')!.personId } } } })
+    const { id: registrationId } = await api.prisma.registration.findFirstOrThrow({ where: { eventId } })
+    const slot = { id: randomUUID(), name: 'Bus 1' }
+    const { data: split } = await api.call<{ id: string }>('admin', 'POST', `/events/${eventId}/allocations`, { name: 'Bus', slots: [slot] })
+    await api.call('admin', 'PUT', `/allocations/${split.id}/placements/${registrationId}`, { slotId: slot.id })
+    const before = await readings(['/bootstrap', `/history/events/${eventId}`])
+    expect((await api.call('admin', 'PATCH', `/allocations/${split.id}`, { shown: true })).status).toBe(200)
+    const after = await readings(['/bootstrap', `/history/events/${eventId}`])
+    await api.prisma.calendarEvent.delete({ where: { id: eventId } })
+    const changed = [...accounts.keys()].filter((name) => before.get(name) !== after.get(name))
+    const audience = await told(allocationAudience({ eventId: 'aucun' }))
+    // Those who read the whole list are told; the person signed up sees their own place appear.
+    expect(changed).toEqual(['admin', 'arrivé', 'attendance', 'events'])
+    expect(audience).toEqual(['admin', 'attendance', 'events'])
   })
 
   it('demande de compte : les admins seulement', async () => {

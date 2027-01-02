@@ -4,7 +4,7 @@ import { allAnnouncementsWhere, ANNOUNCEMENTS_ORDER, isOver } from '../announcem
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
-import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, NOTE_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPastoralNote, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
+import { ALLOCATION_INCLUDE, EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, NOTE_INCLUDE, PLAN_INCLUDE, seatCounts, toAllocation, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPastoralNote, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
 import { NOTES_ORDER, notesWhere } from '../pastoral/rules'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
@@ -80,12 +80,13 @@ export class HistoryController {
   @VisibleAs()
   @Get('events/:id')
   async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
-    const [events, checkIns, registrations] = await Promise.all([
+    const [events, checkIns, registrations, allocations] = await Promise.all([
       this.readEvents(eventId),
       can(user, 'attendance') ? this.prisma.checkIn.findMany({ where: { eventId } }) : undefined,
       this.prisma.registration.findMany({ where: { eventId }, orderBy: { createdAt: 'asc' } }),
+      this.prisma.allocation.findMany({ where: { eventId }, include: ALLOCATION_INCLUDE, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] }),
     ])
-    return { events, ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration) }
+    return { events, ...(checkIns && { checkIns: checkIns.map(toCheckIn) }), registrations: registrations.map(toRegistration), allocations: allocations.map(toAllocation) }
   }
 
   /** With their seats, as in /bootstrap. */

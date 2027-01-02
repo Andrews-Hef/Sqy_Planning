@@ -37,8 +37,11 @@ export const withHistory = (data: HistoryData, parts: ReadonlyMap<HistoryScope, 
       registrations: part.registrations && scope.startsWith('events/')
         ? [...part.registrations, ...all.registrations.filter((r) => r.eventId !== scope.slice('events/'.length))]
         : all.registrations,
+      allocations: part.allocations && scope.startsWith('events/')
+        ? [...part.allocations, ...all.allocations.filter((a) => a.eventId !== scope.slice('events/'.length))]
+        : all.allocations,
     }),
-    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [], pastoralNotes: data.pastoralNotes ?? [] },
+    { checkIns: data.checkIns, groupMessages: data.groupMessages, groupMeetings: data.groupMeetings, donations: data.donations, plans: data.plans, registrations: data.registrations, events: data.events, unavailabilities: data.unavailabilities, tasks: data.tasks ?? [], announcements: data.announcements, pathwayFollowUps: data.pathwayFollowUps ?? [], songLyrics: data.songLyrics ?? [], pastoralNotes: data.pastoralNotes ?? [], allocations: data.allocations ?? [] },
   )
 
 /** A full discussion can be newer than the count returned with the previews. */
