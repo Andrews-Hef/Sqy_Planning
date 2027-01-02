@@ -6,7 +6,7 @@
 
 ## Où on en est (2 janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **55 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
+Sur les 65 fonctions des deux premières listes des [priorités](priorites.md), **56 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
 
 ### Fait
 
