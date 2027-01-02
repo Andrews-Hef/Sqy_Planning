@@ -91,6 +91,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
               <div className="min-w-0 flex-1 basis-28 sm:basis-0">
                 <div className="font-medium break-words sm:truncate">{it.title}</div>
                 {detail && <div className="text-sm break-words text-ink-soft sm:truncate">{detail}</div>}
+                {person && <div className="text-sm break-words text-ink-soft sm:hidden">{fullName(person)}</div>}
               </div>
               {person && (
                 <div className="hidden items-center gap-2 text-sm text-ink-soft sm:flex">

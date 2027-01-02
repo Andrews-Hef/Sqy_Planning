@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { byLastName, dateParts, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatWeekday, setDisplayZone } from './format'
+import { byLastName, dateParts, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatTimes, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -56,6 +56,15 @@ describe('dates en toutes lettres', () => {
   it('l’écrit aussi pour une date ancienne', () => {
     expect(formatRelative('2027-01-01T12:00:00Z')).toBe('1er janv.')
     expect(formatRelative('2027-01-19T12:00:00Z')).toBe('hier')
+  })
+})
+
+describe('formatTimes', () => {
+  it('dit quand la fin est le lendemain, à la date de l’église', () => {
+    setDisplayZone('Europe/Paris')
+    expect(formatTimes('2027-01-05T18:00:00Z', 120)).toBe('19:00 – 21:00')
+    expect(formatTimes('2027-01-05T18:00:00Z', 1440)).toBe('19:00 – 19:00 (le lendemain)')
+    expect(formatTimes('2027-01-05T22:30:00Z', 60)).toBe('23:30 – 00:30 (le lendemain)')
   })
 })
 

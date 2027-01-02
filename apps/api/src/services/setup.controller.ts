@@ -155,7 +155,7 @@ export class SetupService {
       const type = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "service_types" WHERE "id" = ${id} FOR UPDATE`
       if (!type.length) throw new NotFoundException(TYPE_NOT_FOUND)
       const plans = await tx.plan.count({ where: { serviceTypeId: id } })
-      if (plans > 0) throw new ConflictException(`Ce type a encore ${plans} plan${plans > 1 ? 's' : ''} : supprimez-les ou changez-les de type avant.`)
+      if (plans > 0) throw new ConflictException(`Ce type a encore ${plans} plan${plans > 1 ? 's' : ''} : ${plans > 1 ? 'supprimez-les ou changez-les' : 'supprimez-le ou changez-le'} de type avant.`)
       const preferences = await tx.servicePreference.count({ where: { serviceTypes: { some: { id } } } })
       checkLoss(preferences, confirmedLoss, typeLossText(preferences))
       await tx.serviceType.delete({ where: { id } })

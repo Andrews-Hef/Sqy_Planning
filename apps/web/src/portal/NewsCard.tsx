@@ -5,7 +5,7 @@ import { colorOf, moduleById, type ModuleId } from '../app/modules'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
-import { addMinutes, formatTime } from '../lib/format'
+import { formatTimes } from '../lib/format'
 import { eventLine } from '../modules/announcements/announcementUtils'
 import { NewsBadge } from '../modules/announcements/NewsBadge'
 import type { CalendarEntry } from '../modules/calendar/calendarUtils'
@@ -52,7 +52,7 @@ export function NewsCard({ announcements, events }: { announcements: Announcemen
                   <div className="min-w-0 flex-1 self-center wrap-anywhere">
                     <h4 className="font-semibold">{e.title}</h4>
                     <p className="text-sm text-ink-soft">
-                      De {formatTime(e.start)} à {formatTime(addMinutes(e.start, e.durationMin))}
+                      De {formatTimes(e.start, e.durationMin, ' à ')}
                     </p>
                     {e.location && <p className="text-sm text-ink-soft">{e.location}</p>}
                   </div>

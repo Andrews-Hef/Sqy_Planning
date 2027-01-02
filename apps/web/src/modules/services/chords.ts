@@ -65,6 +65,10 @@ export function parseKey(text: string): Key | null {
   return { tonic: note, minor: /^(m|min|mineur|minor)$/i.test(m[3] ?? '') && m[3] !== 'M', notation }
 }
 
+/** An old key that is not one, left as it is, does not block the other fields. */
+export const keyError = (key: string, saved = '') =>
+  key.trim() && key.trim() !== saved.trim() && !parseKey(key) ? 'Tonalité non reconnue. Écrivez par exemple Sol, Mi♭, F#m ou « La mineur ».' : undefined
+
 export const formatKey = (key: Key, notation = key.notation) => formatNote(key.tonic, notation) + (key.minor ? 'm' : '')
 
 /** Tonic of the major key with the same accidentals. */

@@ -1,17 +1,21 @@
-import { Repeat } from 'lucide-react'
+import { Pencil, Repeat, Trash2 } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
+import { IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
+import { ErrorMessage } from '../../components/ui/ErrorMessage'
+import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { dayFormatter, todayIn } from '../../lib/churchTime'
 import { formatDateYear, formatEuro, formatEuroExact, fullName, normalize } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
+import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import type { FundId } from '@rassemble/shared'
+import type { Donation, FundId } from '@rassemble/shared'
 import { useAccess } from '../../app/useAccess'
 import { DonationForm } from './DonationForm'
 import { FundBreakdown } from './FundBreakdown'
@@ -46,6 +50,14 @@ function GivingReport() {
   const [query, setQuery] = useState('')
   const [fund, setFund] = useState<FundId | ''>('')
   const [shown, setShown] = useState(PAGE)
+  const removeDonation = useAppStore((s) => s.removeDonation)
+  /** The gift as it was when the form opened. */
+  const [editing, setEditing] = useState<Donation | null>(null)
+  const { error, saving, save } = useSave()
+
+  const remove = (d: Donation, name: string) => {
+    if (confirm(`Supprimer ${name} ? Il ne comptera plus dans les totaux. Cette suppression est définitive.`)) void save(() => removeDonation(d.id))
+  }
 
   const stats = useMemo(() => {
     const dayOf = dayFormatter(timeZone)
@@ -133,44 +145,59 @@ function GivingReport() {
               ))}
             </Select>
           </div>
+          {error && <ErrorMessage className="px-5 pt-4">{error}</ErrorMessage>}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="text-left text-xs font-semibold text-ink-soft">
-                  <th className="px-5 py-3">Date</th>
-                  <th className="px-5 py-3">Donateur</th>
-                  <th className="hidden px-5 py-3 md:table-cell">Affectation</th>
-                  <th className="hidden px-5 py-3 sm:table-cell">Moyen</th>
-                  <th className="px-5 py-3 text-right">Montant</th>
+                  <th className="px-3 sm:px-5 py-3">Date</th>
+                  <th className="px-3 sm:px-5 py-3">Donateur</th>
+                  <th className="hidden px-3 sm:px-5 py-3 md:table-cell">Affectation</th>
+                  <th className="hidden px-3 sm:px-5 py-3 sm:table-cell">Moyen</th>
+                  <th className="px-3 sm:px-5 py-3 text-right">Montant</th>
+                  <th className="py-3 pr-2 sm:pr-3">
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
                 {filtered.slice(0, shown).map((d) => {
                   const p = d.personId ? peopleById.get(d.personId) : undefined
+                  const name = `le don de ${formatEuroExact(d.amount)} du ${formatDateYear(d.date)} (${p ? fullName(p) : 'anonyme'})`
                   return (
                     <tr key={d.id}>
-                      <td className="px-5 py-2.5 whitespace-nowrap text-ink-soft">{formatDateYear(d.date)}</td>
-                      <td className="px-5 py-2.5">
+                      <td className="px-3 sm:px-5 py-2.5 text-ink-soft sm:whitespace-nowrap">{formatDateYear(d.date)}</td>
+                      <td className="px-3 sm:px-5 py-2.5">
                         {p && !can('people') ? (
                           <span className="flex items-center gap-2 font-medium">
-                            <Avatar person={p} size="sm" /> {fullName(p)}
+                            <Avatar person={p} size="sm" className="hidden sm:flex" /> {fullName(p)}
                           </span>
                         ) : p ? (
                           <Link to={`/people/${p.id}`} className="flex items-center gap-2 font-medium hover:underline">
-                            <Avatar person={p} size="sm" /> {fullName(p)}
+                            <Avatar person={p} size="sm" className="hidden sm:flex" /> {fullName(p)}
                           </Link>
                         ) : (
                           <span className="text-ink-soft italic">Anonyme</span>
                         )}
                       </td>
-                      <td className="hidden px-5 py-2.5 md:table-cell">{FUNDS[d.fund]}</td>
-                      <td className="hidden px-5 py-2.5 sm:table-cell">
+                      <td className="hidden px-3 sm:px-5 py-2.5 md:table-cell">{FUNDS[d.fund]}</td>
+                      <td className="hidden px-3 sm:px-5 py-2.5 sm:table-cell">
                         <span className="inline-flex items-center gap-1">
                           {METHODS[d.method]}
                           {d.recurring && <Repeat className="size-3.5 text-ink-soft" aria-label="récurrent" />}
                         </span>
                       </td>
-                      <td className="px-5 py-2.5 text-right font-semibold tabular-nums">{formatEuroExact(d.amount)}</td>
+                      <td className="px-3 sm:px-5 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">{formatEuroExact(d.amount)}</td>
+                      <td className="py-2.5 pr-2 sm:pr-3">
+                        <div className="flex flex-col items-end sm:flex-row sm:justify-end">
+                          <IconButton aria-label={`Modifier ${name}`} onClick={() => setEditing(d)}>
+                            <Pencil className="size-4" />
+                          </IconButton>
+                          <IconButton aria-label={`Supprimer ${name}`} className="hover:text-red-600" disabled={saving} onClick={() => remove(d, name)}>
+                            <Trash2 className="size-4" />
+                          </IconButton>
+                        </div>
+                      </td>
                     </tr>
                   )
                 })}
@@ -180,7 +207,7 @@ function GivingReport() {
           </div>
           <div className="flex items-center justify-between border-t border-line px-5 py-3 text-xs text-ink-soft">
             <span>
-              {Math.min(shown, filtered.length)} sur {filtered.length} transactions · total {formatEuro(filtered.reduce((n, d) => n + d.amount, 0))}
+              {Math.min(shown, filtered.length)} sur {filtered.length} transactions · total {formatEuroExact(filtered.reduce((n, d) => n + d.amount, 0))}
             </span>
             {shown < filtered.length && (
               <button type="button" onClick={() => setShown((s) => s + PAGE * 2)} className="font-semibold text-(--accent) hover:underline">
@@ -197,6 +224,10 @@ function GivingReport() {
           </div>
         </Card>
       </div>
+
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Modifier le don">
+        {editing && <DonationForm initial={editing} onDone={() => setEditing(null)} />}
+      </Modal>
     </>
   )
 }

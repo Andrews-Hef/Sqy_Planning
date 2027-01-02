@@ -61,6 +61,7 @@ export function EventRequestForm({ onSent, onCancel }: { onSent: () => void; onC
       <Field label="Description">
         <Textarea rows={4} value={draft.description} onChange={(e) => set('description', e.target.value)} maxLength={REQUEST_LIMITS.description} />
       </Field>
+      {Object.keys(errors).length > 0 && <p className="text-sm text-red-600">Vérifiez les champs signalés.</p>}
       {error && <ErrorMessage>{error}</ErrorMessage>}
       <div className="flex justify-end gap-2 border-t border-line pt-4">
         <Button variant="secondary" onClick={onCancel}>

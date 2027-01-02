@@ -1,6 +1,6 @@
 import type { Assignment, OpenPosition, Person, Plan, Team } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { canOpen, conflictFor, isInTeam, offersFor, postStates, seatsLeft, seatsLeftLabel } from './planUtils'
+import { assignmentsNotice, canOpen, conflictFor, isInTeam, offersFor, postStates, seatsLeft, seatsLeftLabel, staffing } from './planUtils'
 import { servicesThatMonth } from './proposalUtils'
 
 const team: Team = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['culte'], leaderId: 'chef' }
@@ -28,6 +28,20 @@ describe('canOpen', () => {
     expect(canOpen(plan('a', '2026-12-20T09:00:00Z'), team, 'Chant', now)).toBe(false)
     expect(canOpen(next, team, 'Flûte', now)).toBe(false)
     expect(canOpen(next, { ...team, serviceTypeIds: ['jeunes'] }, 'Chant', now)).toBe(false)
+  })
+})
+
+describe('assignmentsNotice', () => {
+  it('annonce les bénévoles perdus avec le plan, sans les refus', () => {
+    expect(assignmentsNotice(plan('a', '2026-12-27T09:00:00Z', [{}, { status: 'pending' }, { status: 'declined' }]))).toContain('2 affectations seront supprimées')
+    expect(assignmentsNotice(plan('a', '2026-12-27T09:00:00Z', [{ status: 'declined' }]))).toBe('')
+  })
+})
+
+describe('staffing', () => {
+  it('un poste retiré de l’équipe ne compte plus quand il n’y reste que des refus', () => {
+    const on = (status: Assignment['status']) => staffing(plan('a', '2026-12-27T09:00:00Z', [{ position: 'Flûte', status }]), [team]).needed
+    expect([on('declined'), on('pending'), on('confirmed')]).toEqual([1, 2, 2])
   })
 })
 

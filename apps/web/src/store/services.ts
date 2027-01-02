@@ -140,12 +140,14 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const open = openPositions.find((o) => o.id === openPositionId)
       if (!open) return
       const { planId, teamId, position } = open
-      const id = plans.find((p) => p.id === planId)?.assignments.find((a) => a.personId === personId)?.id ?? uid()
+      const mine = plans.find((p) => p.id === planId)?.assignments.find((a) => a.personId === personId)
+      const id = mine?.id ?? uid()
       patchPlan(planId, (p) => ({
         ...p,
         assignments: [...p.assignments.filter((a) => a.id !== id), { id, personId, teamId, position, status: 'confirmed' }],
       }))
-      sync(api.openPositions.signUp(openPositionId, id), (plan) => {
+      // A new id each time: with the one of the refusal, the API would take it for a request sent twice.
+      sync(api.openPositions.signUp(openPositionId, mine ? uid() : id), (plan) => {
         replacePlan(plan)
         // A member only holds the songs of the plans they serve on: get those of this one.
         void get().load()

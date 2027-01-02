@@ -50,7 +50,7 @@ export function GroupDetailPage() {
     .sort((a, b) => Number(b.id === group.leaderId) - Number(a.id === group.leaderId) || byLastName(a, b))
 
   const remove = () => {
-    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres et ses liens ?`)) {
+    if (confirm(`Supprimer le groupe « ${group.name} », sa discussion, ses rencontres, ses liens et ses fichiers ?`)) {
       removeGroup(group.id)
       navigate('/groups')
     }

@@ -47,7 +47,6 @@ export function PersonDetailPage() {
   const { can } = useAccess()
   const { personId } = useParams()
   const navigate = useNavigate()
-  const person = useAppStore((s) => s.people.find((p) => p.id === personId))
   const isMe = useAppStore((s) => s.currentUserId === personId)
   const timeZone = useAppStore((s) => s.timeZone)
   const plans = useAppStore((s) => s.plans)
@@ -56,11 +55,14 @@ export function PersonDetailPage() {
   const allGroups = useAppStore((s) => s.groups)
   const updatePerson = useAppStore((s) => s.updatePerson)
   const removePerson = useAppStore((s) => s.removePerson)
-  const personHistory = useHistory(person && `people/${person.id}`)
-  const { ready, error, retry } = personHistory
-  const tasksHistory = useHistory(person && 'tasks')
   /** The fiche as it was when the form opened. */
   const [editing, setEditing] = useState<Person | null>(null)
+  const saved = useAppStore((s) => s.people.find((p) => p.id === personId))
+  // Deleted by someone else during the typing: the form stays, so that nothing typed disappears.
+  const person = saved ?? (editing?.id === personId ? editing : undefined)
+  const personHistory = useHistory(saved && `people/${saved.id}`)
+  const { ready, error, retry } = personHistory
+  const tasksHistory = useHistory(saved && 'tasks')
   const [merging, setMerging] = useState(false)
 
   const history = useMemo(() => (personId ? participation(personId, plans, teams, checkIns) : []), [plans, teams, checkIns, personId])
@@ -75,7 +77,7 @@ export function PersonDetailPage() {
 
   const remove = () => {
     if (!canRemove) return
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations seront retirées et ses demandes aux départements seront supprimées, comme ses éventuelles notes de suivi pastoral.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations et ses inscriptions aux événements seront retirées, et ses demandes aux départements supprimées, comme ses éventuelles notes de suivi pastoral. Ses éventuels dons resteront, sans son nom.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }

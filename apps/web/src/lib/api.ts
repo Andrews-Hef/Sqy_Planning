@@ -562,5 +562,7 @@ export const api = {
 
   donations: {
     create: (d: Omit<New<Donation>, 'date'>) => post<Donation>('/donations', d),
+    update: (id: string, d: object) => patch<Donation>(`/donations/${id}`, d),
+    remove: (id: string) => del(`/donations/${id}`),
   },
 }

@@ -2,7 +2,7 @@ import type { CalendarEvent } from '@rassemble/shared'
 import { CalendarDays, Clock, MapPin } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Card } from '../../components/ui/Card'
-import { addMinutes, formatLongDate, formatTime } from '../../lib/format'
+import { formatLongDate, formatTimes } from '../../lib/format'
 
 interface Props {
   event: Pick<CalendarEvent, 'title' | 'start' | 'durationMin' | 'location' | 'description'>
@@ -28,7 +28,7 @@ export function EventCard({ event, badge, details, children }: Props) {
           </div>
           <p className="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-sm text-ink-soft">
             <span className="inline-flex items-center gap-1">
-              <Clock className="size-3.5" /> {formatLongDate(event.start)}, {formatTime(event.start)}–{formatTime(addMinutes(event.start, event.durationMin))}
+              <Clock className="size-3.5" /> {formatLongDate(event.start)}, {formatTimes(event.start, event.durationMin, '–')}
             </span>
             {event.location && (
               <span className="inline-flex min-w-0 items-center gap-1">

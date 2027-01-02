@@ -33,11 +33,11 @@ describe('RolesGuard', () => {
   })
 })
 
-describe('POST /donations', () => {
+describe.each(['create', 'update', 'remove'] as const)('dons : %s', (route) => {
   // Real metadata of the route, read like Nest does for the global guard.
   const handlerCtx = (user: unknown) =>
     ({
-      getHandler: () => GivingController.prototype.create,
+      getHandler: () => GivingController.prototype[route],
       getClass: () => GivingController,
       switchToHttp: () => ({ getRequest: () => ({ user }) }),
     }) as unknown as ExecutionContext

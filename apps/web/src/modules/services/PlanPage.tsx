@@ -18,7 +18,7 @@ import { OrderOfService } from './OrderOfService'
 import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
 import { PlanLyricsModal } from './PlanLyricsModal'
-import { isBeforePlans, staffing, totalDuration } from './planUtils'
+import { assignmentsNotice, isBeforePlans, staffing, totalDuration } from './planUtils'
 import { TeamsPanel } from './TeamsPanel'
 
 const TABS = [
@@ -70,7 +70,7 @@ export function PlanPage() {
   }
 
   const remove = async () => {
-    if (!confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${deletionNotice(headcounts, plan.id)}`)) return
+    if (!confirm(`Supprimer le plan « ${plan.title} » du ${formatLongDate(plan.date)} ?${assignmentsNotice(plan)}${deletionNotice(headcounts, plan.id)}`)) return
     if (await save(() => removePlan(plan.id))) navigate('/services')
   }
 

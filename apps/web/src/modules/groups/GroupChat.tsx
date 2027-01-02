@@ -57,7 +57,7 @@ export function GroupChat({ groupId, className }: { groupId: string; className?:
                 </div>
                 <div
                   className={cn(
-                    'inline-block rounded-2xl px-3.5 py-2 text-left text-sm',
+                    'inline-block max-w-full rounded-2xl px-3.5 py-2 text-left text-sm wrap-anywhere',
                     mine ? 'rounded-br-md accent-fill text-white' : 'rounded-bl-md bg-(--accent)/8 text-ink',
                   )}
                 >

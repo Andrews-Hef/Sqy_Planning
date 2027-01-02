@@ -7,7 +7,7 @@ import { Card, CardHeader } from '../../components/ui/Card'
 import { CopyField } from '../../components/ui/CopyField'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
-import { formatDateYear, formatRelative } from '../../lib/format'
+import { formatDateYear, formatRelative, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -121,7 +121,7 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
                     disabled={busy || !tasksReady}
                     onClick={() => {
                       if (!tasksReady) return
-                      if (confirm(`Retirer l’accès de ${person.firstName} ? La fiche reste dans l’annuaire. Les demandes envoyées aux départements avec ce compte seront supprimées.${givenNotice}`)) void save(() => removeAccount(account.id))
+                      if (confirm(`Retirer cet accès (${fullName(person)}) ? La fiche reste dans l’annuaire. Les demandes envoyées aux départements avec ce compte seront supprimées.${givenNotice}`)) void save(() => removeAccount(account.id))
                     }}
                   >
                     <UserMinus className="size-4" /> Retirer l’accès

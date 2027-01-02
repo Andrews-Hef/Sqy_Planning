@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatChord, formatKey, keyChoices, parseChord, parseKey, pitch, transposeChord, type Notation } from './chords'
+import { formatChord, formatKey, keyError, keyChoices, parseChord, parseKey, pitch, transposeChord, type Notation } from './chords'
 
 const key = (text: string) => parseKey(text)!
 /** Transposes one chord written as text. */
@@ -118,5 +118,13 @@ describe('transposeChord', () => {
         }
       }
     }
+  })
+})
+
+describe('keyError', () => {
+  it('accepte une tonalité, rien, ou une ancienne valeur ; refuse le reste', () => {
+    for (const key of ['', ' ', 'Sol', 'Mi♭', 'F#m', 'la mineur']) expect(keyError(key), key).toBeUndefined()
+    expect(keyError('Xyz99')).toContain('non reconnue')
+    expect(keyError('Xyz99', 'Xyz99')).toBeUndefined()
   })
 })

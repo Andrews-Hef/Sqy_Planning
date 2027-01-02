@@ -37,7 +37,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
   }
 
   return (
-    <div className="space-y-4 text-sm">
+    <div className="@container space-y-4 text-sm">
       {intro && <p className="text-ink-soft">{intro}</p>}
       {mine.length === 0 ? (
         <p className="flex items-center gap-2 text-ink-soft">
@@ -59,7 +59,7 @@ export function Unavailabilities({ personId, intro }: { personId: string; intro?
         </ul>
       )}
 
-      <form onSubmit={submit} className="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_1fr_2fr_auto] sm:items-end">
+      <form onSubmit={submit} className="grid grid-cols-1 gap-3 @xl:grid-cols-[1fr_1fr_2fr_auto] @xl:items-end">
         <Field label="Du">
           <Input
             type="date"

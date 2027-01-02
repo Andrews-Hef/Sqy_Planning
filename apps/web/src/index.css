@@ -32,6 +32,11 @@ body,
   height: 100%;
 }
 
+/* A field the browser scrolls to (refused, or reached with Tab) stays clear of the bars that do not move. */
+html {
+  scroll-padding-block: 6rem 7rem;
+}
+
 body {
   @apply bg-canvas text-ink font-sans antialiased;
   /* viewport-fit=cover (index.html): keep clear of the notch in landscape. */

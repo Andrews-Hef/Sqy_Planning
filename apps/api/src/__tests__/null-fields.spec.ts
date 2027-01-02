@@ -74,6 +74,7 @@ const CLEARABLE = [
   'UpdateArrangementDto.tempo',
   'UpdateAutomationDto.assigneeId',
   'UpdateAutomationDto.days',
+  'UpdateDonationDto.personId',
   'UpdateEventDto.description',
   'UpdateEventDto.registration',
   'UpdateFollowUpDto.assigneeId',

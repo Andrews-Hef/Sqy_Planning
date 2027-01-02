@@ -24,6 +24,7 @@ import { HouseholdsController, HouseholdsService, removeIfEmpty } from './househ
 import { PeopleImportController, PeopleImportService } from './import.controller'
 import { PersonListsController, PersonListsService } from './lists.controller'
 import { NOTES_MAX } from './merge'
+import { checkFiche } from './checks'
 import { InactivePeopleController } from './inactive.controller'
 import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
@@ -76,6 +77,7 @@ export class PeopleService {
     const { id, birthdate, joinedAt, customValues = [], ...rest } = dto
     if (customValues.length && !isAdmin(user)) throw new ForbiddenException('Seul un administrateur peut modifier les champs personnalisés.')
     checkNewEmail(dto.email)
+    checkFiche(dto)
     const create = async (tx: Prisma.TransactionClient) => {
       if (customValues.length) await holdFields(tx)
       const person = await tx.person.create({
@@ -102,6 +104,7 @@ export class PeopleService {
       if (!current) throw new NotFoundException('Personne introuvable')
       const same = checkPrevious(fields, toPerson(current))
       checkNewEmail(dto.email, current.email)
+      checkFiche(dto, current)
       const person = same ? current : await tx.person.update({ where: { id }, data: this.data(dto) })
       if (current.status !== 'membre' && person.status === 'membre') await runAutomations(tx, { trigger: 'newMember', personId: id })
       const valuesChanged = customValues.length > 0 && (await writeCustomValues(tx, id, customValues))

@@ -191,6 +191,18 @@ describe('analyse des lignes', () => {
     expect(rows(true)[1]).toMatchObject({ data: { phone: '06 00 00 00 00' }, warnings: [] })
   })
 
+  it('signale un téléphone illisible ou incomplet, sans refuser un export de l’application', () => {
+    const errors = (phone: string, keepDoubtful = false) => {
+      const file = read(`Prénom;Nom;Téléphone\nAna;Né;${phone}\n`)
+      return analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, keepDoubtful })[0].errors
+    }
+    for (const phone of ['06 ?? 00 00 13', 'à demander']) {
+      expect(errors(phone)).toEqual([`Téléphone : « ${phone} » n’est pas un numéro complet.`])
+      expect(errors(phone, true)).toEqual([])
+    }
+    expect(errors('06 00 00 00 13')).toEqual([])
+  })
+
   it('donne la raison de chaque erreur', () => {
     const rows = analyze('Prénom;Nom;Genre;E-mail;Date de naissance\n;Leroy;F;anne@;31/02/1990\nAnne;Leroy;X;;\nLéa;Roux;F;;01/01/2030\n')
     expect(rows.map((r) => r.status)).toEqual(['error', 'error', 'error'])

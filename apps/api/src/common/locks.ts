@@ -30,6 +30,7 @@
  * service (setup.controller.ts), one room or equipment (resources.controller.ts), one announcement, one headcount, one
  * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
  * the import of songs.
+ * One gift comes after the fiche it is given to (giving.controller.ts), as when a fiche is deleted.
  */
 import { Prisma } from '../generated/prisma/client'
 
@@ -146,7 +147,7 @@ export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
 export const holdTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR KEY SHARE`
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
-export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'automations' | 'pastoral_notes' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions', id: string | number) =>
+export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'automations' | 'pastoral_notes' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions' | 'donations', id: string | number) =>
   tx.$queryRaw`SELECT "id" FROM ${Prisma.raw(`"${table}"`)} WHERE "id" = ${id} FOR NO KEY UPDATE`
 
 /** Before attaching something to several fiches, or something a fiche has only once. */

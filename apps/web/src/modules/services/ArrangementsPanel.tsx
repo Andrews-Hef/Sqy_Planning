@@ -37,6 +37,7 @@ export function ArrangementsPanel({ song }: { song: Song }) {
 
       {form === 'new' && (
         <ArrangementForm
+          names={arrangements.map((a) => a.name)}
           onCancel={() => setForm(null)}
           onSave={async (input, id) => {
             setSelectedId(await addArrangement(song.id, input, id))
@@ -46,6 +47,7 @@ export function ArrangementsPanel({ song }: { song: Song }) {
       )}
       {form !== null && form !== 'new' && (
         <ArrangementForm
+          names={arrangements.map((a) => a.name)}
           key={form.id}
           initial={form}
           onCancel={() => setForm(null)}

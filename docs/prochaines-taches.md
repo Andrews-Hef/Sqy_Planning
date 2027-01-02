@@ -4,9 +4,9 @@
 
 **Sensible** : le responsable du dépôt relit le code, même si tout semble marcher.
 
-## Où on en est (1er janvier 2027)
+## Où on en est (2 janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **54 sont faites, 8 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 70 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres.
+Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **54 sont faites, 8 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
 
 ### Fait
 
@@ -35,7 +35,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [x] Accepter la proposition 58, qui contenait les propositions 30 à 57.
 - [x] Relire et accepter les propositions 63 à 70.
-- [ ] Relire et accepter les propositions 71 à 75 puis 77, dans cet ordre : suivi pastoral, notifications, annuaire, automatisations, fichiers, sortie des enfants.
+- [x] Relire et accepter les propositions 71 à 75 puis 77 : suivi pastoral, notifications, annuaire, automatisations, fichiers, sortie des enfants.
 - [ ] Avant la mise à jour : une sauvegarde. Après : donner les droits « Dons » et « Suivi pastoral » aux bonnes personnes.
 - [ ] Répondre aux questions restantes de [Décisions pour le groupe](#décisions-pour-le-groupe).
 - [ ] Choisir les responsables réels et leurs droits.
@@ -56,6 +56,8 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [x] Automatisations, fichiers des chants et des groupes, sortie sécurisée des enfants.
 - [ ] Import des personnes directement depuis un fichier Excel (.xlsx). Aujourd'hui, l'import de 1 000 fiches d'un coup existe (Personnes → Importer), mais il faut d'abord enregistrer le tableau en CSV.
+- [ ] [Événements sur plusieurs jours](#événements-sur-plusieurs-jours), avec inscription jour par jour (« 10 jours de prière »).
+- [ ] [Import de plusieurs événements d'un coup](#import-de-plusieurs-événements).
 - [ ] Plus tard : assistant IA.
 
 **4. Avant l'ouverture**
@@ -215,6 +217,40 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [x] Appuyer de nouveau après une réponse perdue : l’action n’est faite qu’une fois, et l’écran ne dit plus « rien n’a été enregistré » à tort (mission 77).
 - [x] Dimanche matin simulé avec 300 téléphones : aucune donnée fausse, perdue ou en double ; un petit serveur ne s’engorge plus et ne refuse plus à tort (mission 76).
 - [x] Un téléphone attend la fin d’un chargement avant d’en demander un autre, réessaie seul quand le serveur est trop occupé et ne manque plus un changement survenu pendant son démarrage (mission 78).
+
+## Agenda : deux demandes du groupe (2 janvier 2027)
+
+### Événements sur plusieurs jours
+
+**Besoin.** Un événement comme les « 10 jours de prière » dure plusieurs jours, et chacun s'inscrit aux jours de son choix, pas à l'ensemble.
+
+**Aujourd'hui.** Un événement dure 24 heures au plus et une personne ne s'y inscrit qu'une fois. En attendant : créer un événement par jour.
+
+**Solution conseillée.** Une série : le formulaire propose « Répéter sur N jours » et crée un événement par jour, reliés par un identifiant commun. Chaque jour garde ses places, sa liste d'attente, sa salle, ses présences et son comptage, sans rien changer à ce qui existe. Le portail réunit la série dans une seule carte, avec une case par jour.
+
+**À prévoir.**
+
+- Une migration qui ajoute la série aux événements, sans toucher aux événements déjà créés.
+- Créer toute la série ou rien, et refuser clairement si une salle est prise un des jours.
+- Modifier ou supprimer : demander « ce jour » ou « toute la série ».
+- S'inscrire à plusieurs jours en un seul envoi, en disant quels jours sont complets.
+- Données et inscriptions touchées : relecture par le responsable du dépôt.
+
+### Import de plusieurs événements
+
+**Besoin.** Entrer le programme de l'année sans saisir les événements un par un.
+
+**Aujourd'hui.** Seuls les personnes et les chants s'importent. Dans l'autre sens, chacun peut déjà voir les événements dans son téléphone (Portail → Planning → « Mon agenda externe »), en lecture seule.
+
+**Solution conseillée.** Un fichier CSV (titre, date, heure, durée, lieu, catégorie, description), avec le même parcours que l'import des personnes : modèle à télécharger, aperçu ligne par ligne, puis création. Les fichiers .ics exportés de Google Agenda ou d'Apple Calendrier peuvent venir ensuite : leurs répétitions et leurs journées entières demandent plus de travail.
+
+**À prévoir.**
+
+- Signaler un événement déjà présent (même titre, même début), et ne rien créer en double si l'envoi est répété.
+- Salles : les laisser de côté au début, ou refuser la ligne en cas de conflit.
+- Une limite de lignes par fichier, et le droit « Événements » vérifié par l'API.
+
+Une synchronisation dans les deux sens avec Google ou Apple n'est pas conseillée : elle demande de garder les accès aux comptes personnels.
 
 ## Propositions en discussion
 

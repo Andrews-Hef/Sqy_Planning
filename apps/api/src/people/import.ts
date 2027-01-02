@@ -362,6 +362,7 @@ export function analyzeImport(
 
     const rawPhone = cell('phone')
     if (SCIENTIFIC.test(rawPhone)) doubt(`Téléphone : « ${rawPhone} » a été abrégé par le tableur. Mettez la colonne au format Texte et saisissez de nouveau le numéro.`)
+    else if (rawPhone && (!/\d/.test(rawPhone) || rawPhone.includes('?'))) doubt(`Téléphone : « ${rawPhone} » n’est pas un numéro complet.`)
     const completed = completePhone(rawPhone)
     const phone = (options.completePhones && completed) || rawPhone
     if (completed) warnings.push(options.completePhones ? `Téléphone complété : ${rawPhone} devient ${completed}.` : `Téléphone : ${rawPhone} semble incomplet (${completed} ?).`)
