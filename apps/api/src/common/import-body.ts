@@ -27,7 +27,7 @@ function hasTooMany(body: unknown): boolean {
 export function acceptImports(app: INestApplication) {
   const importJson = json({ limit: '2mb' })
   // Wrapped: Nest skips its global JSON parser if it finds a middleware named "jsonParser".
-  app.use(['/api/people/import', '/api/songs/import'], function importBodyParser(req: Request, res: Response, next: NextFunction) {
+  app.use(['/api/people/import', '/api/songs/import', '/api/events/import'], function importBodyParser(req: Request, res: Response, next: NextFunction) {
     importJson(req, res, (err?: unknown) => next(err ?? (hasTooMany(req.body) ? new PayloadTooLargeException() : undefined)))
   })
 }

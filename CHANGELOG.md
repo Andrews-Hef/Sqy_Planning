@@ -16,7 +16,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Fichiers** des chants et des groupes : partitions en PDF et enregistrements MP3 ou M4A, à écouter ou à télécharger. Ils sont gardés dans la base, donc dans les sauvegardes, qui grossissent d'autant (1 Go de fichiers au plus en tout).
 - **Automatisations** (Tâches → Automatisations) : une tâche se crée toute seule quand un visiteur est ajouté, quand quelqu'un devient membre ou répond à un formulaire. Un import n'en crée aucune.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
-
+- **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.
 - **Dons** : un don saisi par erreur peut être corrigé ou supprimé, par les seuls comptes qui ont le droit « Dons ». Le journal en garde la trace.
 
 ### Corrigé

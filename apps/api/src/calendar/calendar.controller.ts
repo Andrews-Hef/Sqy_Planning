@@ -32,14 +32,13 @@ import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkInAudience, Concerns } from '../realtime/audience'
 import { newCode, readCode } from './child-code'
+import { EventImportController, EventImportService } from './event-import.controller'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
-import { bookingConflicts, EVENT_CATEGORIES, eventFields } from './rules'
+import { bookingConflicts, EVENT_CATEGORIES, eventFields, MAX_DURATION_MIN } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
-/** Longest event allowed; also how far back we look for overlapping bookings. */
-export const MAX_DURATION_MIN = 24 * 60
 
 export class BookingDto {
   @IsString() resourceId: string
@@ -407,8 +406,8 @@ export class CalendarController {
 }
 
 @Module({
-  controllers: [CalendarController, ResourcesController, RegistrationsController, SubscriptionController],
-  providers: [CalendarService, ResourcesService, RegistrationsService, SubscriptionService],
+  controllers: [CalendarController, EventImportController, ResourcesController, RegistrationsController, SubscriptionController],
+  providers: [CalendarService, EventImportService, ResourcesService, RegistrationsService, SubscriptionService],
   exports: [CalendarService, RegistrationsService],
 })
 export class CalendarModule {}

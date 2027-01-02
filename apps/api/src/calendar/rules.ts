@@ -6,6 +6,9 @@ export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
 /** What an event or a type of plan can be, for its color and name in the calendar. */
 export const EVENT_CATEGORIES = ['culte', 'jeunes', 'priere', 'formation', 'communaute'] as const
 
+/** Longest event allowed; also how far back we look for overlapping bookings. */
+export const MAX_DURATION_MIN = 24 * 60
+
 /** Shared: building one costs far more than using it, and a proposal reads thousands of dates. */
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
 

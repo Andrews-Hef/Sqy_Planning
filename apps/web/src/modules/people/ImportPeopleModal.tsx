@@ -7,6 +7,7 @@ import { Field, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { Tabs } from '../../components/ui/Tabs'
 import { api } from '../../lib/api'
+import { CSV_ACCEPT, readCsvFile } from '../../lib/csvFile'
 import { downloadCsv } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { ApiError } from '../../lib/http'
@@ -14,8 +15,6 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { ImportHouseholds } from './ImportHouseholds'
 import { importedHouseholds, NO_PREVIEW, previewFailed, previewReceived, validChoices, type HouseholdChoices } from './importPreview'
-
-const MAX_BYTES = 1024 * 1024
 
 const FIELDS: { field: ImportField; label: string }[] = [
   { field: 'firstName', label: 'Prénom *' },
@@ -36,13 +35,6 @@ const FIELDS: { field: ImportField; label: string }[] = [
 
 const DELIMITER_LABEL: Record<ImportPreview['delimiter'], string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' }
 const ENCODING_LABEL: Record<ImportPreview['encoding'], string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16': 'UTF-16' }
-
-function toBase64(buffer: ArrayBuffer) {
-  const bytes = new Uint8Array(buffer)
-  let binary = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(binary)
-}
 
 type Tab = ImportRow['status']
 
@@ -113,10 +105,9 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     // Some browsers say so when the choice is cancelled.
     if (!f) return
     reset()
-    if (f.size > MAX_BYTES) return setError('Le fichier dépasse 1 Mo. Découpez-le en plusieurs fichiers, en recopiant la ligne de titres en haut de chacun.')
-    const content = await f.arrayBuffer().catch(() => null)
-    if (!content) return setError('Le fichier n’a pas pu être lu. Choisissez-le de nouveau.')
-    const next = { name: f.name, data: toBase64(content) }
+    const read = await readCsvFile(f)
+    if ('error' in read) return setError(read.error)
+    const next = { name: f.name, data: read.data }
     setFile(next)
     runPreview({ file: next, defaultGender: '', keepDoubtful: false, completePhones: false })
   }
@@ -225,7 +216,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={inputRef} type="file" accept=".csv,.txt,.tsv,text/csv,text/plain,text/tab-separated-values" hidden onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={inputRef} type="file" accept={CSV_ACCEPT} hidden onChange={(e) => void pick(e.target.files?.[0])} />
             <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={saving}>
               <FileUp className="size-4" /> {file ? 'Choisir un autre fichier' : 'Choisir un fichier'}
             </Button>

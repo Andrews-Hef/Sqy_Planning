@@ -1,4 +1,4 @@
-import type { CalendarEvent, CheckIn, ChildArrival, EventRequest, Headcount, Resource } from '@rassemble/shared'
+import type { CalendarEvent, CheckIn, ChildArrival, EventImportRequest, EventRequest, Headcount, ImportResult, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byStart, nullify, put, uid, type Slice } from './slice'
@@ -21,6 +21,9 @@ export interface CalendarActions {
   updateEvent: (id: string, patch: Changes<EventInput>) => Promise<void>
   /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
   removeEvent: (id: string) => Promise<void>
+
+  /** Not optimistic: all or nothing on the server, then everything is reloaded. */
+  importEvents: (request: EventImportRequest) => Promise<ImportResult>
 
   // Rooms and equipment (admin)
   addResource: (input: Omit<Resource, 'id'>, id: string) => Promise<void>
@@ -80,6 +83,12 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
         headcounts: s.headcounts.filter((h) => h.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
+    },
+
+    importEvents: async (request) => {
+      const result = await api.events.import(request)
+      await get().load()
+      return result
     },
 
     // ── Rooms and equipment ──

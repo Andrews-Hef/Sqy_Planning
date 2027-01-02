@@ -6,9 +6,10 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CustomField, ImportPreview, ImportResult } from '@rassemble/shared'
+import type { CustomField, EventImportPreview, ImportPreview, ImportResult } from '@rassemble/shared'
 import { Client } from 'pg'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { YEAR } from './future'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -154,6 +155,31 @@ describe.skipIf(!url)('imports en volume, vraie base', () => {
     const answers = await Promise.all([1, 2].map(() => send('POST', '/songs/import', { songs })))
     expect(answers.map((a) => a.status).sort()).toEqual([201, 409])
     expect(await api.prisma.song.count({ where: { title: { startsWith: `${RUN} Été` }, arrangements: { some: {} } } })).toBe(100)
+  })
+
+  it('événements : l’aperçu n’écrit rien, une erreur bloque tout, et deux envois au même instant ne créent qu’une fois', async () => {
+    const mine = { title: { startsWith: RUN } }
+    const fileOf = (...rows: string[]) => Buffer.from(['Titre;Date;Heure de début;Heure de fin', ...rows].join('\r\n')).toString('base64')
+    const days = Array.from({ length: 10 }, (_, i) => `${RUN} Prière;${String(i + 1).padStart(2, '0')}/03/${YEAR};19:00;20:30`)
+    try {
+      const file = fileOf(...days)
+      const { data: preview } = await send<EventImportPreview>('POST', '/events/import/preview', { file })
+      expect(preview.rows.map((r) => r.status)).toEqual(days.map(() => 'ready'))
+      expect(await send('POST', '/events/import', { file: fileOf(...days, `${RUN};31/02/${YEAR};19:00;`) })).toMatchObject({ status: 400, data: { message: '1 ligne en erreur (ligne 12) : aucun événement n’a été créé.' } })
+      expect(await send('POST', '/events/import', { file: fileOf() })).toMatchObject({ status: 400, data: { message: 'Le fichier ne contient que la ligne de titres.' } })
+      expect(await send('POST', '/events/import', { file: Buffer.from('Nom;Lieu\nA;B').toString('base64') })).toMatchObject({ status: 400, data: { message: expect.stringContaining('Colonnes introuvables') } })
+      expect(await api.prisma.calendarEvent.count({ where: mine })).toBe(0)
+
+      const answers = await Promise.all([1, 2].map(() => send('POST', '/events/import', { file })))
+      expect(answers.map((a) => a.status).sort()).toEqual([201, 400])
+      expect(answers.find((a) => a.status === 201)!.data).toEqual({ created: 10, skippedDuplicates: 0 })
+      expect(await api.prisma.calendarEvent.findFirst({ where: mine, orderBy: { start: 'asc' } })).toMatchObject({ start: new Date(`${YEAR}-03-01T18:00:00Z`), durationMin: 90, category: 'communaute', checkInEnabled: true, registrationEnabled: false })
+
+      expect(await send('POST', '/events/import', { file: fileOf(...days, `${RUN} Repas;11/03/${YEAR};12:00;14:00`), includeDuplicates: [2] })).toMatchObject({ status: 201, data: { created: 2, skippedDuplicates: 9 } })
+      expect(await api.prisma.calendarEvent.count({ where: mine })).toBe(12)
+    } finally {
+      await api.prisma.calendarEvent.deleteMany({ where: mine })
+    }
   })
 
   it('trop d’éléments pour un import : refusé avant la validation, dont la durée s’envole ; le plus gros import permis passe', async () => {

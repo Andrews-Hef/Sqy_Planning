@@ -117,6 +117,9 @@ const ROUTES = {
     'POST event-requests/:id/accept',
     'POST event-requests/:id/reject',
     'POST events',
+    'POST events/import',
+    'POST events/import/preview',
+    'GET events/import/template',
     'DELETE events/:id',
     'PATCH events/:id',
     'POST forms',
@@ -296,7 +299,7 @@ describe('droits de chaque route', () => {
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
     allow('attendance', 'POST check-ins', 'POST check-ins/children', 'POST check-ins/children/leave', 'POST check-ins/:id/leave', 'POST check-ins/:id/return', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
       'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
-    allow('events', 'POST events', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
+    allow('events', 'POST events', 'POST events/import', 'POST events/import/preview', 'GET events/import/template', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
       'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
     allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/files', 'DELETE songs/:songId/files/:id', 'POST songs/:songId/arrangements',

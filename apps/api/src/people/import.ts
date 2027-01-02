@@ -3,10 +3,10 @@
  * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
  */
 import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
+import { ageOn } from '../common/days'
 import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
 import type { ValueColumns } from './custom-fields'
-import { ageOn } from './lists'
 
 export const MAX_ROWS = 1000
 export const MAX_BYTES = 1024 * 1024

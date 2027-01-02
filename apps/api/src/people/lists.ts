@@ -3,6 +3,7 @@
  * Règles pures, et seule source : le front reçoit le résultat, il ne le recalcule pas.
  */
 import type { CustomCriterion, CustomField, CustomFieldType, CustomValue, ListCriteria, Person } from '@rassemble/shared'
+import { ageOn } from '../common/days'
 import { isInTeam } from '../services/rules'
 import { nameKey } from './custom-fields'
 import { fold } from './import'
@@ -23,11 +24,6 @@ export interface ListContext {
 
 /** What the criteria name, and which may have been deleted since. */
 export type ListTargets = Pick<ListContext, 'group' | 'team' | 'fields'>
-
-/** Full years on `today`. Both dates are YYYY-MM-DD; someone born on 29 February turns a year older on 1 March. */
-export function ageOn(today: string, birthdate: string): number {
-  return Number(today.slice(0, 4)) - Number(birthdate.slice(0, 4)) - (today.slice(5) < birthdate.slice(5) ? 1 : 0)
-}
 
 /** True when `value` is between the bounds present, both included. */
 const within = <T extends string | number>(value: T, min?: T, max?: T) => (min === undefined || value >= min) && (max === undefined || value <= max)

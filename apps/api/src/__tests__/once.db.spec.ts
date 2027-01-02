@@ -66,6 +66,8 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   paths.form = async () => ({ path: '/forms', body: { title: RUN, questions: [{ title: 'Q', type: 'choice', required: false, options: [{ name: 'A' }, { name: 'B' }] }] } })
   paths.donation = async () => ({ path: '/donations', body: { amount: 10, fund: 'offrandes', method: 'especes', recurring: false } })
   paths.event = async () => ({ path: '/events', body: newEvent() })
+  const EVENTS = `Titre;Date;Heure de début\n${RUN};06/01/${YEAR};10:00\n${RUN};06/01/${YEAR};10:00\n`
+  paths.eventsImport = async () => ({ path: '/events/import', body: { file: Buffer.from(EVENTS).toString('base64'), includeDuplicates: [2, 3] } })
   paths.childCheckIn = async () => ({ ...(await paths.checkIn()), path: '/check-ins/children' })
   paths.checkIn = async () => ({ path: '/check-ins', body: { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await make('/events', newEvent())).id, eventName: RUN } })
   paths.registration = async () => ({ who: 'member', path: `/events/${(await make('/events', newEvent({ registration: { capacity: 5, maxPerSignup: 2, deadline: null, question: '' } }))).id}/registrations`, body: { seats: 2 } })
@@ -146,7 +148,8 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   it('un import envoyé deux fois, doublons acceptés compris : rien n’est créé en plus', async () => {
     const people = () => prisma.person.count({ where: { lastName: RUN, firstName: 'Double' } })
     const songs = () => prisma.song.count({ where: { title: RUN } })
-    for (const [name, count, answer] of [['peopleImport', people, { created: 2, skippedDuplicates: 0 }], ['songsImport', songs, { created: 2 }]] as const) {
+    const events = () => prisma.calendarEvent.count({ where: { title: RUN } })
+    for (const [name, count, answer] of [['peopleImport', people, { created: 2, skippedDuplicates: 0 }], ['songsImport', songs, { created: 2 }], ['eventsImport', events, { created: 2, skippedDuplicates: 0 }]] as const) {
       const { path, body } = await paths[name]()
       const before = await count()
       const id = newId()
