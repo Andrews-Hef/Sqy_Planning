@@ -51,6 +51,11 @@ export const formatLongDate = (iso: string) => capitalize(inWords(isFar(iso) ? '
 export const formatDateYear = (iso: string) => inWords('longDateYear', iso)
 /** "21 décembre" */
 export const formatDayMonth = (iso: string) => inWords('dayMonth', iso)
+/** "du 5 au 14 janvier", "du 28 janvier au 3 février" */
+export const formatPeriod = (from: string, to: string) => {
+  const [day, month] = formatDayMonth(from).split(' ')
+  return `du ${formatDayMonth(to).endsWith(` ${month}`) ? day : `${day} ${month}`} au ${formatDayMonth(to)}`
+}
 /** "21 déc.", with the year when it is more than six months away. */
 export const formatShortDate = (iso: string) => inWords(isFar(iso) ? 'shortDateFar' : 'shortDate', iso)
 /** "lun. 21" */

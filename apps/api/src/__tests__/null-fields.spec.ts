@@ -64,6 +64,8 @@ const CLEARABLE = [
   'CreatePersonDto.notes',
   'CreatePlanDto.series',
   'CreateResourceDto.capacity',
+  'CreateSeriesDto.description',
+  'CreateSeriesDto.registration',
   'CreateServiceTypeDto.defaultWeekday',
   'CreateTaskDto.assigneeId',
   'CreateTaskDto.dueDate',

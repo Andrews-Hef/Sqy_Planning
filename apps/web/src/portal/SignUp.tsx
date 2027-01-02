@@ -7,13 +7,13 @@ import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../components/ui/Field'
 import { formatShortDate, plural } from '../lib/format'
 import { useSave } from '../lib/useSave'
-import { registrationOpen, seatsLabel } from '../modules/calendar/calendarUtils'
+import { registrationOpen, seatsLabel, wouldWait } from '../modules/calendar/calendarUtils'
 import { useAppStore } from '../store/useAppStore'
 
 /** Whether there is something to show about signing up: the form, or the place I already have. */
-export function useSignUp(event?: CalendarEvent): boolean {
-  const mine = useAppStore((s) => s.registrations.some((r) => r.eventId === event?.id && r.personId === s.currentUserId))
-  return mine || !!event?.registration
+export function useSignUp(days: CalendarEvent[]): boolean {
+  const mine = useAppStore((s) => s.registrations.some((r) => r.personId === s.currentUserId && days.some((d) => d.id === r.eventId)))
+  return mine || days.some((d) => d.registration)
 }
 
 /** My place at an event: take one, or give it back. See useSignUp. */
@@ -47,6 +47,22 @@ export function MyRegistration({ event, registration }: { event: CalendarEvent; 
   )
 }
 
+/** How many of us; nothing to choose when one can only come alone. */
+export function SeatsField({ max, value, onChange }: { max: number; value: number; onChange: (seats: number) => void }) {
+  if (max <= 1) return null
+  return (
+    <Field label="Nombre de personnes" className="w-44">
+      <Select value={value} onChange={(e) => onChange(Number(e.target.value))}>
+        {Array.from({ length: max }, (_, i) => i + 1).map((n) => (
+          <option key={n} value={n}>
+            {n === 1 ? '1 (moi seul)' : `${n} (moi + ${n - 1})`}
+          </option>
+        ))}
+      </Select>
+    </Field>
+  )
+}
+
 function SignUpForm({ event }: { event: CalendarEvent }) {
   const register = useAppStore((s) => s.register)
   const timeZone = useAppStore((s) => s.timeZone)
@@ -54,7 +70,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
   const [seats, setSeats] = useState(1)
   const [answer, setAnswer] = useState('')
   const { error, saving, save } = useSave()
-  const full = settings.capacity != null && (settings.waitlistSeats > 0 || settings.confirmedSeats + seats > settings.capacity)
+  const full = wouldWait(settings, seats)
 
   if (!registrationOpen(event, timeZone)) {
     return <p className="text-sm text-ink-soft">Les inscriptions sont closes.</p>
@@ -73,17 +89,7 @@ function SignUpForm({ event }: { event: CalendarEvent }) {
         {settings.deadline && <span className="text-ink-soft">· jusqu’au {formatShortDate(settings.deadline)}</span>}
       </p>
       <div className="flex flex-wrap items-end gap-3">
-        {settings.maxPerSignup > 1 && (
-          <Field label="Nombre de personnes" className="w-44">
-            <Select value={seats} onChange={(e) => setSeats(Number(e.target.value))}>
-              {Array.from({ length: settings.maxPerSignup }, (_, i) => i + 1).map((n) => (
-                <option key={n} value={n}>
-                  {n === 1 ? '1 (moi seul)' : `${n} (moi + ${n - 1})`}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        )}
+        <SeatsField max={settings.maxPerSignup} value={seats} onChange={setSeats} />
         {settings.question && (
           <Field label={settings.question} className="min-w-48 flex-1">
             <Input value={answer} onChange={(e) => setAnswer(e.target.value)} maxLength={500} />

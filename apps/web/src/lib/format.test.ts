@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { byLastName, dateParts, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatRelative, formatShortDate, formatTime, formatTimes, formatWeekday, setDisplayZone } from './format'
+import { byLastName, dateParts, formatDateTime, formatDateYear, formatDayMonth, formatLongDate, formatMonth, formatPeriod, formatRelative, formatShortDate, formatTime, formatTimes, formatWeekday, setDisplayZone } from './format'
 
 afterEach(() => {
   vi.useRealTimers()
@@ -15,6 +15,8 @@ describe('dates en toutes lettres', () => {
   it('donnent l’année au-delà de six mois, avant comme après', () => {
     expect(formatLongDate('2026-12-24')).toBe('Jeudi 24 décembre')
     expect(formatLongDate('2025-12-24T09:00:00Z')).toBe('Mercredi 24 décembre 2025')
+    expect(formatPeriod('2027-01-05', '2027-01-14')).toBe('du 5 au 14 janvier')
+    expect(formatPeriod('2027-01-28', '2027-02-01')).toBe('du 28 janvier au 1er février')
     expect(formatShortDate('2026-01-08')).toBe('8 janv. 2026')
     expect(formatShortDate('2027-07-01')).toBe('1er juil.')
     expect(formatShortDate('2027-09-01')).toBe('1er sept. 2027')

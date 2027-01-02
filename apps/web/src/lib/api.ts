@@ -108,7 +108,7 @@ import { ApiError, ConnectionError, readBody, readLimit, send, toApiError } from
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
 
 /** What the API accepts for an event. */
-export type EventPayload = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationPayload | null }
+export type EventPayload = Omit<CalendarEvent, 'id' | 'seriesId' | 'registration'> & { registration?: RegistrationPayload | null }
 type RegistrationPayload = Omit<RegistrationInput, 'capacity' | 'deadline'> & { capacity?: number | null; deadline?: string | null }
 
 /** Socket.IO id of this tab: the API skips it when broadcasting changes. */
@@ -558,6 +558,11 @@ export const api = {
     /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
     update: (id: string, e: Changes<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),
+    /** One event a day, all or nothing. `id`: of the series. */
+    createSeries: (e: EventPayload & { id: string; dayCount: number }) => post<CalendarEvent[]>('/events/series', e),
+    /** This day and those of its series still to come. */
+    updateSeries: (id: string, e: Changes<EventPayload>) => patch<CalendarEvent[]>(`/events/${id}/series`, e),
+    removeSeries: (id: string) => del(`/events/${id}/series`),
     register: (eventId: string, r: { id: string; seats: number; answer: string; personId?: string }) => post<Registration>(`/events/${eventId}/registrations`, r),
   },
 
@@ -580,6 +585,8 @@ export const api = {
   },
 
   registrations: {
+    /** Several days of an event at once: all or none. */
+    create: (r: { id: string; eventIds: string[]; seats: number; answer: string }) => post<Registration[]>('/registrations', r),
     remove: (id: string) => del(`/registrations/${id}`),
   },
 

@@ -627,6 +627,8 @@ export interface CalendarEvent {
   location: string
   description?: string
   checkInEnabled: boolean
+  /** Same for every day of an event that lasts several days: each day is an event of its own. */
+  seriesId?: string
   /** Rooms and equipment booked for the event. */
   bookings: ResourceBooking[]
   /** Present when people can sign up for the event. */

@@ -6,10 +6,23 @@ import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
 /** What the form of an event edits: the seats taken change with every sign-up, and are nobody's input. */
-export function toEventInput({ id: _id, registration, ...event }: CalendarEvent): EventInput {
+export function toEventInput({ id: _id, seriesId: _series, registration, ...event }: CalendarEvent): EventInput {
   if (!registration) return { ...event, registration: undefined }
   const { capacity, deadline, maxPerSignup, question } = registration
   return { ...event, registration: { capacity, deadline, maxPerSignup, question } }
+}
+
+/** Most days an event can last (same rule as the API). */
+export const MAX_SERIES_DAYS = 60
+
+/** The other days of the same event still to come, in order: what « toute la série » changes too. */
+export const otherDaysToCome = (event: CalendarEvent, events: CalendarEvent[], now = Date.now()): CalendarEvent[] =>
+  event.seriesId ? events.filter((e) => e.seriesId === event.seriesId && e.id !== event.id && Date.parse(e.start) > now) : []
+
+/** Keeps the first of each series: a list of what comes next is not filled by one event. */
+export function firstOfSeries<T extends { seriesId?: string }>(list: T[]): T[] {
+  const seen = new Set<string>()
+  return list.filter(({ seriesId }) => !seriesId || (!seen.has(seriesId) && seen.add(seriesId)))
 }
 
 /** A calendar event or a service plan, shown the same way in the calendar. */
@@ -24,6 +37,7 @@ export interface CalendarEntry {
   location: string
   description?: string
   checkInEnabled: boolean
+  seriesId?: string
 }
 
 /** Events + service plans, sorted by start date. A plan has the category of its type. */
@@ -83,12 +97,21 @@ export interface Availability {
   takenBy: CalendarEvent[]
 }
 
-/** What is left of a room or piece of equipment on a slot, ignoring the event being edited. */
-export function availability(resource: Resource, slot: { start: string; durationMin: number }, events: CalendarEvent[], exceptEventId?: string): Availability {
-  const takenBy = events.filter((e) => e.id !== exceptEventId && e.bookings.some((b) => b.resourceId === resource.id) && overlaps(slot, e))
+/** What is left of a room or piece of equipment on a slot, ignoring the events being edited. */
+export function availability(resource: Resource, slot: { start: string; durationMin: number }, events: CalendarEvent[], except: string[] = []): Availability {
+  const takenBy = events.filter((e) => !except.includes(e.id) && e.bookings.some((b) => b.resourceId === resource.id) && overlaps(slot, e))
   const used = takenBy.reduce((n, e) => n + (e.bookings.find((b) => b.resourceId === resource.id)?.quantity ?? 0), 0)
   return { free: Math.max(0, resource.quantity - used), takenBy }
 }
+
+/** Same for several days: what is left on the day when there is the least. */
+export function availabilityOn(resource: Resource, slots: { start: string; durationMin: number }[], events: CalendarEvent[], except?: string[]): Availability {
+  const days = slots.map((slot) => availability(resource, slot, events, except))
+  return { free: Math.min(...days.map((d) => d.free)), takenBy: [...new Set(days.flatMap((d) => d.takenBy))] }
+}
+
+/** Whether `seats` more would wait: no room left, or others already waiting. */
+export const wouldWait = (r: RegistrationSettings, seats: number) => r.capacity != null && (r.waitlistSeats > 0 || r.confirmedSeats + seats > r.capacity)
 
 /** "12 places restantes", "Complet", "Illimité"… for an event's sign-ups. */
 export function seatsLabel(r: RegistrationSettings): string {

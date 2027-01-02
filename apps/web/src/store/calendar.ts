@@ -1,10 +1,10 @@
-import type { CalendarEvent, CheckIn, ChildArrival, EventImportRequest, EventRequest, Headcount, ImportResult, Resource } from '@rassemble/shared'
+import type { CalendarEvent, CheckIn, ChildArrival, EventImportRequest, EventRequest, Headcount, ImportResult, Registration, Resource } from '@rassemble/shared'
 import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byStart, nullify, put, uid, type Slice } from './slice'
 
 /** An event as the admin edits it: sign-up settings without the server's counts. */
-export type EventInput = Omit<CalendarEvent, 'id' | 'registration'> & { registration?: RegistrationInput }
+export type EventInput = Omit<CalendarEvent, 'id' | 'seriesId' | 'registration'> & { registration?: RegistrationInput }
 
 /** API body for an event: null clears the settings or their optional fields. */
 function eventPayload(input: Changes<EventInput>): Changes<EventPayload> {
@@ -21,6 +21,12 @@ export interface CalendarActions {
   updateEvent: (id: string, patch: Changes<EventInput>) => Promise<void>
   /** Not optimistic: refused when attendance was recorded, to someone who does not manage it. */
   removeEvent: (id: string) => Promise<void>
+  /** An event that lasts several days: one event a day, all or nothing. */
+  addSeries: (input: EventInput, dayCount: number, id: string) => Promise<void>
+  /** Same change on this day and on those of its series still to come. */
+  updateSeries: (id: string, patch: Changes<EventInput>) => Promise<void>
+  /** Removes this day and those of its series still to come. */
+  removeSeries: (id: string) => Promise<void>
 
   /** Not optimistic: all or nothing on the server, then everything is reloaded. */
   importEvents: (request: EventImportRequest) => Promise<ImportResult>
@@ -32,6 +38,8 @@ export interface CalendarActions {
 
   // Event sign-ups: members for themselves, admins for anyone
   register: (eventId: string, input: { seats: number; answer: string; personId?: string }, id: string) => Promise<void>
+  /** Signs me up for several days at once: all or none. */
+  registerAll: (eventIds: string[], input: { seats: number; answer: string }, id: string) => Promise<void>
   cancelRegistration: (id: string) => void
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
@@ -61,17 +69,33 @@ export interface CalendarActions {
 export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
   const replaceEventRequest = (r: EventRequest) => set((s) => ({ eventRequests: s.eventRequests.map((x) => (x.id === r.id ? r : x)) }))
 
+  const putEvents = (rows: CalendarEvent[]) => set((s) => ({ events: rows.reduce(put, s.events).sort(byStart) }))
+
+  /** Sign-ups just saved, and the seats they take. A realtime reload may have brought them already, with the right counts. */
+  const addRegistrations = (rows: Registration[]) =>
+    set((s) => {
+      const known = new Set(s.registrations.map((r) => r.id))
+      const added = new Map(rows.filter((r) => !known.has(r.id)).map((r) => [r.eventId, r]))
+      return {
+        registrations: [...s.registrations, ...added.values()],
+        events: s.events.map((e) => {
+          const saved = added.get(e.id)
+          if (!saved || !e.registration) return e
+          const seats = saved.status === 'confirmed' ? 'confirmedSeats' : 'waitlistSeats'
+          return { ...e, registration: { ...e.registration, [seats]: e.registration[seats] + saved.seats } }
+        }),
+      }
+    })
+
   const putCheckIns = (...rows: CheckIn[]) => set((s) => ({ checkIns: rows.reduce(put, s.checkIns) }))
 
   return {
     // ── Calendar & check-ins ──
     addEvent: async (input, id) => {
-      const event = await api.events.create({ ...(eventPayload(input) as EventPayload), id })
-      set((s) => ({ events: put(s.events, event).sort(byStart) }))
+      putEvents([await api.events.create({ ...(eventPayload(input) as EventPayload), id })])
     },
     updateEvent: async (id, patch) => {
-      const event = await api.events.update(id, nullify(eventPayload(patch)))
-      set((s) => ({ events: put(s.events, event).sort(byStart) }))
+      putEvents([await api.events.update(id, nullify(eventPayload(patch)))])
       // More seats may confirm people on the waiting list: reload to see it.
       void get().load()
     },
@@ -84,6 +108,18 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
         announcements: s.announcements.filter((a) => a.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
+    },
+    addSeries: async (input, dayCount, id) => {
+      putEvents(await api.events.createSeries({ ...(eventPayload(input) as EventPayload), dayCount, id }))
+    },
+    updateSeries: async (id, patch) => {
+      putEvents(await api.events.updateSeries(id, nullify(eventPayload(patch))))
+      void get().load()
+    },
+    removeSeries: async (id) => {
+      await api.events.removeSeries(id)
+      // Only the server says which days had already taken place.
+      await get().load()
     },
 
     importEvents: async (request) => {
@@ -118,14 +154,9 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
         await get().load()
         return
       }
-      // The realtime reload may have brought it already, with the right counts.
-      if (get().registrations.some((r) => r.id === saved.id)) return
-      const seats = saved.status === 'confirmed' ? 'confirmedSeats' : 'waitlistSeats'
-      set((s) => ({
-        registrations: [...s.registrations, saved],
-        events: s.events.map((e) => (e.id === eventId && e.registration ? { ...e, registration: { ...e.registration, [seats]: e.registration[seats] + saved.seats } } : e)),
-      }))
+      addRegistrations([saved])
     },
+    registerAll: async (eventIds, input, id) => addRegistrations(await api.registrations.create({ ...input, eventIds, id })),
     cancelRegistration: (id) => {
       const registration = get().registrations.find((r) => r.id === id)
       if (!registration) return

@@ -1,6 +1,6 @@
 import type { CalendarEvent, Plan, ServiceType } from '@rassemble/shared'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { calendarEntries, entriesByDay, monthGrid, registrationOpen } from './calendarUtils'
+import { availabilityOn, calendarEntries, entriesByDay, firstOfSeries, monthGrid, otherDaysToCome, registrationOpen, toEventInput } from './calendarUtils'
 
 const event: CalendarEvent = {
   id: 'e',
@@ -34,6 +34,26 @@ describe('calendarEntries', () => {
       ['e', 'Salle 2', 'priere'],
       ['p', '', 'culte'],
     ])
+  })
+})
+
+describe('événement sur plusieurs jours', () => {
+  const day = (n: number, more: Partial<CalendarEvent> = {}): CalendarEvent => ({ ...event, id: `j${n}`, seriesId: 's', start: `2027-01-${n}T18:00:00Z`, ...more })
+
+  it('les autres jours sont ceux à venir de la même série', () => {
+    const days = [day(10), day(11), day(12), day(13, { seriesId: 'autre' }), event]
+    expect(otherDaysToCome(days[1], days, Date.parse('2027-01-10T20:00:00Z')).map((e) => e.id)).toEqual(['j12'])
+    expect(otherDaysToCome(event, days, 0)).toEqual([])
+    expect(firstOfSeries(days).map((e) => e.id)).toEqual(['j10', 'j13', 'e'])
+    expect(toEventInput(days[0])).not.toHaveProperty('seriesId')
+  })
+
+  it('une salle est libre si elle l’est tous les jours', () => {
+    const room = { id: 'salle', name: 'Salle', kind: 'room' as const, description: '', quantity: 1 }
+    const slots = [day(10), day(11)].map(({ start, durationMin }) => ({ start, durationMin }))
+    const taken = day(11, { bookings: [{ resourceId: 'salle', quantity: 1 }] })
+    expect(availabilityOn(room, slots, [taken])).toEqual({ free: 0, takenBy: [taken] })
+    expect(availabilityOn(room, slots, [taken], ['j11'])).toEqual({ free: 1, takenBy: [] })
   })
 })
 

@@ -1,6 +1,6 @@
 import { useAccess } from '../../app/useAccess'
 import type { CalendarEvent } from '@rassemble/shared'
-import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, FileUp, MapPin, Megaphone, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
+import { CalendarPlus, CalendarRange, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, FileUp, MapPin, Megaphone, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SabbathCard } from '../../components/SabbathCard'
@@ -19,7 +19,7 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnounceEventModal } from '../announcements/AnnounceEventModal'
 import { CalendarTabs } from './CalendarTabs'
-import { entriesByDay, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { entriesByDay, firstOfSeries, monthGrid, otherDaysToCome, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { ImportEventsModal } from './ImportEventsModal'
 import { deletionNotice, registrationsNotice } from './headcountUtils'
@@ -50,7 +50,7 @@ export function CalendarPage() {
   const showsBefore = (since: string | undefined) => since === undefined || days[0] < since || selectedDay < since
   const past = bothHistories(usePastPlans(showsBefore(plansSince)), usePastEvents(showsBefore(eventsSince)))
   const shiftMonth = (delta: number) => setMonth((m) => addMonths(m, delta))
-  const upcoming = entries.filter((e) => isUpcoming(e.start)).slice(0, 6)
+  const upcoming = firstOfSeries(entries.filter((e) => isUpcoming(e.start))).slice(0, 6)
   const selectedEntries = byDay.get(selectedDay) ?? []
 
   return (
@@ -214,6 +214,10 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
 function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEntry | null; onClose: () => void; onEdit: (event: CalendarEvent) => void; onAnnounce: (event: CalendarEvent) => void }) {
   const { can } = useAccess()
   const removeEvent = useAppStore((s) => s.removeEvent)
+  const removeSeries = useAppStore((s) => s.removeSeries)
+  const events = useAppStore((s) => s.events)
+  /** Asking which days to remove. */
+  const [choosing, setChoosing] = useState(false)
   const attendance = useAppStore((s) => (entry ? s.checkIns.filter((c) => c.eventId === entry.id).length : 0))
   const history = useHistory(can('attendance') && entry?.checkInEnabled ? `events/${entry.id}` : undefined)
   const event = useAppStore((s) => (entry?.kind === 'event' ? s.events.find((e) => e.id === entry.id) : undefined))
@@ -222,7 +226,10 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
   const announcements = useAppStore((s) => s.announcements)
   const { error, saving, save } = useSave()
   if (!entry) return null
-  const announced = event && announcements.filter((a) => a.eventId === event.id)
+  const otherDays = event ? otherDaysToCome(event, events) : []
+  // One announcement is enough for all the days.
+  const days = new Set(events.filter((e) => e.id === event?.id || (event?.seriesId && e.seriesId === event.seriesId)).map((e) => e.id))
+  const announced = event && announcements.filter((a) => a.eventId && days.has(a.eventId))
   const booked = (event?.bookings ?? [])
     .map((b) => {
       const r = resources.find((x) => x.id === b.resourceId)
@@ -230,8 +237,19 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
     })
     .filter(Boolean)
   const remove = async () => {
-    if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${announced?.length ? ' Son annonce sera supprimée aussi.' : ''}${deletionNotice(headcounts, entry.id)}`)) return
+    if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${announcements.some((a) => a.eventId === entry.id) ? ' Son annonce sera supprimée aussi.' : ''}${deletionNotice(headcounts, entry.id)}`)) return
     if (await save(() => removeEvent(entry.id))) onClose()
+  }
+  const removeAll = async () => {
+    const all = event ? [event, ...otherDays] : []
+    const seats = { confirmedSeats: 0, waitlistSeats: 0 }
+    for (const { registration: r } of all) {
+      seats.confirmedSeats += r?.confirmedSeats ?? 0
+      seats.waitlistSeats += r?.waitlistSeats ?? 0
+    }
+    const gone = new Set(all.map((e) => e.id))
+    if (!confirm(`Supprimer ${all.length} jours de « ${entry.title} » ?${registrationsNotice(seats)}${announcements.some((a) => a.eventId && gone.has(a.eventId)) ? ' Son annonce sera supprimée aussi.' : ''}${deletionNotice(headcounts, entry.id)}`)) return
+    if (await save(() => removeSeries(entry.id))) onClose()
   }
 
   return (
@@ -242,7 +260,7 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
       footer={
         <>
           {can('events') && entry.kind === 'event' && (
-            <Button variant="danger" className="mr-auto" disabled={saving} onClick={remove}>
+            <Button variant="danger" className="mr-auto" disabled={saving} aria-expanded={otherDays.length ? choosing : undefined} onClick={otherDays.length ? () => setChoosing(!choosing) : remove}>
               <Trash2 className="size-4" /> Supprimer
             </Button>
           )}
@@ -274,6 +292,11 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
         <div className="flex items-center gap-2">
           <Clock className="size-4" /> {formatLongDate(entry.start)} · {formatTimes(entry.start, entry.durationMin)}
         </div>
+        {otherDays.length > 0 && (
+          <div className="flex items-center gap-2">
+            <CalendarRange className="size-4 shrink-0" /> <span className="min-w-0">Sur plusieurs jours : encore {plural(otherDays.length, 'autre jour', 'autres jours')} à venir, jusqu’au {formatShortDate(otherDays.at(-1)!.start)}</span>
+          </div>
+        )}
         {entry.location && (
           <div className="flex items-center gap-2">
             <MapPin className="size-4 shrink-0" /> <span className="min-w-0">{entry.location}</span>
@@ -304,6 +327,19 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
         )}
       </div>
       {entry.description && <p className="mt-3 text-sm">{entry.description}</p>}
+      {choosing && (
+        <div className="mt-4 rounded-2xl border border-line p-4">
+          <p className="text-sm font-semibold">Que voulez-vous supprimer ?</p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button variant="danger" size="sm" disabled={saving} onClick={remove}>
+              Ce jour seulement
+            </Button>
+            <Button variant="danger" size="sm" disabled={saving} onClick={removeAll}>
+              Ce jour et {otherDays.length > 1 ? `les ${otherDays.length} autres` : 'l’autre'} à venir
+            </Button>
+          </div>
+        </div>
+      )}
       {error && <ErrorMessage className="mt-3">{error}</ErrorMessage>}
     </Modal>
   )

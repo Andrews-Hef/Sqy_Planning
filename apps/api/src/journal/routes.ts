@@ -52,6 +52,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   donations: { type: 'donation' },
   events: { type: 'event' },
   'events/import': { type: 'event' },
+  // Several days at once: a single line, without an id when they are created.
+  'events/series': { type: 'event' },
   'event-requests': { type: 'eventRequest' },
   // Also creates the event: found from the request.
   'event-requests/accept': { type: 'eventRequest', action: 'update' },

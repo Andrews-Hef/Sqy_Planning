@@ -448,6 +448,7 @@ export const toEvent = (e: EventRow, counts?: SeatCounts): CalendarEvent => ({
   location: e.location,
   description: opt(e.description),
   checkInEnabled: e.checkInEnabled,
+  seriesId: opt(e.seriesId),
   bookings: e.bookings.map((b) => ({ resourceId: b.resourceId, quantity: b.quantity })),
   ...(e.registrationEnabled && {
     registration: {

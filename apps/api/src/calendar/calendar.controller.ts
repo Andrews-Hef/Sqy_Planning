@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto'
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser, ChildArrival } from '@rassemble/shared'
+import type { AuthUser, CalendarEvent, ChildArrival } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -23,12 +24,14 @@ import {
 import { fromEvent } from '../announcements/announcements.controller'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
+import { addDays, daysBetween } from '../common/days'
 import { holdPeople, lockBookings, lockChildCodes, lockEvent, lockRow } from '../common/locks'
 import { EVENT_INCLUDE, seatCounts, toCheckIn, toEvent } from '../common/mappers'
-import { createOnce, replayed } from '../common/once'
+import { createOnce, idWithin, LONG, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { CheckIn, Prisma } from '../generated/prisma/client'
+import { wallClock, zonedInstant } from '../groups/rules'
 import { checkCountedDate } from '../headcounts/rules'
 import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -37,7 +40,7 @@ import { newCode, readCode } from './child-code'
 import { EventImportController, EventImportService } from './event-import.controller'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
-import { bookingConflicts, eventFields, MAX_DURATION_MIN } from './rules'
+import { bookingConflicts, eventFields, MAX_DURATION_MIN, MAX_SERIES_DAYS } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -69,6 +72,11 @@ export class CreateEventDto {
   @IsOptional() @IsArray() @ArrayMaxSize(50) @ValidateNested({ each: true }) @Type(() => BookingDto) bookings?: BookingDto[]
   /** Settings to open sign-ups; null closes them. */
   @Clearable() @ValidateNested() @Type(() => RegistrationSettingsDto) registration?: RegistrationSettingsDto | null
+}
+
+export class CreateSeriesDto extends CreateEventDto {
+  /** Days in a row, from `start`, at the same time by the church's clock. */
+  @IsInt() @Min(2) @Max(MAX_SERIES_DAYS) dayCount: number
 }
 
 class UpdateEventDto extends PartialType(CreateEventDto) {
@@ -106,9 +114,20 @@ async function moveAnnouncements(tx: Prisma.TransactionClient, eventId: string, 
   await tx.announcement.updateMany({ where: { eventId, status: { not: 'accepted' } }, data })
 }
 
+const NO_EVENT = 'Événement introuvable'
 const NO_CHECK_IN = 'Pointage introuvable'
 
 type Tx = Prisma.TransactionClient
+
+/** When each day of a series takes place once `opened` starts at `start`: same time for all, and moved by as many days. */
+function slotsAfter(opened: Date, start?: string, durationMin?: number) {
+  const after = start ? wallClock(new Date(start)) : undefined
+  const shift = after ? daysBetween(wallClock(opened).date, after.date) : 0
+  return (event: { start: Date; durationMin: number }) => ({
+    start: after ? zonedInstant(addDays(wallClock(event.start).date, shift), after.time) : event.start,
+    durationMin: durationMin ?? event.durationMin,
+  })
+}
 
 /** Columns for the sign-up settings: undefined = unchanged, null = closed. */
 function registrationColumns(reg: RegistrationSettingsDto | null | undefined) {
@@ -135,6 +154,14 @@ export class CalendarService {
     const event = await tx.calendarEvent.findUniqueOrThrow({ where: { id }, include: EVENT_INCLUDE })
     const rows = await tx.registration.groupBy({ by: ['eventId', 'status'], where: { eventId: id }, _sum: { seats: true } })
     return toEvent(event, seatCounts(rows))
+  }
+
+  /** Same for several, in order. */
+  private async loadAll(tx: Tx, where: Prisma.CalendarEventWhereInput) {
+    const events = await tx.calendarEvent.findMany({ where, include: EVENT_INCLUDE, orderBy: { start: 'asc' } })
+    const rows = await tx.registration.groupBy({ by: ['eventId', 'status'], where: { event: where }, _sum: { seats: true } })
+    const counts = seatCounts(rows)
+    return events.map((e) => toEvent(e, counts))
   }
 
   /**
@@ -181,8 +208,29 @@ export class CalendarService {
     )
   }
 
+  /** An event that lasts several days: one event a day, all of them or none. `id` is the one of the series. */
+  createSeries(user: AuthUser, dto: CreateSeriesDto) {
+    return createOnce<CalendarEvent[], CreateSeriesDto>(
+      this.prisma,
+      { user, kind: 'event', request: dto },
+      async (tx) => {
+        const { id: seriesId = randomUUID(), dayCount, start, ...event } = dto
+        const { date, time } = wallClock(new Date(start))
+        // In order, so that a room taken is refused for the first day it is missing.
+        for (let n = 0; n < dayCount; n++) {
+          await this.createEventIn(tx, { ...event, id: idWithin(seriesId, n), start: zonedInstant(addDays(date, n), time).toISOString() }, seriesId)
+        }
+        return this.loadAll(tx, { seriesId })
+      },
+      async (tx, id) => {
+        const left = await this.loadAll(tx, { seriesId: id })
+        return left.length ? left : null
+      },
+    )
+  }
+
   /** Creates the event inside the caller's transaction, after checking its bookings. */
-  async createEventIn(tx: Tx, dto: CreateEventDto) {
+  async createEventIn(tx: Tx, dto: CreateEventDto, seriesId?: string) {
     // A check-in refers to either an event or a plan by id. createOnce serializes client-chosen ids.
     if (dto.id && ((await tx.plan.count({ where: { id: dto.id } })) || (await tx.checkIn.count({ where: { eventId: dto.id } })))) {
       throw new ConflictException('Cet élément existe déjà.')
@@ -191,7 +239,7 @@ export class CalendarService {
     const startDate = new Date(start)
     const checked = await this.checkBookings(tx, null, startDate, dto.durationMin, bookings)
     const created = await tx.calendarEvent.create({
-      data: { ...rest, start: startDate, ...registrationColumns(registration), bookings: { create: checked } },
+      data: { ...rest, seriesId, start: startDate, ...registrationColumns(registration), bookings: { create: checked } },
     })
     return this.load(tx, created.id)
   }
@@ -204,7 +252,7 @@ export class CalendarService {
       await lockEvent(tx, id)
       await lockRow(tx, 'events', id)
       const current = await tx.calendarEvent.findUnique({ where: { id }, include: EVENT_INCLUDE })
-      if (!current) throw new NotFoundException('Événement introuvable')
+      if (!current) throw new NotFoundException(NO_EVENT)
       if (checkPrevious({ ...eventFields(dto), previous: eventFields(previous) }, eventFields({ registration: null, ...toEvent(current) }))) return replayed(await this.load(tx, id))
       const startDate = start ? new Date(start) : current.start
       const durationMin = dto.durationMin ?? current.durationMin
@@ -230,18 +278,73 @@ export class CalendarService {
     })
   }
 
+  /**
+   * The same change on this day and on every day of the series still to come: those already past keep what took
+   * place. Only the fields sent are written, so a day that differs on another point keeps it. A new day for this
+   * event moves the others by as much.
+   */
+  updateSeries(id: string, dto: UpdateEventDto) {
+    const { id: _id, previous = {}, bookings, registration, start, ...rest } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockBookings(tx)
+      const ids = await this.holdDays(tx, id)
+      const days = await tx.calendarEvent.findMany({ where: { id: { in: ids } }, include: EVENT_INCLUDE, orderBy: { start: 'asc' } })
+      const opened = days.find((e) => e.id === id)!
+      // Even when this day already holds everything, the others may not.
+      checkPrevious({ ...eventFields(dto), previous: eventFields(previous) }, eventFields({ registration: null, ...toEvent(opened) }))
+
+      const slotOf = slotsAfter(opened.start, start, dto.durationMin)
+      // Every slot first: a day takes the place of the next one, which has moved too.
+      for (const e of days) await tx.calendarEvent.update({ where: { id: e.id }, data: slotOf(e) })
+      if (bookings) await tx.resourceBooking.deleteMany({ where: { eventId: { in: ids } } })
+      for (const e of days) {
+        const slot = slotOf(e)
+        const checked = await this.checkBookings(tx, e.id, slot.start, slot.durationMin, bookings ?? e.bookings)
+        await tx.calendarEvent.update({ where: { id: e.id }, data: { ...rest, ...registrationColumns(registration), ...(bookings && { bookings: { create: checked } }) } })
+        await checkCountedDate(tx, { eventId: e.id }, slot.start)
+        const location = dto.location ?? e.location
+        if (slot.start.getTime() !== e.start.getTime() || location !== e.location) await moveAnnouncements(tx, e.id, fromEvent({ start: slot.start, location }))
+        await this.registrations.promote(tx, e.id)
+      }
+      return this.loadAll(tx, { id: { in: ids } })
+    }, LONG)
+  }
+
+  /** Holds this day and those of its series still to come, sign-ups then rows, and gives their ids. */
+  private async holdDays(tx: Tx, id: string) {
+    const event = await tx.calendarEvent.findUnique({ where: { id }, select: { seriesId: true } })
+    if (!event) throw new NotFoundException(NO_EVENT)
+    if (!event.seriesId) throw new BadRequestException('Cet événement ne dure qu’un jour.')
+    const days = await tx.calendarEvent.findMany({ where: { OR: [{ id }, { seriesId: event.seriesId, start: { gt: new Date() } }] }, select: { id: true }, orderBy: { id: 'asc' } })
+    for (const day of days) await lockEvent(tx, day.id)
+    const held = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ANY(${days.map((d) => d.id)}) ORDER BY "id" FOR UPDATE`
+    // Deleted while waiting.
+    if (!held.some((d) => d.id === id)) throw new NotFoundException(NO_EVENT)
+    return held.map((d) => d.id)
+  }
+
   async removeEvent(user: AuthUser, id: string) {
     await this.prisma.$transaction(async (tx) => {
       await lockEvent(tx, id)
       const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${id} FOR UPDATE`
-      if (!events.length) throw new NotFoundException('Événement introuvable')
-      if (!can(user, 'attendance')) {
-        const headcount = await tx.headcount.count({ where: { eventId: id } })
-        const checkIns = await tx.checkIn.count({ where: { eventId: id } })
-        if (headcount || checkIns) throw new ForbiddenException('Des présences ont été saisies pour cet événement. Le droit de gestion des présences est nécessaire pour le supprimer.')
-      }
-      await tx.calendarEvent.delete({ where: { id } })
+      if (!events.length) throw new NotFoundException(NO_EVENT)
+      await this.removeHeld(tx, user, [id])
     })
+  }
+
+  /** This day and every day of its series still to come, all of them or none. */
+  async removeSeries(user: AuthUser, id: string) {
+    await this.prisma.$transaction(async (tx) => this.removeHeld(tx, user, await this.holdDays(tx, id)), LONG)
+  }
+
+  private async removeHeld(tx: Tx, user: AuthUser, ids: string[]) {
+    const eventId = { in: ids }
+    if (!can(user, 'attendance')) {
+      const headcount = await tx.headcount.count({ where: { eventId } })
+      const checkIns = await tx.checkIn.count({ where: { eventId } })
+      if (headcount || checkIns) throw new ForbiddenException('Des présences ont été saisies pour cet événement. Le droit de gestion des présences est nécessaire pour le supprimer.')
+    }
+    await tx.calendarEvent.deleteMany({ where: { id: eventId } })
   }
 
   /** Idempotent: checking someone in twice returns the existing check-in. */
@@ -266,7 +369,7 @@ export class CalendarService {
     const events = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "events" WHERE "id" = ${eventId} FOR SHARE`
     if (!events.length) {
       const plans = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "plans" WHERE "id" = ${eventId} FOR SHARE`
-      if (!plans.length && !isAdmin(user)) throw new NotFoundException('Événement introuvable')
+      if (!plans.length && !isAdmin(user)) throw new NotFoundException(NO_EVENT)
     }
     // Two tablets may send the same person at the same time.
     await holdPeople(tx, [personId])
@@ -360,6 +463,24 @@ export class CalendarController {
   @Post('events')
   createEvent(@CurrentUser() user: AuthUser, @Body() dto: CreateEventDto) {
     return this.service.createEvent(user, dto)
+  }
+
+  @Delegate('events')
+  @Post('events/series')
+  createSeries(@CurrentUser() user: AuthUser, @Body() dto: CreateSeriesDto) {
+    return this.service.createSeries(user, dto)
+  }
+
+  @Delegate('events')
+  @Patch('events/:id/series')
+  updateSeries(@Param('id') id: string, @Body() dto: UpdateEventDto) {
+    return this.service.updateSeries(id, dto)
+  }
+
+  @Delegate('events')
+  @Delete('events/:id/series') @HttpCode(204)
+  removeSeries(@CurrentUser() user: AuthUser, @Param('id') id: string) {
+    return this.service.removeSeries(user, id)
   }
 
   @Delegate('events')

@@ -15,7 +15,7 @@ const DELETED = 'Votre premier envoi a bien été enregistré, mais ce qu’il a
 const CHANGED = 'Votre premier envoi a bien été enregistré, sans vos derniers changements. Modifiez ou retirez plutôt ce qui est enregistré : envoyer de nouveau créerait un doublon.'
 
 // A form of 30 questions of 30 choices, an import of 1 000 fiches, or a long wait for the first request.
-const OPTIONS = { timeout: 30_000 }
+export const LONG = { timeout: 30_000 }
 
 const replays = new WeakSet<object>()
 
@@ -63,7 +63,7 @@ export interface Sent<R extends { id?: string }> {
  */
 export async function createOnce<T extends object, R extends { id?: string }>(prisma: PrismaService, { user, kind, request }: Sent<R>, create: (tx: Tx) => Promise<T>, read: (tx: Tx, id: string) => Promise<T | null>): Promise<T> {
   const { id, ...content } = request
-  if (!id) return prisma.$transaction(create, OPTIONS)
+  if (!id) return prisma.$transaction(create, LONG)
 
   const contentHash = hashOf(content)
   const { result, again } = await prisma.$transaction(async (tx) => {
@@ -77,7 +77,7 @@ export async function createOnce<T extends object, R extends { id?: string }>(pr
     // Deleted since: sending the form again must not bring it back.
     if (!existing) throw new ConflictException(DELETED)
     return { result: existing, again: true }
-  }, OPTIONS)
+  }, LONG)
   if (again) return replayed(result)
   void forgetOld(prisma)
   return result

@@ -57,7 +57,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [x] Automatisations, fichiers des chants et des groupes, sortie sécurisée des enfants.
 - [ ] Import des personnes directement depuis un fichier Excel (.xlsx). Aujourd'hui, l'import de 1 000 fiches d'un coup existe (Personnes → Importer), mais il faut d'abord enregistrer le tableau en CSV.
-- [ ] [Événements sur plusieurs jours](#événements-sur-plusieurs-jours), avec inscription jour par jour (« 10 jours de prière »).
+- [x] [Événements sur plusieurs jours](#événements-sur-plusieurs-jours), avec inscription jour par jour (« 10 jours de prière »).
 - [ ] [Import de plusieurs événements d'un coup](#import-de-plusieurs-événements).
 - [ ] Plus tard : assistant IA.
 
@@ -223,19 +223,11 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 ### Événements sur plusieurs jours
 
-**Besoin.** Un événement comme les « 10 jours de prière » dure plusieurs jours, et chacun s'inscrit aux jours de son choix, pas à l'ensemble.
-
-**Aujourd'hui.** Un événement dure 24 heures au plus et une personne ne s'y inscrit qu'une fois. En attendant : créer un événement par jour, ce que l'import permet en une fois.
-
-**Solution conseillée.** Une série : le formulaire propose « Répéter sur N jours » et crée un événement par jour, reliés par un identifiant commun. Chaque jour garde ses places, sa liste d'attente, sa salle, ses présences et son comptage, sans rien changer à ce qui existe. Le portail réunit la série dans une seule carte, avec une case par jour.
-
-**À prévoir.**
-
-- Une migration qui ajoute la série aux événements, sans toucher aux événements déjà créés.
-- Créer toute la série ou rien, et refuser clairement si une salle est prise un des jours.
-- Modifier ou supprimer : demander « ce jour » ou « toute la série ».
-- S'inscrire à plusieurs jours en un seul envoi, en disant quels jours sont complets.
-- Données et inscriptions touchées : relecture par le responsable du dépôt.
+- [x] Agenda → « Nouvel événement » → « Sur plusieurs jours de suite » : un événement par jour, reliés par un identifiant commun. Tout est créé, ou rien si une salle est prise un des jours.
+- [x] Portail : une seule carte, une case par jour. Plusieurs jours s'envoient en une fois ; chacun a ses places et sa liste d'attente.
+- [x] Modifier ou supprimer : ce jour seulement, ou aussi les autres jours à venir. Les jours passés gardent ce qui a eu lieu.
+- [ ] À essayer avec les prochains « 10 jours de prière ».
+- [ ] Ensuite, si le groupe en a besoin : ajouter un jour à une série déjà créée, des jours qui ne se suivent pas, et réunir en une série des événements déjà créés ou importés.
 
 ### Import de plusieurs événements
 
