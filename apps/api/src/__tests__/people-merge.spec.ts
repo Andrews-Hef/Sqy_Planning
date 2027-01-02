@@ -214,7 +214,7 @@ beforeEach(() => {
 
 const schema = readFileSync(join(process.cwd(), 'prisma/schema.prisma'), 'utf8')
 const models = new Set([...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]))
-const relations = [...(schema.match(/^model Person \{$([\s\S]*?)^\}/m)?.[1] ?? '').matchAll(/^ {2}(\w+)\s+(\w+)/gm)].filter(([, , type]) => models.has(type)).map(([, name]) => name)
+const relations = [...(schema.match(/^model Person \{$([\s\S]*?)^\}/m)?.[1] ?? '').matchAll(/^ {2}(\w+)\s+(\w+)/gm)].filter(([, name, type]) => models.has(type) && name !== 'statusChoice').map(([, name]) => name)
 
 describe('fusion : aucune relation oubliée', () => {
   it('toutes les relations de Person dans schema.prisma sont traitées', () => {

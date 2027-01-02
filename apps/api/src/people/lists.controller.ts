@@ -5,13 +5,15 @@ import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, Equals, IsArray, IsBoolean, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, Max, MaxLength, Min, ValidateNested } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
-import { lockRow } from '../common/locks'
+import { holdChoices, lockRow } from '../common/locks'
 import { toPerson, toPersonList } from '../common/mappers'
 import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { tooLong, trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
 import { snapshot } from '../common/snapshot'
+import { listChoices } from '../list-choices/choices'
+import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { customColumns, FIELDS_MAX, OPTIONS_MAX, TEXT_MAX, toCustomValue } from './custom-fields'
 import { listFields, loadCustomData } from './custom-values'
@@ -21,7 +23,6 @@ import { cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListTa
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const AGE_MAX = 130
-const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
 const CONTACT_FIELDS = ['email', 'phone', 'address'] as const
 
 class TagsCriterionDto {
@@ -52,7 +53,7 @@ export class CustomCriterionDto implements CustomCriterion {
 
 /** Any other field is refused by the validation pipe: no list on the notes or the gifts. */
 export class ListCriteriaDto implements ListCriteria {
-  @IsOptional() @IsIn(STATUSES) status?: (typeof STATUSES)[number]
+  @IsOptional() @Matches(CHOICE_ID) status?: string
   @IsOptional() @IsObject() @ValidateNested() @Type(() => TagsCriterionDto) tags?: TagsCriterionDto
   @IsOptional() @Transform(trim) @IsString() @MaxLength(100) city?: string
   @IsOptional() @IsString() @MaxLength(64) groupId?: string
@@ -91,7 +92,10 @@ export class PersonListsService {
     return createOnce(
       this.prisma,
       { user, kind: 'personList', request: dto },
-      async (tx) => toPersonList(await tx.personList.create({ data: { id, name, criteria: await this.criteria(criteria, tx) } })),
+      async (tx) => {
+        await holdChoices(tx, 'statuses')
+        return toPersonList(await tx.personList.create({ data: { id, name, criteria: await this.criteria(criteria, tx) } }))
+      },
       async (tx, id) => {
         const row = await tx.personList.findUnique({ where: { id } })
         return row && toPersonList(row)
@@ -102,6 +106,7 @@ export class PersonListsService {
   /** The criteria are replaced all together: they only mean something as a whole. */
   update(id: string, dto: UpdatePersonListDto) {
     return this.prisma.$transaction(async (tx) => {
+      await holdChoices(tx, 'statuses')
       await lockRow(tx, 'person_lists', id)
       const current = await this.find(id, tx)
       if (checkPrevious(dto, current)) return replayed(current)
@@ -124,7 +129,7 @@ export class PersonListsService {
     return snapshot(this.prisma, async (tx) => {
       const { people, problems } = await this.open(tx, id)
       if (problems.length) throw new ConflictException(problems.join(' '))
-      return peopleCsv(people, customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
+      return peopleCsv(people, await listChoices(tx, 'statuses'), customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
     })
   }
 
@@ -158,11 +163,11 @@ export class PersonListsService {
     return toPersonList(list)
   }
 
-  /** The group and team named by the criteria, null when there is none or when it was deleted; the custom fields that still exist. */
-  private async targets({ groupId, teamId, custom }: ListCriteria, tx: Tx): Promise<ListTargets> {
+  /** The group and team named by the criteria, null when there is none or when it was deleted; the statuses and custom fields that still exist. */
+  private async targets({ status, groupId, teamId, custom }: ListCriteria, tx: Tx): Promise<ListTargets> {
     const group = groupId ? await tx.group.findUnique({ where: { id: groupId }, select: { members: { select: { personId: true } } } }) : null
     const team = teamId ? await tx.team.findUnique({ where: { id: teamId }, select: { tag: true, leaderId: true } }) : null
-    return { group: group && { memberIds: new Set(group.members.map((m) => m.personId)) }, team, fields: custom ? await listFields(tx) : [] }
+    return { group: group && { memberIds: new Set(group.members.map((m) => m.personId)) }, team, statuses: status ? await listChoices(tx, 'statuses') : [], fields: custom ? await listFields(tx) : [] }
   }
 
   /** The criteria to store, once checked. */

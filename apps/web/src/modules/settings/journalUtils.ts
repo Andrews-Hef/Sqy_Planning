@@ -18,6 +18,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   calendarSubscription: 'Abonnement à l’agenda',
   checkIn: 'Présence',
   customField: 'Champ personnalisé',
+  listChoice: 'Choix d’une liste',
   donation: 'Don',
   event: 'Événement',
   eventRequest: 'Événement proposé',

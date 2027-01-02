@@ -10,9 +10,10 @@
  */
 import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
+import type { ChoiceList } from '@rassemble/shared'
 import * as argon2 from 'argon2'
 import { PrismaClient, type Prisma } from '../src/generated/prisma/client'
-import { DEFAULT_ACCESS_ROLES, insertServiceTypes, insertTeams } from '../src/common/defaults'
+import { DEFAULT_ACCESS_ROLES, DEFAULT_CHOICES, insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -60,7 +61,15 @@ async function main() {
     prisma.personList.deleteMany(),
     prisma.person.deleteMany(),
     prisma.customField.deleteMany(),
+    prisma.membershipStatus.deleteMany(),
+    prisma.eventCategory.deleteMany(),
+    prisma.groupCategory.deleteMany(),
   ])
+
+  const placed = (list: ChoiceList) => DEFAULT_CHOICES[list].map((c, position) => ({ ...c, position }))
+  await prisma.membershipStatus.createMany({ data: placed('statuses') })
+  await prisma.eventCategory.createMany({ data: placed('eventCategories') })
+  await prisma.groupCategory.createMany({ data: placed('groupCategories') })
 
   console.log('Église…')
   const organization = {

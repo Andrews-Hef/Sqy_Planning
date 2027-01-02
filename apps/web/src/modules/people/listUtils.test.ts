@@ -27,6 +27,7 @@ const fields: CustomField[] = [
 ]
 const groups = [{ id: 'g1', name: 'Jeunes adultes' }]
 const teams = [{ id: 't1', name: 'Technique' }]
+const lists = { statuses: [{ id: 'visiteur', name: 'Visiteur', color: 'amber' as const }], groups, teams, customFields: fields }
 
 describe('formulaire d’une liste', () => {
   it('aller-retour : les critères reviennent intacts, 0 an et « sans foyer » compris', () => {
@@ -66,13 +67,13 @@ describe('critères sur les champs personnalisés', () => {
 
   it('dit qu’un champ ou un choix n’existe plus', () => {
     const custom = [{ fieldId: 'parti', empty: true as const }, { fieldId: 'taille', options: ['m', 'parti'] }, { fieldId: 'permis', empty: true as const }]
-    expect(describeCriteria({ custom }, [], [], fields)).toEqual(['Champ personnalisé : supprimé', 'Taille : M ou choix supprimé', 'Permis : non renseigné'])
+    expect(describeCriteria({ custom }, lists)).toEqual(['Champ personnalisé : supprimé', 'Taille : M ou choix supprimé', 'Permis : non renseigné'])
   })
 })
 
 describe('describeCriteria', () => {
   it('décrit chaque critère', () => {
-    expect(describeCriteria(full, groups, teams, fields)).toEqual([
+    expect(describeCriteria(full, lists)).toEqual([
       'Statut : Visiteur',
       'Tags : Louange ou Son',
       'Ville : Lyon',
@@ -90,7 +91,7 @@ describe('describeCriteria', () => {
   })
 
   it('bornes ouvertes, tous les tags', () => {
-    const texts = (c: ListCriteria) => describeCriteria(c, [], [], fields)
+    const texts = (c: ListCriteria) => describeCriteria(c, lists)
     expect(texts({ age: { min: 18 } })).toEqual(['À partir de 18 ans'])
     expect(texts({ age: { max: 0 } })).toEqual(['Jusqu’à 0 ans'])
     expect(texts({ joined: { from: '2026-01-01' } })).toEqual(['Arrivée depuis le 1er janvier 2026'])
@@ -98,7 +99,7 @@ describe('describeCriteria', () => {
     expect(texts({ tags: { values: ['A', 'B'], match: 'all' } })).toEqual(['Tags : A et B'])
   })
 
-  it('dit qu’un groupe ou une équipe n’existe plus', () => {
-    expect(describeCriteria({ groupId: 'x', teamId: 'y' }, groups, teams, [])).toEqual(['Groupe : supprimé', 'Équipe : supprimée'])
+  it('dit qu’un statut, un groupe ou une équipe n’existe plus', () => {
+    expect(describeCriteria({ status: 'x', groupId: 'x', teamId: 'y' }, lists)).toEqual(['Statut : supprimé', 'Groupe : supprimé', 'Équipe : supprimée'])
   })
 })

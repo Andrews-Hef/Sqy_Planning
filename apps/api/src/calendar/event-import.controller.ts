@@ -4,8 +4,10 @@ import { OmitType } from '@nestjs/swagger'
 import type { AuthUser, EventImportPreview, ImportResult } from '@rassemble/shared'
 import { IsArray, IsBase64, IsInt, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { holdChoices } from '../common/locks'
 import { createOnce, idWithin } from '../common/once'
 import type { Prisma } from '../generated/prisma/client'
+import { listChoices } from '../list-choices/choices'
 import { CsvError } from '../people/csv'
 import { MAX_BYTES, readFile, TOO_BIG, type ReadFile } from '../people/import'
 import { PrismaService } from '../prisma/prisma.service'
@@ -45,7 +47,8 @@ export class EventImportService {
 
   private async analyze(tx: Tx, file: ReadFile) {
     const existing = await tx.calendarEvent.findMany({ select: { title: true, start: true } })
-    return this.reading(() => analyzeEvents(file, existing, new Date()))
+    const categories = await listChoices(tx, 'eventCategories')
+    return this.reading(() => analyzeEvents(file, existing, categories, new Date()))
   }
 
   async preview(dto: PreviewEventsDto): Promise<EventImportPreview> {
@@ -69,6 +72,7 @@ export class EventImportService {
       this.prisma,
       { user, kind: 'event', request: dto },
       async (tx) => {
+        await holdChoices(tx, 'eventCategories')
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
         const rows = await this.analyze(tx, file)
         const errors = rows.filter((r) => r.status === 'error')

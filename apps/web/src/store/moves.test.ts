@@ -1,4 +1,4 @@
-import type { CustomField, Plan } from '@rassemble/shared'
+import type { CustomField, ListChoice, Plan, ServiceType } from '@rassemble/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { api } from '../lib/api'
 import { useAppStore } from './useAppStore'
@@ -27,5 +27,15 @@ describe('monter ou descendre une ligne envoie le voisin à dépasser', () => {
     await state().moveCustomField('a', 1)
     expect(move.mock.calls).toEqual([['a', 1, 'b'], ['a', 1, 'b']])
     expect(state().customFields.map((f) => f.id)).toEqual(['b', 'a', 'c'])
+  })
+
+  it('choix d’une liste et types de culte : le voisin affiché, puis l’ordre de l’API', async () => {
+    useAppStore.setState({ groupCategories: named('a', 'b') as ListChoice[], serviceTypes: named('a', 'b') as ServiceType[] })
+    const choice = vi.spyOn(api.listChoices, 'move').mockResolvedValue(named('b', 'a') as ListChoice[])
+    const type = vi.spyOn(api.serviceTypes, 'move').mockResolvedValue(named('b', 'a') as ServiceType[])
+    await state().moveListChoice('groupCategories', 'b', -1)
+    await state().moveServiceType('b', -1)
+    expect([choice.mock.calls, type.mock.calls]).toEqual([[['groupCategories', 'b', -1, 'a']], [['b', -1, 'a']]])
+    expect([state().groupCategories, state().serviceTypes].map((l) => l.map((x) => x.id))).toEqual([['b', 'a'], ['b', 'a']])
   })
 })

@@ -2,7 +2,7 @@ import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, H
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser, Group, HistoryData } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
-import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator'
+import { ArrayMaxSize, IsArray, IsIn, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength } from 'class-validator'
 import { CurrentUser, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople } from '../common/locks'
@@ -11,19 +11,19 @@ import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import { Prisma } from '../generated/prisma/client'
+import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { Concerns, messageAudience } from '../realtime/audience'
 import { checkGroupManager, findVisibleGroup, lockVisibleGroup } from './access'
 import { GroupLinksController, GroupLinksService } from './links.controller'
 import { GroupMeetingsController, GroupMeetingsService } from './meetings.controller'
 
-const CATEGORIES = ['maison', 'jeunes', 'etude', 'equipe', 'formation'] as const
 const ACCESS = ['open', 'request', 'confidential'] as const
 
 class CreateGroupDto {
   @IsOptional() @IsUUID() id?: string
   @IsString() @MinLength(1) @MaxLength(120) name: string
-  @IsIn(CATEGORIES) category: (typeof CATEGORIES)[number]
+  @Matches(CHOICE_ID) category: string
   @IsOptional() @IsString() @MaxLength(1000) description?: string
   @Clearable() @IsString() leaderId?: string | null
   @IsOptional() @IsString() @MaxLength(120) schedule?: string

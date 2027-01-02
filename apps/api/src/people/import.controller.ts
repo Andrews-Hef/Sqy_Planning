@@ -4,11 +4,12 @@ import type { AuthUser, ImportMapping, ImportPreview, ImportResult } from '@rass
 import { IsArray, IsBase64, IsBoolean, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser, Roles } from '../auth/decorators'
 import { today } from '../calendar/rules'
-import { holdFields } from '../common/locks'
+import { holdChoices, holdFields } from '../common/locks'
 import { toPerson } from '../common/mappers'
 import { createOnce, idWithin } from '../common/once'
 import { snapshot } from '../common/snapshot'
 import type { Prisma } from '../generated/prisma/client'
+import { listChoices } from '../list-choices/choices'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { customColumns, importTargets } from './custom-fields'
@@ -77,7 +78,7 @@ export class PeopleImportService {
     const problems = this.mappingErrors(file, mapping, custom).filter((e) => !e.startsWith('Associez'))
     if (problems.length) throw new BadRequestException(problems.join(' '))
     const ready = mapping.firstName != null && mapping.lastName != null
-    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones }) : []
+    const rows = ready ? analyzeImport(file, mapping, await this.existing(this.prisma), { today: today(), statuses: await listChoices(this.prisma, 'statuses'), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones }) : []
     return {
       encoding: file.encoding,
       delimiter: file.delimiter,
@@ -113,11 +114,12 @@ export class PeopleImportService {
       { user, kind: 'person', request: dto },
       async (tx) => {
         await holdFields(tx)
+        await holdChoices(tx, 'statuses')
         const custom = importTargets(await listFields(tx))
         const problems = this.mappingErrors(file, mapping, custom)
         if (problems.length) throw new BadRequestException(problems.join(' '))
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(${IMPORT_LOCK})`
-        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones })
+        const rows = analyzeImport(file, mapping, await this.existing(tx), { today: today(), statuses: await listChoices(tx, 'statuses'), defaultGender: dto.defaultGender, custom, keepDoubtful: dto.keepDoubtful, completePhones: dto.completePhones })
         const errors = rows.filter((r) => r.status === 'error')
         if (errors.length) {
           const lines = errors.slice(0, 10).map((r) => r.line).join(', ')
@@ -154,7 +156,7 @@ export class PeopleImportService {
   async exportCsv(): Promise<string> {
     return snapshot(this.prisma, async (tx) => {
       const people = await tx.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
-      return peopleCsv(people.map(toPerson), customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
+      return peopleCsv(people.map(toPerson), await listChoices(tx, 'statuses'), customColumns(await loadCustomData(tx)), await exportedHouseholds(tx, people.map((p) => p.id)))
     })
   }
 }

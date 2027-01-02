@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { analyzeEvents, eventColumns, eventNotices, eventTemplate, parseCategory, parseDuration, parseTime } from '../calendar/event-import'
+import { DEFAULT_CHOICES } from '../common/defaults'
+import { analyzeEvents, eventColumns, eventNotices, eventTemplate, parseDuration, parseTime } from '../calendar/event-import'
 import { decodeCsv, parseCsv } from '../people/csv'
 
+const { eventCategories } = DEFAULT_CHOICES
 const NOW = new Date('2027-01-02T12:00:00Z')
 
 const read = (text: string) => {
@@ -9,7 +11,7 @@ const read = (text: string) => {
   return { headers, rows, lines: lines.slice(1) }
 }
 /** Rows under the usual titles. */
-const analyze = (...lines: string[]) => analyzeEvents(read(['Titre;Date;Heure de début;Heure de fin;Durée;Lieu;Catégorie;Description', ...lines].join('\n')), [], NOW)
+const analyze = (...lines: string[]) => analyzeEvents(read(['Titre;Date;Heure de début;Heure de fin;Durée;Lieu;Catégorie;Description', ...lines].join('\n')), [], eventCategories, NOW)
 
 describe('import d’événements', () => {
   it('lit une ligne complète, à l’heure de l’église, en hiver comme en été', () => {
@@ -35,7 +37,7 @@ describe('import d’événements', () => {
 
   it('refuse ce qui manque ou ne se lit pas, sans rien deviner', () => {
     const errors = (line: string) => analyze(line)[0].errors.join(' ')
-    expect(errors(';31/02/2027;25:00;;;;Concert;')).toBe('Titre manquant. Catégorie non reconnue (Culte, Jeunes, Prière, Formation, Vie communautaire). Date : cette date n’existe pas. Heure de début : « 25:00 » non reconnu (19:30 ou 19h30 attendu).')
+    expect(errors(';31/02/2027;25:00;;;;Concert;')).toBe('Titre manquant. Catégorie non reconnue. Choix possibles : « Culte », « Jeunes », « Prière », « Formation », « Vie communautaire ». Date : cette date n’existe pas. Heure de début : « 25:00 » non reconnu (19:30 ou 19h30 attendu).')
     expect(errors('A;;;;;;;')).toBe('Date : à remplir. Heure de début manquante.')
     expect(errors('A;16/01/0027;19:00;;;;;')).toBe('Date : année impossible.')
     expect(errors('A;16/01/2027;19:00;19:00;;;;')).toContain('la même que l’heure de début')
@@ -60,13 +62,15 @@ describe('import d’événements', () => {
 
   it('repère les doublons, avec l’agenda et dans le fichier ; un autre jour n’en est pas un', () => {
     const file = read('Titre;Date;Heure\nPrière;16/01/2027;19:00\nÉTUDE;17/01/2027;19:00\nEtude;17/01/2027;19h\nPrière;17/01/2027;19:00')
-    const rows = analyzeEvents(file, [{ title: 'priere', start: new Date('2027-01-16T18:00:00Z') }], NOW)
+    const rows = analyzeEvents(file, [{ title: 'priere', start: new Date('2027-01-16T18:00:00Z') }], eventCategories, NOW)
     expect(rows.map((r) => [r.status, r.duplicateOf])).toEqual([['duplicate', { line: undefined }], ['ready', undefined], ['duplicate', { line: 3 }], ['ready', undefined]])
   })
 
   it('heures, durées et catégories', () => {
     expect(['9:05', '19h', '19 h 30', '19:30:00', '24:00', '19', '19:3', '19h3', '7pm'].map(parseTime)).toEqual(['09:05', '19:00', '19:30', '19:30', null, null, null, null, null])
     expect(['90', '5 min', '1h30', '1:30', '24h', '2', 'longtemps'].map(parseDuration)).toEqual([90, 5, 90, 90, 1440, null, null])
-    expect(['Vie communautaire', 'CULTE', 'priere', 'Concert'].map(parseCategory)).toEqual(['communaute', 'culte', 'priere', null])
+    const categoryOf = (cell: string) => analyze(`Titre;16/01/2027;19:00;;;;${cell};`)[0]
+    expect(['Vie communautaire', 'CULTE', 'priere', ''].map((c) => categoryOf(c).data?.category)).toEqual(['communaute', 'culte', 'priere', 'communaute'])
+    expect(categoryOf('Concert').errors).toEqual(['Catégorie non reconnue. Choix possibles : « Culte », « Jeunes », « Prière », « Formation », « Vie communautaire ».'])
   })
 })

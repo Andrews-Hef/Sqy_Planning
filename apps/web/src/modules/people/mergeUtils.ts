@@ -1,5 +1,5 @@
-import type { MergeChoices, MergePreview, Person } from '@rassemble/shared'
-import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
+import type { ListChoice, MergeChoices, MergePreview, Person } from '@rassemble/shared'
+import { choiceName } from '../../lib/choices'
 import { formatDateYear } from '../../lib/format'
 
 export type MergeField = keyof MergeChoices
@@ -22,12 +22,12 @@ const FIELD_LABEL: Record<MergeField, string> = {
 const FIELDS = Object.keys(FIELD_LABEL) as MergeField[]
 
 /** A field as text, empty when the fiche does not have it. */
-export function fieldText(person: Person, field: MergeField): string {
+export function fieldText(person: Person, field: MergeField, statuses: ListChoice[]): string {
   switch (field) {
     case 'gender':
       return person.gender ? { F: 'Femme', M: 'Homme' }[person.gender] : ''
     case 'status':
-      return MEMBERSHIP_LABEL[person.status]
+      return choiceName(statuses, person.status) ?? person.status
     case 'birthdate':
     case 'joinedAt': {
       const day = person[field]
@@ -50,18 +50,18 @@ export interface FieldComparison<F extends string = string> {
 }
 
 /** The fields to choose: those with a different value on the two fiches. */
-export const differences = (kept: Person, absorbed: Person): FieldComparison<MergeField>[] =>
+export const differences = (kept: Person, absorbed: Person, statuses: ListChoice[]): FieldComparison<MergeField>[] =>
   FIELDS.map((field) => ({
     field,
     label: FIELD_LABEL[field],
-    kept: fieldText(kept, field),
-    absorbed: fieldText(absorbed, field),
+    kept: fieldText(kept, field, statuses),
+    absorbed: fieldText(absorbed, field, statuses),
     canUnite: field === 'tags' || field === 'notes',
   })).filter((c) => c.kept !== c.absorbed)
 
 /** Suggested choices: the kept fiche, completed by the other one where it is empty; the earliest arrival; tags and notes together. */
 export function defaultChoices(kept: Person, absorbed: Person): MergeChoices {
-  const pick = (field: MergeField) => (!fieldText(kept, field) && fieldText(absorbed, field) ? 'absorbed' : 'kept')
+  const pick = (field: MergeField) => (!fieldText(kept, field, []) && fieldText(absorbed, field, []) ? 'absorbed' : 'kept')
   return {
     firstName: pick('firstName'),
     lastName: pick('lastName'),

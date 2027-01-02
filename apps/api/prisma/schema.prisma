@@ -109,11 +109,28 @@ model CalendarSubscription {
 
 // ─── Personnes ────────────────────────────────────────────────────────────
 
-enum MembershipStatus {
-  membre
-  participant
-  visiteur
-  inactif
+/// Couleur d'un choix, prise dans la palette de l'application.
+enum ChoiceColor {
+  slate
+  blue
+  violet
+  pink
+  orange
+  amber
+  teal
+}
+
+/// Statut possible d'une fiche. Comme EventCategory et GroupCategory : un choix d'une liste déroulante, ajouté, renommé ou
+/// retiré dans les Réglages. Une table par liste, pour une vraie clé étrangère. Ceux qu'une règle du code cite par leur id
+/// ne se retirent pas (list-choices/rules.ts).
+model MembershipStatus {
+  id       String      @id @default(uuid())
+  name     String      @unique
+  color    ChoiceColor
+  position Int
+  people   Person[]
+
+  @@map("membership_statuses")
 }
 
 enum Gender {
@@ -122,22 +139,23 @@ enum Gender {
 }
 
 model Person {
-  id        String           @id @default(uuid())
-  firstName String
-  lastName  String
+  id           String           @id @default(uuid())
+  firstName    String
+  lastName     String
   /// Vide : non renseigné.
-  gender    Gender?
-  email     String           @default("")
-  phone     String           @default("")
-  address   String           @default("")
-  city      String           @default("")
-  birthdate DateTime?        @db.Date
-  status    MembershipStatus
-  tags      String[]
-  joinedAt  DateTime         @db.Date
-  notes     String?
+  gender       Gender?
+  email        String           @default("")
+  phone        String           @default("")
+  address      String           @default("")
+  city         String           @default("")
+  birthdate    DateTime?        @db.Date
+  status       String
+  statusChoice MembershipStatus @relation(fields: [status], references: [id], onDelete: Restrict)
+  tags         String[]
+  joinedAt     DateTime         @db.Date
+  notes        String?
   /// Début du compte des trois ans sans activité (people/inactive.ts) : création de la fiche, puis dernier « Garder ».
-  keptSince DateTime         @default(now()) @db.Date
+  keptSince    DateTime         @default(now()) @db.Date
 
   user              User?
   assignments       Assignment[]
@@ -544,7 +562,8 @@ model ServiceType {
   /// Jour proposé pour un nouveau plan : 0 = dimanche … 6 = samedi. Vide : pas de jour fixe.
   defaultWeekday Int?
   /// Couleur et nom dans l'agenda, comme pour un événement.
-  category       EventCategory       @default(culte)
+  category       String              @default("culte")
+  categoryChoice EventCategory       @relation(fields: [category], references: [id], onDelete: Restrict)
   sortOrder      Int                 @default(0)
   /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId?, posture?, role?, needs?, technicalNotes? }].
   template       Json                @default("[]")
@@ -688,12 +707,15 @@ model OpenPosition {
 
 // ─── Groupes ──────────────────────────────────────────────────────────────
 
-enum GroupCategory {
-  maison
-  jeunes
-  etude
-  equipe
-  formation
+/// Type de groupe (voir MembershipStatus).
+model GroupCategory {
+  id       String      @id @default(uuid())
+  name     String      @unique
+  color    ChoiceColor
+  position Int
+  groups   Group[]
+
+  @@map("group_categories")
 }
 
 enum GroupAccess {
@@ -706,21 +728,22 @@ enum GroupAccess {
 }
 
 model Group {
-  id          String             @id @default(uuid())
-  name        String
-  category    GroupCategory
-  description String             @default("")
-  leaderId    String?
-  leader      Person?            @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: SetNull)
-  schedule    String             @default("")
-  location    String             @default("")
-  members     GroupMember[]
-  messages    GroupMessage[]
-  meetings    GroupMeeting[]
-  links       GroupLink[]
-  access      GroupAccess        @default(open)
-  requests    GroupJoinRequest[]
-  files       StoredFile[]
+  id             String             @id @default(uuid())
+  name           String
+  category       String
+  categoryChoice GroupCategory      @relation(fields: [category], references: [id], onDelete: Restrict)
+  description    String             @default("")
+  leaderId       String?
+  leader         Person?            @relation("GroupLeader", fields: [leaderId], references: [id], onDelete: SetNull)
+  schedule       String             @default("")
+  location       String             @default("")
+  members        GroupMember[]
+  messages       GroupMessage[]
+  meetings       GroupMeeting[]
+  links          GroupLink[]
+  access         GroupAccess        @default(open)
+  requests       GroupJoinRequest[]
+  files          StoredFile[]
 
   @@map("groups")
 }
@@ -853,18 +876,23 @@ model GroupMeetingResponse {
 
 // ─── Agenda & présences ───────────────────────────────────────────────────
 
-enum EventCategory {
-  culte
-  jeunes
-  priere
-  formation
-  communaute
+/// Catégorie d'un événement et d'un type de culte (voir MembershipStatus).
+model EventCategory {
+  id           String          @id @default(uuid())
+  name         String          @unique
+  color        ChoiceColor
+  position     Int
+  events       CalendarEvent[]
+  serviceTypes ServiceType[]
+
+  @@map("event_categories")
 }
 
 model CalendarEvent {
   id             String        @id @default(uuid())
   title          String
-  category       EventCategory
+  category       String
+  categoryChoice EventCategory @relation(fields: [category], references: [id], onDelete: Restrict)
   start          DateTime
   durationMin    Int
   location       String        @default("")

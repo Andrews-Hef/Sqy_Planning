@@ -79,6 +79,9 @@ export const songsWhere = (user: AuthUser, served: string[], now = new Date()): 
 export const pastPlansWhere = (user: AuthUser): Prisma.PlanWhereInput =>
   (['planning', 'songs', 'teams', 'attendance'] as const).some((p) => can(user, p)) ? {} : { assignments: { some: { personId: user.personId } } }
 
+/** As an admin arranged them. Before they could, several had the same place. */
+export const TYPES_ORDER = [{ sortOrder: 'asc' }, { id: 'asc' }] satisfies Prisma.ServiceTypeOrderByWithRelationInput[]
+
 /** Two plans at the same time always come in the same order. */
 export const PLANS_ORDER = [{ date: 'asc' }, { id: 'asc' }] satisfies Prisma.PlanOrderByWithRelationInput[]
 

@@ -73,6 +73,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   'open-positions': { type: 'openPosition' },
   // Answers the plan, not the new assignment: the line keeps the position taken.
   'open-positions/sign-up': { type: 'openPosition', action: 'update' },
+  'list-choices': { type: 'listChoice' },
+  'list-choices/move': { type: 'listChoice', action: 'update' },
   organization: { type: 'organization' },
   // Who wrote, never about whom: admins without the right read the journal.
   'pastoral-notes': { type: 'pastoralNote' },
@@ -102,6 +104,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   resources: { type: 'resource' },
   'service-preferences': { type: 'servicePreference' },
   'service-types': { type: 'serviceType' },
+  'service-types/move': { type: 'serviceType', action: 'update' },
   songs: { type: 'song' },
   'songs/files': { type: 'file' },
   'songs/arrangements': { type: 'song', action: 'update', target: 'parent' },
@@ -149,6 +152,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   groupLink: 'Lien de groupe',
   headcount: 'Comptage des présents',
   household: 'Foyer',
+  listChoice: 'Choix d’une liste déroulante',
   meeting: 'Rencontre de groupe',
   message: 'Message de groupe',
   openPosition: 'Poste ouvert aux inscriptions',

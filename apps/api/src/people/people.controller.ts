@@ -2,7 +2,7 @@ import { BadRequestException, Body, ConflictException, Controller, Delete, Forbi
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
-import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, MaxLength, MinLength, ValidateNested } from 'class-validator'
+import { ArrayMaxSize, ArrayUnique, IsArray, IsDateString, IsIn, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, MinLength, ValidateNested } from 'class-validator'
 import { keepAnAdmin } from '../accounts/accounts.controller'
 import { runAutomations } from '../automations/rules'
 import { CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
@@ -16,6 +16,7 @@ import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { Prisma } from '../generated/prisma/client'
+import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { FIELDS_MAX } from './custom-fields'
 import { CustomFieldsController, CustomFieldsService, CustomValueDto } from './custom-fields.controller'
@@ -28,8 +29,6 @@ import { checkFiche } from './checks'
 import { InactivePeopleController } from './inactive.controller'
 import { MergeController, MergeService } from './merge.controller'
 import { PersonalDataController, PersonalDataService } from './personal-data.controller'
-
-const STATUSES = ['membre', 'participant', 'visiteur', 'inactif'] as const
 
 class CreatePersonDto {
   /** Optional client-generated id (optimistic UI). */
@@ -44,7 +43,7 @@ class CreatePersonDto {
   @IsOptional() @IsString() @MaxLength(200) address?: string
   @IsOptional() @IsString() @MaxLength(100) city?: string
   @Clearable() @IsDateString() birthdate?: string | null
-  @IsIn(STATUSES) status: (typeof STATUSES)[number]
+  @Matches(CHOICE_ID) status: string
   @IsArray() @IsString({ each: true }) tags: string[]
   @IsDateString() joinedAt: string
   @Clearable() @IsString() @MaxLength(NOTES_MAX) notes?: string | null

@@ -1,6 +1,5 @@
-import type { ContactField, MembershipStatus } from '@rassemble/shared'
+import type { ContactField } from '@rassemble/shared'
 import { useId, useMemo } from 'react'
-import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { useAppStore } from '../../store/useAppStore'
 import { CustomCriteriaFields } from './CustomCriteriaFields'
@@ -11,6 +10,7 @@ import { TargetSelect } from './TargetSelect'
 /** One field per criterion; a field left empty is not a criterion. */
 export function ListCriteriaFields({ value, onChange }: { value: ListForm; onChange: (value: ListForm) => void }) {
   const people = useAppStore((s) => s.people)
+  const statuses = useAppStore((s) => s.statuses)
   const groups = useAppStore((s) => s.groups)
   const teams = useAppStore((s) => s.teams)
   const citiesId = useId()
@@ -21,16 +21,7 @@ export function ListCriteriaFields({ value, onChange }: { value: ListForm; onCha
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Field label="Statut">
-          <Select value={value.status} onChange={(e) => set({ status: e.target.value as MembershipStatus | '' })}>
-            <option value="">Tous</option>
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {MEMBERSHIP_LABEL[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <TargetSelect label="Statut" none="Tous" deleted="Statut supprimé" options={statuses} value={value.status} onChange={(status) => set({ status })} />
         <Field label="Ville">
           <Input value={value.city} onChange={(e) => set({ city: e.target.value })} maxLength={100} list={citiesId} placeholder="Écrite comme sur les fiches" />
           <datalist id={citiesId}>

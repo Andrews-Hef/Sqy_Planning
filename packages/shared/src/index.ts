@@ -1,6 +1,28 @@
 // Domain model shared by every module.
 
-export type MembershipStatus = 'membre' | 'participant' | 'visiteur' | 'inactif'
+/** The dropdown lists an admin changes in the settings: statuses of the fiches, categories of the events and services, kinds of groups. */
+export type ChoiceList = 'statuses' | 'eventCategories' | 'groupCategories'
+
+export type ChoiceColor = 'slate' | 'blue' | 'violet' | 'pink' | 'orange' | 'amber' | 'teal'
+
+/** One choice of these lists. What uses it keeps its `id`: renaming it changes nothing else. */
+export interface ListChoice {
+  id: string
+  name: string
+  color: ChoiceColor
+  /** Why it can be renamed but not removed: a rule of the application relies on it. */
+  kept?: string
+}
+
+/** What uses a choice, counted before removing it. */
+export interface ListChoiceUses {
+  total: number
+  /** "3 fiches et 1 liste enregistrée"; empty when nothing uses it. */
+  detail: string
+}
+
+/** Id of a ListChoice of `statuses`. The rules of the application know 'membre', 'visiteur' and 'inactif'. */
+export type MembershipStatus = string
 
 /**
  * A directory entry, for those who manage the fiches and the person themself. Of the others, a member gets PublicPerson.
@@ -508,7 +530,8 @@ export interface ProposedAssignment extends Pick<Assignment, 'personId' | 'teamI
   withHousehold?: 'serving' | 'suggested'
 }
 
-export type GroupCategory = 'maison' | 'jeunes' | 'etude' | 'equipe' | 'formation'
+/** Id of a ListChoice of `groupCategories`. The rules of the application know 'maison' and 'equipe'. */
+export type GroupCategory = string
 
 /**
  * open: anyone joins. request: the leader or an admin accepts each request.
@@ -595,7 +618,8 @@ export interface GroupLink {
   note: string
 }
 
-export type EventCategory = 'culte' | 'jeunes' | 'priere' | 'formation' | 'communaute'
+/** Id of a ListChoice of `eventCategories`. The rules of the application know 'culte', 'priere' and 'communaute'. */
+export type EventCategory = string
 
 export interface CalendarEvent {
   id: string
@@ -935,6 +959,10 @@ export interface BootstrapData {
   organization: Organization
   /** Members: their own fiche, and a PublicPerson for everyone else. */
   people: (Person | PublicPerson)[]
+  /** Only those who receive the status of other people. */
+  statuses?: ListChoice[]
+  eventCategories: ListChoice[]
+  groupCategories: ListChoice[]
   teams: Team[]
   serviceTypes: ServiceType[]
   /**
@@ -1174,6 +1202,7 @@ export type JournalType =
   | 'file'
   | 'headcount'
   | 'household'
+  | 'listChoice'
   | 'meeting'
   | 'message'
   | 'openPosition'
@@ -1269,7 +1298,8 @@ export interface CommunityStats {
   /** Fiches today, whatever the period. */
   total: number
   /** Today's statuses: the past ones are not kept anywhere. */
-  statuses: Record<MembershipStatus, number>
+  /** One per status, in the order of the list, even those nobody has. */
+  statuses: { id: MembershipStatus; name: string; count: number }[]
   /** People who are not `inactif`, today. */
   active: {
     total: number

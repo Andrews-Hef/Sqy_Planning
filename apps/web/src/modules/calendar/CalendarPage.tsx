@@ -4,6 +4,7 @@ import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink,
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SabbathCard } from '../../components/SabbathCard'
+import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { Button, ButtonLink, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
@@ -11,13 +12,14 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
+import { CHOICE_COLORS, useChoices } from '../../lib/choices'
 import { cn, formatLongDate, formatMonth, formatShortDate, formatTime, formatTimes, isUpcoming, plural } from '../../lib/format'
 import { bothHistories, useHistory, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { AnnounceEventModal } from '../announcements/AnnounceEventModal'
 import { CalendarTabs } from './CalendarTabs'
-import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { entriesByDay, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { ImportEventsModal } from './ImportEventsModal'
 import { deletionNotice, registrationsNotice } from './headcountUtils'
@@ -40,6 +42,8 @@ export function CalendarPage() {
   const [editing, setEditing] = useState<CalendarEvent | null>(null)
   const [announcing, setAnnouncing] = useState<CalendarEvent | null>(null)
 
+  const categories = useAppStore((s) => s.eventCategories)
+  const category = useChoices('eventCategories')
   const days = useMemo(() => monthGrid(month), [month])
   const byDay = useMemo(() => entriesByDay(entries, timeZone), [entries, timeZone])
 
@@ -127,7 +131,7 @@ export function CalendarPage() {
                     {Number(d.slice(8))}
                   </span>
                   {list.slice(0, 2).map((e) => (
-                    <span key={e.id} className={cn('truncate rounded border py-0.5 text-center text-[11px] font-medium sm:px-1 sm:text-left', EVENT_CATEGORIES[e.category].chip)}>
+                    <span key={e.id} className={cn('truncate rounded border py-0.5 text-center text-[11px] font-medium sm:px-1 sm:text-left', category(e.category).chip)}>
                       {formatTime(e.start)}
                       {/* No room on a phone: the day's list is below. */}
                       <span className="hidden sm:inline"> {e.title}</span>
@@ -139,9 +143,9 @@ export function CalendarPage() {
             })}
           </div>
           <div className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-xs text-ink-soft">
-            {Object.values(EVENT_CATEGORIES).map((c) => (
-              <span key={c.label} className="inline-flex items-center gap-1.5">
-                <span className={cn('size-2 rounded-full', c.dot)} /> {c.label}
+            {categories.map((c) => (
+              <span key={c.id} className="inline-flex items-center gap-1.5">
+                <span className={cn('size-2 shrink-0 rounded-full', CHOICE_COLORS[c.color].dot)} /> {c.name}
               </span>
             ))}
           </div>
@@ -184,13 +188,14 @@ export function CalendarPage() {
 }
 
 function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntry[]; onOpen: (e: CalendarEntry) => void; showDate?: boolean; empty: string }) {
+  const category = useChoices('eventCategories')
   if (entries.length === 0) return <p className="px-5 py-6 text-center text-sm text-ink-soft">{empty}</p>
   return (
     <ul className="divide-y divide-line">
       {entries.map((e) => (
         <li key={e.id}>
           <button type="button" onClick={() => onOpen(e)} className="flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-(--accent)/5">
-            <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', EVENT_CATEGORIES[e.category].dot)} />
+            <span className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', category(e.category).dot)} />
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{e.title}</div>
               <div className="text-sm text-ink-soft">
@@ -224,7 +229,6 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
       return r ? (r.kind === 'equipment' ? `${r.name} × ${b.quantity}` : r.name) : null
     })
     .filter(Boolean)
-  const cat = EVENT_CATEGORIES[entry.category]
   const remove = async () => {
     if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${announced?.length ? ' Son annonce sera supprimée aussi.' : ''}${deletionNotice(headcounts, entry.id)}`)) return
     if (await save(() => removeEvent(entry.id))) onClose()
@@ -265,7 +269,7 @@ function EntryModal({ entry, onClose, onEdit, onAnnounce }: { entry: CalendarEnt
         </>
       }
     >
-      <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
+      <ChoiceBadge list="eventCategories" id={entry.category} />
       <div className="mt-3 space-y-1.5 text-sm text-ink-soft">
         <div className="flex items-center gap-2">
           <Clock className="size-4" /> {formatLongDate(entry.start)} · {formatTimes(entry.start, entry.durationMin)}

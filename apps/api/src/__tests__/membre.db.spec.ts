@@ -48,6 +48,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     other = await api.newPerson('Autre')
     reads = ['/bootstrap', '/me/data', '/people/export', `/people/${other}/data`, '/journal', '/headcounts/export', `/stats?from=${DAY}&to=${DAY}`, `/history/people/${other}`, ...['announcements', 'donations', 'events', 'pastoral', 'plans', 'tasks'].map((what) => `/history/${what}`)]
     asOther = await api.signIn(other, 'member')
+    await make(null, 'POST', '/list-choices/statuses', { name: hidden('statut'), color: 'pink' })
     const field = await make(null, 'POST', '/custom-fields', { name: hidden('champ'), type: 'text' })
     await make(null, 'PATCH', `/people/${other}`, { email: `cache_mail_${RUN}@exemple.fr`, phone: hidden('tel'), address: hidden('adresse'), city: hidden('ville'), notes: hidden('note'), tags: [hidden('etiquette')], customValues: [{ fieldId: field.id, value: hidden('valeur') }] })
     await make(null, 'PATCH', `/people/${api.ids.member}`, { notes: hidden('suivi') })
@@ -140,7 +141,7 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     const mine = { contains: RUN }
     await prisma.plan.deleteMany({ where: { title: mine } })
     for (const table of ['song', 'calendarEvent', 'announcement', 'eventRequest', 'task', 'form'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: mine } })
-    for (const table of ['team', 'serviceType', 'group', 'household', 'pathway', 'personList', 'customField'] as const) await (prisma[table] as typeof prisma.group).deleteMany({ where: { name: mine } })
+    for (const table of ['team', 'serviceType', 'group', 'household', 'pathway', 'personList', 'customField', 'membershipStatus'] as const) await (prisma[table] as typeof prisma.group).deleteMany({ where: { name: mine } })
     await prisma.accessRole.deleteMany({ where: { name: mine } })
     await prisma.departmentRequestSettings.deleteMany()
     if (requestSettings) await prisma.departmentRequestSettings.create({ data: requestSettings as Prisma.DepartmentRequestSettingsCreateInput })
@@ -183,15 +184,15 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
   /** What each right alone lets read of someone else, in docs/roles-et-permissions.md. */
   const READS: Record<RolePermission, string[]> = {
     songs: ['chant', 'fichier', 'paroles'],
-    teams: [],
-    planning: ['chant', 'fichier', 'motif', 'paroles'],
+    teams: ['statut'],
+    planning: ['chant', 'fichier', 'motif', 'paroles', 'statut'],
     announcements: ['annonce', 'archive'],
-    attendance: ['reponse'],
-    people: ['adresse', 'etiquette', 'mail', 'note', 'suivi', 'tel', 'ville'],
+    attendance: ['reponse', 'statut'],
+    people: ['adresse', 'etiquette', 'mail', 'note', 'statut', 'suivi', 'tel', 'ville'],
     pathways: ['parcours', 'suivi fini'],
     stats: [],
     forms: ['brouillon', 'formulaire'],
-    events: ['demande', 'reponse'],
+    events: ['demande', 'reponse', 'statut'],
   }
 
   it.each(PERMISSIONS)('le droit « %s » seul ne lit que ce qu’il gère', async (permission) => {

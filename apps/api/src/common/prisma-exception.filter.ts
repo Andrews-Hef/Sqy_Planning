@@ -23,6 +23,8 @@ const GONE = {
   roomId: 'la salle choisie',
   formId: 'le formulaire choisi',
   resourceId: 'la salle ou le matériel choisi',
+  status: 'le statut choisi',
+  category: 'la catégorie choisie',
 } as const
 
 /** Something chosen on the screen was deleted at the same moment. */

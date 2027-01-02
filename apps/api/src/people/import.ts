@@ -2,7 +2,7 @@
  * Règles de l'import et de l'export des fiches. Fonctions pures : l'aperçu et
  * l'écriture passent par le même `analyzeImport`, donc l'API revalide tout.
  */
-import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget, MembershipStatus, Person } from '@rassemble/shared'
+import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget, ListChoice, MembershipStatus, Person } from '@rassemble/shared'
 import { ageOn } from '../common/days'
 import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
@@ -38,7 +38,13 @@ export const FIELD_LABEL: Record<ImportField, string> = {
 /** Same limits as the person form (CreatePersonDto). */
 const MAX_LENGTH: Partial<Record<ImportField, number>> = { firstName: 80, lastName: 80, email: 200, phone: 40, address: 200, city: 100, notes: 2000, household: 80 }
 
-const STATUS_LABEL: Record<MembershipStatus, string> = { membre: 'Membre', participant: 'Participant régulier', visiteur: 'Visiteur', inactif: 'Inactif' }
+/** Other words for the first statuses, whatever they are called now (folded). */
+const STATUS_WORDS: Record<MembershipStatus, string[]> = {
+  participant: ['participante', 'participant e', 'participant regulier', 'participante reguliere'],
+  sympathisant: ['sympathisante'],
+  visiteur: ['visiteuse'],
+  inactif: ['inactive'],
+}
 
 /**
  * Accent, case and punctuation-insensitive form, for headers and duplicate names.
@@ -115,7 +121,7 @@ export function suggestMapping(headers: string[], custom: CustomTarget[] = []): 
   return mapping
 }
 
-const quoteAll = (names: string[]) => names.map((n) => `« ${n} »`).join(', ')
+export const quoteAll = (names: string[]) => names.map((n) => `« ${n} »`).join(', ')
 
 /** What the admin should know about the columns: fields with several possible ones, and those left out although they hold something. */
 export function columnNotices({ headers, rows }: Pick<ReadFile, 'headers' | 'rows'>, mapping: ImportMapping): string[] {
@@ -214,15 +220,11 @@ export function parseGender(value: string): 'F' | 'M' | null {
   return null
 }
 
-export function parseStatus(value: string): MembershipStatus | null {
+/** The choice a cell names: by its name first, then by its id or one of `words`. Whatever the case, accents and punctuation. */
+export function findChoice(value: string, choices: ListChoice[], words: Record<string, string[]>): string | null {
   const v = fold(value)
-  for (const [status, label] of Object.entries(STATUS_LABEL) as [MembershipStatus, string][]) {
-    if (v === status || v === fold(label)) return status
-  }
-  if (v === 'participante' || v === 'participant e' || v === 'participante reguliere') return 'participant'
-  if (v === 'visiteuse') return 'visiteur'
-  if (v === 'inactive') return 'inactif'
-  return null
+  const found = choices.find((c) => (fold(c.name) || c.name) === (v || value)) ?? choices.find((c) => fold(c.id) === v || words[c.id]?.includes(v))
+  return found?.id ?? null
 }
 
 export function parseHouseholdRole(value: string): HouseholdRole | null {
@@ -323,7 +325,7 @@ export function analyzeImport(
   file: Pick<ReadFile, 'rows' | 'lines'>,
   mapping: ImportMapping,
   existing: ExistingPerson[],
-  options: { today: string; defaultGender?: 'F' | 'M'; custom?: CustomTarget[]; keepDoubtful?: boolean; completePhones?: boolean },
+  options: { today: string; statuses: ListChoice[]; defaultGender?: 'F' | 'M'; custom?: CustomTarget[]; keepDoubtful?: boolean; completePhones?: boolean },
 ): AnalyzedRow[] {
   const byEmail = new Map<string, { name: string; line?: number }>()
   const byName = new Map<string, { name: string; line?: number }>()
@@ -378,9 +380,9 @@ export function analyzeImport(
     let status: MembershipStatus = 'visiteur'
     const rawStatus = cell('status')
     if (rawStatus) {
-      const s = parseStatus(rawStatus)
+      const s = findChoice(rawStatus, options.statuses, STATUS_WORDS)
       if (s) status = s
-      else errors.push('Statut non reconnu (Membre, Participant régulier, Visiteur ou Inactif).')
+      else errors.push(`Statut non reconnu. Choix possibles : ${quoteAll(options.statuses.map((c) => c.name))}.`)
     }
 
     const date = (field: 'birthdate' | 'joinedAt') => {
@@ -454,8 +456,9 @@ export interface ExtraColumns {
 }
 
 /** The fiches as CSV: an import recognises every column. */
-export function peopleCsv(people: Person[], extra: ExtraColumns, householdOf: Map<string, { name: string; role: HouseholdRole }> = new Map()): string {
+export function peopleCsv(people: Person[], statuses: ListChoice[], extra: ExtraColumns, householdOf: Map<string, { name: string; role: HouseholdRole }> = new Map()): string {
   const header = [...FIELDS.map((f) => FIELD_LABEL[f]), ...extra.headers]
+  const statusName = new Map(statuses.map((c) => [c.id, c.name]))
   const rows = people.map((p) => [
     p.firstName,
     p.lastName,
@@ -465,7 +468,7 @@ export function peopleCsv(people: Person[], extra: ExtraColumns, householdOf: Ma
     p.address,
     p.city,
     frDate(p.birthdate),
-    STATUS_LABEL[p.status],
+    statusName.get(p.status) ?? '',
     tagsText(p.tags ?? []),
     frDate(p.joinedAt),
     p.notes ?? '',

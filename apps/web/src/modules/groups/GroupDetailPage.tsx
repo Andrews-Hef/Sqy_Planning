@@ -4,11 +4,12 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { MembershipBadge } from '../../components/ui/Badge'
+import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
-import { byLastName, cn, fullName } from '../../lib/format'
+import { byLastName, fullName } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { AddMembersButton } from './AddMembersButton'
@@ -19,7 +20,6 @@ import { GroupLinks } from './GroupLinks'
 import { GroupMeetings } from './GroupMeetings'
 import { GroupFormModal } from './GroupFormModal'
 import { GroupRequests } from './GroupRequests'
-import { GROUP_CATEGORIES } from './groupMeta'
 
 export function GroupDetailPage() {
   const { groupId } = useParams()
@@ -43,7 +43,6 @@ export function GroupDetailPage() {
     )
   }
 
-  const cat = GROUP_CATEGORIES[group.category]
   const members = group.memberIds
     .map((id) => peopleById.get(id))
     .filter((p) => p !== undefined)
@@ -64,7 +63,7 @@ export function GroupDetailPage() {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+              <ChoiceBadge list="groupCategories" id={group.category} />
               <GroupBadges group={group} />
             </div>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">{group.name}</h1>

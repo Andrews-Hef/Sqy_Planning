@@ -44,8 +44,8 @@ export interface RelationPlan {
 
 type Planner = (ctx: MergeContext) => Promise<RelationPlan>
 
-/** Every relation of Person: a new one does not compile, and fails a test, until it is handled here. */
-export type PersonRelation = Exclude<keyof Prisma.PersonInclude, '_count'>
+/** Every relation of Person but its status, a column of the fiche itself: a new one does not compile, and fails a test, until it is handled here. */
+export type PersonRelation = Exclude<keyof Prisma.PersonInclude, '_count' | 'statusChoice'>
 
 const formatDay = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d)
 const formatEuros = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)

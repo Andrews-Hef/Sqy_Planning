@@ -112,6 +112,11 @@ const ROUTES = {
     'DELETE custom-fields/:id',
     'PATCH custom-fields/:id',
     'POST custom-fields/:id/move',
+    'POST list-choices/:list',
+    'PATCH list-choices/:list/:id',
+    'DELETE list-choices/:list/:id',
+    'POST list-choices/:list/:id/move',
+    'GET list-choices/:list/:id/uses',
     'POST donations',
     'DELETE donations/:id',
     'PATCH donations/:id',
@@ -199,6 +204,7 @@ const ROUTES = {
     'DELETE resources/:id',
     'PATCH resources/:id',
     'POST service-types',
+    'POST service-types/:id/move',
     'GET service-types/sabbath-template',
     'DELETE service-types/:id',
     'PATCH service-types/:id',
@@ -299,7 +305,7 @@ describe('droits de chaque route', () => {
     allow('pastoral', 'GET history/pastoral', 'POST pastoral-notes', 'PATCH pastoral-notes/:id', 'DELETE pastoral-notes/:id')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
       'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
-    allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'GET service-types/sabbath-template', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'GET history/plans')
+    allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'GET service-types/sabbath-template', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'POST service-types/:id/move', 'GET history/plans')
     allow('attendance', 'POST check-ins', 'POST check-ins/children', 'POST check-ins/children/leave', 'POST check-ins/:id/leave', 'POST check-ins/:id/return', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
       'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('events', 'POST events', 'POST events/import', 'POST events/import/preview', 'GET events/import/template', 'PATCH events/:id', 'DELETE events/:id', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',

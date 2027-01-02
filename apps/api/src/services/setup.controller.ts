@@ -1,6 +1,6 @@
 import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
-import type { AuthUser } from '@rassemble/shared'
+import type { AuthUser, ServiceType } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import {
   ArrayMaxSize,
@@ -20,21 +20,22 @@ import {
   ValidateNested,
 } from 'class-validator'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
-import { EVENT_CATEGORIES } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { SABBATH_TEMPLATE } from '../common/defaults'
 import { POSTURES, TEAM_INCLUDE, TECHNICAL_NEEDS, toServiceType, toTeam } from '../common/mappers'
-import { lockRow, lockServing } from '../common/locks'
+import { lockRow, lockServing, lockTypes } from '../common/locks'
 import { checkLoss, ConfirmedLossDto } from '../common/loss'
+import { MoveDto, moved } from '../common/move'
 import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { goneMessage } from '../common/prisma-exception.filter'
 import { trim } from '../common/requests'
 import { updated } from '../common/updated'
 import type { Prisma } from '../generated/prisma/client'
+import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkTypes } from './preferences.controller'
-import { servingFields, teamLossText, typeLossText } from './rules'
+import { servingFields, teamLossText, typeLossText, TYPES_ORDER } from './rules'
 
 const trimAll = ({ value }: { value: unknown }) => (Array.isArray(value) ? value.map((v) => (typeof v === 'string' ? v.trim() : v)) : value)
 
@@ -57,7 +58,7 @@ export class CreateServiceTypeDto {
   /** 0 = Sunday … 6 = Saturday; null: no fixed day. */
   @Clearable() @IsInt() @Min(0) @Max(6) defaultWeekday?: number | null
   /** Absent at creation: « culte ». */
-  @IsOptional() @IsIn(EVENT_CATEGORIES) category?: (typeof EVENT_CATEGORIES)[number]
+  @IsOptional() @Matches(CHOICE_ID) category?: string
   @IsOptional() @IsArray() @ArrayMaxSize(100) @ValidateNested({ each: true }) @Type(() => TemplateItemDto) template?: TemplateItemDto[]
   /** Teams serving on this type (replaces the current list). */
   @IsOptional() @IsArray() @ArrayUnique() @IsString({ each: true }) teamIds?: string[]
@@ -149,6 +150,21 @@ export class SetupService {
         },
       })
       return toServiceType(updated(type))
+    })
+  }
+
+  /** Swaps the type with its neighbour; nothing happens at either end. A new plan offers the first one. Returns every type, in order. */
+  moveType(id: string, move: MoveDto): Promise<ServiceType[]> {
+    return this.prisma.$transaction(async (tx) => {
+      // As when a type is added or removed: none of that meanwhile.
+      await lockServing(tx)
+      await lockTypes(tx)
+      const types = (await tx.serviceType.findMany({ orderBy: TYPES_ORDER })).map(toServiceType)
+      if (!types.some((t) => t.id === id)) throw new NotFoundException(TYPE_NOT_FOUND)
+      const ordered = moved(types, id, move)
+      if (ordered === types) return replayed(types)
+      for (const [sortOrder, t] of ordered.entries()) await tx.serviceType.update({ where: { id: t.id }, data: { sortOrder } })
+      return ordered
     })
   }
 
@@ -264,6 +280,12 @@ export class ServiceTypesController {
   @Patch(':id')
   update(@Param('id') id: string, @Body() dto: UpdateServiceTypeDto) {
     return this.service.updateType(id, dto)
+  }
+
+  @Post(':id/move')
+  @HttpCode(200)
+  move(@Param('id') id: string, @Body() dto: MoveDto) {
+    return this.service.moveType(id, dto)
   }
 
   @Delete(':id') @HttpCode(204)

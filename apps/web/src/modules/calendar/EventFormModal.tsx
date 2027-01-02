@@ -3,6 +3,7 @@ import { DoorOpen, Package } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../../components/ui/Button'
+import { ChoiceOptions } from '../../components/ui/ChoiceOptions'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
@@ -14,7 +15,7 @@ import type { RegistrationInput } from '../../lib/api'
 import { usePastEvents } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, type EventInput } from '../../store/useAppStore'
-import { availability, EVENT_CATEGORIES, toEventInput } from './calendarUtils'
+import { availability, toEventInput } from './calendarUtils'
 
 interface Props {
   open: boolean
@@ -90,6 +91,8 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
     return { capacity: r?.capacity, deadline: r?.deadline, maxPerSignup: r?.maxPerSignup ?? 1, question: r?.question ?? '' }
   })
   const { error, setError, saving, save } = useSave()
+  // A service is planned in Cultes, not written in the agenda.
+  const choices = useAppStore((s) => s.eventCategories).filter((c) => c.id !== 'culte' || category === 'culte')
 
   const startIso = editedInstant(date, time, timeZone, initial?.start) ?? ''
   const slot = { start: startIso, durationMin: Math.max(0, duration) }
@@ -139,14 +142,8 @@ export function EventForm({ defaultDate, initial, event, submitLabel, onSubmit, 
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Catégorie">
-          <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
-            {Object.entries(EVENT_CATEGORIES)
-              .filter(([k]) => k !== 'culte' || category === 'culte')
-              .map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v.label}
-                </option>
-              ))}
+          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <ChoiceOptions choices={choices} value={category} />
           </Select>
         </Field>
         <Field label="Lieu">

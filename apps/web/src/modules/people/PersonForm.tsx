@@ -1,7 +1,7 @@
 import { Plus } from 'lucide-react'
 import { useMemo, useState, type FormEvent } from 'react'
-import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
+import { ChoiceOptions } from '../../components/ui/ChoiceOptions'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { todayIn } from '../../lib/churchTime'
@@ -42,6 +42,7 @@ interface Props {
 /** Add / edit form for a person. Tags can be picked from existing ones or created. */
 export function PersonForm({ initial, onSubmit, onCancel }: Props) {
   const people = useAppStore((s) => s.people)
+  const statuses = useAppStore((s) => s.statuses)
   const timeZone = useAppStore((s) => s.timeZone)
   const [draft, setDraft] = useState<PersonDraft>(() => {
     if (!initial) return { ...EMPTY, joinedAt: todayIn(timeZone) }
@@ -143,12 +144,8 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
           </Select>
         </Field>
         <Field label="Statut">
-          <Select value={draft.status} onChange={(e) => set('status', e.target.value as Person['status'])}>
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {MEMBERSHIP_LABEL[s]}
-              </option>
-            ))}
+          <Select value={draft.status} onChange={(e) => set('status', e.target.value)}>
+            <ChoiceOptions choices={statuses} value={draft.status} />
           </Select>
         </Field>
         <Field label="Arrivé(e) le">

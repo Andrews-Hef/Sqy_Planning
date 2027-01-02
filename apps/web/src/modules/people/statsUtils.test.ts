@@ -6,7 +6,12 @@ const stats: CommunityStats = {
   from: '2025-12-01',
   to: '2026-01-20',
   total: 10,
-  statuses: { membre: 5, participant: 2, visiteur: 1, inactif: 2 },
+  statuses: [
+    { id: 'membre', name: 'Membre', count: 5 },
+    { id: 'participant', name: 'Participant régulier', count: 2 },
+    { id: 'visiteur', name: 'Visiteur', count: 1 },
+    { id: 'inactif', name: 'Inactif', count: 2 },
+  ],
   active: {
     total: 8,
     ages: [

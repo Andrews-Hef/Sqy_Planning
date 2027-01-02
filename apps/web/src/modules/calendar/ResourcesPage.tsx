@@ -7,11 +7,12 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { addDays, dayFormatter, mondayOf, todayIn } from '../../lib/churchTime'
+import { useChoices } from '../../lib/choices'
 import { addMinutes, cn, formatDateYear, formatDayMonth, formatTime, formatWeekday, plural } from '../../lib/format'
 import { usePastEvents } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, overlaps } from './calendarUtils'
+import { overlaps } from './calendarUtils'
 import { ResourceForm } from './ResourceForm'
 
 export function ResourcesPage() {
@@ -72,6 +73,7 @@ function WeekPlanning() {
   const dayOf = dayFormatter(timeZone)
   const today = todayIn(timeZone)
   const [monday, setMonday] = useState(() => mondayOf(today))
+  const category = useChoices('eventCategories')
   const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i))
   const shift = (weeks: number) => setMonday((m) => addDays(m, weeks * 7))
 
@@ -140,7 +142,7 @@ function WeekPlanning() {
                         <div
                           key={event.id}
                           title={`${event.title} · ${formatTime(event.start)}–${formatTime(addMinutes(event.start, event.durationMin))}${clash ? ' · conflit de réservation' : ''}`}
-                          className={cn('rounded border px-1.5 py-1 text-[11px] leading-tight', clash ? 'border-red-300 bg-red-50 text-red-800' : EVENT_CATEGORIES[event.category].chip)}
+                          className={cn('rounded border px-1.5 py-1 text-[11px] leading-tight', clash ? 'border-red-300 bg-red-50 text-red-800' : category(event.category).chip)}
                         >
                           <span className="block font-semibold">
                             {formatTime(event.start)}–{formatTime(addMinutes(event.start, event.durationMin))}

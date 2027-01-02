@@ -36,6 +36,9 @@ export function CustomFieldsCard() {
         }
       />
       <div className="space-y-4 p-5">
+        <p className="text-sm text-ink-soft">
+          Un champ personnalisé ajoute à chaque fiche une information que l’application ne prévoit pas : par exemple « Date de baptême », « Profession » ou « Langues parlées ». Il se remplit en modifiant une fiche, et sert aussi dans les listes, l’import et l’export.
+        </p>
         <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">N’y mettez pas d’information de santé ni d’autre donnée sensible sans une bonne raison.</p>
         {fields.length === 0 ? (
           <p className="text-center text-sm text-ink-soft">Aucun champ pour l’instant.</p>

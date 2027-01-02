@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Donation, Form, Group, GroupLink, GroupMeeting, Headcount, Household, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Donation, Form, Group, GroupLink, GroupMeeting, Headcount, Household, ListChoice, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -45,6 +45,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.prisma.form.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.team.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.serviceType.deleteMany({ where: { name: { startsWith: RUN } } })
+    await api.prisma.groupCategory.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.customField.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.task.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.resource.deleteMany({ where: { name: { startsWith: RUN } } })
@@ -63,6 +64,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['liens d’un chant', async () => song(), 'links', [{ label: 'Vidéo', url: 'https://exemple.fr/v' }], [{ label: 'Partition', url: 'https://exemple.fr/p' }], { ccli: '123' }],
     ['modèle de déroulé', async () => type(), 'template', [step('Accueil'), step('Prière')], [step('Accueil')], { defaultTime: '18:00' }],
     ['choix d’un champ personnalisé', async () => field(), 'options', [{ name: 'Rouge' }, { name: 'Vert' }], [{ name: 'Rouge' }, { name: 'Bleu' }], { name: `${RUN} renommé` }],
+    ['nom d’un choix de liste', async () => choice(), 'name', `${RUN} A`, `${RUN} B`, { color: 'teal' }],
     ['téléphone d’une fiche', async () => person(), 'phone', '00 00 00 00 01', '00 00 00 00 02', { status: 'visiteur' }],
     ['statut d’une fiche', async () => person(), 'status', 'visiteur', 'inactif', { city: 'Lyon' }],
     ['étiquettes d’une fiche', async () => person(), 'tags', [`${RUN} a`], [`${RUN} b`], { notes: 'Suivi inventé' }],
@@ -157,6 +159,10 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   const field = async () => {
     const { data } = await send<CustomField>('POST', '/custom-fields', { name: `${RUN} couleur`, type: 'choice', options: [{ name: 'Rouge' }] })
     return { path: `/custom-fields/${data.id}`, opened: data }
+  }
+  const choice = async () => {
+    const { data } = await send<ListChoice>('POST', '/list-choices/groupCategories', { name: `${RUN} ${randomUUID().slice(0, 8)}`, color: 'pink' })
+    return { path: `/list-choices/groupCategories/${data.id}`, opened: data }
   }
   const person = async () => {
     const path = `/people/${await api.newPerson()}`

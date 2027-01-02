@@ -11,10 +11,12 @@ import type { OrganizationService } from '../organization/organization.controlle
 import { ageOn } from '../common/days'
 import { cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListContext } from '../people/lists'
 import { CreatePersonListDto, PersonListsController, PersonListsService } from '../people/lists.controller'
+import { DEFAULT_CHOICES } from '../common/defaults'
 import type { PrismaService } from '../prisma/prisma.service'
 import { creationTable } from './creations'
 import { ADMIN } from './users'
 
+const { statuses } = DEFAULT_CHOICES
 const person = (id: string, patch: Partial<Person> = {}): Person => ({
   id,
   firstName: id,
@@ -30,7 +32,7 @@ const person = (id: string, patch: Partial<Person> = {}): Person => ({
   ...patch,
 })
 
-const ctx = (patch: Partial<ListContext> = {}): ListContext => ({ today: '2026-12-21', group: null, team: null, housedIds: new Set(), fields: [], customValue: () => undefined, ...patch })
+const ctx = (patch: Partial<ListContext> = {}): ListContext => ({ today: '2026-12-21', group: null, team: null, statuses, housedIds: new Set(), fields: [], customValue: () => undefined, ...patch })
 const ids = (people: Person[], criteria: ListCriteria, context = ctx()) => selectPeople(people, criteria, context).map((p) => p.id)
 
 describe('règles : un critère à la fois', () => {
@@ -108,7 +110,7 @@ describe('règles : champs personnalisés', () => {
     const names = [...'abcdef'].slice(0, values.length)
     return ids(names.map((n) => person(n)), { custom: [criterion] }, ctx({ fields, customValue: (id, fieldId) => (fieldId === criterion.fieldId ? values[names.indexOf(id)] : undefined) })).join('')
   }
-  const problem = (criterion: CustomCriterion, known = fields) => listProblems({ custom: [criterion] }, { group: null, team: null, fields: known }).join(' ')
+  const problem = (criterion: CustomCriterion, known = fields) => listProblems({ custom: [criterion] }, { group: null, team: null, statuses, fields: known }).join(' ')
 
   it('texte : contient, sans accents ni casse ; un champ vide ne contient rien', () => {
     expect(found({ fieldId: 'text', contains: 'ELEC' }, 'Électricien', 'Plombier', undefined, 'électro')).toBe('ad')
@@ -163,7 +165,8 @@ describe('règles : ensemble', () => {
   })
 
   it('un groupe, une équipe ou un critère inconnus sont signalés', () => {
-    const none = { group: null, team: null, fields: [] }
+    const none = { group: null, team: null, statuses, fields: [] }
+    expect(listProblems({ status: 'retire' }, none)).toEqual([expect.stringContaining('Le statut choisi n’existe plus')])
     expect(listProblems({ status: 'membre' }, none)).toEqual([])
     expect(listProblems({ groupId: 'g' }, none)).toEqual([expect.stringContaining('Le groupe choisi n’existe plus')])
     expect(listProblems({ groupId: 'g', teamId: 't' }, none)).toHaveLength(2)
@@ -219,6 +222,7 @@ class FakeDb {
   }
   team = { findUnique: async () => null }
   fields = [{ id: 'c1', name: 'Métier', type: 'text', position: 0, options: [] }]
+  membershipStatus = { findMany: async () => statuses }
   customField = { findMany: async () => this.fields }
   customValue = { findMany: async () => ['a', 'b'].map((personId) => ({ personId, fieldId: 'c1', text: `Métier de ${personId}`, date: null, flag: null, optionId: null })) }
 }

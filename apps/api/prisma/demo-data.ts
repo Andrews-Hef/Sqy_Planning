@@ -1203,5 +1203,3 @@ function createAnnouncements(byName: (first: string) => string): Announcement[] 
     },
   ]
 }
-
-export const ALL_STATUSES: Person['status'][] = ['membre', 'participant', 'visiteur', 'inactif']

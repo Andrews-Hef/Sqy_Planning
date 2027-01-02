@@ -19,6 +19,9 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Sortie des enfants** (Agenda → Check-in) : un code est remis au parent à l'arrivée, le même pour une fratrie, et demandé à la sortie. Sans le code, le nom de la personne est gardé.
 - **Fichiers** des chants et des groupes : partitions en PDF et enregistrements MP3 ou M4A, à écouter ou à télécharger. Ils sont gardés dans la base, donc dans les sauvegardes, qui grossissent d'autant (1 Go de fichiers au plus en tout).
 - **Automatisations** (Tâches → Automatisations) : une tâche se crée toute seule quand un visiteur est ajouté, quand quelqu'un devient membre ou répond à un formulaire. Un import n'en crée aucune.
+- **Listes déroulantes** (Réglages) : ajouter, renommer, colorer, ranger ou retirer les statuts des fiches, les catégories d'événements et les types de groupes. Réservé aux super-administrateurs. Retirer un choix utilisé demande par quoi le remplacer. Quelques choix dont l'application a besoin (« Membre », « Culte »…) se renomment mais ne se retirent pas.
+- **Statut « Sympathisant »**, après « Participant régulier ».
+- **Ordre des types de culte** (Cultes → « Équipes et types ») : « Nouveau plan » propose le premier de la liste.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 - **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.
 - **Annoncer un événement** (Agenda, ouvrir l'événement) : le formulaire est déjà rempli. La date, l'heure et le lieu suivent l'événement s'il change, et **supprimer l'événement supprime son annonce**.
@@ -53,7 +56,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`, `20270101130000_fichiers`, `20270101140000_sortie_enfants`, `20270102100000_trame_du_culte`, `20270102110000_annonces_liees`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`, `20270101130000_fichiers`, `20270101140000_sortie_enfants`, `20270102100000_trame_du_culte`, `20270102110000_annonces_liees`, `20270102120000_listes_modifiables`.
 
 ## [0.3.1] - 2026-12-30
 
