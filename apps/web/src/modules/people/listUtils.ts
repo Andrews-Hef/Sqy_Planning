@@ -39,6 +39,7 @@ export const CUSTOM_CONDITIONS: Record<CustomFieldType, [CustomCondition, string
   date: [['period', 'Dans une période…'], ['empty', EMPTY_LABEL]],
   boolean: [['yes', 'Oui'], ['no', 'Non'], ['empty', EMPTY_LABEL]],
   choice: [['options', 'Un de ces choix…'], ['empty', EMPTY_LABEL]],
+  choices: [['options', 'Contient un de ces choix…'], ['empty', EMPTY_LABEL]],
 }
 
 /** The criterion a condition starts with, to be completed in the form. */

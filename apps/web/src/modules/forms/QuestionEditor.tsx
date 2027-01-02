@@ -5,7 +5,8 @@ import { IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { CustomFieldOptions } from '../settings/CustomFieldOptions'
-import { hasChoices, LIMITS, QUESTION_TYPE_LABEL, type QuestionDraft } from './formUtils'
+import { hasChoices } from '../settings/customFieldForm'
+import { LIMITS, QUESTION_TYPE_LABEL, type QuestionDraft } from './formUtils'
 
 interface Props {
   question: QuestionDraft

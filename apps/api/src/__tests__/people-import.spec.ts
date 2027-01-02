@@ -270,6 +270,7 @@ const FIELDS: CustomField[] = [
   { id: 'charte', name: 'Charte signée le', type: 'date', options: [] },
   { id: 'permis', name: '+ Permis', type: 'boolean', options: [] },
   { id: 'taille', name: 'Taille', type: 'choice', options: [{ id: 'o1', name: 'Été' }, { id: 'o2', name: 'A+' }, { id: 'o3', name: 'A-' }] },
+  { id: 'langues', name: 'Langues', type: 'choices', options: [{ id: 'l1', name: 'Français' }, { id: 'l2', name: 'Anglais, oral' }, { id: 'l3', name: 'Créole' }] },
 ]
 
 describe('champs personnalisés', () => {
@@ -279,7 +280,7 @@ describe('champs personnalisés', () => {
     return analyzeImport(file, suggestMapping(file.headers, custom), [], { today: TODAY, statuses, defaultGender: 'F', custom })
   }
   const row = (titles: string, cells: string) => analyzeCustom(`Prénom;Nom;${titles}\nAnne;Leroy;${cells}\n`)[0]
-  const values = (titles: string, cells: string) => row(titles, cells).custom?.map((c) => [c.fieldId, toCustomValue(c.columns)])
+  const values = (titles: string, cells: string) => row(titles, cells).custom?.map((c) => [c.fieldId, toCustomValue(c.stored)])
 
   it('reconnaît la colonne par le nom du champ, avant les synonymes, et garde la ponctuation', () => {
     expect(suggestMapping(['Prénom', 'Nom', 'METIER', '+ permis', 'permis'], custom)).toEqual({ firstName: 0, lastName: 1, 'custom:metier': 2, 'custom:permis': 3 })
@@ -291,6 +292,14 @@ describe('champs personnalisés', () => {
     expect(values('Métier;Charte signée le;+ Permis;Taille', 'Graphiste;06/09/2026;Non;ete')).toEqual([['metier', 'Graphiste'], ['charte', '2026-09-06'], ['permis', false], ['taille', 'o1']])
     expect(values('Charte signée le;+ Permis;Taille', '2030-01-02;VRAI;A-')).toEqual([['charte', '2030-01-02'], ['permis', true], ['taille', 'o3']])
     expect(values('Métier;Charte signée le;+ Permis;Taille', ' ;;;')).toEqual([])
+
+  })
+
+  it('plusieurs choix dans une cellule : virgule, point-virgule ou barre ; un choix écrit deux fois compte une fois', () => {
+    expect(values('Langues', 'creole, Français')).toEqual([['langues', ['l1', 'l3']]])
+    expect(values('Langues', '"Créole; français | CRÉOLE"')).toEqual([['langues', ['l1', 'l3']]])
+    expect(values('Langues', '"""Anglais, oral"""')).toEqual([['langues', ['l2']]])
+    expect(values('Langues', '","')).toEqual([])
   })
 
   it.each([
@@ -300,6 +309,8 @@ describe('champs personnalisés', () => {
     ['Charte signée le', '01/01/2101', 'Charte signée le : date invalide.'],
     ['+ Permis', 'peut-être', '+ Permis : oui ou non attendu.'],
     ['Taille', 'A', 'Taille : ce choix ne figure pas dans la liste du champ.'],
+    ['Langues', 'Français, Latin', 'Langues : « Latin » ne figure pas dans la liste du champ.'],
+    ['Langues', 'Latin, Grec', 'Langues : « Latin », « Grec » ne figurent pas dans la liste du champ.'],
   ])('%s : valeur refusée, avec la raison', (title, cell, reason) => {
     expect(row(title, cell)).toMatchObject({ status: 'error', errors: [reason] })
   })
@@ -319,9 +330,10 @@ describe('champs personnalisés', () => {
       { personId, fieldId: 'charte', value: '2031-12-01' },
       { personId, fieldId: 'permis', value: i % 2 === 0 },
       { personId, fieldId: 'taille', value: `o${(i % 3) + 1}` },
+      { personId, fieldId: 'langues', value: [['l1'], ['l1', 'l2', 'l3'], ['l2']][i % 3] },
     ])
     const rows = analyzeCustom(peopleCsv(people, statuses, customColumns({ fields: FIELDS, values: all })))
-    expect(rows.flatMap((r, i) => r.custom!.map((c) => ({ personId: `p${i}`, fieldId: c.fieldId, value: toCustomValue(c.columns) })))).toEqual(all)
+    expect(rows.flatMap((r, i) => r.custom!.map((c) => ({ personId: `p${i}`, fieldId: c.fieldId, value: toCustomValue(c.stored) })))).toEqual(all)
   })
 })
 

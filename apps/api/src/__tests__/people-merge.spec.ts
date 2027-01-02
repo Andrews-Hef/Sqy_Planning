@@ -452,7 +452,7 @@ describe('fusion : conflits d’unicité', () => {
 })
 
 describe('fusion : champs personnalisés', () => {
-  const value = (personId: string, fieldId: string, patch: Row) => ({ personId, fieldId, text: null, date: null, flag: null, optionId: null, ...patch })
+  const value = (personId: string, fieldId: string, patch: Row) => ({ personId, fieldId, text: null, date: null, flag: null, optionId: null, choices: [], ...patch })
   const kept = () => rows('customValue').filter((r) => r.personId === 'k')
 
   it('une valeur présente d’un seul côté est gardée, sans rien demander ; « non » en est une', async () => {
@@ -470,6 +470,14 @@ describe('fusion : champs personnalisés', () => {
     put('customValue', value('k', 'c1', { date: d(3) }), value('a', 'c1', { date: d(3) }))
     await merge()
     expect(rows('customValue')).toMatchObject([{ personId: 'k', date: d(3) }])
+  })
+
+  it('plusieurs choix : les mêmes dans un autre ordre ne demandent rien, sinon il faut choisir', async () => {
+    const ticked = (...ids: string[]) => ({ choices: ids.map((optionId) => ({ optionId })) })
+    put('customValue', value('k', 'c1', ticked('fr', 'en')), value('a', 'c1', ticked('en', 'fr')), value('k', 'c2', ticked('fr')), value('a', 'c2', ticked('fr', 'en')))
+    await expect(merge()).rejects.toMatchObject({ status: 409 })
+    await merge({}, [{ fieldId: 'c2', source: 'absorbed' }])
+    expect(rows('customValue')).toMatchObject([{ personId: 'k', fieldId: 'c1', ...ticked('fr', 'en') }, { personId: 'k', fieldId: 'c2', ...ticked('fr', 'en') }])
   })
 
   it.each([

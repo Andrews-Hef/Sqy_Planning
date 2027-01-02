@@ -104,7 +104,7 @@ describe('règles : un critère à la fois', () => {
 
 describe('règles : champs personnalisés', () => {
   const field = (id: string, type: CustomField['type'], options: CustomField['options'] = []): CustomField => ({ id, name: `Champ ${id}`, type, options })
-  const fields = [field('text', 'text'), field('date', 'date'), field('flag', 'boolean'), field('choice', 'choice', [{ id: 'o1', name: 'A' }, { id: 'o2', name: 'B' }, { id: 'o3', name: 'C' }])]
+  const fields = [field('text', 'text'), field('date', 'date'), field('flag', 'boolean'), field('choice', 'choice', [{ id: 'o1', name: 'A' }, { id: 'o2', name: 'B' }, { id: 'o3', name: 'C' }]), field('choices', 'choices', [{ id: 'o1', name: 'A' }, { id: 'o2', name: 'B' }, { id: 'o3', name: 'C' }])]
   /** Fiches a, b, c… hold these values, in order. */
   const found = (criterion: CustomCriterion, ...values: (CustomValue | undefined)[]) => {
     const names = [...'abcdef'].slice(0, values.length)
@@ -133,6 +133,13 @@ describe('règles : champs personnalisés', () => {
   it('choix : un parmi plusieurs, ou vide', () => {
     expect(found({ fieldId: 'choice', options: ['o1', 'o3'] }, 'o1', 'o2', 'o3', undefined)).toBe('ac')
     expect(found({ fieldId: 'choice', empty: true }, 'o1', undefined)).toBe('b')
+  })
+
+  it('plusieurs choix : contient au moins un de ceux demandés, ou vide', () => {
+    expect(found({ fieldId: 'choices', options: ['o1', 'o3'] }, ['o1', 'o2'], ['o2'], ['o3'], undefined)).toBe('ac')
+    expect(found({ fieldId: 'choices', empty: true }, ['o1'], undefined)).toBe('b')
+    expect(problem({ fieldId: 'choices', options: ['o1', 'parti'] })).toContain('n’existe plus')
+    expect(problem({ fieldId: 'choices', contains: 'A' })).toContain('ne convient pas')
   })
 
   it('plusieurs champs se combinent par « et »', () => {
@@ -225,6 +232,7 @@ class FakeDb {
   membershipStatus = { findMany: async () => statuses }
   customField = { findMany: async () => this.fields }
   customValue = { findMany: async () => ['a', 'b'].map((personId) => ({ personId, fieldId: 'c1', text: `Métier de ${personId}`, date: null, flag: null, optionId: null })) }
+  customValueChoice = { findMany: async () => [] }
 }
 
 const row = (id: string, patch: Partial<db.Person> = {}): db.Person => ({

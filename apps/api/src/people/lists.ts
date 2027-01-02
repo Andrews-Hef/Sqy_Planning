@@ -31,12 +31,13 @@ export type ListTargets = Pick<ListContext, 'group' | 'team' | 'statuses' | 'fie
 const within = <T extends string | number>(value: T, min?: T, max?: T) => (min === undefined || value >= min) && (max === undefined || value <= max)
 
 /** The conditions of each type of field, besides `empty`. */
-const CONDITIONS: Record<CustomFieldType, (keyof CustomCriterion)[]> = { text: ['contains'], date: ['from', 'to'], boolean: ['flag'], choice: ['options'] }
+const CONDITIONS: Record<CustomFieldType, (keyof CustomCriterion)[]> = { text: ['contains'], date: ['from', 'to'], boolean: ['flag'], choice: ['options'], choices: ['options'] }
 
 /** Whether a value meets a criterion. Without a condition it knows, nobody does. */
 function meetsCustom({ empty, contains, from, to, flag, options }: CustomCriterion, value: CustomValue | undefined): boolean {
   if (empty || value === undefined) return !!empty && value === undefined
   if (typeof value === 'boolean') return value === flag
+  if (Array.isArray(value)) return !!options?.some((id) => value.includes(id))
   if (contains !== undefined) return nameKey(value).includes(nameKey(contains))
   if (options) return options.includes(value)
   return (from !== undefined || to !== undefined) && within(value, from, to)

@@ -21,6 +21,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Automatisations** (Tâches → Automatisations) : une tâche se crée toute seule quand un visiteur est ajouté, quand quelqu'un devient membre ou répond à un formulaire. Un import n'en crée aucune.
 - **Listes déroulantes** (Réglages) : ajouter, renommer, colorer, ranger ou retirer les statuts des fiches, les catégories d'événements et les types de groupes. Réservé aux super-administrateurs. Retirer un choix utilisé demande par quoi le remplacer. Quelques choix dont l'application a besoin (« Membre », « Culte »…) se renomment mais ne se retirent pas.
 - **Statut « Sympathisant »**, après « Participant régulier ».
+- **Champs personnalisés à plusieurs choix** (Réglages) : par exemple les langues parlées. Les choix se cochent sur la fiche, servent de critère dans les listes et passent par l'import et l'export CSV, séparés par des virgules. Le type d'un champ ne change pas : pour remplacer un champ à un seul choix, en créer un nouveau. Migration : `20270102130000_champs_a_plusieurs_choix`.
 - **Ordre des types de culte** (Cultes → « Équipes et types ») : « Nouveau plan » propose le premier de la liste.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 - **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.

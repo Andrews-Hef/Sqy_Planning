@@ -15,8 +15,8 @@ import { snapshot } from '../common/snapshot'
 import { listChoices } from '../list-choices/choices'
 import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
-import { customColumns, FIELDS_MAX, OPTIONS_MAX, TEXT_MAX, toCustomValue } from './custom-fields'
-import { listFields, loadCustomData } from './custom-values'
+import { customColumns, FIELDS_MAX, OPTIONS_MAX, TEXT_MAX } from './custom-fields'
+import { listFields, loadCustomData, readValues } from './custom-values'
 import { peopleCsv } from './import'
 import { exportedHouseholds } from './import-households'
 import { cleanCriteria, criteriaRefusal, listProblems, selectPeople, type ListTargets } from './lists'
@@ -145,9 +145,9 @@ export class PersonListsService {
 
     const people = await tx.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] })
     const housed = criteria.household === undefined ? [] : await tx.householdMember.findMany({ select: { personId: true } })
-    const values = criteria.custom ? await tx.customValue.findMany({ where: { fieldId: { in: criteria.custom.map((c) => c.fieldId) } } }) : []
+    const values = criteria.custom ? await readValues(tx, criteria.custom.map((c) => c.fieldId)) : []
     const cellKey = (personId: string, fieldId: string) => `${personId}|${fieldId}`
-    const byCell = new Map(values.map((v) => [cellKey(v.personId, v.fieldId), toCustomValue(v)]))
+    const byCell = new Map(values.map((v) => [cellKey(v.personId, v.fieldId), v.value]))
     const ctx = {
       ...targets,
       today: today(),

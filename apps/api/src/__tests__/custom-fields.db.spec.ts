@@ -14,6 +14,8 @@ import { startApi, type Who } from './live-api'
 const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 
+const MERGE_CHOICES = { firstName: 'kept', lastName: 'kept', gender: 'kept', email: 'kept', phone: 'kept', address: 'kept', city: 'kept', birthdate: 'kept', status: 'kept', joinedAt: 'kept', tags: 'both', notes: 'both' }
+
 describe.skipIf(!url)('champs personnalisés, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
   let prisma: PrismaService
@@ -132,14 +134,13 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
 
   it('même valeur enregistrée, fiche supprimée ou fusionnée au même instant : jamais d’erreur 500', async () => {
     const field = await createField('fiche')
-    const choices = { firstName: 'kept', lastName: 'kept', gender: 'kept', email: 'kept', phone: 'kept', address: 'kept', city: 'kept', birthdate: 'kept', status: 'kept', joinedAt: 'kept', tags: 'both', notes: 'both' }
     for (let round = 0; round < 5; round++) {
       const [kept, absorbed, deleted] = [await newPerson(), await newPerson(), await newPerson()]
       const answers = await Promise.all([
         fill(kept, field.id, 'K1'),
         fill(kept, field.id, 'K2'),
         fill(absorbed, field.id, 'A'),
-        call('admin', 'POST', `/people/${kept}/merge`, { absorbedId: absorbed, choices, customChoices: [{ fieldId: field.id, source: 'kept' }] }),
+        call('admin', 'POST', `/people/${kept}/merge`, { absorbedId: absorbed, choices: MERGE_CHOICES, customChoices: [{ fieldId: field.id, source: 'kept' }] }),
         fill(deleted, field.id, 'D'),
         call('admin', 'DELETE', `/people/${deleted}`),
       ])
@@ -171,6 +172,50 @@ describe.skipIf(!url)('champs personnalisés, vraie base', () => {
 
     expect((await call('admin', 'DELETE', `/people/${id}`)).status).toBe(204)
     expect(await valuesOf(id)).toEqual([])
+  })
+
+  it('plusieurs choix : enregistrés, relus, comparés sans ordre, retirés, listés, et rendus à la personne', async () => {
+    const field = await createField('Langues', { type: 'choices', options: [{ name: 'Français' }, { name: 'Créole' }, { name: 'Anglais' }] })
+    const [fr, cr, en] = field.options.map((o) => o.id)
+    const id = ids.member
+    const edit = (value: unknown, previous: unknown) => call('admin', 'PATCH', `/people/${id}`, { customValues: [{ fieldId: field.id, value, previous }] })
+    const held = async () => (await call<BootstrapData>('admin', 'GET', '/bootstrap')).data.customValues!.find((v) => v.fieldId === field.id)?.value
+
+    expect((await edit([en, fr], null)).status).toBe(200)
+    expect(await held()).toEqual([en, fr].sort())
+    // Same choices in another order: nothing changed in between.
+    expect((await edit([cr, fr], [fr, en].sort().reverse())).status).toBe(200)
+    expect((await edit([en], [en, fr])).status).toBe(409)
+    expect(await held()).toEqual([cr, fr].sort())
+    expect((await edit([en, randomUUID()], [cr, fr])).status).toBe(400)
+    expect((await edit(fr, [cr, fr])).status).toBe(400)
+    expect((await call<{ champsPersonnalises: unknown }>('member', 'GET', '/me/data')).data.champsPersonnalises).toEqual([{ champ: field.name, valeur: 'Français, Créole' }])
+
+    // A list: at least one of the choices asked for.
+    expect((await open(await createList([{ fieldId: field.id, options: [en, cr] }]))).personIds).toEqual([id])
+    expect((await open(await createList([{ fieldId: field.id, options: [en] }]))).personIds).toEqual([])
+
+    const refused = await call('admin', 'PATCH', `/custom-fields/${field.id}`, { options: field.options.filter((o) => o.id !== cr) })
+    expect(refused).toMatchObject({ status: 409, text: expect.stringContaining('« Créole » (1 fiche)') })
+    expect((await call('admin', 'PATCH', `/custom-fields/${field.id}`, { options: field.options.filter((o) => o.id !== en) })).status).toBe(200)
+
+    expect((await edit([], [cr, fr])).status).toBe(200)
+    expect(await valuesOf(id)).toEqual([])
+    await fill(id, field.id, [fr, cr])
+    expect((await call('admin', 'DELETE', `/custom-fields/${field.id}`)).status).toBe(204)
+    expect(await prisma.customValueChoice.count({ where: { fieldId: field.id } })).toBe(0)
+  })
+
+  it('plusieurs choix : la fusion garde ceux de la fiche choisie', async () => {
+    const field = await createField('Langues', { type: 'choices', options: [{ name: 'A' }, { name: 'B' }] })
+    const [a, b] = field.options.map((o) => o.id)
+    const [kept, absorbed] = [await newPerson(), await newPerson()]
+    await fill(kept, field.id, [a])
+    await fill(absorbed, field.id, [a, b])
+    const merge = (more: object) => call('admin', 'POST', `/people/${kept}/merge`, { absorbedId: absorbed, choices: MERGE_CHOICES, ...more })
+    expect((await merge({})).status).toBe(409)
+    expect((await merge({ customChoices: [{ fieldId: field.id, source: 'absorbed' }] })).status).toBe(200)
+    expect((await prisma.customValueChoice.findMany({ where: { fieldId: field.id } })).map((c) => [c.personId, c.optionId]).sort()).toEqual([[kept, a], [kept, b]].sort())
   })
 
   it('import : l’export d’une fiche réimporté redonne ses valeurs, sans créer de champ ni de choix', async () => {

@@ -100,11 +100,11 @@ export interface CustomCriterion {
   to?: string
   /** Yes / no. */
   flag?: boolean
-  /** Choice: one of these option ids. */
+  /** Choice, or several: at least one of these option ids. */
   options?: string[]
 }
 
-export type CustomFieldType = 'text' | 'date' | 'boolean' | 'choice'
+export type CustomFieldType = 'text' | 'date' | 'boolean' | 'choice' | 'choices'
 
 export interface CustomFieldOption {
   id: string
@@ -117,12 +117,12 @@ export interface CustomField {
   name: string
   /** Never changes once the field is created. */
   type: CustomFieldType
-  /** In display order; empty unless `type` is "choice". */
+  /** In display order; empty unless `type` is "choice" or "choices". */
   options: CustomFieldOption[]
 }
 
-/** Text, day (YYYY-MM-DD), yes/no, or the id of an option. */
-export type CustomValue = string | boolean
+/** Text, day (YYYY-MM-DD), yes/no, the id of an option, or the ids of several (never none). */
+export type CustomValue = string | boolean | string[]
 
 /** A field filled in on a fiche. No entry: not filled in, which is not the same as `false`. */
 export interface PersonCustomValue {
@@ -234,8 +234,8 @@ export interface PathwayEvent {
 /** A draft is never sent to a member; it is opened once ready, then closed and reopened at will. */
 export type FormStatus = 'draft' | 'open' | 'closed'
 
-/** Those of the custom fields, plus a text on several lines and several choices. */
-export type FormQuestionType = CustomFieldType | 'long' | 'choices'
+/** Those of the custom fields, plus a text on several lines. */
+export type FormQuestionType = CustomFieldType | 'long'
 
 export interface FormQuestion {
   id: string
@@ -265,13 +265,10 @@ export interface Form {
   createdAt: string // ISO
 }
 
-/** Text, day (YYYY-MM-DD), yes/no, the id of an option, or the ids of several. */
-export type FormValue = CustomValue | string[]
-
 /** A question left without an answer has no entry. */
 export interface FormAnswer {
   questionId: string
-  value: FormValue
+  value: CustomValue
 }
 
 /** What one person answered: one per person and form. Seen by them and those who manage the forms only. */

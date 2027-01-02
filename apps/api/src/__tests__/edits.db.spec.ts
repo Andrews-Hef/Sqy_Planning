@@ -10,6 +10,7 @@ import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomFiel
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
+import { VALUE_INCLUDE } from '../people/custom-values'
 import { YEAR } from './future'
 import { startApi } from './live-api'
 
@@ -344,14 +345,15 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['date', () => ['2026-02-01', '2026-03-01']],
     ['boolean', () => [false, true]],
     ['choice', ([a, b]) => [a, b]],
+    ['choices', ([a, b]) => [[a], [a, b].sort()]],
   ]
   const newField = async (type: CustomField['type'] = 'text') =>
-    (await send<CustomField>('POST', '/custom-fields', { name: `${RUN} ${randomUUID().slice(0, 8)}`, type, ...(type === 'choice' && { options: [{ name: 'A' }, { name: 'B' }] }) })).data
+    (await send<CustomField>('POST', '/custom-fields', { name: `${RUN} ${randomUUID().slice(0, 8)}`, type, ...(type.startsWith('choice') && { options: [{ name: 'A' }, { name: 'B' }] }) })).data
   /** A fiche, and how to save custom values with it, or anything else. */
   const fiche = async () => {
     const id = await api.newPerson()
     const edit = (customValues: CustomValueInput[], more: object = {}) => send<{ message: string }>('PATCH', `/people/${id}`, { ...more, customValues })
-    const held = async () => Object.fromEntries((await api.prisma.customValue.findMany({ where: { personId: id } })).map((v) => [v.fieldId, toCustomValue(v)]))
+    const held = async () => Object.fromEntries((await api.prisma.customValue.findMany({ where: { personId: id }, include: VALUE_INCLUDE })).map((v) => [v.fieldId, toCustomValue(v)]))
     return { id, edit, held }
   }
   const REFUSED = { status: 409, data: { message: expect.stringContaining('Quelqu’un d’autre') } }

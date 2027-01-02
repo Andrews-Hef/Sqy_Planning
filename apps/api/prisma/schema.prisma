@@ -248,6 +248,7 @@ enum CustomFieldType {
   date
   boolean
   choice
+  choices
 }
 
 /// Champ ajouté aux fiches par un admin. Son nom comme ses valeurs peuvent être sensibles : jamais envoyés à un
@@ -259,40 +260,61 @@ model CustomField {
   position Int
   options  CustomFieldOption[]
   values   CustomValue[]
+  ticked   CustomValueChoice[]
 
   @@map("custom_fields")
 }
 
-/// Choix possible d'un champ de type « choice ». Les valeurs citent son id : le renommer les garde.
+/// Choix possible d'un champ de type « choice » ou « choices ». Les valeurs citent son id : le renommer les garde.
 model CustomFieldOption {
-  id       String        @id @default(uuid())
+  id       String              @id @default(uuid())
   fieldId  String
-  field    CustomField   @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  field    CustomField         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
   name     String
   position Int
   values   CustomValue[]
+  ticked   CustomValueChoice[]
 
   @@index([fieldId])
   @@map("custom_field_options")
 }
 
-/// Valeur d'un champ sur une fiche : une seule des quatre colonnes est remplie, selon le type. Pas de ligne : pas renseigné.
+/// Valeur d'un champ sur une fiche : une seule des quatre colonnes est remplie, selon le type ; aucune pour « choices »,
+/// dont les choix cochés (un au moins) sont dans CustomValueChoice. Pas de ligne : pas renseigné.
 model CustomValue {
   personId String
-  person   Person             @relation(fields: [personId], references: [id], onDelete: Cascade)
+  person   Person              @relation(fields: [personId], references: [id], onDelete: Cascade)
   fieldId  String
-  field    CustomField        @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  field    CustomField         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
   text     String?
-  date     DateTime?          @db.Date
+  date     DateTime?           @db.Date
   flag     Boolean?
   optionId String?
   /// Un choix utilisé ne peut pas être supprimé seul, mais part avec son champ.
-  option   CustomFieldOption? @relation(fields: [optionId], references: [id], onDelete: NoAction)
+  option   CustomFieldOption?  @relation(fields: [optionId], references: [id], onDelete: NoAction)
+  choices  CustomValueChoice[]
 
   @@id([personId, fieldId])
   @@index([fieldId])
   @@index([optionId])
   @@map("custom_values")
+}
+
+/// Un choix coché dans une valeur de type « choices ».
+model CustomValueChoice {
+  personId String
+  fieldId  String
+  value    CustomValue       @relation(fields: [personId, fieldId], references: [personId, fieldId], onDelete: Cascade)
+  /// Directement aussi : sinon, à la suppression du champ, ses choix seraient encore cités au moment où ils partent.
+  field    CustomField       @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  optionId String
+  /// Comme CustomValue.option.
+  option   CustomFieldOption @relation(fields: [optionId], references: [id], onDelete: NoAction)
+
+  @@id([personId, fieldId, optionId])
+  @@index([fieldId])
+  @@index([optionId])
+  @@map("custom_value_choices")
 }
 
 // ─── Tâches ───────────────────────────────────────────────────────────────

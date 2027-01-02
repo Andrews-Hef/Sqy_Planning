@@ -6,7 +6,7 @@ import type { HouseholdRole, ImportField, ImportMapping, ImportRow, ImportTarget
 import { ageOn } from '../common/days'
 import { EMAIL_REFUSED, isFicheEmail } from '../common/email'
 import { CsvError, decodeCsv, parseCsv, toCsv, unneutralize, type CsvDelimiter, type CsvEncoding } from './csv'
-import type { ValueColumns } from './custom-fields'
+import type { StoredValue } from './custom-fields'
 
 export const MAX_ROWS = 1000
 export const MAX_BYTES = 1024 * 1024
@@ -86,7 +86,7 @@ export interface CustomTarget {
   name: string
   isNamed: (header: string) => boolean
   /** What to store for a cell that is not empty, or why it is refused. */
-  read: (cell: string) => { columns: ValueColumns | null } | { error: string }
+  read: (cell: string) => { stored: StoredValue | null } | { error: string }
 }
 
 /** Columns whose title may mean this field. */
@@ -275,7 +275,7 @@ export interface ExistingPerson {
 export interface AnalyzedRow extends ImportRow {
   data?: PersonData
   /** Custom fields filled in on this row. */
-  custom?: { fieldId: string; columns: ValueColumns }[]
+  custom?: { fieldId: string; stored: StoredValue }[]
   household?: { name: string; role: HouseholdRole }
   /** Holds a value a file should not, but a fiche may: refused, unless `keepDoubtful`. */
   doubtful: boolean
@@ -416,7 +416,7 @@ export function analyzeImport(
       if (!raw) return []
       const value = read(raw)
       if ('error' in value) errors.push(value.error)
-      return 'error' in value || !value.columns ? [] : [{ fieldId, columns: value.columns }]
+      return 'error' in value || !value.stored ? [] : [{ fieldId, stored: value.stored }]
     })
 
     const person = { firstName, lastName, email, phone, city: cell('city'), birthdate }

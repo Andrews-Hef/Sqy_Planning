@@ -1,6 +1,6 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Header, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put, Query } from '@nestjs/common'
 import { OmitType, PartialType } from '@nestjs/swagger'
-import type { AuthUser, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse, FormValue } from '@rassemble/shared'
+import type { AuthUser, CustomValue, Form, FormAnswer, FormQuestion, FormQuestionType, FormResponse } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayUnique, IsArray, IsBoolean, IsDateString, IsDefined, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Matches, MaxLength, Min, ValidateNested } from 'class-validator'
 import { runAutomations } from '../automations/rules'
@@ -55,7 +55,7 @@ export class RemoveFormDto extends ConfirmedLossDto {}
 export class FormAnswerDto implements FormAnswer {
   @IsString() @IsNotEmpty() questionId: string
   /** Checked against the type of its question in readResponse(). */
-  @IsDefined() value: FormValue
+  @IsDefined() value: CustomValue
 }
 
 export class RespondDto {

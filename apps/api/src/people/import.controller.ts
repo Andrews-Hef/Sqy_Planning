@@ -13,7 +13,7 @@ import { listChoices } from '../list-choices/choices'
 import { PrismaService } from '../prisma/prisma.service'
 import { CsvError, toCsv } from './csv'
 import { customColumns, importTargets } from './custom-fields'
-import { listFields, loadCustomData } from './custom-values'
+import { createCustomValues, listFields, loadCustomData } from './custom-values'
 import { FIELDS, FIELD_LABEL, MAX_BYTES, TOO_BIG, analyzeImport, columnCount, columnNotices, mappingErrors, peopleCsv, readFile, suggestMapping, type CustomTarget, type ExistingPerson, type ReadFile } from './import'
 import { exportedHouseholds, householdsOf, joinHouseholds } from './import-households'
 import { PersonListsService } from './lists.controller'
@@ -131,7 +131,7 @@ export class PeopleImportService {
           await tx.person.createMany({
             data: toCreate.map(({ id, data }) => ({ ...data!, id, birthdate: data!.birthdate ? new Date(data!.birthdate) : null, joinedAt: new Date(data!.joinedAt) })),
           })
-          await tx.customValue.createMany({ data: toCreate.flatMap(({ id: personId, custom = [] }) => custom.map(({ fieldId, columns }) => ({ personId, fieldId, ...columns }))) })
+          await createCustomValues(tx, toCreate.flatMap(({ id: personId, custom = [] }) => custom.map((c) => ({ personId, ...c }))))
           await joinHouseholds(tx, importId, toCreate, dto.households ?? {})
         } catch (err) {
           if (err instanceof HttpException) throw err

@@ -1,4 +1,5 @@
 /** Fusion de deux fiches : règles pures. La lecture et l'écriture en base sont dans merge-relations.ts. */
+import { isDeepStrictEqual } from 'node:util'
 import type { AssignmentStatus, DayMoment, GroupJoinRequest, MeetingAnswer, MergeChoices, MergeSource, RegistrationStatus } from '@rassemble/shared'
 import type { Person } from '../generated/prisma/client'
 import { DAY_MOMENTS } from '../services/rules'
@@ -101,7 +102,7 @@ export function combinePreferences(a: Preference, b: Preference): Preference {
  * `undecided`: values that differ, without the admin having said which one stays.
  */
 export function settleValues<T>(pairs: Pair<T>[], valueOf: (row: T) => unknown, choices: ReadonlyMap<string, MergeSource>) {
-  const differing = pairs.filter((p) => valueOf(p.kept) !== valueOf(p.absorbed)).map((p) => p.key)
+  const differing = pairs.filter((p) => !isDeepStrictEqual(valueOf(p.kept), valueOf(p.absorbed))).map((p) => p.key)
   return { absorbed: differing.filter((key) => choices.get(key) === 'absorbed'), undecided: differing.filter((key) => !choices.has(key)) }
 }
 

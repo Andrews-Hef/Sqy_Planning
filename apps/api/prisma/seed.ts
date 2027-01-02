@@ -110,7 +110,8 @@ async function main() {
 
   for (const [position, { options, ...f }] of data.customFields.entries())
     await prisma.customField.create({ data: { ...f, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } } })
-  await prisma.customValue.createMany({ data: data.customValues })
+  for (const { choices = [], ...v } of data.customValues)
+    await prisma.customValue.create({ data: { ...v, choices: { create: choices.map((optionId) => ({ optionId })) } } })
   for (const { questions, deadline, ...f } of data.forms)
     await prisma.form.create({
       data: { ...f, deadline: deadline && new Date(deadline), questions: { create: questions.map(({ options, ...q }, position) => ({ ...q, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } })) } },

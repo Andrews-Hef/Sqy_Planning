@@ -9,6 +9,7 @@ import { APP_TIME_ZONE } from '../calendar/rules'
 import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { CheckIn, Prisma } from '../generated/prisma/client'
 import { toCustomValue } from './custom-fields'
+import { VALUE_INCLUDE } from './custom-values'
 import { removeIfEmpty } from './households.controller'
 import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latest, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
@@ -260,7 +261,7 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
   /** Filled in on one fiche: kept. On both with different values: the admin chooses, or the merge is refused. */
   customValues: async (ctx) => {
     const { tx, kept, absorbed, customChoices } = ctx
-    const rows = await tx.customValue.findMany({ where: both(ctx) })
+    const rows = await tx.customValue.findMany({ where: both(ctx), include: VALUE_INCLUDE })
     const { pairs, alone } = pairRows(rows, ctx, (r) => r.fieldId)
     const settled = settleValues(pairs, toCustomValue, customChoices)
     return {

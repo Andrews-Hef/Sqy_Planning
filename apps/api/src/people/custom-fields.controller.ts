@@ -36,12 +36,15 @@ export class UpdateCustomFieldDto extends PartialType(OmitType(CreateCustomField
   @IsOptional() @IsObject() previous?: object
 }
 
+/** The other types are left to readInput(). */
+const isText = (value: unknown) => typeof value !== 'boolean' && !Array.isArray(value)
+
 /** A value sent with a fiche. Checked against the type of its field in readInput(). */
 export class CustomValueDto implements CustomValueInput {
   @IsString() @Matches(/^[\w-]{1,64}$/) fieldId: string
-  @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) value: CustomValue | null
+  @Clearable() @ValidateIf((_, value) => isText(value)) @IsString() @MaxLength(TEXT_MAX) value: CustomValue | null
   /** What the field held when the form opened: see checkPrevious. */
-  @Clearable() @ValidateIf((_, value) => typeof value !== 'boolean') @IsString() @MaxLength(TEXT_MAX) previous?: CustomValue | null
+  @Clearable() @ValidateIf((_, value) => isText(value)) @IsString() @MaxLength(TEXT_MAX) previous?: CustomValue | null
 }
 
 const NOT_FOUND = 'Champ introuvable'
@@ -112,7 +115,8 @@ export class CustomFieldsService {
     const refusal = optionsRefusal(field.type, options)
     if (refusal) throw new BadRequestException(refusal)
     const removed = field.options.filter((o) => !options.some((kept) => kept.id === o.id))
-    const uses = await tx.customValue.groupBy({ by: ['optionId'], where: { optionId: { in: removed.map((o) => o.id) } }, _count: true })
+    const counted = { by: ['optionId' as const], where: { optionId: { in: removed.map((o) => o.id) } }, _count: true as const }
+    const uses = [...(await tx.customValue.groupBy(counted)), ...(await tx.customValueChoice.groupBy(counted))]
     const used = removalRefusal(removed, new Map(uses.map((u) => [u.optionId!, u._count])))
     if (used) throw new ConflictException(used)
     await tx.customFieldOption.deleteMany({ where: { id: { in: removed.map((o) => o.id) } } })
