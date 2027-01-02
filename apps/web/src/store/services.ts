@@ -32,6 +32,11 @@ export interface ServicesActions {
   removePlanItem: (planId: string, itemId: string) => void
   movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
 
+  // Services: following the order of service live. Not optimistic: the server's clock sets the times.
+  startLive: (planId: string) => Promise<void>
+  moveLive: (planId: string, from: string, direction: -1 | 1) => Promise<void>
+  stopLive: (planId: string) => Promise<void>
+
   // Services: volunteers
   assign: (planId: string, input: AssignmentInput) => void
   setAssignmentStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => void
@@ -98,6 +103,15 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     },
     fillRoles: async (planId, roles) => {
       replacePlan(await api.plans.fillRoles(planId, roles))
+    },
+    startLive: async (planId) => {
+      replacePlan(await api.plans.startLive(planId))
+    },
+    moveLive: async (planId, from, direction) => {
+      replacePlan(await api.plans.moveLive(planId, from, direction))
+    },
+    stopLive: async (planId) => {
+      replacePlan(await api.plans.stopLive(planId))
     },
     removePlanItem: (planId, itemId) => {
       patchPlan(planId, (p) => ({ ...p, items: p.items.filter((it) => it.id !== itemId) }))

@@ -4,6 +4,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { today } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
 import { lockPlan, lockSchedule } from '../common/locks'
 import { PLAN_INCLUDE, POSTURES, TECHNICAL_NEEDS, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
@@ -16,6 +17,7 @@ import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { ArrangementsController, ArrangementsService } from './arrangements.controller'
+import { firstMoment, neighbour, NOT_LIVE, replacement } from './live'
 import { OpenPositionsController, OpenPositionsService } from './open-positions.controller'
 import { PreferencesController, PreferencesService } from './preferences.controller'
 import { ProposalController, ProposalService } from './proposal.controller'
@@ -87,6 +89,12 @@ export class UpdateItemDto extends PartialType(CreateItemDto) {
   @IsOptional() @IsObject() previous?: object
 }
 
+class LiveMoveDto {
+  /** The moment the sender sees under way: if another one is by now, nothing moves. */
+  @IsString() @IsNotEmpty() from: string
+  @IsIn([-1, 1]) direction: -1 | 1
+}
+
 class CreateAssignmentDto {
   @IsOptional() @IsUUID() id?: string
   @IsString() personId: string
@@ -99,6 +107,17 @@ class AssignmentStatusDto {
 }
 
 type Tx = Prisma.TransactionClient
+
+const LIVE_SELECT = {
+  date: true,
+  liveItemId: true,
+  liveStartedAt: true,
+  liveItemStartedAt: true,
+  liveEndedAt: true,
+  liveLeftStartedAt: true,
+  items: { orderBy: [{ position: 'asc' }, { id: 'asc' }], select: { id: true, kind: true } },
+} satisfies Prisma.PlanSelect
+type LiveState = Prisma.PlanGetPayload<{ select: typeof LIVE_SELECT }>
 
 /** Columns of an item that hold what is typed: empty is null. Undefined: unchanged. */
 function partColumns({ description, needs, technicalNotes, media }: ItemPartDto) {
@@ -173,7 +192,13 @@ export class PlansService {
       if (checkPrevious(dto, current)) return replayed(current)
       const plan = await tx.plan.update({
         where: { id },
-        data: { ...rest, ...(date && { date: new Date(date) }), ...(series !== undefined && { series: series || null }) },
+        data: {
+          ...rest,
+          ...(date && { date: new Date(date) }),
+          // Moved to another day: what was followed on the former one is over.
+          ...(date && today(new Date(date)) !== today(new Date(current.date)) && NOT_LIVE),
+          ...(series !== undefined && { series: series || null }),
+        },
       })
       await checkCountedDate(tx, { planId: id }, plan.date)
       return this.get(id, tx)
@@ -270,6 +295,8 @@ export class PlansService {
   async removeItem(planId: string, itemId: string) {
     await this.ensureItem(planId, itemId)
     await this.reorder(planId, async (tx, ids) => {
+      const live = await tx.plan.findUnique({ where: { id: planId }, select: LIVE_SELECT })
+      if (live?.liveItemId === itemId) await tx.plan.update({ where: { id: planId }, data: { liveItemId: replacement(live.items, itemId), liveItemStartedAt: new Date(), liveLeftStartedAt: null } })
       await tx.planItem.delete({ where: { id: itemId } })
       return ids.filter((id) => id !== itemId)
     })
@@ -324,6 +351,52 @@ export class PlansService {
     const item = await tx.planItem.findUnique({ where: { id: itemId } })
     if (!item || item.planId !== planId) throw new NotFoundException('Élément introuvable')
     return item
+  }
+
+  // ── Following it live ──
+
+  /** Starts, resumes after a mistaken end, or goes back to the first moment when none is left under way. */
+  startLive(planId: string) {
+    return this.changeLive(planId, (live, items, now) => {
+      const running = live.liveStartedAt && !live.liveEndedAt
+      if (live.liveStartedAt && live.liveItemId) return running ? null : { liveEndedAt: null }
+      const first = firstMoment(items)
+      if (!first) throw new BadRequestException('Ce déroulé n’a aucun moment à suivre.')
+      return { liveItemId: first, liveStartedAt: live.liveStartedAt ?? now, liveItemStartedAt: now, liveEndedAt: null, liveLeftStartedAt: null }
+    })
+  }
+
+  /**
+   * One step from the moment the sender sees: sent twice, or after somebody else, it moves once.
+   * Back right after a step forward is a mistake put right: the moment never stopped, its time goes on.
+   */
+  moveLive(planId: string, { from, direction }: LiveMoveDto) {
+    return this.changeLive(planId, (live, items, now) => {
+      if (!live.liveStartedAt || live.liveEndedAt || live.liveItemId !== from) return null
+      const next = neighbour(items, from, direction)
+      if (!next) return null
+      return direction === 1
+        ? { liveItemId: next, liveItemStartedAt: now, liveLeftStartedAt: live.liveItemStartedAt }
+        : { liveItemId: next, liveItemStartedAt: live.liveLeftStartedAt ?? now, liveLeftStartedAt: null }
+    })
+  }
+
+  stopLive(planId: string) {
+    return this.changeLive(planId, (live, _items, now) => (live.liveStartedAt && !live.liveEndedAt ? { liveEndedAt: now } : null))
+  }
+
+  /** Only on the day of the service, at the church. Null: nothing to write. */
+  private changeLive(planId: string, change: (live: LiveState, items: LiveState['items'], now: Date) => Prisma.PlanUpdateInput | null) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const live = await tx.plan.findUniqueOrThrow({ where: { id: planId }, select: LIVE_SELECT })
+      const now = new Date()
+      if (today(live.date) !== today(now)) throw new BadRequestException('Le suivi en direct n’est possible que le jour du culte.')
+      const data = change(live, live.items, now)
+      if (data) await tx.plan.update({ where: { id: planId }, data })
+      const plan = await this.get(planId, tx)
+      return data ? plan : replayed(plan)
+    })
   }
 
   // ── Volunteers ──
@@ -427,6 +500,21 @@ export class PlansController {
   @Roles('admin') @Delegate('planning') @Delete(':id/items/:itemId')
   removeItem(@Param('id') id: string, @Param('itemId') itemId: string) {
     return this.service.removeItem(id, itemId)
+  }
+
+  @Roles('admin') @Delegate('planning') @Post(':id/live/start') @HttpCode(200)
+  startLive(@Param('id') id: string) {
+    return this.service.startLive(id)
+  }
+
+  @Roles('admin') @Delegate('planning') @Post(':id/live/move') @HttpCode(200)
+  moveLive(@Param('id') id: string, @Body() dto: LiveMoveDto) {
+    return this.service.moveLive(id, dto)
+  }
+
+  @Roles('admin') @Delegate('planning') @Post(':id/live/stop') @HttpCode(200)
+  stopLive(@Param('id') id: string) {
+    return this.service.stopLive(id)
   }
 
   @Roles('admin') @Delegate('planning') @Post(':id/assignments')

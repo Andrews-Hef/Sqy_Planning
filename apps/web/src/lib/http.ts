@@ -1,3 +1,5 @@
+import { noteServerDate } from './serverClock'
+
 /** The API answered with an error; its message is in French and can be shown as is. */
 export class ApiError extends Error {
   readonly status: number
@@ -35,6 +37,7 @@ export async function send(path: string, init: RequestInit): Promise<Response> {
   })
   // The API always answers in JSON: any other 5xx comes from the proxy, because the API is down.
   if (res.status >= 500 && !isJson(res)) throw new ConnectionError()
+  noteServerDate(res.headers.get('date'))
   return res
 }
 

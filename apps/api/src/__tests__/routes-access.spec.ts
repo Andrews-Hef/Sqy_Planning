@@ -204,6 +204,9 @@ const ROUTES = {
     'POST plans/:id/assignments',
     'DELETE plans/:id/assignments/:assignmentId',
     'POST plans/:id/items',
+    'POST plans/:id/live/start',
+    'POST plans/:id/live/move',
+    'POST plans/:id/live/stop',
     'DELETE plans/:id/items/:itemId',
     'PATCH plans/:id/items/:itemId',
     'PATCH plans/:id/roles',
@@ -399,7 +402,7 @@ describe('droits de chaque route', () => {
     allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/files', 'DELETE songs/:songId/files/:id', 'POST songs/:songId/arrangements',
       'PATCH songs/:songId/arrangements/:id', 'DELETE songs/:songId/arrangements/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
     allow('planning', 'PATCH plans/:id/roles', 'POST plans', 'PATCH plans/:id', 'DELETE plans/:id', 'POST plans/:id/assignments', 'DELETE plans/:id/assignments/:assignmentId',
-      'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move',
+      'POST plans/:id/items', 'PATCH plans/:id/items/:itemId', 'DELETE plans/:id/items/:itemId', 'POST plans/:id/items/:itemId/move', 'POST plans/:id/live/start', 'POST plans/:id/live/move', 'POST plans/:id/live/stop',
       'GET plans/:id/proposal', 'POST plans/:id/proposal', 'POST plans/:planId/open-positions', 'PATCH open-positions/:id', 'DELETE open-positions/:id', 'GET history/plans', 'GET history/plans/:id/songs', 'GET history/songs/:id')
     expect(delegations).toEqual(expected)
   })

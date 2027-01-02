@@ -76,7 +76,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre, date d'arrivée et statut ne sont plus envoyés aux simples membres. L'export des données d'une personne est fait. Les fiches sans activité depuis 3 ans sont signalées, jamais effacées toutes seules. Manque la durée de conservation du journal et des sauvegardes, à décider |
 | Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
-## 2. Ensuite (27)
+## 2. Ensuite (28)
 
 | Module | Fonction | État |
 |---|---|---|
@@ -93,6 +93,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Cultes | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
 | Cultes | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de culte, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
 | Cultes | Inscription libre sur les postes ouverts | Fait |
+| Cultes | Suivi du déroulé en direct | Fait : le jour du culte, mené par qui peut le modifier. À essayer pendant un vrai culte |
 | Cultes | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
@@ -112,9 +113,9 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
 | Général | Connexion à un assistant IA | À faire |
 
-## 3. Un jour (23)
+## 3. Un jour (22)
 
-- **Cultes et chants :** suivi du déroulé en direct, lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
+- **Cultes et chants :** lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
 - **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
 - **Agenda :** répartition des inscrits par bus, chambre ou table.
 - **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.

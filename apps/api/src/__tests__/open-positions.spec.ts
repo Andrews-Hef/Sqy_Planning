@@ -76,7 +76,7 @@ describe('requêtes', () => {
 })
 
 const assignment = (id: string, personId: string, over: Partial<db.Assignment> = {}): db.Assignment => ({ id, planId: 'plan', personId, teamId: 'louange', position: 'Chant', status: 'confirmed', ...over })
-const planRow = (over: Partial<db.Plan> = {}) => ({ id: 'plan', serviceTypeId: 'culte', title: 'Culte', series: null, date: new Date('2026-12-27T09:00:00Z'), items: [], ...over })
+const planRow = (over: Partial<db.Plan> = {}) => ({ id: 'plan', serviceTypeId: 'culte', title: 'Culte', series: null, date: new Date('2026-12-27T09:00:00Z'), items: [], liveItemId: null, liveStartedAt: null, liveItemStartedAt: null, liveEndedAt: null, liveLeftStartedAt: null, ...over })
 const teamRow = { id: 'louange', name: 'Louange', tag: 'Louange', positions: ['Chant'], sortOrder: 0, leaderId: null, serviceTypes: [{ id: 'culte' }] }
 
 describe('ce qu’un membre reçoit', () => {

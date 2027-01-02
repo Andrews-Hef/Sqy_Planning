@@ -6,6 +6,7 @@ import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
 import { SignUpPage } from './auth/SignUpPage'
+import { LivePage } from './modules/services/LivePage'
 import { PortalForm } from './portal/PortalForm'
 import { PortalDirectory } from './portal/PortalDirectory'
 import { PortalGive } from './portal/PortalGive'
@@ -72,6 +73,8 @@ export default function App() {
           <Route path="announcements" element={<Navigate to="/portal/news" replace />} />
           <Route path="events" element={<Navigate to="/portal/news?show=events" replace />} />
         </Route>
+        {/* Outside both shells: the whole screen, for leaders and watchers alike. */}
+        <Route path="live/:planId" element={<LivePage />} />
         {/* Everything else is the back office: members are sent to their portal. */}
         <Route path="*" element={isAdmin || delegated ? <AdminArea /> : <Navigate to="/portal" replace />} />
       </Routes>

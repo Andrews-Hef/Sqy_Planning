@@ -6,12 +6,12 @@
 
 ## Où on en est (2 janvier 2027)
 
-Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), **54 sont faites, 8 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
+Sur les 70 fonctions des deux premières listes des [priorités](priorites.md), **61 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
 
 ### Fait
 
 - [x] Personnes : fiches, foyers, import et export, champs personnalisés, listes, fusion des doublons, parcours, statistiques.
-- [x] Cultes : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
+- [x] Cultes : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations, suivi du déroulé en direct.
 - [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
 - [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
 - [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
@@ -45,6 +45,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [ ] Installer un [serveur de test](mise-en-ligne.md#reste-à-essayer-sur-un-vrai-serveur), avec HTTPS et sauvegarde programmée, copiée ailleurs.
 - [ ] Vrai iPhone, vrai Android, Safari, Firefox et lecteur d'écran.
+- [ ] Suivi en direct pendant un vrai culte : deux téléphones, écran allumé, coupure du réseau.
 - [ ] ProPresenter, lien SumUp, vrai tableur du groupe, agendas Google, Apple et Outlook.
 
 **3. Le développement**

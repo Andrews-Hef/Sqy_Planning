@@ -14,6 +14,7 @@ import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { deletionNotice } from '../calendar/headcountUtils'
+import { LiveLink } from './LiveLink'
 import { OrderOfService } from './OrderOfService'
 import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
@@ -94,6 +95,7 @@ export function PlanPage() {
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
+            <LiveLink plan={plan} />
             {can('teams') && <Button variant="secondary" onClick={asTemplate} disabled={!serviceType || plan.items.length === 0 || saving} title="Les prochains plans de ce type partiront de ce déroulé">
               {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
               {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
