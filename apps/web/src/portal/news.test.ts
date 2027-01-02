@@ -26,6 +26,15 @@ describe('actualités', () => {
     expect(news([linked({ eventDate: '2027-01-01' })], [event('e', '2027-01-01T11:00:00Z')])).toEqual({ infos: [], dated: [] })
   })
 
+  it('un événement sur plusieurs jours n’apparaît qu’une fois, avec ses jours à venir et l’annonce de n’importe lequel', () => {
+    const day = (n: number) => ({ ...event(`jour ${n}`, `2027-01-0${n}T18:00:00Z`), seriesId: 'prière' })
+    const { dated } = news([announcement('a', { eventId: 'jour 1', eventDate: '2027-01-01' })], [day(4), day(1), day(3), event('repas', '2027-01-03T20:00:00Z')])
+    expect(ids(dated)).toEqual(['jour 3', 'repas'])
+    expect(dated[0]).toMatchObject({ announcement: { id: 'a' }, days: [{ id: 'jour 3' }, { id: 'jour 4' }] })
+    // The last day is an event like any other.
+    expect(news([], [day(1), day(4)]).dated[0].days).toBeUndefined()
+  })
+
   it('range par date les événements et les annonces datées, les autres à part', () => {
     const { infos, dated } = news(
       [announcement('info'), announcement('datée', { eventDate: '2027-01-08', eventTime: '19:00' }), announcement('date passée', { eventDate: '2027-01-01' }), announcement('refusée', { status: 'rejected' })],

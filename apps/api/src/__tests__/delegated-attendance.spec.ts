@@ -12,7 +12,7 @@ describe('délégations de l’agenda', () => {
     const del = vi.fn(async () => ({}))
     const tx = {
       $queryRaw: async () => [{ id: 'event' }],
-      calendarEvent: { delete: del },
+      calendarEvent: { deleteMany: del },
       headcount: { count: async () => 1 },
       checkIn: { count: async () => 0 },
     }

@@ -920,6 +920,8 @@ model CalendarEvent {
   location       String        @default("")
   description    String?
   checkInEnabled Boolean       @default(true)
+  /// Événement sur plusieurs jours : un événement par jour, avec le même identifiant de série. Null : un seul jour.
+  seriesId       String?
 
   /// Inscriptions : désactivées par défaut.
   registrationEnabled  Boolean   @default(false)
@@ -939,6 +941,7 @@ model CalendarEvent {
   announcements Announcement[]
 
   @@index([start])
+  @@index([seriesId])
   @@map("events")
 }
 

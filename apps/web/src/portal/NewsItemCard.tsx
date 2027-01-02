@@ -1,22 +1,25 @@
 import { Card } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
-import { formatDayMonth, formatTimes } from '../lib/format'
+import { formatDayMonth, formatPeriod, formatTimes } from '../lib/format'
 import { AnnouncementCard } from '../modules/announcements/AnnouncementCard'
 import { AnnouncementDetails } from '../modules/announcements/AnnouncementContent'
 import { NewsBadge } from '../modules/announcements/NewsBadge'
-import type { NewsItem } from './news'
+import { sameTimes, type NewsItem } from './news'
+import { SeriesSignUp } from './SeriesSignUp'
 import { SignUp, useSignUp } from './SignUp'
 
-/** When and where, in one line: "19:00 – 21:00 · Salle 2". */
-export function placeAndTime({ announcement: a, event: e }: NewsItem) {
-  const time = e ? formatTimes(e.start, e.durationMin) : a?.eventTime && `À ${a.eventTime}`
-  return [time, e ? e.location : a?.location].filter(Boolean).join(' · ')
+/** When and where, in one line: "19:00 – 21:00 · Salle 2", or "Du 5 au 14 janvier · 19:00 – 20:00 · Salle 2". */
+export function placeAndTime({ announcement: a, event: e, days }: NewsItem) {
+  const period = days && formatPeriod(days[0].start, days.at(-1)!.start).replace(/^d/, 'D')
+  const time = e ? (!days || sameTimes(days)) && formatTimes(e.start, e.durationMin) : a?.eventTime && `À ${a.eventTime}`
+  const place = days?.some((d) => d.location !== e?.location) ? '' : e ? e.location : a?.location
+  return [period, time, place].filter(Boolean).join(' · ')
 }
 
 /** One thing to know. With a date, it is on the left; an event also takes sign-ups here. */
 export function NewsItemCard({ item, today }: { item: NewsItem; today: string }) {
-  const { announcement: a, event: e } = item
-  const signUp = useSignUp(e)
+  const { announcement: a, event: e, days } = item
+  const signUp = useSignUp(days ?? (e ? [e] : []))
   const date = e?.start ?? (a?.eventDate && a.eventDate >= today ? a.eventDate : undefined)
   if (!date) return a && <AnnouncementCard announcement={a} showNews meta={a.startDate > today && <span>À partir du {formatDayMonth(a.startDate)}</span>} />
 
@@ -40,7 +43,7 @@ export function NewsItemCard({ item, today }: { item: NewsItem; today: string })
       {a && <AnnouncementDetails announcement={a} />}
       {e && signUp && (
         <div className="mt-4 border-t border-line pt-3">
-          <SignUp event={e} />
+          {days ? <SeriesSignUp days={days} /> : <SignUp event={e} />}
         </div>
       )}
     </Card>

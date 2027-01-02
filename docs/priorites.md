@@ -105,6 +105,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
 | Agenda | Import de plusieurs événements | Fait : fichier CSV, doublons signalés. Ni salle réservée ni inscription ouverte. À essayer avec un vrai programme |
+| Agenda | Événements sur plusieurs jours | Fait : un événement par jour, inscription aux jours de son choix, modification d'un jour ou de tous ceux à venir |
 | Agenda | Places limitées et liste d'attente | Fait |
 | Général | Tâches à faire et tableau de bord | Fait (admin). Tâches ouvertes au démarrage. Les [tâches terminées](prochaines-taches.md#mission-50--tâches-terminées-à-la-demande) se chargent à la demande et s’affichent par dix. Les avertissements de suppression et de retrait les incluent. Sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
@@ -115,7 +116,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 
 - **Cultes et chants :** suivi du déroulé en direct, lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
 - **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
-- **Agenda :** répartition des inscrits par bus, chambre ou table. Demandés par le groupe le 2 janvier 2027 : [événements sur plusieurs jours](prochaines-taches.md#événements-sur-plusieurs-jours).
+- **Agenda :** répartition des inscrits par bus, chambre ou table.
 - **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.
 - **Prédications :** bibliothèque, diffusion en direct, podcast, notes à compléter, Bible et verset du jour.
 - **Général :** plusieurs sites ou campus.

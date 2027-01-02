@@ -26,6 +26,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Ordre des types de culte** (Cultes → « Équipes et types ») : « Nouveau plan » propose le premier de la liste.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 - **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.
+- **Événements sur plusieurs jours** (Agenda → Nouvel événement → « Sur plusieurs jours de suite ») : un événement par jour, de 2 à 60 jours, chacun avec ses places, sa liste d'attente, sa salle et ses présences. Dans le portail, une seule carte : chacun coche les jours où il vient. Modifier ou supprimer porte sur un jour, ou aussi sur les autres jours à venir ; les jours passés ne changent pas. Migration : `20270102150000_evenements_plusieurs_jours`.
 - **Annoncer un événement** (Agenda, ouvrir l'événement) : le formulaire est déjà rempli. La date, l'heure et le lieu suivent l'événement s'il change, et **supprimer l'événement supprime son annonce**.
 - **Sujets de prière** : un type d'annonce à part. « Reprendre » publie la suivante à partir de la précédente, par exemple chaque semaine avec d'autres noms.
 - **Responsabilités depuis la fiche** (Accès à l'application) : « Membre », « Membre avec des responsabilités » (rôles à cocher, avec leurs droits) ou « Super-administrateur », dès l'invitation ou plus tard. Les attributions des Réglages restent.

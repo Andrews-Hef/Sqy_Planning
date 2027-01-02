@@ -8,6 +8,9 @@ export const APP_TIME_ZONE = process.env.APP_TIME_ZONE || 'Europe/Paris'
 /** Longest event allowed; also how far back we look for overlapping bookings. */
 export const MAX_DURATION_MIN = 24 * 60
 
+/** Most days an event can last, and most events one sending can sign up for: forty days of prayer fit. */
+export const MAX_SERIES_DAYS = 60
+
 /** Shared: building one costs far more than using it, and a proposal reads thousands of dates. */
 const dayFormat = new Intl.DateTimeFormat('en-CA', { timeZone: APP_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
 
@@ -16,14 +19,17 @@ export function today(now = new Date()): string {
   return dayFormat.format(now)
 }
 
-/** "sam. 21 déc., 19:30–22:00" in the church's time zone; the first of the month is "1er", which Intl does not write. */
-export function formatSlot(start: Date, durationMin: number): string {
-  const day = new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' })
+/** "sam. 21 déc." in the church's time zone; the first of the month is "1er", which Intl does not write. */
+export const formatDay = (start: Date): string =>
+  new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, weekday: 'short', day: 'numeric', month: 'short' })
     .formatToParts(start)
     .map(({ type, value }) => (type === 'day' && value === '1' ? '1er' : value))
     .join('')
+
+/** "sam. 21 déc., 19:30–22:00" in the church's time zone. */
+export function formatSlot(start: Date, durationMin: number): string {
   const time = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, hour: '2-digit', minute: '2-digit' }).format(d)
-  return `${day}, ${time(start)}–${time(new Date(start.getTime() + durationMin * 60_000))}`
+  return `${formatDay(start)}, ${time(start)}–${time(new Date(start.getTime() + durationMin * 60_000))}`
 }
 
 export interface Slot {

@@ -9,6 +9,7 @@ import { cn, formatShortDate, formatTime, isUpcoming } from '../../lib/format'
 import type { AnnouncementInput } from '../../lib/api'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { firstOfSeries } from '../calendar/calendarUtils'
 import { announcementInput, CHANNELS, KINDS, LIMITS } from './announcementUtils'
 
 const EMPTY: AnnouncementInput = {
@@ -199,7 +200,9 @@ export function AnnouncementForm({ announcement, initial, member = false, submit
 /** The event of the calendar it is about: its date, time and place are never typed twice, and follow it. */
 function EventField({ value, onChange }: { value?: string; onChange: (id?: string) => void }) {
   const events = useAppStore((s) => s.events)
-  const choices = events.filter((e) => e.id === value || isUpcoming(e.start))
+  // One day of a series is enough: its announcement is shown for all of them.
+  const chosen = events.find((e) => e.id === value)
+  const choices = firstOfSeries([...(chosen ? [chosen] : []), ...events.filter((e) => e.id !== value && isUpcoming(e.start))]).sort((a, b) => a.start.localeCompare(b.start))
   if (choices.length === 0) return null
   return (
     <Field label="Événement de l’agenda">
@@ -207,7 +210,7 @@ function EventField({ value, onChange }: { value?: string; onChange: (id?: strin
         <option value="">Aucun</option>
         {choices.map((e) => (
           <option key={e.id} value={e.id}>
-            {formatShortDate(e.start)}, {formatTime(e.start)} : {e.title}
+            {formatShortDate(e.start)}, {formatTime(e.start)} : {e.title}{e.seriesId && ' (plusieurs jours)'}
           </option>
         ))}
       </Select>

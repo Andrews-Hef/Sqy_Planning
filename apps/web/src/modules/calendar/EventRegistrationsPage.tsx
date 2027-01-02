@@ -3,7 +3,7 @@ import { useAccess } from '../../app/useAccess'
 import type { Registration } from '@rassemble/shared'
 import { CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
@@ -16,7 +16,7 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
-import { byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTimes, fullName } from '../../lib/format'
+import { byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTimes, fullName, plural } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -29,6 +29,8 @@ export function EventRegistrationsPage() {
   const { can } = useAccess()
   const { eventId } = useParams()
   const event = useAppStore((s) => s.events.find((e) => e.id === eventId))
+  const events = useAppStore((s) => s.events)
+  const navigate = useNavigate()
   const all = useAppStore((s) => s.registrations)
   const checkIns = useAppStore((s) => s.checkIns)
   const timeZone = useAppStore((s) => s.timeZone)
@@ -65,6 +67,7 @@ export function EventRegistrationsPage() {
   const waiting = registrations.filter((r) => r.status === 'waitlist')
   const present = new Set(checkIns.filter((c) => c.eventId === event.id).map((c) => c.personId))
   const settings = event.registration
+  const days = event.seriesId ? events.filter((e) => e.seriesId === event.seriesId) : []
 
   const exportCsv = () => {
     const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
@@ -90,6 +93,18 @@ export function EventRegistrationsPage() {
                 </span>
               )}
             </p>
+            {days.length > 1 && (
+              <Field label="Jour" className="mt-3 max-w-60">
+                <Select value={event.id} onChange={(e) => navigate(`/calendar/events/${e.target.value}`, { replace: true })}>
+                  {days.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {formatShortDate(d.start)}
+                      {d.registration && `, ${plural(d.registration.confirmedSeats, 'inscrit')}`}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            )}
           </div>
           <div className="flex flex-wrap gap-2">
             {can('events') && history.ready && registrations.length > 0 && (
