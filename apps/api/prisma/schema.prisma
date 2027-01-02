@@ -609,6 +609,14 @@ model Plan {
   openPositions OpenPosition[]
   headcount     Headcount?
 
+  /// Suivi en direct (services/live.ts). Pas de clé étrangère : supprimer le moment en cours passe au voisin.
+  liveItemId        String?
+  liveStartedAt     DateTime?
+  liveItemStartedAt DateTime?
+  liveEndedAt       DateTime?
+  /// Début du moment quitté par « Suivant » : rendu par « Précédent » après un appui par erreur.
+  liveLeftStartedAt DateTime?
+
   @@index([date])
   @@map("plans")
 }

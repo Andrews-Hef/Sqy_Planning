@@ -10,6 +10,7 @@ import { addMinutes, formatLongDate, formatTime, isUpcoming } from '../lib/forma
 import { useSave } from '../lib/useSave'
 import { ItemNeeds } from '../modules/services/ItemNeeds'
 import { ItemPartFields } from '../modules/services/ItemPartFields'
+import { LiveLink } from '../modules/services/LiveLink'
 import { cleanPart } from '../modules/services/planItems'
 import { itemOffsets } from '../modules/services/planUtils'
 import { RunSheetModal } from '../modules/services/RunSheetModal'
@@ -42,6 +43,7 @@ function PlanParts({ plan, me }: { plan: Plan; me: string }) {
     <Card className="p-4">
       <h3 className="font-semibold">{plan.title}</h3>
       <p className="text-sm text-ink-soft">{formatLongDate(plan.date)}</p>
+      <LiveLink plan={plan} className="mt-2" />
       <ul className="mt-2 divide-y divide-line">
         {plan.items.map((it, i) =>
           it.personId !== me ? null : (

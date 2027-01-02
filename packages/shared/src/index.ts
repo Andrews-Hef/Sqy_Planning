@@ -492,6 +492,17 @@ export interface Plan {
   moment: DayMoment
   items: PlanItem[]
   assignments: Assignment[]
+  /** Following the order of service during the day itself. Absent until someone starts it. */
+  live?: PlanLive
+}
+
+/** Times are the server's. */
+export interface PlanLive {
+  /** The moment under way. Absent when every moment was removed meanwhile. */
+  itemId?: string
+  startedAt: string
+  itemStartedAt: string
+  endedAt?: string
 }
 
 /** A position of a plan that team members may take themselves. Absent: the position is closed. */

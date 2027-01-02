@@ -5,6 +5,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
 import { cn, formatLongDate, formatTime } from '../lib/format'
+import { LiveLink } from '../modules/services/LiveLink'
 import { PlanChartsModal } from '../modules/services/PlanChartsModal'
 import { RunSheetModal } from '../modules/services/RunSheetModal'
 import { useAppStore } from '../store/useAppStore'
@@ -56,6 +57,7 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
           <span className="sr-only"> : {about}</span>
         </button>
       )}
+      <LiveLink plan={plan} className="mt-3 w-full" />
       {plan.items.some((it) => it.kind === 'song') && (
         <Button size="sm" variant="ghost" className="mt-2 -ml-3" aria-label={`Chants et accords : ${about}`} onClick={() => setCharts(true)}>
           <Music className="size-4" /> Chants et accords

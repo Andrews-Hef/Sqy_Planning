@@ -22,6 +22,7 @@ const assignment = (personId: string): Assignment => ({
 })
 const old = {
   id: 'plan', date: new Date('2027-01-01T10:00:00Z'), title: 'Culte', series: null, serviceTypeId: 'culte',
+  liveItemId: null, liveStartedAt: null, liveItemStartedAt: null, liveEndedAt: null, liveLeftStartedAt: null,
   items: [item('song', 'song'), item('item', 'item')],
   assignments: [assignment('someone')],
 }

@@ -507,6 +507,10 @@ export const api = {
     assign: (planId: string, a: Pick<Assignment, 'personId' | 'teamId' | 'position'> & { id?: string }) => post<Plan>(`/plans/${planId}/assignments`, a),
     setStatus: (planId: string, assignmentId: string, status: AssignmentStatus) => patch<Plan>(`/plans/${planId}/assignments/${assignmentId}`, { status }),
     unassign: (planId: string, assignmentId: string) => del<Plan>(`/plans/${planId}/assignments/${assignmentId}`),
+    startLive: (planId: string) => post<Plan>(`/plans/${planId}/live/start`, {}),
+    /** `from`: the moment seen under way, so that the same step sent twice happens once. */
+    moveLive: (planId: string, from: string, direction: -1 | 1) => post<Plan>(`/plans/${planId}/live/move`, { from, direction }),
+    stopLive: (planId: string) => post<Plan>(`/plans/${planId}/live/stop`, {}),
   },
 
   proposals: {

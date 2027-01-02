@@ -6,6 +6,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Ajouté
 
+- **Suivre le culte en direct** : le jour du culte, « Suivre en direct » montre en grand le moment en cours, son responsable, le temps écoulé, le suivant et l’avance ou le retard. Qui peut modifier le culte fait avancer ; les bénévoles suivent sur leur téléphone. Migration : `20270102170000_deroule_en_direct`.
 - **Demander un compte** depuis la page de connexion. Un super-administrateur accepte (nouvelle fiche « Visiteur », ou fiche existante sans compte) ou refuse ; avant cela, la personne ne peut pas se connecter. **Désactivé au départ** : Réglages → « Demandes de compte ». L'application n'envoie pas d'e-mail : prévenir la personne soi-même.
 - **Trame du sabbat** : école du sabbat à 9 h 30, puis culte à 11 h, avec durées, postures (assis, debout, à genoux) et rôles. Chaque nouveau culte en part, déjà rempli. Une nouvelle installation l'a d'office. **Sur une installation existante** : Cultes → « Équipes et types » → modifier le type « Culte » → « Mettre la trame du sabbat », puis enregistrer. Les cultes déjà préparés ne changent pas.
 - **Qui fait quoi** : le nom du prédicateur, des chantres, des officiants… se saisit une fois et se met sur toutes les lignes du rôle. Un invité ou plusieurs personnes s'écrivent librement.

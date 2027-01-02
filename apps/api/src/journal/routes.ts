@@ -101,6 +101,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   'plans/items': { type: 'planItem' },
   'plans/items/move': { type: 'planItem', action: 'update' },
   'plans/items/part': { type: 'planItem', action: 'update' },
+  'plans/live/start': { type: 'plan', action: 'update' },
+  'plans/live/stop': { type: 'plan', action: 'update' },
   'plans/roles': { type: 'plan', action: 'update', target: 'parent' },
   'plans/assignments': { type: 'assignment' },
   // Several assignments at once: a single line, without an id.
@@ -137,6 +139,7 @@ export const NOT_JOURNALED: Record<string, string> = {
   'reminders/devices/remove': 'notifications sur un appareil, pour soi-même',
   'people/import/preview': 'lecture seule : aperçu avant import',
   'events/import/preview': 'lecture seule : aperçu avant import',
+  'plans/live/move': 'chaque « Suivant » pendant le culte : le lancement et la fin suffisent',
 }
 
 /** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */

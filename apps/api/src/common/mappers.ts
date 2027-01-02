@@ -30,6 +30,7 @@ import type {
   PublicPerson,
   Plan,
   PlanItem,
+  PlanLive,
   PlanMedia,
   PlanPosture,
   Registration,
@@ -329,6 +330,11 @@ export const toAssignment = (a: db.Assignment): Assignment => ({
   status: a.status,
 })
 
+const toLive = (p: db.Plan): PlanLive | undefined =>
+  p.liveStartedAt && p.liveItemStartedAt
+    ? { itemId: opt(p.liveItemId), startedAt: p.liveStartedAt.toISOString(), itemStartedAt: p.liveItemStartedAt.toISOString(), endedAt: p.liveEndedAt?.toISOString() }
+    : undefined
+
 export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assignment[] }): Plan => ({
   id: p.id,
   serviceTypeId: p.serviceTypeId,
@@ -338,6 +344,7 @@ export const toPlan = (p: db.Plan & { items: db.PlanItem[]; assignments: db.Assi
   moment: dayMoment(p.date),
   items: [...p.items].sort((a, b) => a.position - b.position).map(toPlanItem),
   assignments: p.assignments.map(toAssignment),
+  live: toLive(p),
 })
 
 /** Members do not learn who else declined; planning managers see every answer. */
@@ -353,7 +360,7 @@ export const toHistoricalPlanFor = (user: AuthUser, now = new Date()) => (p: Par
     return toPlanFor(user)(p)
   }
   const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null, role: null, leadName: null, needs: [], technicalNotes: null, media: [] })) : []
-  return { ...toPlan({ ...p, items, assignments: [] }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
+  return { ...toPlan({ ...p, items, assignments: [], liveStartedAt: null }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
 }
 
 export const toOpenPosition = (o: db.OpenPosition): OpenPosition => ({ id: o.id, planId: o.planId, teamId: o.teamId, position: o.position, seats: o.seats })
