@@ -1,7 +1,6 @@
 import type { CommunityStats } from '@rassemble/shared'
 import type { BarRow } from '../../components/charts/BarList'
 import type { Column } from '../../components/charts/ColumnChart'
-import { ALL_STATUSES, MEMBERSHIP_LABEL } from '../../components/ui/Badge'
 import { toCsv } from '../../lib/csv'
 import { dayFormatter } from '../../lib/churchTime'
 import { formatMonth } from '../../lib/format'
@@ -16,7 +15,7 @@ export function lastTwelveMonths(timeZone: string, now = new Date()): Period {
 
 const row = (key: string, label: string, value: number, whole: number): BarRow => ({ key, label, value, share: whole ? value / whole : 0 })
 
-export const statusRows = ({ statuses, total }: CommunityStats) => ALL_STATUSES.map((s) => row(s, MEMBERSHIP_LABEL[s], statuses[s], total))
+export const statusRows = ({ statuses, total }: CommunityStats) => statuses.map((s) => row(s.id, s.name, s.count, total))
 
 const ageLabel = ({ min, max }: { min: number; max?: number }) => (max === undefined ? `${min} ans et plus` : `${min} à ${max} ans`)
 

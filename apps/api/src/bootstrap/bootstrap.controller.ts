@@ -62,8 +62,9 @@ import { ACCOUNT_INCLUDE, toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
+import { listChoices } from '../list-choices/choices'
 import { PrismaService } from '../prisma/prisma.service'
-import { isInTeam, isOffered, lastServed, PLANS_ORDER, plansSince, plansWhere, songsWhere } from '../services/rules'
+import { isInTeam, isOffered, lastServed, PLANS_ORDER, plansSince, plansWhere, songsWhere, TYPES_ORDER } from '../services/rules'
 import { HistoryController } from './history.controller'
 import { eventRequestsWhere, eventsWhere, meetingsWhere, unavailabilitiesWhere } from './rules'
 
@@ -120,7 +121,7 @@ export class BootstrapService {
       this.organization.get(),
       this.prisma.person.findMany({ orderBy: [{ lastName: 'asc' }, { firstName: 'asc' }] }),
       this.prisma.team.findMany({ include: TEAM_INCLUDE, orderBy: { sortOrder: 'asc' } }),
-      this.prisma.serviceType.findMany({ orderBy: { sortOrder: 'asc' } }),
+      this.prisma.serviceType.findMany({ orderBy: TYPES_ORDER }),
       this.prisma.plan.findMany({ where: plansWhere(user, served, now), include: PLAN_INCLUDE, orderBy: PLANS_ORDER }),
       // Members only get the songs they serve on: the whole library weighs far more than the rest.
       this.prisma.song.findMany({ where: songsWhere(user, served, now), include: SONG_INCLUDE, orderBy: { title: 'asc' } }),
@@ -188,10 +189,13 @@ export class BootstrapService {
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
+    const eventCategories = await listChoices(this.prisma, 'eventCategories')
+    const groupCategories = await listChoices(this.prisma, 'groupCategories')
     const accessRoles = admin ? await this.prisma.accessRole.findMany({ orderBy: { name: 'asc' } }) : null
     const counts = seatCounts(seats)
     const visibleGroups = groups.map(toGroup).filter((g) => canSeeGroup(user, g))
     const choosesPeople = (['teams', 'events', 'attendance'] as const).some((right) => can(user, right))
+    const statuses = managePeople || planning || choosesPeople ? await listChoices(this.prisma, 'statuses') : null
     const me = people.find((p) => p.id === user.personId)
     // Their plans and teams are already here. One missing was created or deleted meanwhile: the next reload has both.
     const planById = new Map(plans.map((p) => [p.id, p]))
@@ -215,6 +219,10 @@ export class BootstrapService {
         // To leave inactive people out of a choice, and to count the visitors at the check-in.
         return choosesPeople ? { ...toPublicPerson(p), status: p.status } : toPublicPerson(p)
       }),
+      // Only for those who receive the status of other people, above.
+      ...(statuses && { statuses }),
+      eventCategories,
+      groupCategories,
       teams: teams.map(toTeam),
       serviceTypes: serviceTypes.map(toServiceType),
       plans: plans.map(toPlanFor(user)),

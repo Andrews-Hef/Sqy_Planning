@@ -276,6 +276,8 @@ Choix faits par une personne de l'équipe, à signaler au groupe.
 Fait :
 
 - [x] Jour de culte : réglable pour chaque type de culte (samedi, dimanche ou autre). Une nouvelle installation propose le samedi.
+- [x] Listes déroulantes : statuts des fiches, catégories d'événements et types de groupes se modifient dans les Réglages. Statut « Sympathisant » ajouté. L'ordre des types de culte se règle dans « Équipes et types ».
+- [x] Champ personnalisé à plusieurs choix (« Langues parlées »), à côté du champ à un seul choix.
 - [x] Statut des autres : un simple membre ne le reçoit plus. Les responsables du planning, des équipes, des événements et des présences le gardent, pour ne pas proposer une personne inactive.
 - [x] Genre : facultatif. Un visiteur créé au pointage n'en a pas.
 - [x] Lien d'invitation déjà utilisé : la page propose de se connecter avec le mot de passe choisi.

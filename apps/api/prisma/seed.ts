@@ -10,9 +10,10 @@
  */
 import 'dotenv/config'
 import { PrismaPg } from '@prisma/adapter-pg'
+import type { ChoiceList } from '@rassemble/shared'
 import * as argon2 from 'argon2'
 import { PrismaClient, type Prisma } from '../src/generated/prisma/client'
-import { DEFAULT_ACCESS_ROLES, insertServiceTypes, insertTeams } from '../src/common/defaults'
+import { DEFAULT_ACCESS_ROLES, DEFAULT_CHOICES, insertServiceTypes, insertTeams } from '../src/common/defaults'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -61,7 +62,15 @@ async function main() {
     prisma.personList.deleteMany(),
     prisma.person.deleteMany(),
     prisma.customField.deleteMany(),
+    prisma.membershipStatus.deleteMany(),
+    prisma.eventCategory.deleteMany(),
+    prisma.groupCategory.deleteMany(),
   ])
+
+  const placed = (list: ChoiceList) => DEFAULT_CHOICES[list].map((c, position) => ({ ...c, position }))
+  await prisma.membershipStatus.createMany({ data: placed('statuses') })
+  await prisma.eventCategory.createMany({ data: placed('eventCategories') })
+  await prisma.groupCategory.createMany({ data: placed('groupCategories') })
 
   console.log('Église…')
   const organization = {
@@ -102,7 +111,8 @@ async function main() {
 
   for (const [position, { options, ...f }] of data.customFields.entries())
     await prisma.customField.create({ data: { ...f, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } } })
-  await prisma.customValue.createMany({ data: data.customValues })
+  for (const { choices = [], ...v } of data.customValues)
+    await prisma.customValue.create({ data: { ...v, choices: { create: choices.map((optionId) => ({ optionId })) } } })
   for (const { questions, deadline, ...f } of data.forms)
     await prisma.form.create({
       data: { ...f, deadline: deadline && new Date(deadline), questions: { create: questions.map(({ options, ...q }, position) => ({ ...q, position, options: { create: options.map((o, i) => ({ ...o, position: i })) } })) } },

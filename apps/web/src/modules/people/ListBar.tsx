@@ -18,6 +18,7 @@ interface Props {
 /** Choice of a saved list, with its criteria and what can be done with it. */
 export function ListBar({ list, onOpen, onCreate, onEdit }: Props) {
   const lists = useAppStore((s) => s.personLists)
+  const statuses = useAppStore((s) => s.statuses)
   const groups = useAppStore((s) => s.groups)
   const teams = useAppStore((s) => s.teams)
   const customFields = useAppStore((s) => s.customFields)
@@ -54,7 +55,7 @@ export function ListBar({ list, onOpen, onCreate, onEdit }: Props) {
       </Button>
       {list && (
         <ul aria-label="Critères de la liste" className="flex w-full flex-wrap gap-1.5">
-          {describeCriteria(list.criteria, groups, teams, customFields).map((text) => (
+          {describeCriteria(list.criteria, { statuses, groups, teams, customFields }).map((text) => (
             <li key={text} className="max-w-full">
               <Badge className="max-w-full whitespace-normal">{text}</Badge>
             </li>

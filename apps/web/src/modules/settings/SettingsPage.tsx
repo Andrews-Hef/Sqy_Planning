@@ -23,6 +23,7 @@ import { AccountRequestsCard } from './accountRequests/AccountRequestsCard'
 import { AccessRolesCard } from './AccessRolesCard'
 import { DonationsAccessCard, PastoralAccessCard } from './PersonalRightCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
+import { ListChoicesCard } from './ListChoicesCard'
 import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
@@ -33,10 +34,11 @@ export function SettingsPage() {
   }, [hash])
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et droits d’accès" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches, listes déroulantes et droits d’accès" />
       <ChurchCard />
       <PublicPageCard />
       <CustomFieldsCard />
+      <ListChoicesCard />
       <AccountRequestsCard />
       <AdminsCard />
       <div id="roles">

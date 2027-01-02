@@ -3,13 +3,14 @@ import { ChevronRight, ListPlus, SearchX, X } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
-import { ALL_STATUSES, Badge, MEMBERSHIP_LABEL, MembershipBadge } from '../../components/ui/Badge'
+import { Badge, MembershipBadge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
+import { useAppStore } from '../../store/useAppStore'
 import { tagsOf } from './listUtils'
 import { searchPeople } from './peopleSearch'
 
@@ -21,6 +22,7 @@ interface Props {
 
 /** Fiches with quick filters: the whole directory, or those of a saved list. */
 export function PeopleDirectory({ people, onSaveAsList }: Props) {
+  const statuses = useAppStore((s) => s.statuses)
   const navigate = useNavigate()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState<MembershipStatus | 'all'>('all')
@@ -47,19 +49,19 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
     <>
       {/* Status filter pills */}
       <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="Filtrer par statut">
-        {(['all', ...ALL_STATUSES] as const).map((s) => (
+        {[{ id: 'all', name: 'Tous' }, ...statuses].map((s) => (
           <button
-            key={s}
+            key={s.id}
             type="button"
-            aria-pressed={status === s}
-            onClick={() => setStatus(s)}
+            aria-pressed={status === s.id}
+            onClick={() => setStatus(s.id)}
             className={cn(
               'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-              status === s ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
+              status === s.id ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
             )}
           >
-            {s === 'all' ? 'Tous' : MEMBERSHIP_LABEL[s]}
-            <span className={cn('ml-1.5 text-xs', status === s ? 'text-white' : 'text-ink-soft')}>{counts[s] ?? 0}</span>
+            {s.name}
+            <span className={cn('ml-1.5 text-xs', status === s.id ? 'text-white' : 'text-ink-soft')}>{counts[s.id] ?? 0}</span>
           </button>
         ))}
       </div>

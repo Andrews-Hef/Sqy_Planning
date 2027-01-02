@@ -56,6 +56,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   const child = async () => make<ChildArrival>('/check-ins/children', { personId: await api.newPerson(), date: `${YEAR}-01-06`, eventId: (await newEvent()).id, eventName: RUN })
   const newSong = () => make<Song>('/songs', { title: RUN, sections: [{ type: 'couplet', text: 'Paroles inventées' }] })
   const newField = () => make<CustomField>('/custom-fields', { name: `${RUN} ${randomUUID().slice(0, 8)}`, type: 'choice', options: [{ name: 'Rouge' }] })
+  const newChoice = () => make('/list-choices/statuses', { name: `${RUN} ${randomUUID().slice(0, 8)}`, color: 'pink' })
   const newForm = () => make<Form>('/forms', { title: RUN, questions: [{ title: 'Q', type: 'text', required: false }] })
   const openForm = async () => {
     const form = await newForm()
@@ -176,6 +177,16 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
       return post(`/custom-fields/${fields.at(-1)!.id}/move`, { direction: -1, past: fields.at(-2)!.id })
     },
     'DELETE custom-fields': async () => remove(`/custom-fields/${(await newField()).id}`),
+    'PATCH list-choices': async () => patch(`/list-choices/statuses/${(await newChoice()).id}`, { color: 'teal' }, { color: 'pink' }),
+    'POST list-choices/move': async () => {
+      const [past, { id }] = [await newChoice(), await newChoice()]
+      return post(`/list-choices/statuses/${id}/move`, { direction: -1, past: past.id })
+    },
+    'DELETE list-choices': async () => {
+      const { id } = await newChoice()
+      await api.newPerson('Remplacée').then((personId) => api.prisma.person.update({ where: { id: personId }, data: { status: id } }))
+      return remove(`/list-choices/statuses/${id}?replacement=visiteur&confirmedLoss=1`)
+    },
     'PATCH department-requests/settings': async () => settingsChange({ id: randomUUID(), name: `${RUN} ${randomUUID()}`, recipientIds: [] }),
     'POST department-requests/withdraw': async () => post(`/department-requests/${(await askDepartment()).id}/withdraw`, {}, 'member'),
     'POST department-requests/parts/decision accepter': async () => post(`/department-requests/parts/${(await askDepartment()).parts[0].id}/decision`, { revision: 0, action: 'accept', text: '' }),
@@ -324,6 +335,10 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE resources': async () => remove(`/resources/${(await make('/resources', { name: RUN, kind: 'room' })).id}`),
     'PUT service-preferences': async () => ({ who: 'member', method: 'PUT', path: `/service-preferences/${api.ids.member}`, body: { maxPerMonth: 2, previous: { maxPerMonth: null } } }),
     'PATCH service-types': async () => patch(`/service-types/${(await newType()).id}`, { defaultTime: '18:00' }, { defaultTime: '10:00' }),
+    'POST service-types/move': async () => {
+      const [past, { id }] = [await newType(), await newType()]
+      return post(`/service-types/${id}/move`, { direction: -1, past: past.id })
+    },
     'DELETE service-types': async () => remove(`/service-types/${(await newType()).id}`),
     'PATCH songs': async () => patch(`/songs/${(await newSong()).id}`, { author: 'x' }, { author: '' }),
     'DELETE songs': async () => remove(`/songs/${(await newSong()).id}`),
@@ -360,7 +375,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     await api.prisma.accessRole.deleteMany({ where: named })
     for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'automation', 'task', 'song', 'calendarEvent'] as const) await (api.prisma[table] as typeof api.prisma.task).deleteMany({ where: titled })
     await api.prisma.pathwayFollowUp.deleteMany({ where: { pathway: named } })
-    for (const table of ['household', 'personList', 'group', 'team', 'serviceType', 'resource', 'pathway', 'customField'] as const) await (api.prisma[table] as typeof api.prisma.group).deleteMany({ where: named })
+    for (const table of ['household', 'personList', 'group', 'team', 'serviceType', 'resource', 'pathway', 'customField', 'membershipStatus'] as const) await (api.prisma[table] as typeof api.prisma.group).deleteMany({ where: named })
     if (church) await api.prisma.organization.update({ where: { id: 1 }, data: church })
     if (page) await api.prisma.publicPage.update({ where: { id: 1 }, data: { ...page, links: page.links as object[] } })
     else await api.prisma.publicPage.deleteMany()
@@ -383,6 +398,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'POST pathway-follow-ups/end': [409, 'Ce suivi est déjà fini.'],
     'POST pathway-follow-ups/resume': [409, 'Ce suivi est déjà en cours.'],
     'POST people/merge': [404, 'la fusion a déjà été faite, ou la fiche a été supprimée'],
+    'DELETE list-choices': [404, 'Ce choix n’existe plus.'],
     'DELETE open-positions': [404, 'Ce poste n’est plus ouvert aux inscriptions.'],
     'DELETE forms/response': [404, 'Vous n’avez pas de réponse à ce formulaire.'],
   }

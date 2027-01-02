@@ -5,15 +5,6 @@ import type { EventInput } from '../../store/calendar'
 import { useAppStore } from '../../store/useAppStore'
 import type { CalendarEvent, EventCategory, Plan, RegistrationSettings, Resource, ServiceType } from '@rassemble/shared'
 
-/** Violet, the colour of Cultes, for a service. Bright green, amber and red are kept for answers. */
-export const EVENT_CATEGORIES: Record<EventCategory, { label: string; dot: string; chip: string }> = {
-  culte: { label: 'Culte', dot: 'bg-violet-600', chip: 'bg-violet-50 text-violet-800 border-violet-200' },
-  jeunes: { label: 'Jeunes', dot: 'bg-pink-500', chip: 'bg-pink-50 text-pink-800 border-pink-200' },
-  priere: { label: 'Prière', dot: 'bg-blue-500', chip: 'bg-blue-50 text-blue-800 border-blue-200' },
-  formation: { label: 'Formation', dot: 'bg-orange-500', chip: 'bg-orange-50 text-orange-800 border-orange-200' },
-  communaute: { label: 'Vie communautaire', dot: 'bg-teal-500', chip: 'bg-teal-50 text-teal-800 border-teal-200' },
-}
-
 /** What the form of an event edits: the seats taken change with every sign-up, and are nobody's input. */
 export function toEventInput({ id: _id, registration, ...event }: CalendarEvent): EventInput {
   if (!registration) return { ...event, registration: undefined }

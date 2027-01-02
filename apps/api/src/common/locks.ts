@@ -9,6 +9,7 @@
  *  Before accounts in department requests only: settings, then the author's requests (when sending one), then accounts, then the request.
  *  0. who is an admin: lockAdmins, then delegated roles: lockAccessRoles
  *  1. custom fields: holdFields (writing values), lockFields (changing the fields)
+ *     then the choices of a dropdown list: holdChoices (an import, a saved list), lockChoices (changing the list)
  *     then, for an import of fiches, its own lock (import.controller.ts): it writes nothing but new fiches
  *  2. bookings of rooms and equipment: lockBookings
  *  3. sign-ups of an event: lockEvent
@@ -19,6 +20,8 @@
  *     follow-ups of a pathway, pastoral notes, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *     then only, to rewrite the preferences of a fiche: holdTypes
+ *  7. one choice of a dropdown list: the foreign key of the fiche, event, type of service or group that takes it. To remove it,
+ *     holdUses (list-choices/choices.ts) first holds these rows, then the saved lists that name it
  *
  * Writing a row that points to a fiche locks the row, then the fiche. That is why a merge or a
  * deletion, which holds the fiches, first takes everything that already points to them: lockPeople.
@@ -33,6 +36,7 @@
  * One announcement comes after the event it is about (announcements.controller.ts), as when that event moves.
  * One gift comes after the fiche it is given to (giving.controller.ts), as when a fiche is deleted.
  */
+import type { ChoiceList } from '@rassemble/shared'
 import { Prisma } from '../generated/prisma/client'
 
 type Tx = Prisma.TransactionClient
@@ -68,6 +72,14 @@ export const lockFields = (tx: Tx) => hold(tx, FIELDS)
 
 /** Held to write values: the fields stay as they are. */
 export const holdFields = (tx: Tx) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${FIELDS}))) AS l`
+
+const choicesKey = (list: ChoiceList) => `choices:${list}`
+
+/** Held to change one dropdown list: one change at a time. */
+export const lockChoices = (tx: Tx, list: ChoiceList) => hold(tx, choicesKey(list))
+
+/** Held to rely on a whole list (names read in a file, a status named by a saved list): none is removed meanwhile. */
+export const holdChoices = (tx: Tx, list: ChoiceList) => tx.$queryRaw`SELECT 1 FROM (SELECT pg_advisory_xact_lock_shared(hashtext(${choicesKey(list)}))) AS l`
 
 /** Two simultaneous requests cannot both take the last room. */
 export const lockBookings = (tx: Tx) => hold(tx, 'resource-bookings')
@@ -154,6 +166,9 @@ export const lockServing = (tx: Tx) => hold(tx, 'teams-of-types')
  * could hold a link or a type that the other one waits for. Nothing waits for a fiche once it holds a type this way.
  */
 export const holdTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR KEY SHARE`
+
+/** Before the types of service are put in another order. After lockServing. */
+export const lockTypes = (tx: Tx) => tx.$queryRaw`SELECT "id" FROM "service_types" ORDER BY "id" FOR NO KEY UPDATE`
 
 /** Before comparing a row with what a form showed (previous.ts), then replacing its lists. */
 export const lockRow = (tx: Tx, table: 'songs' | 'service_types' | 'teams' | 'people' | 'tasks' | 'automations' | 'pastoral_notes' | 'resources' | 'organization' | 'public_page' | 'announcements' | 'events' | 'headcounts' | 'person_lists' | 'open_positions' | 'donations', id: string | number) =>

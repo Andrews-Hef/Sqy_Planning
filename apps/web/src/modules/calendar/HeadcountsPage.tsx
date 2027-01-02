@@ -5,13 +5,14 @@ import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { Field, Select } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
+import { ChoiceOptions } from '../../components/ui/ChoiceOptions'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { useCsvExport } from '../../lib/useCsvExport'
 import { bothHistories, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
-import { EVENT_CATEGORIES, useCalendarEntries, type CalendarEntry } from './calendarUtils'
+import { useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { HeadcountFormModal } from './HeadcountFormModal'
 import { HeadcountList } from './HeadcountList'
 import { HeadcountTrend } from './HeadcountTrend'
@@ -26,6 +27,7 @@ export function HeadcountsPage() {
   const headcounts = useAppStore((s) => s.headcounts)
   const { exporting, exportCsv } = useCsvExport(api.headcounts.exportCsv, 'comptages')
   const [category, setCategory] = useState<EventCategory | ''>('')
+  const categories = useAppStore((s) => s.eventCategories)
   const [shown, setShown] = useState(PAGE_SIZE)
   /** The open form: a new headcount, or the one being edited. */
   const [form, setForm] = useState<{ entries: CalendarEntry[]; headcount?: Headcount } | null>(null)
@@ -63,13 +65,9 @@ export function HeadcountsPage() {
       ) : (
         <>
           <Field label="Catégorie" className="mb-6 max-w-xs">
-            <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory | '')}>
+            <Select value={category} onChange={(e) => setCategory(e.target.value)}>
               <option value="">Toutes</option>
-              {Object.entries(EVENT_CATEGORIES).map(([key, { label }]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
+              <ChoiceOptions choices={categories} value={category} />
             </Select>
           </Field>
           {rows.length === 0 ? (

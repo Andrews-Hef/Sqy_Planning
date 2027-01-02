@@ -2,7 +2,7 @@
  * Statistiques : des totaux sur les fiches et les comptages, jamais un nom ni un identifiant.
  * Règles pures, et seule source : le front ne fait que les afficher.
  */
-import type { CommunityStats, MembershipStatus, StatsMonth } from '@rassemble/shared'
+import type { CommunityStats, ListChoice, MembershipStatus, StatsMonth } from '@rassemble/shared'
 import { ageOn } from '../common/days'
 import { isInTeam } from '../services/rules'
 
@@ -29,6 +29,7 @@ export interface StatsPerson {
 export interface StatsSource {
   today: string
   people: StatsPerson[]
+  statuses: ListChoice[]
   teams: { tag: string; leaderId: string | null }[]
   /** Everyone who is in a group, in a household. */
   groupedIds: ReadonlySet<string>
@@ -96,14 +97,13 @@ function ageStats(people: StatsPerson[], today: string) {
 
 /** Check `periodRefusal` first. Inactive people only count in `total`, `statuses` and the months. */
 export function communityStats(asked: StatsPeriod, source: StatsSource): CommunityStats {
-  const { today, people, teams, groupedIds, housedIds } = source
+  const { today, people, statuses, teams, groupedIds, housedIds } = source
   const period = untilToday(asked, today)
-  const withStatus = (status: MembershipStatus) => people.filter((p) => p.status === status).length
   const active = people.filter((p) => p.status !== 'inactif')
   return {
     ...period,
     total: people.length,
-    statuses: { membre: withStatus('membre'), participant: withStatus('participant'), visiteur: withStatus('visiteur'), inactif: withStatus('inactif') },
+    statuses: statuses.map(({ id, name }) => ({ id, name, count: people.filter((p) => p.status === id).length })),
     active: {
       total: active.length,
       ...ageStats(active, today),

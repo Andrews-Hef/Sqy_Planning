@@ -7,11 +7,13 @@ import { RolesGuard } from '../auth/guards'
 import { decodeCsv, neutralize, parseCsv, toCsv, unneutralize } from '../people/csv'
 import { customColumns, importTargets, toCustomValue } from '../people/custom-fields'
 import { PeopleImportController, PeopleImportService } from '../people/import.controller'
+import { DEFAULT_CHOICES } from '../common/defaults'
 import { analyzeImport, columnNotices, completePhone, mappingErrors, MAX_ROWS, parseDate, parseTags, peopleCsv, readFile, suggestMapping, type ExistingPerson } from '../people/import'
 import type { PrismaService } from '../prisma/prisma.service'
 import { ADMIN } from './users'
 
 const b64 = (s: string | Uint8Array) => Buffer.from(s).toString('base64')
+const { statuses } = DEFAULT_CHOICES
 const TODAY = '2026-12-21'
 
 /** Windows-1252 bytes of a Latin-1-range string (enough for French accents). */
@@ -134,7 +136,7 @@ describe('téléphones coupés par un tableur', () => {
 const read = (csv: string) => readFile(b64(csv))
 const analyze = (csv: string, existing: ExistingPerson[] = [], defaultGender?: 'F' | 'M') => {
   const file = read(csv)
-  return analyzeImport(file, suggestMapping(file.headers), existing, { today: TODAY, defaultGender })
+  return analyzeImport(file, suggestMapping(file.headers), existing, { today: TODAY, statuses, defaultGender })
 }
 
 describe('analyse des lignes', () => {
@@ -183,7 +185,7 @@ describe('analyse des lignes', () => {
 
   it('signale un téléphone coupé, et ne le complète que si l’admin le demande', () => {
     const file = read('Prénom;Nom;Tél.\nAnne;Leroy;612345678\nMarc;Durand;06 00 00 00 00\nLéa;Roux;6,12E+08\n')
-    const rows = (completePhones?: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, defaultGender: 'F', completePhones })
+    const rows = (completePhones?: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, statuses, defaultGender: 'F', completePhones })
     expect(rows().map((r) => [r.status, r.data?.phone, r.cutPhone])).toEqual([['ready', '612345678', true], ['ready', '06 00 00 00 00', false], ['error', undefined, false]])
     expect(rows()[0].warnings).toEqual(['Téléphone : 612345678 semble incomplet (0612345678 ?).'])
     expect(rows()[2].errors).toEqual([expect.stringContaining('« 6,12E+08 » a été abrégé par le tableur')])
@@ -194,7 +196,7 @@ describe('analyse des lignes', () => {
   it('signale un téléphone illisible ou incomplet, sans refuser un export de l’application', () => {
     const errors = (phone: string, keepDoubtful = false) => {
       const file = read(`Prénom;Nom;Téléphone\nAna;Né;${phone}\n`)
-      return analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, keepDoubtful })[0].errors
+      return analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, statuses, keepDoubtful })[0].errors
     }
     for (const phone of ['06 ?? 00 00 13', 'à demander']) {
       expect(errors(phone)).toEqual([`Téléphone : « ${phone} » n’est pas un numéro complet.`])
@@ -214,7 +216,7 @@ describe('analyse des lignes', () => {
   it('une valeur douteuse est refusée, sauf pour un export de l’application ; une valeur illisible l’est toujours', () => {
     const csv = 'Prénom;Nom;Genre;E-mail;Arrivé(e) le\nAnne;Leroy;F;anne@;01/01/2030\nMarc;Durand;M;;05/03/1850\nLéa;Roux;F;lea@;31/02/2030\n'
     const file = read(csv)
-    const rows = (keepDoubtful: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, keepDoubtful })
+    const rows = (keepDoubtful: boolean) => analyzeImport(file, suggestMapping(file.headers), [], { today: TODAY, statuses, keepDoubtful })
     expect(rows(false).map((r) => r.errors)).toEqual([[EMAIL_REFUSED, 'Arrivé(e) le : date dans le futur.'], ['Arrivé(e) le : année antérieure à 1900.'], [EMAIL_REFUSED, 'Arrivé(e) le : cette date n’existe pas.']])
     expect(rows(true).map((r) => [r.status, r.data?.email, r.data?.joinedAt, r.errors])).toEqual([
       ['ready', 'anne@', '2030-01-01', []],
@@ -238,7 +240,7 @@ describe('analyse des lignes', () => {
 
   it('ne confond pas deux noms différents écrits dans un autre alphabet', () => {
     const rows = [['سارة', 'حداد'], ['伟', '王'], ['伟', '王']]
-    const r = analyzeImport({ rows, lines: [2, 3, 4] }, { firstName: 0, lastName: 1 }, [], { today: TODAY, defaultGender: 'F' })
+    const r = analyzeImport({ rows, lines: [2, 3, 4] }, { firstName: 0, lastName: 1 }, [], { today: TODAY, statuses, defaultGender: 'F' })
     expect(r.map((x) => x.status)).toEqual(['ready', 'ready', 'duplicate'])
   })
 
@@ -268,16 +270,17 @@ const FIELDS: CustomField[] = [
   { id: 'charte', name: 'Charte signée le', type: 'date', options: [] },
   { id: 'permis', name: '+ Permis', type: 'boolean', options: [] },
   { id: 'taille', name: 'Taille', type: 'choice', options: [{ id: 'o1', name: 'Été' }, { id: 'o2', name: 'A+' }, { id: 'o3', name: 'A-' }] },
+  { id: 'langues', name: 'Langues', type: 'choices', options: [{ id: 'l1', name: 'Français' }, { id: 'l2', name: 'Anglais, oral' }, { id: 'l3', name: 'Créole' }] },
 ]
 
 describe('champs personnalisés', () => {
   const custom = importTargets(FIELDS)
   const analyzeCustom = (csv: string) => {
     const file = read(csv)
-    return analyzeImport(file, suggestMapping(file.headers, custom), [], { today: TODAY, defaultGender: 'F', custom })
+    return analyzeImport(file, suggestMapping(file.headers, custom), [], { today: TODAY, statuses, defaultGender: 'F', custom })
   }
   const row = (titles: string, cells: string) => analyzeCustom(`Prénom;Nom;${titles}\nAnne;Leroy;${cells}\n`)[0]
-  const values = (titles: string, cells: string) => row(titles, cells).custom?.map((c) => [c.fieldId, toCustomValue(c.columns)])
+  const values = (titles: string, cells: string) => row(titles, cells).custom?.map((c) => [c.fieldId, toCustomValue(c.stored)])
 
   it('reconnaît la colonne par le nom du champ, avant les synonymes, et garde la ponctuation', () => {
     expect(suggestMapping(['Prénom', 'Nom', 'METIER', '+ permis', 'permis'], custom)).toEqual({ firstName: 0, lastName: 1, 'custom:metier': 2, 'custom:permis': 3 })
@@ -289,6 +292,14 @@ describe('champs personnalisés', () => {
     expect(values('Métier;Charte signée le;+ Permis;Taille', 'Graphiste;06/09/2026;Non;ete')).toEqual([['metier', 'Graphiste'], ['charte', '2026-09-06'], ['permis', false], ['taille', 'o1']])
     expect(values('Charte signée le;+ Permis;Taille', '2030-01-02;VRAI;A-')).toEqual([['charte', '2030-01-02'], ['permis', true], ['taille', 'o3']])
     expect(values('Métier;Charte signée le;+ Permis;Taille', ' ;;;')).toEqual([])
+
+  })
+
+  it('plusieurs choix dans une cellule : virgule, point-virgule ou barre ; un choix écrit deux fois compte une fois', () => {
+    expect(values('Langues', 'creole, Français')).toEqual([['langues', ['l1', 'l3']]])
+    expect(values('Langues', '"Créole; français | CRÉOLE"')).toEqual([['langues', ['l1', 'l3']]])
+    expect(values('Langues', '"""Anglais, oral"""')).toEqual([['langues', ['l2']]])
+    expect(values('Langues', '","')).toEqual([])
   })
 
   it.each([
@@ -298,6 +309,8 @@ describe('champs personnalisés', () => {
     ['Charte signée le', '01/01/2101', 'Charte signée le : date invalide.'],
     ['+ Permis', 'peut-être', '+ Permis : oui ou non attendu.'],
     ['Taille', 'A', 'Taille : ce choix ne figure pas dans la liste du champ.'],
+    ['Langues', 'Français, Latin', 'Langues : « Latin » ne figure pas dans la liste du champ.'],
+    ['Langues', 'Latin, Grec', 'Langues : « Latin », « Grec » ne figurent pas dans la liste du champ.'],
   ])('%s : valeur refusée, avec la raison', (title, cell, reason) => {
     expect(row(title, cell)).toMatchObject({ status: 'error', errors: [reason] })
   })
@@ -317,9 +330,10 @@ describe('champs personnalisés', () => {
       { personId, fieldId: 'charte', value: '2031-12-01' },
       { personId, fieldId: 'permis', value: i % 2 === 0 },
       { personId, fieldId: 'taille', value: `o${(i % 3) + 1}` },
+      { personId, fieldId: 'langues', value: [['l1'], ['l1', 'l2', 'l3'], ['l2']][i % 3] },
     ])
-    const rows = analyzeCustom(peopleCsv(people, customColumns({ fields: FIELDS, values: all })))
-    expect(rows.flatMap((r, i) => r.custom!.map((c) => ({ personId: `p${i}`, fieldId: c.fieldId, value: toCustomValue(c.columns) })))).toEqual(all)
+    const rows = analyzeCustom(peopleCsv(people, statuses, customColumns({ fields: FIELDS, values: all })))
+    expect(rows.flatMap((r, i) => r.custom!.map((c) => ({ personId: `p${i}`, fieldId: c.fieldId, value: toCustomValue(c.stored) })))).toEqual(all)
   })
 })
 
@@ -355,7 +369,7 @@ describe('export', () => {
       },
       { id: 'p2', firstName: '=Bob', lastName: '@Malin', gender: 'M', email: '', phone: '-12', address: '', city: '', status: 'visiteur', tags: [], joinedAt: '2020-01-02' },
     ]
-    const csv = peopleCsv(people, { headers: ['Portable', 'Métier'], cellsOf: (id) => (id === 'p1' ? ['06 99 99 99 99', '=1+1'] : ['', '']) })
+    const csv = peopleCsv(people, statuses, { headers: ['Portable', 'Métier'], cellsOf: (id) => (id === 'p1' ? ['06 99 99 99 99', '=1+1'] : ['', '']) })
     expect(csv).toContain('"\'=1+1"')
     expect(csv).toContain('"\'+33 6 12 34 56 78"')
     const rows = analyze(csv)
@@ -381,6 +395,7 @@ describe('écriture', () => {
     const tx = {
       person: { findMany: vi.fn(async () => existing), createMany },
       customField: { findMany: async () => FIELDS },
+      membershipStatus: { findMany: async () => statuses },
       customValue: { createMany: createValues },
       $queryRaw: async () => [],
       $executeRaw: vi.fn(async () => 1),

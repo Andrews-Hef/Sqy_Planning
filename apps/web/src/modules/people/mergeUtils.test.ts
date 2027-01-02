@@ -1,6 +1,11 @@
-import type { Person } from '@rassemble/shared'
+import type { ListChoice, Person } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { defaultChoices, differences, relationText } from './mergeUtils'
+
+const statuses: ListChoice[] = [
+  { id: 'membre', name: 'Membre', color: 'blue' },
+  { id: 'visiteur', name: 'Visiteur', color: 'amber' },
+]
 
 const person = (patch: Partial<Person> = {}): Person => ({
   id: 'k',
@@ -20,7 +25,7 @@ const person = (patch: Partial<Person> = {}): Person => ({
 describe('differences', () => {
   it('ne garde que les champs différents, dans l’ordre et en clair', () => {
     const other = person({ gender: 'M', status: 'visiteur', birthdate: '1990-02-03', tags: ['Accueil', 'Son'], notes: 'Note' })
-    expect(differences(person(), other).map((d) => [d.field, d.kept, d.absorbed, d.canUnite])).toEqual([
+    expect(differences(person(), other, statuses).map((d) => [d.field, d.kept, d.absorbed, d.canUnite])).toEqual([
       ['gender', 'Femme', 'Homme', false],
       ['birthdate', '', '3 février 1990', false],
       ['status', 'Membre', 'Visiteur', false],
@@ -29,7 +34,7 @@ describe('differences', () => {
     ])
   })
   it('ne propose rien pour deux fiches identiques', () => {
-    expect(differences(person(), person({ id: 'a', notes: '' }))).toEqual([])
+    expect(differences(person(), person({ id: 'a', notes: '' }), statuses)).toEqual([])
   })
 })
 

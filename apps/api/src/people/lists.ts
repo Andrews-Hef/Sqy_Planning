@@ -2,7 +2,7 @@
  * Listes de fiches : quelles fiches répondent aux critères d'une liste.
  * Règles pures, et seule source : le front reçoit le résultat, il ne le recalcule pas.
  */
-import type { CustomCriterion, CustomField, CustomFieldType, CustomValue, ListCriteria, Person } from '@rassemble/shared'
+import type { CustomCriterion, CustomField, CustomFieldType, CustomValue, ListChoice, ListCriteria, Person } from '@rassemble/shared'
 import { ageOn } from '../common/days'
 import { isInTeam } from '../services/rules'
 import { nameKey } from './custom-fields'
@@ -15,6 +15,8 @@ export interface ListContext {
   /** The group and team named by the criteria; null when they no longer exist. */
   group: { memberIds: ReadonlySet<string> } | null
   team: { tag: string; leaderId: string | null } | null
+  /** Every status a fiche may have; empty when no criterion names one. */
+  statuses: ListChoice[]
   /** Everyone who is in a household. */
   housedIds: ReadonlySet<string>
   /** Every custom field, and what a fiche holds; undefined when it is not filled in. */
@@ -23,18 +25,19 @@ export interface ListContext {
 }
 
 /** What the criteria name, and which may have been deleted since. */
-export type ListTargets = Pick<ListContext, 'group' | 'team' | 'fields'>
+export type ListTargets = Pick<ListContext, 'group' | 'team' | 'statuses' | 'fields'>
 
 /** True when `value` is between the bounds present, both included. */
 const within = <T extends string | number>(value: T, min?: T, max?: T) => (min === undefined || value >= min) && (max === undefined || value <= max)
 
 /** The conditions of each type of field, besides `empty`. */
-const CONDITIONS: Record<CustomFieldType, (keyof CustomCriterion)[]> = { text: ['contains'], date: ['from', 'to'], boolean: ['flag'], choice: ['options'] }
+const CONDITIONS: Record<CustomFieldType, (keyof CustomCriterion)[]> = { text: ['contains'], date: ['from', 'to'], boolean: ['flag'], choice: ['options'], choices: ['options'] }
 
 /** Whether a value meets a criterion. Without a condition it knows, nobody does. */
 function meetsCustom({ empty, contains, from, to, flag, options }: CustomCriterion, value: CustomValue | undefined): boolean {
   if (empty || value === undefined) return !!empty && value === undefined
   if (typeof value === 'boolean') return value === flag
+  if (Array.isArray(value)) return !!options?.some((id) => value.includes(id))
   if (contains !== undefined) return nameKey(value).includes(nameKey(contains))
   if (options) return options.includes(value)
   return (from !== undefined || to !== undefined) && within(value, from, to)
@@ -80,8 +83,9 @@ function meets<K extends Criterion>(key: K, person: Person, criteria: ListCriter
 }
 
 /** Why these criteria cannot be applied. The list must then show nothing: ignoring a criterion would let in the wrong people. */
-export function listProblems(criteria: ListCriteria, { group, team, fields }: ListTargets): string[] {
+export function listProblems(criteria: ListCriteria, { group, team, statuses, fields }: ListTargets): string[] {
   const problems: string[] = []
+  if (criteria.status && !statuses.some((s) => s.id === criteria.status)) problems.push('Le statut choisi n’existe plus : choisissez-en un autre ou retirez ce critère.')
   if (criteria.groupId && !group) problems.push('Le groupe choisi n’existe plus : choisissez-en un autre ou retirez ce critère.')
   if (criteria.teamId && !team) problems.push('L’équipe choisie n’existe plus : choisissez-en une autre ou retirez ce critère.')
   problems.push(...new Set(criteria.custom?.flatMap((c) => customProblem(c, fields) ?? [])))

@@ -4,6 +4,7 @@ import type { Registration } from '@rassemble/shared'
 import { CalendarX, Clock, Download, MapPin, Pencil, Ticket, UserCheck, UserPlus, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
+import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { Avatar } from '../../components/ui/Avatar'
 import { BackLink } from '../../components/ui/BackLink'
 import { Badge } from '../../components/ui/Badge'
@@ -19,7 +20,7 @@ import { byLastName, cn, formatDateYear, formatLongDate, formatShortDate, format
 import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { EVENT_CATEGORIES, registrationOpen, seatsLabel } from './calendarUtils'
+import { registrationOpen, seatsLabel } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
 import { registrationsCsv } from './registrationsCsv'
 
@@ -64,7 +65,6 @@ export function EventRegistrationsPage() {
   const waiting = registrations.filter((r) => r.status === 'waitlist')
   const present = new Set(checkIns.filter((c) => c.eventId === event.id).map((c) => c.personId))
   const settings = event.registration
-  const cat = EVENT_CATEGORIES[event.category]
 
   const exportCsv = () => {
     const name = event.title.replace(/[^\p{L}\p{N}]+/gu, '-').toLowerCase()
@@ -78,7 +78,7 @@ export function EventRegistrationsPage() {
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start gap-4">
           <div className="min-w-0 flex-1 basis-60">
-            <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
+            <ChoiceBadge list="eventCategories" id={event.category} />
             <h1 className="mt-2 text-3xl font-bold tracking-tight">{event.title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
               <span className="inline-flex items-center gap-1.5">

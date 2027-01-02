@@ -26,9 +26,12 @@ import type {
   BootstrapData,
   CalendarEvent,
   CheckIn,
+  ChoiceList,
   ChildArrival,
   CommunityStats,
   CustomField,
+  ListChoice,
+  ListChoiceUses,
   CustomFieldType,
   CustomValueInput,
   Donation,
@@ -211,6 +214,8 @@ const filesPath = ({ songId, groupId }: FileOwner) => (songId ? `/songs/${songId
 /** What an admin types for a task. */
 export type TaskInput = Pick<Task, 'title' | 'details' | 'dueDate' | 'assigneeId' | 'personId'>
 
+export type ListChoiceInput = Pick<ListChoice, 'name' | 'color'>
+
 /** A custom field as an admin edits it: a choice without an id is a new one. */
 export interface CustomFieldInput {
   name: string
@@ -319,6 +324,8 @@ export const api = {
     sabbathTemplate: () => get<TemplateItem[]>('/service-types/sabbath-template'),
     create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
     update: (id: string, t: Changes<ServiceTypeUpdate>) => patch<ServiceType>(`/service-types/${id}`, t),
+    /** Returns every type, in the new order. `past`: as for the custom fields. */
+    move: (id: string, direction: -1 | 1, past?: string) => post<ServiceType[]>(`/service-types/${id}/move`, { direction, past }),
     /** Refused with `loss` when volunteers prefer it, without `confirmedLoss`. */
     remove: (id: string, confirmedLoss = 0) => del(`/service-types/${id}?confirmedLoss=${confirmedLoss}`),
   },
@@ -379,6 +386,18 @@ export const api = {
     data: (id: string) => get<object>(`/people/${id}/data`),
     /** The same for the signed-in person, without the admins' notes. */
     myData: () => get<object>('/me/data'),
+  },
+
+  /** Admins only. */
+  listChoices: {
+    create: (list: ChoiceList, c: ListChoiceInput & { id: string }) => post<ListChoice>(`/list-choices/${list}`, c),
+    update: (list: ChoiceList, id: string, c: Changes<ListChoiceInput>) => patch<ListChoice>(`/list-choices/${list}/${id}`, c),
+    /** Returns the whole list, in the new order. `past`: as for the custom fields. */
+    move: (list: ChoiceList, id: string, direction: -1 | 1, past?: string) => post<ListChoice[]>(`/list-choices/${list}/${id}/move`, { direction, past }),
+    uses: (list: ChoiceList, id: string) => get<ListChoiceUses>(`/list-choices/${list}/${id}/uses`),
+    /** Refused with `loss` when `confirmedLoss` is not the number of uses to replace. */
+    remove: (list: ChoiceList, id: string, replacement?: string, confirmedLoss = 0) =>
+      del(`/list-choices/${list}/${id}?${new URLSearchParams({ ...(replacement && { replacement }), confirmedLoss: String(confirmedLoss) })}`),
   },
 
   /** Admins only. */

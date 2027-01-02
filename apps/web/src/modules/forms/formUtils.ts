@@ -1,11 +1,11 @@
 /** Forms: what the screens show and send. The API checks every rule again. */
-import type { Form, FormAnswer, FormCount, FormQuestion, FormQuestionType, FormResponse, FormStatus, FormValue } from '@rassemble/shared'
+import type { CustomValue, Form, FormAnswer, FormCount, FormQuestion, FormQuestionType, FormResponse, FormStatus } from '@rassemble/shared'
 import type { FormInput, FormQuestionInput, FormUpdate } from '../../lib/api'
 import { changedFields, changesSince } from '../../lib/changes'
 import { ApiError } from '../../lib/http'
 import { plural } from '../../lib/format'
 import { customErrors, customText } from '../people/customFields'
-import { CUSTOM_TYPE_LABEL, formError, toInput, type OptionDraft } from '../settings/customFieldForm'
+import { CUSTOM_TYPE_LABEL, formError, hasChoices, toInput, type OptionDraft } from '../settings/customFieldForm'
 
 /** Same limits as the API. */
 export const LIMITS = { title: 150, intro: 2000, questions: 30, question: 200, help: 300, longText: 2000 }
@@ -24,8 +24,6 @@ export const QUESTION_TYPE_LABEL: Record<FormQuestionType, string> = {
   choice: 'Un seul choix',
   choices: 'Plusieurs choix',
 }
-
-export const hasChoices = (type: FormQuestionType) => type === 'choice' || type === 'choices'
 
 /** Open to answers on `today` (YYYY-MM-DD), the last day included. An admin also loads the other forms. */
 export const isOpen = (form: Form, today: string) => form.status === 'open' && (!form.deadline || today <= form.deadline)
@@ -116,12 +114,12 @@ export const removalQuestion = (form: Form, responses: number) =>
 // ── Answering ──
 
 /** Answers being typed, by question id. */
-export type AnswerValues = Record<string, FormValue | undefined>
+export type AnswerValues = Record<string, CustomValue | undefined>
 
 export const valuesOf = (response?: FormResponse): AnswerValues => Object.fromEntries(response?.answers.map((a) => [a.questionId, a.value]) ?? [])
 
 /** The value if it answers the question as it is now, or undefined: blank, or the question or its choices have changed since. */
-function current({ type, options }: FormQuestion, value: FormValue | undefined): FormValue | undefined {
+function current({ type, options }: FormQuestion, value: CustomValue | undefined): CustomValue | undefined {
   if (type === 'boolean') return typeof value === 'boolean' ? value : undefined
   if (type === 'choices') {
     const chosen = Array.isArray(value) ? value.filter((id) => options.some((o) => o.id === id)) : []
@@ -147,10 +145,7 @@ export const toAnswers = (questions: FormQuestion[], values: AnswerValues): Form
 // ── Reading ──
 
 /** An answer as text; empty when the question was left out. */
-export function answerText(question: FormQuestion, value: FormValue | undefined): string {
-  if (Array.isArray(value)) return question.options.filter((o) => value.includes(o.id)).map((o) => o.name).join(', ')
-  return customText({ type: question.type === 'long' || question.type === 'choices' ? 'text' : question.type, options: question.options }, value)
-}
+export const answerText = ({ type, options }: FormQuestion, value: CustomValue | undefined): string => customText({ type: type === 'long' ? 'text' : type, options }, value)
 
 export interface QuestionTotals {
   question: FormQuestion
@@ -163,7 +158,7 @@ export interface QuestionTotals {
 export const totalsOf = (questions: FormQuestion[], responses: FormResponse[]): QuestionTotals[] =>
   questions.map((question) => {
     const values = responses.flatMap((r) => r.answers.filter((a) => a.questionId === question.id).map((a) => a.value))
-    const count = (label: string, chosen: FormValue) => ({ label, count: values.filter((v) => (Array.isArray(v) ? v.includes(chosen as string) : v === chosen)).length })
+    const count = (label: string, chosen: CustomValue) => ({ label, count: values.filter((v) => (Array.isArray(v) ? v.includes(chosen as string) : v === chosen)).length })
     const lines = question.type === 'boolean' ? [count('Oui', true), count('Non', false)] : hasChoices(question.type) ? question.options.map((o) => count(o.name, o.id)) : []
     return { question, answered: values.length, lines }
   })

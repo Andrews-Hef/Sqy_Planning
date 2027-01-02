@@ -17,23 +17,31 @@ export const valuesOf = (all: PersonCustomValue[], personId?: string): CustomVal
 export function customText(field: Pick<CustomField, 'type' | 'options'>, value: CustomValue | undefined): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
+  if (Array.isArray(value)) return field.options.filter((o) => value.includes(o.id)).map((o) => o.name).join(', ')
   if (field.type === 'date') return formatDateYear(value)
   if (field.type === 'choice') return field.options.find((o) => o.id === value)?.name ?? ''
   return value
 }
 
-/** A blank text is a field left empty. */
-const clean = (value: CustomValue | undefined) => (typeof value === 'string' ? value.trim() || undefined : value)
+/** A blank text, or no ticked choice, is a field left empty. The choices are in the order of the API, without those removed since. */
+function clean({ options }: CustomField, value: CustomValue | undefined): CustomValue | undefined {
+  if (!Array.isArray(value)) return typeof value === 'string' ? value.trim() || undefined : value
+  const chosen = value.filter((id) => options.some((o) => o.id === id)).sort()
+  return chosen.length ? chosen : undefined
+}
+
+/** Both values, once cleaned, say the same. */
+const same = (a: CustomValue | undefined, b: CustomValue | undefined) => (Array.isArray(a) && Array.isArray(b) ? a.join() === b.join() : a === b)
 
 /** What to send after an edit: the fields changed, with what they held when the form opened; null for an empty one. A field deleted meanwhile is left out. */
 export const changedValues = (fields: CustomField[], before: CustomValues, after: CustomValues): CustomValueInput[] =>
-  fields.filter((f) => clean(after[f.id]) !== clean(before[f.id])).map((f) => ({ fieldId: f.id, value: clean(after[f.id]) ?? null, previous: before[f.id] ?? null }))
+  fields.filter((f) => !same(clean(f, after[f.id]), clean(f, before[f.id]))).map((f) => ({ fieldId: f.id, value: clean(f, after[f.id]) ?? null, previous: before[f.id] ?? null }))
 
 /** What was typed in fields deleted since: it can no longer be saved. `edited`: the fields changed in the form, as they were then. */
 export const lostValues = (edited: CustomField[], fields: CustomField[], before: CustomValues, after: CustomValues): string[] =>
   edited.flatMap((f) => {
-    const typed = clean(after[f.id])
-    return typed === undefined || typed === clean(before[f.id]) || fields.some((x) => x.id === f.id) ? [] : [`« ${f.name} » (${customText(f, typed)})`]
+    const typed = clean(f, after[f.id])
+    return typed === undefined || same(typed, clean(f, before[f.id])) || fields.some((x) => x.id === f.id) ? [] : [`« ${f.name} » (${customText(f, typed)})`]
   })
 
 /** Messages by field id; empty when everything can be sent. */
@@ -56,6 +64,6 @@ export function customDifferences(fields: CustomField[], all: PersonCustomValue[
   const kept = valuesOf(all, keptId)
   const absorbed = valuesOf(all, absorbedId)
   return fields
-    .filter((f) => kept[f.id] !== undefined && absorbed[f.id] !== undefined && kept[f.id] !== absorbed[f.id])
+    .filter((f) => kept[f.id] !== undefined && absorbed[f.id] !== undefined && !same(clean(f, kept[f.id]), clean(f, absorbed[f.id])))
     .map((f) => ({ field: f.id, label: f.name, kept: customText(f, kept[f.id]), absorbed: customText(f, absorbed[f.id]), canUnite: false }))
 }

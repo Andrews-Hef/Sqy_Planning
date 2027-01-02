@@ -5,6 +5,7 @@ import { Delegate, Roles } from '../auth/decorators'
 import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { wallClock, zonedInstant } from '../groups/rules'
+import { listChoices } from '../list-choices/choices'
 import { PrismaService } from '../prisma/prisma.service'
 import { communityStats, periodRefusal, untilToday, type StatsPeriod } from './rules'
 
@@ -28,8 +29,9 @@ export class StatsService {
     const refusal = periodRefusal(asked, day)
     if (refusal) throw new BadRequestException(refusal)
 
-    const [people, teams, grouped, housed, headcounts] = await Promise.all([
+    const [people, statuses, teams, grouped, housed, headcounts] = await Promise.all([
       this.prisma.person.findMany({ select: { id: true, status: true, tags: true, birthdate: true, joinedAt: true } }),
+      listChoices(this.prisma, 'statuses'),
       this.prisma.team.findMany({ select: { tag: true, leaderId: true } }),
       this.prisma.groupMember.findMany({ distinct: ['personId'], select: { personId: true } }),
       this.prisma.householdMember.findMany({ select: { personId: true } }),
@@ -38,6 +40,7 @@ export class StatsService {
     return communityStats(asked, {
       today: day,
       people: people.map((p) => ({ ...p, birthdate: p.birthdate ? isoDay(p.birthdate) : undefined, joinedAt: isoDay(p.joinedAt) })),
+      statuses,
       teams,
       groupedIds: new Set(grouped.map((m) => m.personId)),
       housedIds: new Set(housed.map((m) => m.personId)),

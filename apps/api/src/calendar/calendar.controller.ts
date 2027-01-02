@@ -30,13 +30,14 @@ import { checkPrevious } from '../common/previous'
 import { trim } from '../common/requests'
 import type { CheckIn, Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
+import { CHOICE_ID } from '../list-choices/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { checkInAudience, Concerns } from '../realtime/audience'
 import { newCode, readCode } from './child-code'
 import { EventImportController, EventImportService } from './event-import.controller'
 import { RegistrationsController, RegistrationsService } from './registrations.controller'
 import { ResourcesController, ResourcesService } from './resources.controller'
-import { bookingConflicts, EVENT_CATEGORIES, eventFields, MAX_DURATION_MIN } from './rules'
+import { bookingConflicts, eventFields, MAX_DURATION_MIN } from './rules'
 import { SubscriptionController, SubscriptionService } from './subscription.controller'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
@@ -58,7 +59,7 @@ export class RegistrationSettingsDto {
 export class CreateEventDto {
   @IsOptional() @IsUUID() id?: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Le titre est obligatoire.' }) @MaxLength(120) title: string
-  @IsIn(EVENT_CATEGORIES) category: (typeof EVENT_CATEGORIES)[number]
+  @Matches(CHOICE_ID) category: string
   @IsDateString() start: string
   @IsInt() @Min(0) @Max(MAX_DURATION_MIN) durationMin: number
   @IsOptional() @Transform(trim) @IsString() @MaxLength(200) location?: string

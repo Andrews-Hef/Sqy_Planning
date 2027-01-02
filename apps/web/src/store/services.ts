@@ -49,6 +49,8 @@ export interface ServicesActions {
   // Services: setup (admin)
   addServiceType: (input: Omit<ServiceType, 'id'>, teamIds: string[], id: string) => Promise<void>
   updateServiceType: (id: string, patch: Changes<ServiceTypeUpdate>) => Promise<void>
+  /** The first one is offered for a new plan. */
+  moveServiceType: (id: string, direction: -1 | 1) => Promise<void>
   /** Not optimistic: refused while the type still has plans. */
   removeServiceType: (id: string, confirmedLoss?: number) => Promise<void>
   /** Save a plan's order of service as its type's template. */
@@ -173,6 +175,11 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
       const { teamIds } = patch
       const type = await api.serviceTypes.update(id, nullify(patch))
       set((s) => ({ serviceTypes: put(s.serviceTypes, type), ...(teamIds && { teams: servingOn(s.teams, id, teamIds) }) }))
+    },
+    moveServiceType: async (id, direction) => {
+      const shown = get().serviceTypes
+      const serviceTypes = await api.serviceTypes.move(id, direction, shown[shown.findIndex((t) => t.id === id) + direction]?.id)
+      set({ serviceTypes })
     },
     removeServiceType: async (id, confirmedLoss) => {
       await api.serviceTypes.remove(id, confirmedLoss)

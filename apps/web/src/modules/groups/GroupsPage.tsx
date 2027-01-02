@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
+import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
 import { cn, fullName, normalize, plural } from '../../lib/format'
@@ -11,11 +12,11 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Group, GroupCategory } from '@rassemble/shared'
 import { GroupBadges } from './GroupBadges'
 import { GroupFormModal } from './GroupFormModal'
-import { GROUP_CATEGORIES } from './groupMeta'
 import { messagesOf } from './groupUtils'
 
 export function GroupsPage() {
   const groups = useAppStore((s) => s.groups)
+  const categories = useAppStore((s) => s.groupCategories)
   const navigate = useNavigate()
   const [category, setCategory] = useState<GroupCategory | 'all'>('all')
   const [query, setQuery] = useState('')
@@ -42,18 +43,18 @@ export function GroupsPage() {
 
       <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrer par catégorie">
-          {(['all', ...Object.keys(GROUP_CATEGORIES)] as (GroupCategory | 'all')[]).map((c) => (
+          {[{ id: 'all', name: 'Tous' }, ...categories].map((c) => (
             <button
-              key={c}
+              key={c.id}
               type="button"
-              aria-pressed={category === c}
-              onClick={() => setCategory(c)}
+              aria-pressed={category === c.id}
+              onClick={() => setCategory(c.id)}
               className={cn(
                 'rounded-full border px-3.5 py-1.5 text-sm font-semibold transition',
-                category === c ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
+                category === c.id ? 'border-(--accent) accent-fill text-white' : 'border-line bg-white text-ink-soft hover:border-(--accent)/40 hover:text-ink',
               )}
             >
-              {c === 'all' ? 'Tous' : GROUP_CATEGORIES[c].label}
+              {c.name}
             </button>
           ))}
         </div>
@@ -82,13 +83,12 @@ function GroupCard({ group }: { group: Group }) {
   const messageCount = useAppStore((s) => messagesOf(s.messageCounts, group.id))
   const leader = group.leaderId ? peopleById.get(group.leaderId) : undefined
   const members = group.memberIds.map((id) => peopleById.get(id)).filter((p) => p !== undefined)
-  const cat = GROUP_CATEGORIES[group.category]
 
   return (
     <Link to={`/groups/${group.id}`} className="group block">
       <Card className="flex h-full flex-col p-5 transition group-hover:border-(--accent)/40 group-hover:-translate-y-0.5">
         <div className="flex flex-wrap items-center gap-2">
-          <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cat.className)}>{cat.label}</span>
+          <ChoiceBadge list="groupCategories" id={group.category} />
           <GroupBadges group={group} />
         </div>
         <h2 className="mt-3 font-semibold">{group.name}</h2>

@@ -5,6 +5,7 @@ describe('formulaire d’un champ personnalisé', () => {
   it('nettoie les noms, garde l’identifiant des choix existants et oublie les lignes vides', () => {
     const options = [{ key: '1', id: 'o1', name: ' Matin ' }, { key: '2', name: '' }, { key: '3', name: 'Soir' }]
     expect(toInput(' Créneau ', 'choice', options)).toEqual({ name: 'Créneau', options: [{ id: 'o1', name: 'Matin' }, { name: 'Soir' }] })
+    expect(toInput('Langues', 'choices', options).options).toHaveLength(2)
     expect(toInput('Métier', 'text', options)).toEqual({ name: 'Métier', options: [] })
   })
 
@@ -12,6 +13,7 @@ describe('formulaire d’un champ personnalisé', () => {
     expect(formError(' ', 'text', [])).toContain('obligatoire')
     expect(formError('A', 'text', [])).toBe('')
     expect(formError('A', 'choice', [{ key: '1', name: ' ' }])).toContain('au moins un choix')
+    expect(formError('A', 'choices', [])).toContain('au moins un choix')
     expect(formError('A', 'choice', [{ key: '1', name: 'X' }])).toBe('')
   })
 

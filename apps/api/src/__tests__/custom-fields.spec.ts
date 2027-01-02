@@ -13,14 +13,16 @@ import type { PrismaService } from '../prisma/prisma.service'
 
 const field = (type: CustomField['type'], patch: Partial<CustomField> = {}): CustomField => ({ id: type, name: `Champ ${type}`, type, options: [], ...patch })
 const CHOICE = field('choice', { options: [{ id: 'o1', name: 'Matin' }, { id: 'o2', name: 'Soir' }] })
+const LANGUAGES = field('choices', { options: [{ id: 'l2', name: 'Français' }, { id: 'l1', name: 'Anglais, oral' }, { id: 'l3', name: 'Créole' }] })
 
 /** What a value becomes once stored, then read again; undefined when it empties the field. */
 function stored(f: CustomField, value: unknown): CustomValue | undefined {
   const read = readInput(f, value)
   if ('error' in read) throw new Error(read.error)
-  if (!read.columns) return undefined
-  expect(Object.values(read.columns).filter((c) => c !== null)).toHaveLength(1)
-  return toCustomValue(read.columns)
+  if (!read.stored) return undefined
+  const { choices, ...columns } = read.stored
+  expect(Object.values(columns).filter((c) => c !== null)).toHaveLength(choices.length ? 0 : 1)
+  return toCustomValue(read.stored)
 }
 const refusal = (f: CustomField, value: unknown) => {
   const read = readInput(f, value)
@@ -34,10 +36,12 @@ describe('valeur d’un champ', () => {
     expect(stored(field('boolean'), true)).toBe(true)
     expect(stored(field('boolean'), false)).toBe(false)
     expect(stored(CHOICE, 'o2')).toBe('o2')
+    expect(stored(LANGUAGES, ['l2'])).toEqual(['l2'])
   })
 
   it('se vide avec null, ou un texte blanc ; « non » n’est pas « pas renseigné »', () => {
-    for (const f of [field('text'), field('date'), field('boolean'), CHOICE]) expect(stored(f, null)).toBeUndefined()
+    for (const f of [field('text'), field('date'), field('boolean'), CHOICE, LANGUAGES]) expect(stored(f, null)).toBeUndefined()
+    expect(stored(LANGUAGES, [])).toBeUndefined()
     expect(stored(field('text'), '   ')).toBeUndefined()
     expect(stored(field('boolean'), false)).not.toBeUndefined()
   })
@@ -52,6 +56,16 @@ describe('valeur d’un champ', () => {
 
   it('choix : seulement un choix de ce champ, par son identifiant', () => {
     for (const value of ['Matin', 'o3', '', true, undefined]) expect(refusal(CHOICE, value)).toBe('Champ choice : ce choix n’existe pas ou plus.')
+  })
+
+  it('plusieurs choix : chacun une fois, toujours dans le même ordre ; une liste seulement', () => {
+    expect(stored(LANGUAGES, ['l3', 'l1', 'l3'])).toEqual(['l1', 'l3'])
+    for (const value of ['l1', true, undefined, ['l1', 'l2', 'l3', 'l1']]) expect(refusal(LANGUAGES, value)).toBe('Champ choices : liste de choix attendue.')
+    for (const value of [['Créole'], ['l1', 'x'], [null], [['l1']]]) expect(refusal(LANGUAGES, value)).toBe('Champ choices : un de ces choix n’existe pas ou plus.')
+  })
+
+  it('choix vidés pendant la lecture : le champ n’est pas renseigné, et ne devient pas « non »', () => {
+    expect(toCustomValue({ text: null, date: null, flag: null, optionId: null, choices: [] })).toBeUndefined()
   })
 })
 
@@ -71,6 +85,8 @@ describe('définition d’un champ', () => {
     expect(optionsRefusal('choice', [{ name: 'Été' }, { name: 'ete' }])).toContain('figure deux fois')
     expect(optionsRefusal('choice', [{ id: 'x', name: 'A' }, { id: 'x', name: 'B' }])).toContain('doublon')
     expect(optionsRefusal('choice', [{ name: 'A+' }, { name: 'A-' }])).toBeNull()
+    expect(optionsRefusal('choices', [])).toBe('Ajoutez au moins un choix.')
+    expect(optionsRefusal('choices', [{ name: 'A' }, { name: 'B' }])).toBeNull()
     expect(optionsRefusal('text', [{ name: 'A' }])).toContain('Seul un champ')
     expect(optionsRefusal('text', [])).toBeNull()
   })
@@ -85,19 +101,20 @@ describe('définition d’un champ', () => {
 describe('export CSV', () => {
   it('une colonne par champ, vide si rien n’est renseigné', () => {
     const { headers, cellsOf } = customColumns({
-      fields: [field('text'), field('date'), field('boolean'), CHOICE],
+      fields: [field('text'), field('date'), field('boolean'), CHOICE, LANGUAGES],
       values: [
         { personId: 'p1', fieldId: 'text', value: 'Graphiste' },
         { personId: 'p1', fieldId: 'date', value: '2026-09-06' },
         { personId: 'p1', fieldId: 'boolean', value: false },
         { personId: 'p1', fieldId: 'choice', value: 'o1' },
+        { personId: 'p1', fieldId: 'choices', value: ['l1', 'l2'] },
         { personId: 'p2', fieldId: 'boolean', value: true },
       ],
     })
-    expect(headers).toEqual(['Champ text', 'Champ date', 'Champ boolean', 'Champ choice'])
-    expect(cellsOf('p1')).toEqual(['Graphiste', '06/09/2026', 'Non', 'Matin'])
-    expect(cellsOf('p2')).toEqual(['', '', 'Oui', ''])
-    expect(cellsOf('p3')).toEqual(['', '', '', ''])
+    expect(headers).toEqual(['Champ text', 'Champ date', 'Champ boolean', 'Champ choice', 'Champ choices'])
+    expect(cellsOf('p1')).toEqual(['Graphiste', '06/09/2026', 'Non', 'Matin', 'Français, "Anglais, oral"'])
+    expect(cellsOf('p2')).toEqual(['', '', 'Oui', '', ''])
+    expect(cellsOf('p3')).toEqual(['', '', '', '', ''])
   })
 })
 
@@ -122,9 +139,9 @@ describe('requête', () => {
     expect(await messages(UpdateCustomFieldDto, { name: 'A' })).toBeUndefined()
   })
 
-  it('une valeur est un texte, oui, non ou null', async () => {
-    for (const value of ['x', true, false, null]) expect(await messages(CustomValueDto, { fieldId: 'c1', value, previous: value })).toBeUndefined()
-    for (const value of [3, {}, ['x'], 'x'.repeat(201)]) {
+  it('une valeur est un texte, oui, non, une liste ou null', async () => {
+    for (const value of ['x', true, false, ['x'], null]) expect(await messages(CustomValueDto, { fieldId: 'c1', value, previous: value })).toBeUndefined()
+    for (const value of [3, {}, 'x'.repeat(201)]) {
       expect(await messages(CustomValueDto, { fieldId: 'c1', value })).toHaveLength(1)
       expect(await messages(CustomValueDto, { fieldId: 'c1', value: 'x', previous: value })).toHaveLength(1)
     }
@@ -149,6 +166,7 @@ describe('droits', () => {
     const rows: Record<string, object[]> = {
       customField: [{ id: 'c1', name: 'NOM-PRIVE', type: 'text', position: 0, options: [] }],
       customValue: [{ personId: 'p1', fieldId: 'c1', text: 'VALEUR-PRIVEE', date: null, flag: null, optionId: null }],
+      customValueChoice: [],
     }
     const prisma = new Proxy({}, { get: (_, table: string) => table === '$queryRaw' ? async () => [] : ({ findMany: async () => (read.push(table), rows[table] ?? []), groupBy: async () => [] }) }) as unknown as PrismaService
     const load = (role: 'admin' | 'member') =>

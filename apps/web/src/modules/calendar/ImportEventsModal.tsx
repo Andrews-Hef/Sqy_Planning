@@ -1,6 +1,7 @@
 import type { EventImportPreview, EventImportRow, ImportResult } from '@rassemble/shared'
 import { CheckCircle2, Copy, Download, FileUp, Info, RotateCw } from 'lucide-react'
 import { useRef, useState } from 'react'
+import { ChoiceBadge } from '../../components/ui/ChoiceBadge'
 import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
@@ -12,7 +13,6 @@ import { cn, formatLongDate, formatTimes, plural } from '../../lib/format'
 import { ApiError } from '../../lib/http'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
-import { EVENT_CATEGORIES } from './calendarUtils'
 
 type Tab = EventImportRow['status']
 
@@ -20,6 +20,7 @@ const countOf = (rows: EventImportRow[], status: Tab) => rows.filter((r) => r.st
 
 /** Import of events from a CSV file: preview, then one all-or-nothing write. */
 export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const categories = useAppStore((s) => s.eventCategories)
   const importEvents = useAppStore((s) => s.importEvents)
   const inputRef = useRef<HTMLInputElement>(null)
   /** Id of the latest preview request. */
@@ -155,7 +156,7 @@ export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: (
                 plusieurs jours, mettez une ligne par jour.
               </p>
               <p>
-                Dates : 16/01/2027. Heures : 19:30 ou 19h30. Catégories : {Object.values(EVENT_CATEGORIES).map((c) => c.label).join(', ')}.
+                Dates : 16/01/2027. Heures : 19:30 ou 19h30. Catégories : {categories.map((c) => c.name).join(', ')}.
               </p>
               <p>L’import ne réserve aucune salle et n’ouvre aucune inscription : complétez ensuite chaque événement si besoin. Rien n’est enregistré avant la confirmation.</p>
             </div>
@@ -233,7 +234,6 @@ export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: (
 }
 
 function PreviewRow({ row: { line, status, event, errors, warnings, duplicateOf }, checked, onToggle }: { row: EventImportRow; checked: boolean; onToggle: (checked: boolean) => void }) {
-  const category = event.category && EVENT_CATEGORIES[event.category]
   return (
     <li className="flex items-start gap-3 px-3 py-2.5 text-sm">
       {status === 'duplicate' && <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-(--accent)" aria-label={`Créer quand même la ligne ${line}`} checked={checked} onChange={(e) => onToggle(e.target.checked)} />}
@@ -241,7 +241,7 @@ function PreviewRow({ row: { line, status, event, errors, warnings, duplicateOf 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-xs text-ink-soft">Ligne {line}</span>
           <span className="font-semibold">{event.title || 'Sans titre'}</span>
-          {category && <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', category.chip)}>{category.label}</span>}
+          {event.category && <ChoiceBadge list="eventCategories" id={event.category} />}
         </div>
         {event.start && (
           <p className="text-ink-soft">

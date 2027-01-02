@@ -9,6 +9,7 @@ import { APP_TIME_ZONE } from '../calendar/rules'
 import { PREFERENCE_INCLUDE } from '../common/mappers'
 import type { CheckIn, Prisma } from '../generated/prisma/client'
 import { toCustomValue } from './custom-fields'
+import { VALUE_INCLUDE } from './custom-values'
 import { removeIfEmpty } from './households.controller'
 import { combineAnswers, combinePreferences, combineSignUps, earliest, earliestArrival, latest, latestOrPresent, pairRows, pendingOrLatest, settleValues, type MergeIds, type Pair } from './merge'
 
@@ -44,8 +45,8 @@ export interface RelationPlan {
 
 type Planner = (ctx: MergeContext) => Promise<RelationPlan>
 
-/** Every relation of Person: a new one does not compile, and fails a test, until it is handled here. */
-export type PersonRelation = Exclude<keyof Prisma.PersonInclude, '_count'>
+/** Every relation of Person but its status, a column of the fiche itself: a new one does not compile, and fails a test, until it is handled here. */
+export type PersonRelation = Exclude<keyof Prisma.PersonInclude, '_count' | 'statusChoice'>
 
 const formatDay = (d: Date) => new Intl.DateTimeFormat('fr-FR', { timeZone: APP_TIME_ZONE, day: 'numeric', month: 'long', year: 'numeric' }).format(d)
 const formatEuros = (n: number) => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'EUR' }).format(n)
@@ -260,7 +261,7 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
   /** Filled in on one fiche: kept. On both with different values: the admin chooses, or the merge is refused. */
   customValues: async (ctx) => {
     const { tx, kept, absorbed, customChoices } = ctx
-    const rows = await tx.customValue.findMany({ where: both(ctx) })
+    const rows = await tx.customValue.findMany({ where: both(ctx), include: VALUE_INCLUDE })
     const { pairs, alone } = pairRows(rows, ctx, (r) => r.fieldId)
     const settled = settleValues(pairs, toCustomValue, customChoices)
     return {

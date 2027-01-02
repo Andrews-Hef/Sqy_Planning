@@ -25,6 +25,7 @@ const row = {
   city: 'Lyon',
   birthdate: d,
   status: 'membre',
+  statusChoice: { name: 'M-statusChoice' },
   tags: ['Accueil'],
   joinedAt: d, keptSince: new Date('2026-01-01'),
   notes: 'NOTE-PRIVEE',
@@ -62,10 +63,11 @@ const row = {
   ],
   pastoralNotes: [{ text: 'M-pastoralNotes', createdAt: d, editedAt: null }],
   customValues: [
-    { text: 'M-customValues', date: null, flag: null, option: null, field: { name: 'Métier' } },
-    { text: null, date: d, flag: null, option: null, field: { name: 'Charte' } },
-    { text: null, date: null, flag: false, option: null, field: { name: 'Permis' } },
-    { text: null, date: null, flag: null, option: { name: 'M' }, field: { name: 'Taille' } },
+    { text: 'M-customValues', date: null, flag: null, option: null, choices: [], field: { name: 'Métier' } },
+    { text: null, date: d, flag: null, option: null, choices: [], field: { name: 'Charte' } },
+    { text: null, date: null, flag: false, option: null, choices: [], field: { name: 'Permis' } },
+    { text: null, date: null, flag: null, option: { name: 'M' }, choices: [], field: { name: 'Taille' } },
+    { text: null, date: null, flag: null, option: null, choices: [{ option: { name: 'Français' } }, { option: { name: 'Créole' } }], field: { name: 'Langues parlées' } },
   ],
   formResponses: [
     {
@@ -131,7 +133,7 @@ describe('données d’une personne : rien n’est oublié', () => {
       adresse: '1 rue Inventée',
       ville: 'Lyon',
       dateDeNaissance: '2026-01-02',
-      statut: 'membre',
+      statut: 'M-statusChoice',
       etiquettes: ['Accueil'],
       arriveeLe: '2026-01-02',
       ficheCreeeOuGardeeLe: '2026-01-01',
@@ -289,6 +291,7 @@ describe('données d’une personne : droits', () => {
       { champ: 'Charte', valeur: '2026-01-02' },
       { champ: 'Permis', valeur: 'non' },
       { champ: 'Taille', valeur: 'M' },
+      { champ: 'Langues parlées', valeur: 'Français, Créole' },
     ])
   })
 

@@ -2,10 +2,10 @@
  * Règles de l'import d'événements depuis un tableau (CSV). Fonctions pures : l'aperçu et
  * l'écriture passent par le même `analyzeEvents`, donc l'API revalide tout.
  */
-import type { EventCategory, EventImportRow } from '@rassemble/shared'
+import type { EventCategory, EventImportRow, ListChoice } from '@rassemble/shared'
 import { zonedInstant } from '../groups/rules'
 import { CsvError, toCsv, unneutralize } from '../people/csv'
-import { columnCount, fold, parseDate, type ReadFile } from '../people/import'
+import { columnCount, findChoice, fold, parseDate, quoteAll, type ReadFile } from '../people/import'
 import { isRealDay } from '../common/days'
 import { MAX_DURATION_MIN } from './rules'
 
@@ -30,16 +30,14 @@ const DEFAULT_DURATION_MIN = 90
 const DEFAULT_CATEGORY: EventCategory = 'communaute'
 const MAX_LENGTH = { title: 120, location: 200, description: 1000 }
 
-/** What the calendar calls each category, then other words for it (folded). */
-const CATEGORIES: Record<EventCategory, { label: string; others: string[] }> = {
-  culte: { label: 'Culte', others: ['cultes', 'celebration', 'celebrations'] },
-  jeunes: { label: 'Jeunes', others: ['jeunesse', 'jeune'] },
-  priere: { label: 'Prière', others: ['prieres', 'reunion de priere'] },
-  formation: { label: 'Formation', others: ['formations'] },
-  communaute: { label: 'Vie communautaire', others: ['communaute'] },
+/** Other words for the first categories, whatever they are called now (folded). */
+const CATEGORY_WORDS: Record<EventCategory, string[]> = {
+  culte: ['cultes', 'celebration', 'celebrations'],
+  jeunes: ['jeunesse', 'jeune'],
+  priere: ['prieres', 'reunion de priere'],
+  formation: ['formations'],
+  communaute: ['vie communautaire'],
 }
-
-const quoteAll = (names: string[]) => names.map((n) => `« ${n} »`).join(', ')
 
 /** The template: an import recognises every title. The duration is left out, the end time says the same. */
 export const eventTemplate = () => toCsv([FIELDS.filter((f) => f !== 'duration').map((f) => COLUMNS[f].label)])
@@ -86,12 +84,6 @@ export function parseDuration(value: string): number | null {
   return time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3)) : null
 }
 
-export function parseCategory(value: string): EventCategory | null {
-  const v = fold(value)
-  const found = Object.entries(CATEGORIES).find(([, { label, others }]) => v === fold(label) || others.includes(v))
-  return found ? (found[0] as EventCategory) : null
-}
-
 const nextDay = (day: string) => new Date(Date.parse(day) + 24 * 3_600_000).toISOString().slice(0, 10)
 const minutesBetween = (from: Date, to: Date) => Math.round((to.getTime() - from.getTime()) / 60_000)
 
@@ -113,7 +105,7 @@ export type AnalyzedEvent = EventImportRow & { data?: EventData }
  * Validates every row and flags probable duplicates, against `existing` and the earlier rows of the file.
  * Times are read on the church's clock. An uncertain value is pointed out, never corrected silently.
  */
-export function analyzeEvents(file: Pick<ReadFile, 'headers' | 'rows' | 'lines'>, existing: { title: string; start: Date }[], now: Date): AnalyzedEvent[] {
+export function analyzeEvents(file: Pick<ReadFile, 'headers' | 'rows' | 'lines'>, existing: { title: string; start: Date }[], categories: ListChoice[], now: Date): AnalyzedEvent[] {
   const columns = eventColumns(file)
   const seen = new Map<string, number | undefined>(existing.map((e) => [eventKey(e.title, e.start), undefined]))
 
@@ -135,8 +127,8 @@ export function analyzeEvents(file: Pick<ReadFile, 'headers' | 'rows' | 'lines'>
     }
 
     const rawCategory = cell('category')
-    const category = rawCategory ? parseCategory(rawCategory) : DEFAULT_CATEGORY
-    if (!category) errors.push(`Catégorie non reconnue (${Object.values(CATEGORIES).map((c) => c.label).join(', ')}).`)
+    const category = rawCategory ? findChoice(rawCategory, categories, CATEGORY_WORDS) : DEFAULT_CATEGORY
+    if (!category) errors.push(`Catégorie non reconnue. Choix possibles : ${quoteAll(categories.map((c) => c.name))}.`)
 
     const rawDate = cell('date')
     const parsed = rawDate ? parseDate(rawDate) : { error: 'à remplir' }

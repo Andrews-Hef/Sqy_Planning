@@ -7,6 +7,7 @@ import { RolesGuard } from '../auth/guards'
 import { BootstrapService } from '../bootstrap/bootstrap.controller'
 import { createValidationPipe } from '../common/validation.pipe'
 import type { OrganizationService } from '../organization/organization.controller'
+import { DEFAULT_CHOICES } from '../common/defaults'
 import type { PrismaService } from '../prisma/prisma.service'
 import { communityStats, MAX_MONTHS, periodRefusal, type StatsPerson, type StatsSource } from '../stats/rules'
 import { StatsController, StatsQueryDto, StatsService } from '../stats/stats.controller'
@@ -15,7 +16,7 @@ const TODAY = '2026-12-22'
 const YEAR = { from: '2026-01-01', to: '2026-12-31' }
 
 const person = (id: string, patch: Partial<StatsPerson> = {}): StatsPerson => ({ id, status: 'membre', tags: [], joinedAt: '2020-06-15', ...patch })
-const source = (patch: Partial<StatsSource> = {}): StatsSource => ({ today: TODAY, people: [], teams: [], groupedIds: new Set(), housedIds: new Set(), headcounts: [], ...patch })
+const source = (patch: Partial<StatsSource> = {}): StatsSource => ({ today: TODAY, people: [], statuses: DEFAULT_CHOICES.statuses, teams: [], groupedIds: new Set(), housedIds: new Set(), headcounts: [], ...patch })
 
 describe('période', () => {
   it('accepte un seul jour et cinq ans au plus', () => {
@@ -62,7 +63,7 @@ describe('statuts, âges et participation', () => {
   it('compte chaque statut, même à zéro', () => {
     const stats = communityStats(YEAR, source({ people: [person('a'), person('b'), person('c', { status: 'inactif' })] }))
     expect(stats.total).toBe(3)
-    expect(stats.statuses).toEqual({ membre: 2, participant: 0, visiteur: 0, inactif: 1 })
+    expect(stats.statuses.map((s) => [s.name, s.count])).toEqual([['Membre', 2], ['Participant régulier', 0], ['Sympathisant', 0], ['Visiteur', 0], ['Inactif', 1]])
     expect(stats.active.total).toBe(2)
   })
 
@@ -144,7 +145,7 @@ describe('StatsService', () => {
     const stats = await service.community(YEAR)
     expect(stats.active).toMatchObject({ total: 1, inGroup: 1, inTeam: 1, inHousehold: 0 })
     expect(JSON.stringify(stats)).not.toMatch(/id-secret|Louange|1990/)
-    expect(Object.keys(asked).sort()).toEqual(['groupMember', 'headcount', 'householdMember', 'person', 'team'])
+    expect(Object.keys(asked).sort()).toEqual(['groupMember', 'headcount', 'householdMember', 'membershipStatus', 'person', 'team'])
     expect(asked.person).toEqual({ select: { id: true, status: true, tags: true, birthdate: true, joinedAt: true } })
   })
 

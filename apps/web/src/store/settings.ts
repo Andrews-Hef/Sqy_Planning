@@ -1,5 +1,5 @@
-import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, Organization, PublicPageSettings, Role } from '@rassemble/shared'
-import { api, type AccessRoleInput, type AccountInput } from '../lib/api'
+import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, ChoiceList, ListChoice, Organization, PublicPageSettings, Role } from '@rassemble/shared'
+import { api, type AccessRoleInput, type AccountInput, type ListChoiceInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
 import { put, uid, type Slice } from './slice'
@@ -12,6 +12,13 @@ export interface SettingsActions {
   updateOrganization: (patch: Changes<Organization>) => Promise<void>
   /** What is public must match what the screen says. */
   updatePublicPage: (patch: Changes<PublicPageSettings>) => Promise<void>
+
+  // Dropdown lists (admin)
+  addListChoice: (list: ChoiceList, input: ListChoiceInput, id: string) => Promise<void>
+  updateListChoice: (list: ChoiceList, id: string, patch: Changes<ListChoiceInput>) => Promise<void>
+  moveListChoice: (list: ChoiceList, id: string, direction: -1 | 1) => Promise<void>
+  /** What uses it takes the replacement: everything is read again. */
+  removeListChoice: (list: ChoiceList, id: string, replacement?: string, confirmedLoss?: number) => Promise<void>
 
   // Accounts (admin). Not optimistic: the server creates the one-time link.
   createAccount: (input: AccountInput) => Promise<AccountLink>
@@ -45,6 +52,7 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
     if (account.id === useAuthStore.getState().session?.user.id) await get().load()
   }
 
+  const putChoice = (list: ChoiceList, choice: ListChoice) => set((s) => ({ [list]: put(s[list], choice) }))
   const without = (requests: AccountRequest[], id: string) => requests.filter((r) => r.id !== id)
 
   return {
@@ -56,6 +64,19 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
     updatePublicPage: async (patch) => {
       const publicPage = await api.publicPage.update(patch)
       set({ publicPage })
+    },
+
+    // ── Dropdown lists ──
+    addListChoice: async (list, input, id) => putChoice(list, await api.listChoices.create(list, { ...input, id })),
+    updateListChoice: async (list, id, patch) => putChoice(list, await api.listChoices.update(list, id, patch)),
+    moveListChoice: async (list, id, direction) => {
+      const shown = get()[list]
+      const choices = await api.listChoices.move(list, id, direction, shown[shown.findIndex((c) => c.id === id) + direction]?.id)
+      set({ [list]: choices })
+    },
+    removeListChoice: async (list, id, replacement, confirmedLoss) => {
+      await api.listChoices.remove(list, id, replacement, confirmedLoss)
+      await get().load()
     },
 
     // ── Accounts ──

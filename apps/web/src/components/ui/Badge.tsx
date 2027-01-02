@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { cn } from '../../lib/format'
+import { ChoiceBadge } from './ChoiceBadge'
 import type { AssignmentStatus, MembershipStatus } from '@rassemble/shared'
 
 type Tone = 'slate' | 'blue' | 'green' | 'amber' | 'red' | 'violet'
@@ -21,25 +22,8 @@ export function Badge({ tone = 'slate', children, className }: { tone?: Tone; ch
   )
 }
 
-export const ALL_STATUSES: MembershipStatus[] = ['membre', 'participant', 'visiteur', 'inactif']
-
-export const MEMBERSHIP_LABEL: Record<MembershipStatus, string> = {
-  membre: 'Membre',
-  participant: 'Participant régulier',
-  visiteur: 'Visiteur',
-  inactif: 'Inactif',
-}
-
-const MEMBERSHIP_TONE: Record<MembershipStatus, Tone> = {
-  membre: 'blue',
-  participant: 'violet',
-  visiteur: 'amber',
-  inactif: 'slate',
-}
-
-export function MembershipBadge({ status }: { status: MembershipStatus }) {
-  return <Badge className="shadow-clay-sm" tone={MEMBERSHIP_TONE[status]}>{MEMBERSHIP_LABEL[status]}</Badge>
-}
+/** Status of a fiche. Nothing for those who do not receive the statuses. */
+export const MembershipBadge = ({ status }: { status: MembershipStatus }) => <ChoiceBadge list="statuses" id={status} className="px-2.5 shadow-clay-sm" />
 
 export const ASSIGNMENT_LABEL: Record<AssignmentStatus, string> = {
   confirmed: 'Confirmé',

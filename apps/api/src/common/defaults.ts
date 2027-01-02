@@ -1,4 +1,4 @@
-import type { AccessRole, ServiceType, Team, TemplateItem } from '@rassemble/shared'
+import type { AccessRole, ChoiceList, ListChoice, ServiceType, Team, TemplateItem } from '@rassemble/shared'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma, PrismaClient } from '../generated/prisma/client'
 
@@ -48,6 +48,31 @@ export const SABBATH_TEMPLATE: TemplateItem[] = [
   { kind: 'song', title: 'Chant de bénédiction', durationMin: 3, posture: 'standing', role: 'Chantres' },
   { kind: 'item', title: 'Sortie des officiants', durationMin: 0, role: 'Musiciens' },
 ]
+
+/** The dropdown lists of a fresh installation: the migration supplies them, the demo seed resets them. */
+export const DEFAULT_CHOICES: Record<ChoiceList, ListChoice[]> = {
+  statuses: [
+    { id: 'membre', name: 'Membre', color: 'blue' },
+    { id: 'participant', name: 'Participant régulier', color: 'violet' },
+    { id: 'sympathisant', name: 'Sympathisant', color: 'teal' },
+    { id: 'visiteur', name: 'Visiteur', color: 'amber' },
+    { id: 'inactif', name: 'Inactif', color: 'slate' },
+  ],
+  eventCategories: [
+    { id: 'culte', name: 'Culte', color: 'violet' },
+    { id: 'jeunes', name: 'Jeunes', color: 'pink' },
+    { id: 'priere', name: 'Prière', color: 'blue' },
+    { id: 'formation', name: 'Formation', color: 'orange' },
+    { id: 'communaute', name: 'Vie communautaire', color: 'teal' },
+  ],
+  groupCategories: [
+    { id: 'maison', name: 'Groupe de maison', color: 'blue' },
+    { id: 'jeunes', name: 'Jeunes', color: 'pink' },
+    { id: 'etude', name: 'Étude biblique', color: 'violet' },
+    { id: 'equipe', name: 'Équipe', color: 'teal' },
+    { id: 'formation', name: 'Formation', color: 'orange' },
+  ],
+}
 
 /** Reference data a fresh installation starts with (used by the seed and create-admin). */
 export const DEFAULT_SERVICE_TYPES: ServiceType[] = [

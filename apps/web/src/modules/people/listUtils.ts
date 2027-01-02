@@ -1,6 +1,7 @@
 import type { ContactField, CustomCriterion, CustomField, CustomFieldType, Group, ListCriteria, MembershipStatus, Person, Team } from '@rassemble/shared'
-import { MEMBERSHIP_LABEL } from '../../components/ui/Badge'
+import { choiceName } from '../../lib/choices'
 import { formatDateYear } from '../../lib/format'
+import type { Data } from '../../store/state'
 
 /** Who meets these criteria is decided by the API (apps/api/src/people/lists.ts): nothing here applies them. */
 
@@ -38,6 +39,7 @@ export const CUSTOM_CONDITIONS: Record<CustomFieldType, [CustomCondition, string
   date: [['period', 'Dans une période…'], ['empty', EMPTY_LABEL]],
   boolean: [['yes', 'Oui'], ['no', 'Non'], ['empty', EMPTY_LABEL]],
   choice: [['options', 'Un de ces choix…'], ['empty', EMPTY_LABEL]],
+  choices: [['options', 'Contient un de ces choix…'], ['empty', EMPTY_LABEL]],
 }
 
 /** The criterion a condition starts with, to be completed in the form. */
@@ -136,9 +138,9 @@ function describeAge({ min, max }: NonNullable<ListCriteria['age']>) {
 }
 
 /** The criteria in words, one text each. */
-export function describeCriteria(c: ListCriteria, groups: Pick<Group, 'id' | 'name'>[], teams: Pick<Team, 'id' | 'name'>[], fields: CustomField[]): string[] {
+export function describeCriteria(c: ListCriteria, { statuses, groups, teams, customFields: fields }: Pick<Data, 'statuses' | 'customFields'> & { groups: Pick<Group, 'id' | 'name'>[]; teams: Pick<Team, 'id' | 'name'>[] }): string[] {
   const texts: string[] = []
-  if (c.status) texts.push(`Statut : ${MEMBERSHIP_LABEL[c.status]}`)
+  if (c.status) texts.push(`Statut : ${choiceName(statuses, c.status) ?? 'supprimé'}`)
   if (c.tags) texts.push(`Tags : ${c.tags.values.join(c.tags.match === 'all' ? ' et ' : ' ou ')}`)
   if (c.city) texts.push(`Ville : ${c.city}`)
   if (c.groupId) texts.push(`Groupe : ${groups.find((g) => g.id === c.groupId)?.name ?? 'supprimé'}`)

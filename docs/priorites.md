@@ -80,7 +80,8 @@ Contrôlé en décembre 2026, avec des données inventées :
 
 | Module | Fonction | État |
 |---|---|---|
-| Personnes | Champs personnalisés sur les fiches | Fait (admin) : aussi dans l'import, l'export et les critères des listes |
+| Personnes | Champs personnalisés sur les fiches | Fait (admin) : un ou plusieurs choix possibles ; aussi dans l'import, l'export et les critères des listes |
+| Réglages | Listes déroulantes modifiables (statuts, catégories d'événements, types de groupes) | Fait (super-administrateurs) |
 | Personnes | Listes enregistrées à partir de critères | Fait (admin) : statut, étiquettes, ville, groupe, équipe, âge, arrivée, coordonnées manquantes, foyer, champs personnalisés |
 | Personnes | Fusion des fiches en double | Fait |
 | Personnes | Notes de suivi pastoral | Fait : notes datées, lues par les seuls comptes autorisés un par un |

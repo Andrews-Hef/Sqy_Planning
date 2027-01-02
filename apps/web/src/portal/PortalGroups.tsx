@@ -4,9 +4,10 @@ import { Avatar } from '../components/ui/Avatar'
 import { BackLink } from '../components/ui/BackLink'
 import { Button } from '../components/ui/Button'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { ChoiceBadge } from '../components/ui/ChoiceBadge'
 import { HistoryPending } from '../components/ui/HistoryPending'
 import { EmptyState } from '../components/ui/PageHeader'
-import { cn, formatRelative } from '../lib/format'
+import { formatRelative } from '../lib/format'
 import { useHistory } from '../lib/useHistory'
 import { AddMembersButton } from '../modules/groups/AddMembersButton'
 import { GroupBadges } from '../modules/groups/GroupBadges'
@@ -15,7 +16,6 @@ import { GroupFiles } from '../modules/groups/GroupFiles'
 import { GroupLinks } from '../modules/groups/GroupLinks'
 import { GroupMeetings } from '../modules/groups/GroupMeetings'
 import { GroupRequests } from '../modules/groups/GroupRequests'
-import { GROUP_CATEGORIES } from '../modules/groups/groupMeta'
 import { bySentAt, groupsToDiscover, leaveWarning } from '../modules/groups/groupUtils'
 import { useCanManageGroup } from '../modules/groups/useCanManageGroup'
 import { useAppStore, usePeopleById } from '../store/useAppStore'
@@ -62,7 +62,7 @@ export function PortalGroups() {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {others.map((g) => (
               <Card key={g.id} className="p-4">
-                <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', GROUP_CATEGORIES[g.category].className)}>{GROUP_CATEGORIES[g.category].label}</span>
+                <ChoiceBadge list="groupCategories" id={g.category} />
                 <div className="mt-2 font-semibold">{g.name}</div>
                 <div className="mt-0.5 text-sm text-ink-soft">{g.schedule}</div>
                 <JoinGroup group={g} />

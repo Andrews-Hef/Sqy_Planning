@@ -1,11 +1,12 @@
 import { useAccess } from '../../app/useAccess'
 import type { EventCategory, ServiceType, Team, TemplateItem } from '@rassemble/shared'
-import { CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
+import { ArrowDown, ArrowUp, CalendarClock, Clock, ListOrdered, Pencil, Plus, Trash2, Users, X } from 'lucide-react'
 import { useState, type FormEvent } from 'react'
 import { Badge } from '../../components/ui/Badge'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
 import { CheckboxChips } from '../../components/ui/CheckboxChips'
+import { ChoiceOptions } from '../../components/ui/ChoiceOptions'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
@@ -13,13 +14,13 @@ import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
 import { api } from '../../lib/api'
 import { changesSince } from '../../lib/changes'
+import { useChoices } from '../../lib/choices'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 import { useIsAdmin } from '../../store/useAuthStore'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
-import { EVENT_CATEGORIES } from '../calendar/calendarUtils'
 import { withLossConfirmed } from '../forms/formUtils'
 import { assignmentCount } from './planUtils'
 import { ServicesNav } from './ServicesNav'
@@ -49,7 +50,10 @@ function TypesCard() {
   const serviceTypes = useAppStore((s) => s.serviceTypes)
   const teams = useAppStore((s) => s.teams)
   const plans = useAppStore((s) => s.plans)
+  const moveServiceType = useAppStore((s) => s.moveServiceType)
   const removeServiceType = useAppStore((s) => s.removeServiceType)
+  const category = useChoices('eventCategories')
+  const { error: moveError, saving: moving, save: move } = useSave()
   const [editing, setEditing] = useState<ServiceType | 'new' | null>(null)
   const [error, setError] = useState('')
 
@@ -67,21 +71,21 @@ function TypesCard() {
     <Card>
       <CardHeader
         title="Types de culte"
-        subtitle="Chaque plan appartient à un type. Un nouveau plan reprend le modèle de déroulé de son type."
+        subtitle="Chaque plan appartient à un type. Un nouveau plan reprend le modèle de déroulé de son type, et propose le premier de cette liste."
         action={
           <Button size="sm" onClick={() => setEditing('new')}>
             <Plus className="size-4" /> Nouveau type
           </Button>
         }
       />
-      {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
+      {(error || moveError) && <ErrorMessage className="mx-5 mt-4">{error || moveError}</ErrorMessage>}
       {serviceTypes.length === 0 ? (
         <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de culte">
           Créez par exemple « Culte » ou « Soirée de prière ».
         </EmptyState>
       ) : (
         <ul className="divide-y divide-line">
-          {serviceTypes.map((type) => {
+          {serviceTypes.map((type, i) => {
             const typeTeams = teams.filter((t) => t.serviceTypeIds.includes(type.id))
             const planCount = plans.filter((p) => p.serviceTypeId === type.id).length
             return (
@@ -100,7 +104,7 @@ function TypesCard() {
                       {plural(planCount, 'plan')}
                     </span>
                     <span className="inline-flex items-center gap-1.5">
-                      <span className={cn('size-2.5 rounded-full', EVENT_CATEGORIES[type.category].dot)} /> {EVENT_CATEGORIES[type.category].label}
+                      <span className={cn('size-2.5 shrink-0 rounded-full', category(type.category).dot)} /> {category(type.category).name}
                     </span>
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -108,6 +112,12 @@ function TypesCard() {
                   </div>
                 </div>
                 <div className="flex gap-1">
+                  <IconButton aria-label={`Monter ${type.name}`} title="Monter" disabled={moving || i === 0} onClick={() => void move(() => moveServiceType(type.id, -1))}>
+                    <ArrowUp className="size-4" />
+                  </IconButton>
+                  <IconButton aria-label={`Descendre ${type.name}`} title="Descendre" disabled={moving || i === serviceTypes.length - 1} onClick={() => void move(() => moveServiceType(type.id, 1))}>
+                    <ArrowDown className="size-4" />
+                  </IconButton>
                   <IconButton aria-label={`Modifier ${type.name}`} onClick={() => setEditing(type)}>
                     <Pencil className="size-4" />
                   </IconButton>
@@ -134,6 +144,7 @@ const MONDAY_FIRST = [1, 2, 3, 4, 5, 6, 0]
 /** `type`: as it was when the form opened. */
 export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => void }) {
   const teams = useAppStore((s) => s.teams)
+  const categories = useAppStore((s) => s.eventCategories)
   const addServiceType = useAppStore((s) => s.addServiceType)
   const updateServiceType = useAppStore((s) => s.updateServiceType)
   const [name, setName] = useState(type?.name ?? '')
@@ -183,12 +194,8 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
           <Input type="time" value={defaultTime} onChange={(e) => setDefaultTime(e.target.value)} required />
         </Field>
         <Field label="Catégorie dans l’agenda">
-          <Select value={category} onChange={(e) => setCategory(e.target.value as EventCategory)}>
-            {Object.entries(EVENT_CATEGORIES).map(([key, { label }]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
+          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <ChoiceOptions choices={categories} value={category} />
           </Select>
         </Field>
       </div>

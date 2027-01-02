@@ -4,11 +4,14 @@ import type { CustomField, CustomValueInput, PersonCustomValue } from '@rassembl
 import { checkPrevious } from '../common/previous'
 import type * as db from '../generated/prisma/client'
 import type { Prisma } from '../generated/prisma/client'
-import { readInput, toCustomValue } from './custom-fields'
+import { inOrder, readInput, toCustomValue, type StoredValue } from './custom-fields'
 
 type Tx = Prisma.TransactionClient
 
 export const FIELD_INCLUDE = { options: { select: { id: true, name: true }, orderBy: { position: 'asc' } } } as const
+
+/** What toCustomValue() needs, for a few rows. For many, readValues(). */
+export const VALUE_INCLUDE = { choices: { select: { optionId: true } } } as const
 
 export const toCustomField = (f: db.CustomField & { options: { id: string; name: string }[] }): CustomField => ({
   id: f.id,
@@ -21,8 +24,28 @@ export const listFields = async (tx: Tx) => (await tx.customField.findMany({ inc
 
 /** Every field and every value. For admins only: see the comment of CustomField in schema.prisma. */
 export async function loadCustomData(tx: Tx): Promise<{ fields: CustomField[]; values: PersonCustomValue[] }> {
-  const values = await tx.customValue.findMany()
-  return { fields: await listFields(tx), values: values.map((v) => ({ personId: v.personId, fieldId: v.fieldId, value: toCustomValue(v) })) }
+  const values = await readValues(tx)
+  return { fields: await listFields(tx), values }
+}
+
+/** The values of these fields, or all of them. The ticked choices are read apart: as an `include`, they would be looked for by thousands of pairs of ids. */
+export async function readValues(tx: Tx, fieldIds?: string[]): Promise<PersonCustomValue[]> {
+  const where = { fieldId: fieldIds && { in: fieldIds } }
+  const rows = await tx.customValue.findMany({ where })
+  const key = (v: { personId: string; fieldId: string }) => `${v.personId}|${v.fieldId}`
+  const ticked = new Map<string, { optionId: string }[]>()
+  for (const choice of await tx.customValueChoice.findMany({ where })) ticked.set(key(choice), [...(ticked.get(key(choice)) ?? []), choice])
+  return rows.flatMap((v) => {
+    const value = toCustomValue({ ...v, choices: ticked.get(key(v)) ?? [] })
+    return value === undefined ? [] : [{ personId: v.personId, fieldId: v.fieldId, value }]
+  })
+}
+
+/** Adds values to fields that are not filled in. */
+export async function createCustomValues(tx: Tx, values: { personId: string; fieldId: string; stored: StoredValue }[]) {
+  await tx.customValue.createMany({ data: values.map(({ personId, fieldId, stored: { choices: _, ...columns } }) => ({ personId, fieldId, ...columns })) })
+  const ticked = values.flatMap(({ personId, fieldId, stored }) => stored.choices.map(({ optionId }) => ({ personId, fieldId, optionId })))
+  if (ticked.length) await tx.customValueChoice.createMany({ data: ticked })
 }
 
 /**
@@ -37,17 +60,16 @@ export async function writeCustomValues(tx: Tx, personId: string, inputs: Custom
     if (!field) throw new ConflictException('Un champ personnalisé de cette fiche vient d’être supprimé. Rien n’a été enregistré : rouvrez la fiche.')
     const read = readInput(field, value)
     if ('error' in read) errors.push(read.error)
-    return { fieldId, previous, columns: 'error' in read ? null : read.columns }
+    return { fieldId, previous, stored: 'error' in read ? null : read.stored }
   })
   if (errors.length) throw new BadRequestException(errors)
-  const current = await tx.customValue.findMany({ where: { personId, fieldId: { in: writes.map((w) => w.fieldId) } } })
-  const sent = Object.fromEntries(writes.map((w) => [w.fieldId, w.columns && toCustomValue(w.columns)]))
-  const opened = Object.fromEntries(writes.flatMap((w) => (w.previous === undefined ? [] : [[w.fieldId, w.previous]])))
+  const where = { personId, fieldId: { in: writes.map((w) => w.fieldId) } }
+  const current = await tx.customValue.findMany({ where, include: VALUE_INCLUDE })
+  const sent = Object.fromEntries(writes.map((w) => [w.fieldId, w.stored && toCustomValue(w.stored)]))
+  const opened = Object.fromEntries(writes.flatMap((w) => (w.previous === undefined ? [] : [[w.fieldId, inOrder(w.previous)]])))
   const same = checkPrevious({ ...sent, previous: opened }, Object.fromEntries(current.map((v) => [v.fieldId, toCustomValue(v)])))
   if (same) return false
-  for (const { fieldId, columns } of writes) {
-    if (columns) await tx.customValue.upsert({ where: { personId_fieldId: { personId, fieldId } }, create: { personId, fieldId, ...columns }, update: columns })
-    else await tx.customValue.deleteMany({ where: { personId, fieldId } })
-  }
+  await tx.customValue.deleteMany({ where })
+  await createCustomValues(tx, writes.flatMap(({ fieldId, stored }) => (stored ? [{ personId, fieldId, stored }] : [])))
   return true
 }

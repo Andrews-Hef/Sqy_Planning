@@ -5,9 +5,9 @@
 import type { CustomField, CustomFieldOption, CustomFieldType, CustomValue, PersonCustomValue } from '@rassemble/shared'
 import { isRealDay } from '../common/days'
 import type * as db from '../generated/prisma/client'
-import { FIELD_LABEL, fold, parseDate, type CustomTarget, type ExtraColumns } from './import'
+import { FIELD_LABEL, fold, parseDate, parseTags, tagsText, type CustomTarget, type ExtraColumns } from './import'
 
-export const FIELD_TYPES = ['text', 'date', 'boolean', 'choice'] as const satisfies CustomFieldType[]
+export const FIELD_TYPES = ['text', 'date', 'boolean', 'choice', 'choices'] as const satisfies CustomFieldType[]
 export const FIELDS_MAX = 20
 export const NAME_MAX = 60
 export const TEXT_MAX = 200
@@ -41,7 +41,7 @@ export function nameRefusal(name: string, others: string[]): string | null {
 
 /** Why a field of this type cannot have these choices, or null. */
 export function optionsRefusal(type: CustomFieldType, options: { id?: string; name: string }[]): string | null {
-  if (type !== 'choice') return options.length ? 'Seul un champ « choix dans une liste » a des choix.' : null
+  if (type !== 'choice' && type !== 'choices') return options.length ? 'Seul un champ à choix a une liste de choix.' : null
   if (!options.length) return 'Ajoutez au moins un choix.'
   const seen = new Set<string>()
   for (const { name } of options) {
@@ -58,10 +58,13 @@ export function removalRefusal(removed: CustomFieldOption[], uses: ReadonlyMap<s
   return used.length ? `Encore utilisé sur des fiches, donc impossible à retirer : ${used.join(', ')}. Changez d’abord la valeur sur ces fiches, ou renommez le choix.` : null
 }
 
-/** The columns of a value: exactly one is filled. */
+/** The columns of a single value: exactly one is filled. */
 export type ValueColumns = Pick<db.CustomValue, 'text' | 'date' | 'flag' | 'optionId'>
 
-const EMPTY: ValueColumns = { text: null, date: null, flag: null, optionId: null }
+/** What a fiche holds for a field: one column filled, or none and the ticked choices. */
+export type StoredValue = ValueColumns & { choices: { optionId: string }[] }
+
+export const EMPTY: ValueColumns = { text: null, date: null, flag: null, optionId: null }
 
 /** What to store for a typed text: its columns, null when it is blank, or the reason to refuse it. */
 export function readText(value: unknown, max: number, severalLines = false): { columns: ValueColumns | null } | { reason: string } {
@@ -71,11 +74,17 @@ export function readText(value: unknown, max: number, severalLines = false): { c
   return { columns: text ? { ...EMPTY, text } : null }
 }
 
-/**
- * What to store for a value typed on a fiche: its columns, null to empty the field, or why it is refused.
- * `false` is a value: only null and a blank text empty a field.
- */
-export function readInput(field: Pick<CustomField, 'name' | 'type' | 'options'>, value: unknown): { columns: ValueColumns | null } | { error: string } {
+type Named<T extends CustomFieldType> = Pick<CustomField, 'name' | 'options'> & { type: T }
+
+/** The ids of the ticked choices, each one once, or why they are refused. */
+export function readChoices({ name, options }: Omit<Named<'choices'>, 'type'>, value: unknown): { optionIds: string[] } | { error: string } {
+  if (!Array.isArray(value) || value.length > options.length) return { error: `${name} : liste de choix attendue.` }
+  const optionIds = [...new Set<unknown>(value)].filter((id): id is string => options.some((o) => o.id === id))
+  return optionIds.length === new Set(value).size ? { optionIds } : { error: `${name} : un de ces choix n’existe pas ou plus.` }
+}
+
+/** What to store for a value of any other type: its columns, null to empty the field, or why it is refused. */
+export function readSingle(field: Named<Exclude<CustomFieldType, 'choices'>>, value: unknown): { columns: ValueColumns | null } | { error: string } {
   const refuse = (reason: string) => ({ error: `${field.name} : ${reason}.` })
   if (value === null) return { columns: null }
   switch (field.type) {
@@ -92,11 +101,26 @@ export function readInput(field: Pick<CustomField, 'name' | 'type' | 'options'>,
   }
 }
 
+/**
+ * What to store for a value typed on a fiche, null to empty the field, or why it is refused.
+ * `false` is a value: only null, a blank text and no ticked choice empty a field.
+ */
+export function readInput({ name, type, options }: Pick<CustomField, 'name' | 'type' | 'options'>, value: unknown): { stored: StoredValue | null } | { error: string } {
+  if (type !== 'choices') {
+    const read = readSingle({ name, type, options }, value)
+    return 'error' in read ? read : { stored: read.columns && { ...read.columns, choices: [] } }
+  }
+  const read = readChoices({ name, options }, value === null ? [] : value)
+  if ('error' in read) return read
+  return { stored: read.optionIds.length ? { ...EMPTY, choices: read.optionIds.map((optionId) => ({ optionId })) } : null }
+}
+
 const YES = ['oui', 'o', 'yes', 'y', 'vrai', 'true', '1']
 const NO = ['non', 'n', 'no', 'faux', 'false', '0']
 
-/** What readInput() expects, from a CSV cell: French or ISO dates, « Oui » / « Non », a choice by its name. */
-function cellInput({ type, options }: CustomField, cell: string): { value: string | boolean } | { error: string } {
+/** What readInput() expects, from a CSV cell: French or ISO dates, « Oui » / « Non », a choice by its name, several separated like the tags. */
+function cellInput({ type, options }: CustomField, cell: string): { value: CustomValue } | { error: string } {
+  const named = (name: string) => options.find((o) => nameKey(o.name) === nameKey(name))
   switch (type) {
     case 'text':
       return { value: cell }
@@ -109,8 +133,13 @@ function cellInput({ type, options }: CustomField, cell: string): { value: strin
       return YES.includes(answer) || NO.includes(answer) ? { value: YES.includes(answer) } : { error: 'oui ou non attendu' }
     }
     case 'choice': {
-      const option = options.find((o) => nameKey(o.name) === nameKey(cell))
+      const option = named(cell)
       return option ? { value: option.id } : { error: 'ce choix ne figure pas dans la liste du champ' }
+    }
+    case 'choices': {
+      const names = parseTags(cell)
+      const unknown = names.filter((n) => !named(n)).map((n) => `« ${n} »`)
+      return unknown.length ? { error: `${unknown.join(', ')} ne figure${unknown.length > 1 ? 'nt' : ''} pas dans la liste du champ` } : { value: [...new Set(names.flatMap((n) => named(n)?.id ?? []))] }
     }
   }
 }
@@ -128,13 +157,23 @@ export const importTargets = (fields: CustomField[]): CustomTarget[] =>
     },
   }))
 
-/** The value held by a row. */
-export const toCustomValue = (v: ValueColumns): CustomValue => v.text ?? v.optionId ?? v.date?.toISOString().slice(0, 10) ?? v.flag === true
+/** Always in the same order, so that two values are compared whatever the order in which the choices were ticked. The screens follow that of the field. */
+export const inOrder = <T extends CustomValue | null>(value: T): T => (Array.isArray(value) ? ([...value].sort() as T) : value)
 
-/** A value as text, for a CSV file. */
+/** The value held by a row. None: the choices were just emptied, between the reading of the row and theirs (common/snapshot.ts). */
+export function toCustomValue({ choices, text, date, flag, optionId }: StoredValue): CustomValue | undefined {
+  if (choices.length) return inOrder(choices.map((c) => c.optionId))
+  return [text, date, flag, optionId].every((c) => c === null) ? undefined : toSingleValue({ text, date, flag, optionId })
+}
+
+/** The value held by the columns of any type but several choices. */
+export const toSingleValue = (v: ValueColumns): string | boolean => v.text ?? v.optionId ?? v.date?.toISOString().slice(0, 10) ?? v.flag === true
+
+/** A value as text, for a CSV file. Several choices are separated like the tags of a fiche. */
 export function valueText(field: Pick<CustomField, 'type' | 'options'>, value: CustomValue | undefined): string {
   if (value === undefined) return ''
   if (typeof value === 'boolean') return value ? 'Oui' : 'Non'
+  if (Array.isArray(value)) return tagsText(field.options.filter((o) => value.includes(o.id)).map((o) => o.name))
   if (field.type === 'date') return value.split('-').reverse().join('/')
   if (field.type === 'choice') return field.options.find((o) => o.id === value)?.name ?? ''
   return value

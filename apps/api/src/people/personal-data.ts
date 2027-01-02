@@ -29,6 +29,7 @@ export const PERSONAL_DATA_SELECT = {
   city: true,
   birthdate: true,
   status: true,
+  statusChoice: { select: { name: true } },
   tags: true,
   joinedAt: true,
   keptSince: true,
@@ -106,7 +107,7 @@ export const PERSONAL_DATA_SELECT = {
   },
   // Not who wrote them: that is someone else.
   pastoralNotes: { select: { text: true, createdAt: true, editedAt: true }, orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
-  customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
+  customValues: { select: { text: true, date: true, flag: true, option: { select: { name: true } }, choices: { select: { option: { select: { name: true } } }, orderBy: { option: { position: 'asc' } } }, field: { select: { name: true } } }, orderBy: { field: { position: 'asc' } } },
   formResponses: {
     select: {
       createdAt: true,
@@ -189,13 +190,13 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       adresse: p.address,
       ville: p.city,
       dateDeNaissance: day(p.birthdate),
-      statut: p.status,
+      statut: p.statusChoice.name,
       etiquettes: p.tags,
       arriveeLe: day(p.joinedAt),
       ficheCreeeOuGardeeLe: day(p.keptSince),
     },
     // The person's own data: they get them too, but only the fields filled in for them.
-    champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: valueText(v) })),
+    champsPersonnalises: p.customValues.map((v) => ({ champ: v.field.name, valeur: v.choices.length ? v.choices.map((c) => c.option.name).join(', ') : valueText(v) })),
     notesDeSuivi: audience === 'admin' ? p.notes : p.notes?.trim() || p.pastoralNotes.length ? NOTES_HIDDEN : NOTES_NONE,
     ...(audience === 'admin' && { suiviPastoral: seesPastoral ? p.pastoralNotes.map((n) => ({ note: n.text, ecriteLe: instant(n.createdAt), modifieeLe: instant(n.editedAt) })) : PASTORAL_HIDDEN }),
     taches:

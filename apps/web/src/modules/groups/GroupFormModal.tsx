@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent } from 'react'
 import { Button } from '../../components/ui/Button'
+import { ChoiceOptions } from '../../components/ui/ChoiceOptions'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Input, Select, Textarea } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
@@ -8,7 +9,7 @@ import { byLastName, fullName } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import type { Group, GroupAccess, GroupCategory } from '@rassemble/shared'
-import { GROUP_ACCESS, GROUP_CATEGORIES } from './groupMeta'
+import { GROUP_ACCESS } from './groupMeta'
 
 interface Props {
   open: boolean
@@ -29,6 +30,7 @@ function GroupForm({ group: current, onClose, onSaved }: Omit<Props, 'open'>) {
   /** The group as it was when the form opened: `current` follows what others save meanwhile. */
   const [group] = useState(current)
   const people = useAppStore((s) => s.people)
+  const categories = useAppStore((s) => s.groupCategories)
   const addGroup = useAppStore((s) => s.addGroup)
   const updateGroup = useAppStore((s) => s.updateGroup)
   const accessHintId = useId()
@@ -73,12 +75,8 @@ function GroupForm({ group: current, onClose, onSaved }: Omit<Props, 'open'>) {
       </Field>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Field label="Catégorie">
-          <Select value={category} onChange={(e) => setCategory(e.target.value as GroupCategory)}>
-            {Object.entries(GROUP_CATEGORIES).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v.label}
-              </option>
-            ))}
+          <Select value={category} onChange={(e) => setCategory(e.target.value)}>
+            <ChoiceOptions choices={categories} value={category} />
           </Select>
         </Field>
         <Field label="Responsable">

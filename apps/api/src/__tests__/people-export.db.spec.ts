@@ -45,7 +45,7 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
     api = await startApi(url!, RUN)
     list = (await send<PersonList>('POST', '/person-lists', { name: RUN, criteria: { tags: { values: [RUN], match: 'all' } } })).data.id
     const field = async (name: string, type: string, options: string[] = []) => (await send<CustomField>('POST', '/custom-fields', { name: `${RUN} ${name}`, type, options: options.map((o) => ({ name: o })) })).data
-    fields = [await field('texte', 'text'), await field('+ date', 'date'), await field('ouinon', 'boolean'), await field('choix; "x"', 'choice', ['A+', 'A-', '=Été'])]
+    fields = [await field('texte', 'text'), await field('+ date', 'date'), await field('ouinon', 'boolean'), await field('choix; "x"', 'choice', ['A+', 'A-', '=Été']), await field('langues', 'choices', ['Français', 'Anglais, oral', '"Créole"', '=Été'])]
   })
   afterAll(async () => {
     await api.prisma.personList.deleteMany({ where: { name: RUN } })
@@ -55,18 +55,19 @@ describe.skipIf(!url)('export puis import, vraie base', () => {
 
   /** Everything the file holds about the fiches, without their ids. */
   const snapshot = async () => {
-    const people = await api.prisma.person.findMany({ where: mine, include: { customValues: { orderBy: { fieldId: 'asc' } }, household: { select: { role: true, household: { select: { name: true } } } } } })
+    const people = await api.prisma.person.findMany({ where: mine, include: { customValues: { orderBy: { fieldId: 'asc' }, include: { choices: { select: { optionId: true }, orderBy: { optionId: 'asc' } } } }, household: { select: { role: true, household: { select: { name: true } } } } } })
     return people.map(({ id: _id, customValues, ...p }) => ({ ...p, values: customValues.map(({ personId: _p, ...v }) => v) })).sort((a, b) => (a.firstName < b.firstName ? -1 : 1))
   }
 
   /** Creates the fiches, exports them, deletes them, and hands over the file. */
   async function exported(fiches: Record<string, Fiche>) {
     await api.prisma.person.deleteMany({ where: mine })
-    const [text, date, flag, choice] = fields
+    const [text, date, flag, choice, several] = fields
     for (const [i, [firstName, fiche]] of Object.entries(fiches).entries()) {
       const { id } = await api.prisma.person.create({ data: { firstName, lastName: RUN, gender: 'F', status: 'membre', joinedAt: day('2020-01-02'), ...fiche, tags: [...((fiche.tags as string[]) ?? []), RUN] } })
       const value = (fieldId: string, v: object) => ({ personId: id, fieldId, ...v })
       await api.prisma.customValue.createMany({ data: [value(text.id, { text: ['=1+1', "'=1", 'dit "oui"; non', '-'][i % 4] }), value(date.id, { date: day('2031-12-01') }), value(flag.id, { flag: i % 2 === 0 }), value(choice.id, { optionId: choice.options[i % 3].id })] })
+      await api.prisma.customValue.create({ data: { ...value(several.id, {}), choices: { create: several.options.slice(i % 4).map((o) => ({ optionId: o.id })) } } })
     }
     const before = await snapshot()
     const file = Buffer.from((await send(`GET`, `/people/export?list=${list}`)).text).toString('base64')

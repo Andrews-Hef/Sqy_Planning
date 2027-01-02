@@ -45,7 +45,7 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 ## Accès complet et protections
 
-Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
+Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail. Les listes déroulantes (statuts, catégories d’événements, types de groupes) en font partie : aucun rôle délégué ne les modifie.
 
 Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations et son accès aux dons. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 

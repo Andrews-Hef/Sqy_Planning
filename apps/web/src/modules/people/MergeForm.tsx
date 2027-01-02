@@ -22,6 +22,7 @@ interface Props {
 export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
   const mergePeople = useAppStore((s) => s.mergePeople)
   const [choices, setChoices] = useState(() => defaultChoices(kept, absorbed))
+  const statuses = useAppStore((s) => s.statuses)
   const customFields = useAppStore((s) => s.customFields)
   const customValues = useAppStore((s) => s.customValues)
   const [customChoices, setCustomChoices] = useState<Record<string, MergeSource>>({})
@@ -39,7 +40,7 @@ export function MergeForm({ kept, absorbed, onBack, onDone }: Props) {
     }
   }, [kept.id, absorbed.id, setError])
 
-  const fields = differences(kept, absorbed)
+  const fields = differences(kept, absorbed, statuses)
   const custom = customDifferences(customFields, customValues, kept.id, absorbed.id)
   const undecided = custom.filter((c) => !customChoices[c.field])
 

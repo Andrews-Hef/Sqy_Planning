@@ -9,7 +9,7 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { useAppStore } from '../../store/useAppStore'
 import { CustomFieldOptions } from './CustomFieldOptions'
-import { CUSTOM_TYPE_LABEL, formError, NAME_MAX, toInput, type OptionDraft } from './customFieldForm'
+import { CUSTOM_TYPE_LABEL, formError, hasChoices, NAME_MAX, toInput, type OptionDraft } from './customFieldForm'
 
 interface Props {
   open: boolean
@@ -58,7 +58,7 @@ function CustomFieldForm({ onClose, field }: Omit<Props, 'open'>) {
         </Select>
         <span className="mt-1 block text-xs text-ink-soft">Le type ne change plus une fois le champ créé.</span>
       </Field>
-      {type === 'choice' && (
+      {hasChoices(type) && (
         <CustomFieldOptions
           options={options}
           onChange={setOptions}
