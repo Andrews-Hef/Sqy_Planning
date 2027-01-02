@@ -45,7 +45,7 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 ## Accès complet et protections
 
-Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail. Les listes déroulantes (statuts, catégories d’événements, types de groupes) en font partie : aucun rôle délégué ne les modifie.
+Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les clés d’accès des autres outils, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail. Les listes déroulantes (statuts, catégories d’événements, types de groupes) en font partie : aucun rôle délégué ne les modifie.
 
 Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations et son accès aux dons. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 
@@ -60,6 +60,34 @@ Pour comprendre ce qu’une personne voit, un super-administrateur ouvre sa fich
 - **Une ligne dans le journal** au début : qui a regardé, et la fiche de la personne vue.
 - **Restent masqués** : ses dons, les notes de suivi pastoral, les demandes aux départements, « Mes données », l’abonnement à l’agenda et les notifications. Les exports sont fermés. L’écran ne se met pas à jour tout seul.
 - On peut voir un membre ou un responsable délégué. Ni un autre super-administrateur, ni une personne qui n’a pas encore accepté son invitation.
+
+## Connecter un autre outil
+
+Le site de l’église, un tableau ou un écran d’accueil peut lire quelques informations avec une **clé d’accès**. Seul un super-administrateur en crée, dans **Réglages → Clés d’accès pour d’autres outils** ; ce droit ne se délègue pas.
+
+1. Donner un nom à la clé, cocher ce qu’elle peut lire et, si besoin, son dernier jour de validité.
+2. Copier la clé tout de suite : elle ne s’affiche qu’une fois. L’application n’en garde qu’une empreinte et le début, pour la reconnaître.
+3. La donner à l’outil. En cas de doute ou de perte, la retirer : elle cesse de marcher à la requête suivante. Puis en créer une autre.
+
+```sh
+curl -H "Authorization: Bearer rsb_…" https://rassemble.mon-domaine.fr/api/external/events
+```
+
+| Adresse | Ce qu’elle donne |
+|---|---|
+| `/api/external/events` | Événements : `title`, `category`, `start`, `end`, `location`, `description` |
+| `/api/external/services` | Cultes : `title`, `type`, `start` |
+| `/api/external/announcements` | Annonces acceptées, prévues « Sur le site » et en cours : `title`, `body`, `location`, `audience`, `link`, et `eventDate`, `eventTime` s’il y en a |
+
+La réponse est une liste JSON, `[]` s’il n’y a rien. `start` et `end` sont en temps universel (UTC). Les événements et les cultes vont d’aujourd’hui aux 90 prochains jours. Chaque liste s’arrête à 100 éléments.
+
+- **Lecture seule.** Une clé n’ouvre aucune autre adresse, et un compte de personne n’ouvre pas celles-ci.
+- **Rien de l’annuaire** : ni bénévole, ni inscrit, ni auteur, ni contact d’une annonce, ni note. Les sujets de prière ne sortent jamais, même prévus pour le site.
+- **Les titres, les descriptions et le texte des annonces partent tels qu’ils sont écrits.** L’application n’y cherche pas les noms : ne pas en mettre si l’outil les affiche à tout le monde.
+- **Les annonces du site sortent même si la page publique est fermée** : c’est la clé qui les ouvre.
+- Garder la clé sur le serveur de l’outil, jamais dans l’adresse ni dans le code d’une page web : n’importe quel visiteur pourrait la lire.
+- 60 lectures par minute et par adresse IP pour chaque liste ; au-delà, réponse 429. Une clé inconnue, retirée ou expirée reçoit toujours la même réponse 401. Une clé valable qui n’ouvre pas ce contenu reçoit 403.
+- Retirer son accès à la personne qui a créé une clé ne retire pas la clé. La liste des Réglages montre la dernière utilisation, à une heure près ; le journal dit qui a créé ou retiré une clé.
 
 ## Repères pour les contributeurs
 

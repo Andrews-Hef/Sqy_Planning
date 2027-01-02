@@ -21,6 +21,7 @@ import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
 import { AccountRequestsCard } from './accountRequests/AccountRequestsCard'
 import { AccessRolesCard } from './AccessRolesCard'
+import { ApiKeysCard } from './ApiKeysCard'
 import { DonationsAccessCard, PastoralAccessCard } from './PersonalRightCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
 import { ListChoicesCard } from './ListChoicesCard'
@@ -34,7 +35,7 @@ export function SettingsPage() {
   }, [hash])
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches, listes déroulantes et droits d’accès" />
+      <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches, listes déroulantes, droits d’accès et autres outils" />
       <ChurchCard />
       <PublicPageCard />
       <CustomFieldsCard />
@@ -54,6 +55,7 @@ export function SettingsPage() {
           </ButtonLink>
         </div>
       </Card>
+      <ApiKeysCard />
       <JournalCard />
     </div>
   )

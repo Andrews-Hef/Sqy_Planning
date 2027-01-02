@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { Group, Plan } from '@rassemble/shared'
+import type { CreatedApiKey, Group, Plan } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { PrismaService } from '../prisma/prisma.service'
 import { YEAR } from './future'
@@ -124,6 +124,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
   afterAll(async () => {
     await prisma.creation.deleteMany({ where: { id: { in: sent } } })
     await prisma.accessRole.deleteMany({ where: { name: RUN } })
+    await prisma.apiKey.deleteMany({ where: { name: RUN } })
     for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'automation', 'task', 'song'] as const) await (prisma[table] as typeof prisma.task).deleteMany({ where: { title: RUN } })
     await prisma.headcount.deleteMany({ where: { id: { in: sent } } })
     await prisma.donation.deleteMany({ where: { id: { in: sent } } })
@@ -186,6 +187,21 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     const { id } = await make('/tasks', { title: RUN })
     await prisma.creation.delete({ where: { id } })
     expect(await api.call('admin', 'POST', '/tasks', { id, title: RUN })).toMatchObject({ status: 409, data: { message: TAKEN } })
+  })
+
+  it('une clé d’accès : une seule, et la clé elle-même dans une seule réponse', async () => {
+    const id = newId()
+    const before = await lines()
+    const body = { id, name: RUN, contents: ['events'] }
+    const answers = await Promise.all([1, 2, 3, 4, 5].map(() => api.call<CreatedApiKey>('admin', 'POST', '/api-keys', body)))
+    expect(answers.map((a) => a.status)).toEqual(Array(5).fill(201))
+    expect(answers.filter((a) => a.data.secret)).toHaveLength(1)
+    const again = await api.call<CreatedApiKey>('admin', 'POST', '/api-keys', body)
+    expect(again).toMatchObject({ status: 201, data: { apiKey: answers[0].data.apiKey } })
+    expect(again.data).not.toHaveProperty('secret')
+    expect(await prisma.apiKey.count({ where: { name: RUN } })).toBe(1)
+    expect(await api.callAs(otherAdmin, 'POST', '/api-keys', body)).toMatchObject({ status: 409, data: { message: TAKEN } })
+    expect(await lines()).toBe(before + 1)
   })
 
   it('une création refusée ne garde pas son identifiant : corrigée, elle passe', async () => {

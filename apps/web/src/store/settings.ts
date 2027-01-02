@@ -1,4 +1,4 @@
-import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, ChoiceList, ListChoice, Organization, PublicPageSettings, Role } from '@rassemble/shared'
+import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, ApiKeyInput, ChoiceList, CreatedApiKey, ListChoice, Organization, PublicPageSettings, Role } from '@rassemble/shared'
 import { api, type AccessRoleInput, type AccountInput, type ListChoiceInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
@@ -37,6 +37,11 @@ export interface SettingsActions {
   /** Creates the account, with a new fiche or for the one given; `previous`: what the admin read. */
   acceptAccountRequest: (requestId: string, choice: { personId?: string; previous: AccountRequestSeen }, id: string) => Promise<Account>
   rejectAccountRequest: (requestId: string, previous: AccountRequestSeen) => Promise<void>
+
+  // Access keys for other tools (admin)
+  /** Returns the key itself, which is never stored here. */
+  addApiKey: (input: ApiKeyInput, id: string) => Promise<CreatedApiKey>
+  removeApiKey: (id: string) => Promise<void>
 
   // Delegated access (super-admin only).
   addAccessRole: (input: AccessRoleInput, id?: string) => Promise<void>
@@ -115,6 +120,17 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
     rejectAccountRequest: async (requestId, previous) => {
       await api.accountRequests.reject(requestId, previous)
       set((s) => ({ accountRequests: without(s.accountRequests, requestId) }))
+    },
+
+    // ── Access keys ──
+    addApiKey: async (input, id) => {
+      const created = await api.apiKeys.create({ ...input, id })
+      set((s) => ({ apiKeys: put(s.apiKeys, created.apiKey) }))
+      return created
+    },
+    removeApiKey: async (id) => {
+      await api.apiKeys.remove(id)
+      set((s) => ({ apiKeys: s.apiKeys.filter((k) => k.id !== id) }))
     },
 
     addAccessRole: async (input, id = uid()) => {

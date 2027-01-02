@@ -10,6 +10,8 @@ import type {
   AccountRequestSeen,
   AccountRequestSettings,
   AccountLink,
+  ApiKeyInput,
+  CreatedApiKey,
   AuthResponse,
   CalendarSubscription,
   CalendarSubscriptionLink,
@@ -312,6 +314,12 @@ export const api = {
     updateSettings: (p: Changes<AccountRequestSettings>) => patch<AccountRequestSettings>('/account-requests/settings', p),
     accept: (id: string, a: AccountRequestAcceptance) => post<{ account: Account; person: Person }>(`/account-requests/${id}/accept`, a),
     reject: (id: string, previous: AccountRequestSeen) => post<{ id: string }>(`/account-requests/${id}/reject`, { previous }),
+  },
+
+  apiKeys: {
+    /** The only answer that holds the key itself. */
+    create: (k: ApiKeyInput & { id: string }) => post<CreatedApiKey>('/api-keys', k),
+    remove: (id: string) => del(`/api-keys/${id}`),
   },
 
   accessRoles: {

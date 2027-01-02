@@ -1010,6 +1010,55 @@ export type PublicPage =
       announcements?: PublicAnnouncement[]
     }
 
+/** What an access key may open, each with its own address: GET /external/<content>. */
+export type ExternalContent = 'events' | 'services' | 'announcements'
+
+/** An access key given to another tool (website, welcome screen). Read only, never with a name from the directory. */
+export interface ApiKey {
+  id: string
+  name: string
+  contents: ExternalContent[]
+  /** First characters of the key, to recognise it: the key itself is not kept. */
+  prefix: string
+  createdAt: string // ISO
+  /** Last day it works (YYYY-MM-DD, included). */
+  endDate?: string
+  /** Within an hour (ISO). Absent: never used. */
+  lastUsedAt?: string
+}
+
+export interface ApiKeyInput {
+  name: string
+  contents: ExternalContent[]
+  endDate?: string
+}
+
+export interface CreatedApiKey {
+  apiKey: ApiKey
+  /** The whole key, given once. Absent when the same form is sent again: it cannot be shown a second time. */
+  secret?: string
+}
+
+/** GET /external/events. */
+export interface ExternalEvent {
+  title: string
+  category: string
+  start: string // ISO
+  end: string // ISO
+  location: string
+  description: string
+}
+
+/** GET /external/services. */
+export interface ExternalService {
+  title: string
+  type: string
+  start: string // ISO
+}
+
+/** GET /external/announcements: what the public page shows of an announcement. */
+export type ExternalAnnouncement = PublicAnnouncement
+
 /** Everything the signed-in user may see, loaded in one request (GET /api/bootstrap). */
 export interface BootstrapData {
   /** All role definitions for full administrators only. Others only see their effective grants. */
@@ -1104,6 +1153,8 @@ export interface BootstrapData {
   accountRequests?: AccountRequest[]
   /** Admins only. */
   accountRequestSettings?: AccountRequestSettings
+  /** Admins only: the access keys given to other tools. */
+  apiKeys?: ApiKey[]
 }
 
 /**
@@ -1256,6 +1307,7 @@ export type JournalType =
   | 'accountRequest'
   | 'accountRequestSettings'
   | 'announcement'
+  | 'apiKey'
   | 'automation'
   | 'childPickup'
   | 'assignment'

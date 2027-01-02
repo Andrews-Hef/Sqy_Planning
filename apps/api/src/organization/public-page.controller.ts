@@ -61,10 +61,10 @@ export const toPublicPageSettings = (p?: db.PublicPage | null): PublicPageSettin
   links: ((p?.links ?? []) as unknown as PublicLink[]).map(({ label, url }) => ({ label, url })),
 })
 
-/** The only announcement columns read for the public page: the contact, author and review never leave the database. */
-const PUBLIC_ANNOUNCEMENT = { title: true, body: true, eventDate: true, eventTime: true, location: true, audience: true, link: true } as const
+/** The only announcement columns read for the public page and other tools: the contact, author and review never leave the database. */
+export const PUBLIC_ANNOUNCEMENT = { title: true, body: true, eventDate: true, eventTime: true, location: true, audience: true, link: true } as const
 
-const toPublicAnnouncement = (a: Pick<db.Announcement, keyof typeof PUBLIC_ANNOUNCEMENT>): PublicAnnouncement => ({
+export const toPublicAnnouncement = (a: Pick<db.Announcement, keyof typeof PUBLIC_ANNOUNCEMENT>): PublicAnnouncement => ({
   title: a.title,
   body: a.body,
   eventDate: a.eventDate?.toISOString().slice(0, 10),

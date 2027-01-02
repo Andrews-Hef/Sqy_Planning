@@ -1358,6 +1358,33 @@ model AccountRequest {
   @@map("account_requests")
 }
 
+// ─── Clés d'accès pour d'autres outils ─────────────────────────────────────
+
+/// Contenu qu'une clé peut lire (src/external).
+enum ExternalContent {
+  events
+  services
+  announcements
+}
+
+/// Clé donnée à un autre outil (site web, écran d'accueil). Lecture seule, sur les routes /external seulement. Retirée : la ligne est effacée.
+model ApiKey {
+  id         String            @id @default(uuid())
+  name       String
+  contents   ExternalContent[]
+  /// Hash SHA-256 de la clé : elle n'est montrée qu'à sa création.
+  keyHash    String            @unique
+  /// Début de la clé, pour la reconnaître dans la liste.
+  prefix     String
+  /// Dernier jour d'utilisation (inclus, fuseau APP_TIME_ZONE). Vide : sans fin.
+  endDate    DateTime?         @db.Date
+  /// À une heure près.
+  lastUsedAt DateTime?
+  createdAt  DateTime          @default(now())
+
+  @@map("api_keys")
+}
+
 // ─── Demandes aux départements ────────────────────────────────────────────
 
 /// Réglages uniques, versionnés. Aucun destinataire ni circuit n'est activé par défaut.

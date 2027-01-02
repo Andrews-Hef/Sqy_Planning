@@ -50,6 +50,7 @@ export const FIELD_LABELS: Record<string, string> = {
   confirmedLoss: 'Nombre d’éléments à effacer',
   contact: 'Contact',
   contains: 'Texte à chercher',
+  contents: 'Contenus ouverts',
   criteria: 'Critères',
   custom: 'Champ personnalisé',
   customChoices: 'Champs personnalisés à garder',

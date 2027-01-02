@@ -18,6 +18,7 @@ Sur les 70 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
 - [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité, « Voir comme » en lecture seule.
 - [x] Notes de suivi pastoral : datées, lues par les seuls comptes autorisés un par un.
+- [x] API pour d'autres outils : clés d'accès en lecture seule pour les événements, les cultes et les annonces du site. À essayer avec le vrai site de l'église.
 - [x] Annuaire des membres : personne n'y figure sans l'avoir choisi, réservé aux majeurs.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
 - [x] Mise en ligne : installation, mise à jour, sauvegarde et restauration essayées en local.
@@ -27,7 +28,6 @@ Sur les 70 fonctions des deux premières listes des [priorités](priorites.md), 
 - [ ] Automatisations : tâches créées toutes seules, faites. Message de bienvenue : attend le choix pour les e-mails.
 - [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
 - [ ] Données personnelles : fiches sans activité depuis 3 ans signalées ; durée de garde du journal et des sauvegardes à décider.
-- [ ] API pour d'autres outils : documentée, sans clé d'accès dédiée.
 
 ### Reste à faire
 

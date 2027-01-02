@@ -37,6 +37,8 @@ export const JOURNALED: Record<string, RouteRule> = {
   'accounts/link': { type: 'account', action: 'update' },
   announcements: { type: 'announcement' },
   'announcements/review': { type: 'announcement', action: 'update' },
+  // The answer to a creation holds the key itself: only its id is read.
+  'api-keys': { type: 'apiKey' },
   // New password, from the settings or from an invitation link.
   'auth/password': { type: 'account', action: 'update', target: 'account' },
   'auth/links': { type: 'account', action: 'update', target: 'account' },
@@ -151,6 +153,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   accountRequest: 'Demande de compte',
   accountRequestSettings: 'Ouverture des demandes de compte',
   announcement: 'Annonce',
+  apiKey: 'Clé d’accès',
   assignment: 'Affectation d’un bénévole',
   calendarSubscription: 'Abonnement à l’agenda',
   checkIn: 'Présence',

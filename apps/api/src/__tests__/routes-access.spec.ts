@@ -7,6 +7,8 @@ import { PERMISSIONS } from '../access-roles/rules'
 import { AppModule } from '../app.module'
 import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
 import { VISIBLE_AS, type ViewAsPayload } from '../auth/view-as'
+import { EXTERNAL_CONTENT } from '../external/api-key.guard'
+import { CONTENTS, newKey } from '../external/rules'
 import { routeOf } from '../journal/routes'
 import { PrismaService } from '../prisma/prisma.service'
 import { controllersOf } from './controllers'
@@ -14,6 +16,7 @@ import { controllersOf } from './controllers'
 /**
  * Who may call each route. A new route must be added here, or the test fails.
  * - public: without an account.
+ * - key: an access key for other tools, and no account: see external.spec.ts.
  * - member: any account. The service checks that a member only acts for themself, or on what they may see.
  * - leader: any account passes the guard, then the service refuses everyone but an admin or the group's leader.
  * - admin: refused to members before anything is read.
@@ -31,6 +34,7 @@ const ROUTES = {
     'GET organization',
     'GET public-page',
   ],
+  key: ['GET external/announcements', 'GET external/events', 'GET external/services'],
   member: [
     'GET department-requests',
     'GET department-requests/past/inbox',
@@ -95,6 +99,8 @@ const ROUTES = {
     'POST account-requests/:id/reject',
     'GET department-requests/settings',
     'PATCH department-requests/settings',
+    'POST api-keys',
+    'DELETE api-keys/:id',
     'POST access-roles',
     'PATCH access-roles/:id',
     'DELETE access-roles/:id',
@@ -296,7 +302,7 @@ const VIEW_AS = {
   ],
 }
 
-const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined) => (isPublic ? 'public' : roles?.length ? roles.join() : 'member')
+const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined, content: string | undefined) => (content ? 'key' : isPublic ? 'public' : roles?.length ? roles.join() : 'member')
 
 /** `METHOD path` → what the decorators of the real controllers say. */
 const delegations: Record<string, string[]> = {}
@@ -311,7 +317,7 @@ const declared = new Map(
       const grants: string[] | undefined = read(DELEGATIONS)
       if (grants?.length) delegations[`${route.method} ${route.path}`] = [...grants].sort()
       if (Reflect.getMetadata(VISIBLE_AS, handler)) visibleAs.push(`${route.method} ${route.path}`)
-      return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC))] as const]
+      return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC), read(EXTERNAL_CONTENT))] as const]
     }),
   ),
 )
@@ -324,6 +330,7 @@ describe('droits de chaque route', () => {
   let permissions: string[] = []
   let personal: { seesDonations?: boolean; seesPastoral?: boolean } = {}
   let role = 'member'
+  const key = newKey()
   const superAdmin = { id: 'a1', email: 'admin@exemple.fr', role: 'admin', personId: 'p2', tokenVersion: 0, accessRoles: [] }
 
   beforeAll(async () => {
@@ -334,6 +341,10 @@ describe('droits de chaque route', () => {
       .overrideProvider(PrismaService)
       .useValue({
         user: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === superAdmin.id ? superAdmin : { ...member, role, ...personal, accessRoles: [{ permissions }] }) },
+        apiKey: { findUnique: async ({ where }: { where: { keyHash: string } }) => (where.keyHash === key.columns.keyHash ? { id: 'k1', contents: CONTENTS, endDate: null } : null), updateMany: async () => ({ count: 1 }) },
+        calendarEvent: { findMany: async () => [] },
+        plan: { findMany: async () => [] },
+        announcement: { findMany: async () => [] },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -358,7 +369,7 @@ describe('droits de chaque route', () => {
   }
 
   it('« Voir comme » : chaque lecture est classée, et seules les lectures permises portent la marque', () => {
-    const reads = [...declared].filter(([route, right]) => route.startsWith('GET') && right !== 'public').map(([route]) => route)
+    const reads = [...declared].filter(([route, right]) => route.startsWith('GET') && right !== 'public' && right !== 'key').map(([route]) => route)
     expect([...VIEW_AS.visible, ...VIEW_AS.masked].sort()).toEqual(reads.sort())
     expect(visibleAs.sort()).toEqual(VIEW_AS.visible)
   })
@@ -408,7 +419,18 @@ describe('droits de chaque route', () => {
   })
 
   it('sans compte, seules les routes publiques répondent', async () => {
-    expect(await others([...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin], 401)).toEqual([])
+    expect(await others([...ROUTES.key, ...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin], 401)).toEqual([])
+  })
+
+  it('une clé d’accès n’ouvre que ses routes, et aucun compte ne les ouvre', async () => {
+    const headers = { authorization: `Bearer ${key.secret}` }
+    expect(await others(ROUTES.key, 200, headers)).toEqual([])
+    expect(await others([...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin], 401, headers)).toEqual([])
+    for (const as of ['member', 'admin']) {
+      role = as
+      expect(await others(ROUTES.key, 401, { authorization: `Bearer ${token}` }), as).toEqual([])
+    }
+    role = 'member'
   })
 
   it('un membre est refusé sur toutes les routes admin', async () => {

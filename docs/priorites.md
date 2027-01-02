@@ -110,7 +110,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Places limitées et liste d'attente | Fait |
 | Général | Tâches à faire et tableau de bord | Fait (admin). Tâches ouvertes au démarrage. Les [tâches terminées](prochaines-taches.md#mission-50--tâches-terminées-à-la-demande) se chargent à la demande et s’affichent par dix. Les avertissements de suppression et de retrait les incluent. Sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
-| Général | API pour connecter d'autres outils | Partiel : API documentée, sans clé d'accès dédiée |
+| Général | API pour connecter d'autres outils | Fait en lecture seule : clés d'accès dédiées (Réglages) pour les événements, les cultes et les annonces du site, [sans rien de l'annuaire](roles-et-permissions.md#connecter-un-autre-outil). Écrire depuis un autre outil n'est pas prévu |
 | Général | Connexion à un assistant IA | À faire |
 
 ## 3. Un jour (22)
