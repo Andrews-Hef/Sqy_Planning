@@ -28,13 +28,14 @@ describe('GET /bootstrap : inscriptions', () => {
 
 describe('GET /history/events/:id : inscriptions', () => {
   const calendarEvent = { findMany: async () => [] }
+  const allocation = { findMany: async () => [] }
 
   it('limite les lignes à l’événement demandé et garde les listes vides', async () => {
     const user: AuthUser = { id: 'u1', email: 'u1@exemple.fr', personId: 'p1', role: 'admin' }
     const registration = { findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) }
     const checkIn = { findMany: vi.fn(async () => []) }
-    const prisma = { registration, checkIn, calendarEvent } as unknown as PrismaService
-    expect(await new HistoryController(prisma).event(user, 'e1')).toEqual({ events: [], checkIns: [], registrations: [] })
+    const prisma = { registration, checkIn, calendarEvent, allocation } as unknown as PrismaService
+    expect(await new HistoryController(prisma).event(user, 'e1')).toEqual({ events: [], checkIns: [], registrations: [], allocations: [] })
     expect(checkIn.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' } })
     expect(registration.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' }, orderBy: { createdAt: 'asc' } })
   })
@@ -43,11 +44,11 @@ describe('GET /history/events/:id : inscriptions', () => {
     const user: AuthUser = { id: 'u1', email: 'u1@exemple.fr', personId: 'p1', role: 'member', permissions: ['events'] }
     const registration = { findMany: vi.fn(async () => []), groupBy: vi.fn(async () => []) }
     const checkIn = { findMany: vi.fn(async () => []) }
-    const controller = new HistoryController({ registration, checkIn, calendarEvent } as unknown as PrismaService)
-    expect(await controller.event(user, 'e1')).toEqual({ events: [], registrations: [] })
+    const controller = new HistoryController({ registration, checkIn, calendarEvent, allocation } as unknown as PrismaService)
+    expect(await controller.event(user, 'e1')).toEqual({ events: [], registrations: [], allocations: [] })
     expect(checkIn.findMany).not.toHaveBeenCalled()
     expect(registration.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' }, orderBy: { createdAt: 'asc' } })
-    expect(await controller.event({ ...user, permissions: ['attendance'] }, 'e1')).toEqual({ events: [], checkIns: [], registrations: [] })
+    expect(await controller.event({ ...user, permissions: ['attendance'] }, 'e1')).toEqual({ events: [], checkIns: [], registrations: [], allocations: [] })
     expect(checkIn.findMany).toHaveBeenCalledExactlyOnceWith({ where: { eventId: 'e1' } })
   })
 })

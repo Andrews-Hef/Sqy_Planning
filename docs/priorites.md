@@ -76,7 +76,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre, date d'arrivée et statut ne sont plus envoyés aux simples membres. L'export des données d'une personne est fait. Les fiches sans activité depuis 3 ans sont signalées, jamais effacées toutes seules. Manque la durée de conservation du journal et des sauvegardes, à décider |
 | Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
-## 2. Ensuite (28)
+## 2. Ensuite (29)
 
 | Module | Fonction | État |
 |---|---|---|
@@ -108,16 +108,16 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Import de plusieurs événements | Fait : fichier Excel ou CSV, doublons signalés. Ni salle réservée ni inscription ouverte. À essayer avec un vrai programme |
 | Agenda | Événements sur plusieurs jours | Fait : un événement par jour, inscription aux jours de son choix, modification d'un jour ou de tous ceux à venir |
 | Agenda | Places limitées et liste d'attente | Fait |
+| Agenda | Répartition des inscrits par bus, chambre ou table | Fait : à la main ou automatique, foyers gardés ensemble ; chacun peut voir sa place. À essayer pour une vraie sortie |
 | Général | Tâches à faire et tableau de bord | Fait (admin). Tâches ouvertes au démarrage. Les [tâches terminées](prochaines-taches.md#mission-50--tâches-terminées-à-la-demande) se chargent à la demande et s’affichent par dix. Les avertissements de suppression et de retrait les incluent. Sans rappel ni répétition |
 | Général | Journal des modifications | Fait |
 | Général | API pour connecter d'autres outils | Fait en lecture seule : clés d'accès dédiées (Réglages) pour les événements, les cultes et les annonces du site, [sans rien de l'annuaire](roles-et-permissions.md#connecter-un-autre-outil). Écrire depuis un autre outil n'est pas prévu |
 | Général | Connexion à un assistant IA | À faire |
 
-## 3. Un jour (22)
+## 3. Un jour (21)
 
 - **Cultes et chants :** lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
 - **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
-- **Agenda :** répartition des inscrits par bus, chambre ou table.
 - **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.
 - **Prédications :** bibliothèque, diffusion en direct, podcast, notes à compléter, Bible et verset du jour.
 - **Général :** plusieurs sites ou campus.

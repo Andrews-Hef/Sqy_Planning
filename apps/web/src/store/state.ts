@@ -1,4 +1,4 @@
-import type { BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics, PastoralNote } from '@rassemble/shared'
+import type { Allocation, BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics, PastoralNote } from '@rassemble/shared'
 
 interface Status {
   requestDesk?: RequestDesk
@@ -15,13 +15,15 @@ interface Status {
 
 /** What the API only sends to admins: empty lists for a member. */
 type AdminLists = 'statuses' | 'messageCounts' | 'accounts' | 'accountRequests' | 'apiKeys' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'automations' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
-type OptionalLists = AdminLists | 'permissions'
+type OptionalLists = AdminLists | 'permissions' | 'myPlaces'
 export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & {
   people: Person[]
   /** Those read by the open pages only: see `useSongLyrics`. */
   songLyrics: SongLyrics[]
   /** Read by the page or the fiche that shows them, with the right to. */
   pastoralNotes: PastoralNote[]
+  /** Of the events whose whole list of sign-ups is on screen. */
+  allocations: Allocation[]
 }
 
 /** What every action may read and change, whatever its domain. */
@@ -42,6 +44,7 @@ export const EMPTY: Data = {
   songs: [],
   songLyrics: [],
   pastoralNotes: [],
+  allocations: [],
   unavailabilities: [],
   servicePreferences: [],
   checkIns: [],
@@ -55,6 +58,7 @@ export const EMPTY: Data = {
   events: [],
   resources: [],
   registrations: [],
+  myPlaces: [],
   donations: [],
   announcements: [],
   eventRequests: [],

@@ -6,14 +6,14 @@
 
 ## Où on en est (2 janvier 2027)
 
-Sur les 70 fonctions des deux premières listes des [priorités](priorites.md), **61 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
+Sur les 71 fonctions des deux premières listes des [priorités](priorites.md), **62 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
 
 ### Fait
 
 - [x] Personnes : fiches, foyers, import et export, champs personnalisés, listes, fusion des doublons, parcours, statistiques.
 - [x] Cultes : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations, suivi du déroulé en direct.
 - [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
-- [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
+- [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, répartition des inscrits, présences, agenda externe.
 - [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
 - [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité, « Voir comme » en lecture seule.
@@ -238,6 +238,13 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 - [ ] Ensuite, si le groupe en a besoin : réserver les salles depuis le fichier (aujourd'hui le lieu reste un texte), et lire les fichiers .ics de Google Agenda ou d'Apple Calendrier, dont les répétitions et les journées entières demandent plus de travail.
 
 Une synchronisation dans les deux sens avec Google ou Apple n'est pas conseillée : elle demande de garder les accès aux comptes personnels.
+
+### Répartition des inscrits (bus, chambres, tables)
+
+- [x] Page des inscrits d'un événement → « Répartitions » : 5 au plus, 60 emplacements au plus chacune, nombre de places facultatif. Placement à la main ou automatique, foyers gardés ensemble quand ils tiennent.
+- [x] « Montrer aux inscrits » (éteint au départ) : chacun voit seulement son emplacement dans le portail. Export CSV : une colonne par répartition.
+- [ ] À essayer pour une vraie sortie.
+- [ ] Ensuite, si le groupe en a besoin : imprimer une liste par emplacement, copier une répartition d'un jour à l'autre, séparer les personnes d'une même inscription.
 
 ## Propositions en discussion
 

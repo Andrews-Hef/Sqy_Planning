@@ -145,6 +145,11 @@ const ROUTES = {
     'PATCH events/:id/series',
     'DELETE events/:id/series',
     'DELETE events/:id',
+    'POST events/:eventId/allocations',
+    'PATCH allocations/:id',
+    'DELETE allocations/:id',
+    'PUT allocations/:id/placements/:registrationId',
+    'POST allocations/:id/auto',
     'PATCH events/:id',
     'POST forms',
     'DELETE forms/:id',
@@ -407,7 +412,7 @@ describe('droits de chaque route', () => {
     allow('teams', 'POST teams', 'PATCH teams/:id', 'DELETE teams/:id', 'GET service-types/sabbath-template', 'POST service-types', 'PATCH service-types/:id', 'DELETE service-types/:id', 'POST service-types/:id/move', 'GET history/plans')
     allow('attendance', 'POST check-ins', 'POST check-ins/children', 'POST check-ins/children/leave', 'POST check-ins/:id/leave', 'POST check-ins/:id/return', 'DELETE check-ins/:id', 'POST headcounts', 'PUT headcounts/:id', 'DELETE headcounts/:id',
       'GET headcounts/export', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
-    allow('events', 'POST events', 'POST events/import', 'POST events/import/preview', 'GET events/import/template', 'PATCH events/:id', 'DELETE events/:id', 'POST events/series', 'PATCH events/:id/series', 'DELETE events/:id/series', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
+    allow('events', 'POST events/:eventId/allocations', 'PATCH allocations/:id', 'DELETE allocations/:id', 'PUT allocations/:id/placements/:registrationId', 'POST allocations/:id/auto', 'POST events', 'POST events/import', 'POST events/import/preview', 'GET events/import/template', 'PATCH events/:id', 'DELETE events/:id', 'POST events/series', 'PATCH events/:id/series', 'DELETE events/:id/series', 'POST resources', 'PATCH resources/:id', 'DELETE resources/:id',
       'POST event-requests/:id/accept', 'POST event-requests/:id/reject', 'GET history/plans', 'GET history/events', 'GET history/events/:id')
     allow('forms', 'POST forms', 'PATCH forms/:id', 'DELETE forms/:id', 'POST forms/:id/open', 'POST forms/:id/close', 'GET forms/:id/export', 'GET forms/:id/responses')
     allow('songs', 'POST songs', 'PATCH songs/:id', 'DELETE songs/:id', 'POST songs/import', 'POST songs/:songId/files', 'DELETE songs/:songId/files/:id', 'POST songs/:songId/arrangements',

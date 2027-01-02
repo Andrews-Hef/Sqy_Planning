@@ -1,5 +1,5 @@
-import type { CalendarEvent, CheckIn, ChildArrival, EventImportRequest, EventRequest, Headcount, ImportResult, Registration, Resource } from '@rassemble/shared'
-import { api, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
+import type { Allocation, AutoPlacement, CalendarEvent, CheckIn, ChildArrival, EventImportRequest, EventRequest, Headcount, ImportResult, Registration, Resource } from '@rassemble/shared'
+import { api, type AllocationInput, type EventPayload, type EventRequestInput, type HeadcountValues, type RegistrationInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byStart, nullify, put, uid, type Slice } from './slice'
 
@@ -41,6 +41,16 @@ export interface CalendarActions {
   /** Signs me up for several days at once: all or none. */
   registerAll: (eventIds: string[], input: { seats: number; answer: string }, id: string) => Promise<void>
   cancelRegistration: (id: string) => void
+  // Splits of the people signed up (right « events »)
+  addAllocation: (eventId: string, input: AllocationInput, id: string) => Promise<void>
+  /** Not optimistic: refused when someone else has just changed it, or when placed people would be moved. */
+  updateAllocation: (id: string, patch: Changes<AllocationInput> & { confirmedLoss?: number }) => Promise<void>
+  removeAllocation: (id: string, confirmedLoss?: number) => Promise<void>
+  showAllocation: (id: string, shown: boolean) => void
+  /** `slotId` null: back to those to place. */
+  placeRegistration: (allocationId: string, registrationId: string, slotId: string | null) => void
+  autoPlace: (allocationId: string) => Promise<AutoPlacement>
+
   checkIn: (input: { personId: string; eventId: string; eventName: string; date: string }) => void
   undoCheckIn: (checkInId: string) => void
   /** Checks a child in. Returns the code for the parent: it is given only once. */
@@ -87,6 +97,14 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       }
     })
 
+  const putAllocation = (a: Allocation) => set((s) => ({ allocations: put(s.allocations, a) }))
+  const changeAllocation = (id: string, change: (a: Allocation) => Allocation) => set((s) => ({ allocations: s.allocations.map((a) => (a.id === id ? change(a) : a)) }))
+  /** My own places come with /bootstrap, and this screen is not told of its own changes. */
+  const reloadMyPlaces = (allocationId: string) => {
+    const eventId = get().allocations.find((a) => a.id === allocationId)?.eventId
+    if (get().registrations.some((r) => r.eventId === eventId && r.personId === get().currentUserId)) void get().load()
+  }
+
   const putCheckIns = (...rows: CheckIn[]) => set((s) => ({ checkIns: rows.reduce(put, s.checkIns) }))
 
   return {
@@ -105,6 +123,7 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
         events: s.events.filter((e) => e.id !== id),
         registrations: s.registrations.filter((r) => r.eventId !== id),
         headcounts: s.headcounts.filter((h) => h.eventId !== id),
+        allocations: s.allocations.filter((a) => a.eventId !== id),
         announcements: s.announcements.filter((a) => a.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
@@ -178,6 +197,36 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
       // Freed seats may confirm people on the waiting list: reload to see it.
       sync(api.registrations.remove(id), () => void get().load())
     },
+    // ── Splits of the people signed up ──
+    addAllocation: async (eventId, input, id) => putAllocation(await api.allocations.create(eventId, { ...input, id })),
+    updateAllocation: async (id, patch) => {
+      putAllocation(await api.allocations.update(id, patch))
+      reloadMyPlaces(id)
+    },
+    removeAllocation: async (id, confirmedLoss) => {
+      await api.allocations.remove(id, confirmedLoss)
+      reloadMyPlaces(id)
+      set((s) => ({ allocations: s.allocations.filter((a) => a.id !== id) }))
+    },
+    showAllocation: (id, shown) => {
+      changeAllocation(id, (a) => ({ ...a, shown }))
+      sync(api.allocations.update(id, { shown }), () => reloadMyPlaces(id))
+    },
+    placeRegistration: (allocationId, registrationId, slotId) => {
+      changeAllocation(allocationId, (a) => {
+        const others = a.placements.filter((p) => p.registrationId !== registrationId)
+        return { ...a, placements: slotId ? [...others, { registrationId, slotId }] : others }
+      })
+      sync(api.allocations.place(allocationId, registrationId, slotId), () => reloadMyPlaces(allocationId))
+    },
+    autoPlace: async (id) => {
+      const result = await api.allocations.auto(id)
+      const { placed: _placed, unplaced: _unplaced, ...allocation } = result
+      putAllocation(allocation)
+      reloadMyPlaces(id)
+      return result
+    },
+
     checkIn: (input) => {
       if (get().checkIns.some((c) => c.personId === input.personId && c.eventId === input.eventId)) return
       const id = uid()

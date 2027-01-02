@@ -1,4 +1,5 @@
 import type {
+  Allocation,
   Announcement,
   Arrangement,
   Assignment,
@@ -296,6 +297,7 @@ export interface DemoData {
   events: CalendarEvent[]
   resources: Resource[]
   registrations: Registration[]
+  allocations: Allocation[]
   donations: Donation[]
   announcements: Announcement[]
   eventRequests: EventRequest[]
@@ -525,6 +527,7 @@ function createRegistrations(events: CalendarEvent[], people: Person[], byName: 
   signUp('ev-repas', [sophie, ...others.slice(0, 11)], () => 1 + Math.floor(rand() * 4), ['Salé', 'Sucré', 'Boissons', 'Une quiche', 'Salade composée', ''])
   // Full, with two people waiting, and Sophie not signed up: she can try from the portal.
   signUp('ev-retraite', others.slice(0, 21), () => 1, ['', 'Végétarien', 'Sans gluten', '', 'Allergie aux fruits à coque', ''])
+  signUp('ev-sortie', [sophie, ...others.slice(12, 21)], (i) => 1 + (i % 3), [''])
   signUp('ev-ag', others.filter((_, i) => i % 3 === 0), () => 1, [''])
   return out
 }
@@ -799,11 +802,13 @@ export function createDemoData(): DemoData {
     }
   }
 
+  const registrations = createRegistrations(events, people, byName, rand)
   return {
     currentUserId: byName('Sophie'),
     events,
     resources: RESOURCES,
-    registrations: createRegistrations(events, people, byName, rand),
+    registrations,
+    allocations: createAllocations(registrations),
     donations: createDonations(people, rand),
     announcements: createAnnouncements(byName),
     eventRequests: createEventRequests(byName),
@@ -947,6 +952,17 @@ function createEvents(): CalendarEvent[] {
       registration: { maxPerSignup: 1, question: '', confirmedSeats: 0, waitlistSeats: 0 },
     },
     {
+      id: 'ev-sortie',
+      title: 'Sortie au lac',
+      category: 'communaute',
+      start: at(3, 0, 9),
+      durationMin: 540,
+      location: 'Lac des Sapins',
+      description: 'Départ en bus devant l’église. Pique-nique à apporter.',
+      checkInEnabled: false,
+      registration: { capacity: 40, maxPerSignup: 4, question: '', confirmedSeats: 0, waitlistSeats: 0 },
+    },
+    {
       id: 'ev-retraite',
       title: 'Journée de retraite',
       category: 'formation',
@@ -970,6 +986,16 @@ function createEvents(): CalendarEvent[] {
 }
 
 const localDay = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+
+/** Two buses for the outing, shown to those signed up; the last two sign-ups are still to place. */
+function createAllocations(registrations: Registration[]): Allocation[] {
+  const slots = [
+    { id: 'bus-1', name: 'Bus 1', capacity: 10 },
+    { id: 'bus-2', name: 'Bus 2', capacity: 20 },
+  ]
+  const outing = registrations.filter((r) => r.eventId === 'ev-sortie').slice(0, -2)
+  return [{ id: 'rep-bus', eventId: 'ev-sortie', name: 'Bus', shown: true, slots, placements: outing.map((r, i) => ({ registrationId: r.id, slotId: slots[i < 5 ? 0 : 1].id })) }]
+}
 
 /** Twelve months of giving: monthly standing orders, one-off gifts, yearly dues, a December peak. */
 function createDonations(people: Person[], rand: () => number): Donation[] {

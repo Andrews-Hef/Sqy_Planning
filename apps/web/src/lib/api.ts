@@ -1,4 +1,4 @@
-import type { AssignedPart, DepartmentPart, DepartmentRequest, PastRequests, RequestCursor, RequestDecision, RequestDesk, RequestSettings, RequestSettingsUpdate, RequestSubmission } from '@rassemble/shared'
+import type { Allocation, AutoPlacement, AssignedPart, DepartmentPart, DepartmentRequest, PastRequests, RequestCursor, RequestDecision, RequestDesk, RequestSettings, RequestSettingsUpdate, RequestSubmission } from '@rassemble/shared'
 import type {
   Announcement,
   Arrangement,
@@ -107,6 +107,8 @@ import type { Period } from './period'
 import { ApiError, ConnectionError, readBody, readLimit, send, toApiError } from './http'
 
 /** Sign-up settings as the admin edits them (the counts are computed by the server). */
+export type AllocationInput = Pick<Allocation, 'name' | 'slots'>
+
 export type RegistrationInput = Omit<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>
 
 /** What the API accepts for an event. */
@@ -594,6 +596,15 @@ export const api = {
     /** Creates the secret address, or replaces it (the previous one stops working). */
     renew: () => post<CalendarSubscriptionLink>('/calendar/subscription'),
     remove: () => del('/calendar/subscription'),
+  },
+
+  /** Splits of the people signed up to an event: buses, rooms, tables. */
+  allocations: {
+    create: (eventId: string, a: AllocationInput & { id: string }) => post<Allocation>(`/events/${eventId}/allocations`, a),
+    update: (id: string, a: Changes<AllocationInput> & { shown?: boolean; confirmedLoss?: number }) => patch<Allocation>(`/allocations/${id}`, a),
+    remove: (id: string, confirmedLoss?: number) => del(`/allocations/${id}${confirmedLoss === undefined ? '' : `?confirmedLoss=${confirmedLoss}`}`),
+    place: (id: string, registrationId: string, slotId: string | null) => request<Allocation>('PUT', `/allocations/${id}/placements/${registrationId}`, { slotId }),
+    auto: (id: string) => post<AutoPlacement>(`/allocations/${id}/auto`),
   },
 
   registrations: {

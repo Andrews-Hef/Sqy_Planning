@@ -2,7 +2,7 @@
  * Conversion des lignes Prisma vers les types partagés (@rassemble/shared) :
  * dates → chaînes ISO, Decimal → number, null → champ absent.
  */
-import type {
+import type { Allocation,
   Announcement,
   Arrangement,
   AuthUser,
@@ -93,6 +93,23 @@ export const toHousehold = (h: db.Household & { members: { personId: string; rol
   id: h.id,
   name: h.name,
   members: h.members.map((m) => ({ personId: m.personId, role: m.role })),
+})
+
+export const ALLOCATION_INCLUDE = {
+  slots: {
+    orderBy: { position: 'asc' },
+    // A placement left by a sign-up that is no longer confirmed counts for nothing.
+    include: { placements: { where: { registration: { status: 'confirmed' } }, orderBy: { registrationId: 'asc' }, select: { registrationId: true } } },
+  },
+} as const
+
+export const toAllocation = (a: db.Allocation & { slots: (db.AllocationSlot & { placements: { registrationId: string }[] })[] }): Allocation => ({
+  id: a.id,
+  eventId: a.eventId,
+  name: a.name,
+  shown: a.shown,
+  slots: a.slots.map((s) => ({ id: s.id, name: s.name, capacity: opt(s.capacity) })),
+  placements: a.slots.flatMap((s) => s.placements.map((p) => ({ registrationId: p.registrationId, slotId: s.id }))),
 })
 
 export const toPersonList = (l: db.PersonList): PersonList => ({ id: l.id, name: l.name, criteria: l.criteria as ListCriteria })
