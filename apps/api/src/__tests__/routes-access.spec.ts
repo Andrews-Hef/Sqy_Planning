@@ -19,6 +19,8 @@ import { controllersOf } from './controllers'
  */
 const ROUTES = {
   public: [
+    'GET account-requests/settings',
+    'POST account-requests',
     'GET auth/links/:token',
     'POST auth/links/:token',
     'POST auth/login',
@@ -85,6 +87,9 @@ const ROUTES = {
     'POST groups/:id/requests/:requestId/review',
   ],
   admin: [
+    'PATCH account-requests/settings',
+    'POST account-requests/:id/accept',
+    'POST account-requests/:id/reject',
     'GET department-requests/settings',
     'PATCH department-requests/settings',
     'POST access-roles',

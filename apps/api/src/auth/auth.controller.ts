@@ -21,7 +21,7 @@ class RefreshDto {
   refreshToken: string
 }
 
-class NewPasswordDto {
+export class NewPasswordDto {
   @IsString()
   @MinLength(MIN_PASSWORD_LENGTH, { message: `Le mot de passe doit faire au moins ${MIN_PASSWORD_LENGTH} caractères` })
   @MaxLength(200)

@@ -10,6 +10,8 @@ export const ACTION_LABEL: Record<JournalAction, string> = {
 
 const TYPE_LABEL: Record<JournalType, string> = {
   account: 'Compte',
+  accountRequest: 'Demande de compte',
+  accountRequestSettings: 'Ouverture des demandes de compte',
   departmentRequest: 'Demande à un département',
   requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',

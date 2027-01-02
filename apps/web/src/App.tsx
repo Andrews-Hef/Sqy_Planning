@@ -5,6 +5,7 @@ import { loadAdminRoutes } from './app/loadAdminRoutes'
 import { DataGate } from './auth/DataGate'
 import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
+import { SignUpPage } from './auth/SignUpPage'
 import { PortalForm } from './portal/PortalForm'
 import { PortalDirectory } from './portal/PortalDirectory'
 import { PortalGive } from './portal/PortalGive'
@@ -47,6 +48,7 @@ export default function App() {
   if (!session) {
     return (
       <Routes>
+        <Route path="inscription" element={<SignUpPage />} />
         <Route path="*" element={<LoginPage />} />
       </Routes>
     )

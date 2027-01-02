@@ -1,5 +1,6 @@
 import { Controller, Get, Injectable, Module } from '@nestjs/common'
 import type { AuthUser, BootstrapData } from '@rassemble/shared'
+import { toAccountRequest, toAccountRequestSettings } from '../account-requests/rules'
 import { toAccessRole } from '../access-roles/rules'
 import { can, CurrentUser, isAdmin } from '../auth/decorators'
 import {
@@ -179,6 +180,9 @@ export class BootstrapService {
     const forms = await this.prisma.form.findMany({ where: formsWhere(user, today()), include: FORM_INCLUDE, orderBy: { createdAt: 'desc' } })
     const formResponses = await this.prisma.formResponse.findMany({ where: { personId: user.personId, formId: { in: forms.map((f) => f.id) } }, include: RESPONSE_INCLUDE })
     const formCounts = can(user, 'forms') ? await this.prisma.formResponse.groupBy({ by: ['formId'], _count: true }) : null
+    // Requests for an account: admins only. They concern no one else, and nobody has checked who sent them.
+    const accountRequests = admin ? await this.prisma.accountRequest.findMany({ omit: { passwordHash: true }, orderBy: { createdAt: 'asc' } }) : null
+    const accountRequestSettings = admin ? toAccountRequestSettings((await this.prisma.organization.findMany({ where: { id: 1 } }))[0]) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -238,6 +242,8 @@ export class BootstrapService {
       ...(formCounts && { formCounts: formCounts.map((c) => ({ formId: c.formId, responses: c._count })) }),
       ...(messageCounts && { messageCounts: messageCounts.map((c) => ({ groupId: c.groupId, messages: c._count })) }),
       ...(accounts && { accounts: accounts.map(toAccount) }),
+      ...(accountRequests && { accountRequests: accountRequests.map(toAccountRequest) }),
+      ...(accountRequestSettings && { accountRequestSettings }),
       ...(households && { households: households.map(toHousehold) }),
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),

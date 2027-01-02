@@ -4,6 +4,11 @@ import type {
   Arrangement,
   Account,
   AccessRole,
+  AccountRequestAcceptance,
+  AccountRequestInput,
+  AccountRequestReceipt,
+  AccountRequestSeen,
+  AccountRequestSettings,
   AccountLink,
   AuthResponse,
   CalendarSubscription,
@@ -279,6 +284,16 @@ export const api = {
     setPastoralAccess: (id: string, seesPastoral: boolean) => request<Account>('PUT', `/accounts/${id}/pastoral`, { seesPastoral }),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
+  },
+
+  accountRequests: {
+    /** Public. */
+    settings: () => get<AccountRequestSettings>('/account-requests/settings'),
+    /** Public. The answer never says whether the address is known. */
+    send: (r: AccountRequestInput) => post<AccountRequestReceipt>('/account-requests', r),
+    updateSettings: (p: Changes<AccountRequestSettings>) => patch<AccountRequestSettings>('/account-requests/settings', p),
+    accept: (id: string, a: AccountRequestAcceptance) => post<{ account: Account; person: Person }>(`/account-requests/${id}/accept`, a),
+    reject: (id: string, previous: AccountRequestSeen) => post<{ id: string }>(`/account-requests/${id}/reject`, { previous }),
   },
 
   accessRoles: {
