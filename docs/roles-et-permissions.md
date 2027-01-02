@@ -47,6 +47,16 @@ Promouvoir un membre au rang de super-administrateur, depuis l’application ou 
 
 L’API contrôle les droits à chaque requête, même si une personne saisit directement une adresse. Deux modifications concurrentes de la même liste de rôles peuvent nécessiter de rouvrir le formulaire. Le journal enregistre les changements sans recopier les notes des fiches.
 
+## Voir l’application comme une autre personne
+
+Pour comprendre ce qu’une personne voit, un super-administrateur ouvre sa fiche, puis **Accès à l’application → Voir comme**. Ce droit ne se délègue pas.
+
+- **Lecture seule** : l’API refuse toute modification, même si un bouton reste affiché.
+- **30 minutes** au plus, dans cet onglet seulement. « Quitter » ou un rechargement de la page ramène à son propre compte. Le mode s’arrête aussi dès que l’un des deux comptes change (mot de passe, rôle, accès retiré).
+- **Une ligne dans le journal** au début : qui a regardé, et la fiche de la personne vue.
+- **Restent masqués** : ses dons, les notes de suivi pastoral, les demandes aux départements, « Mes données », l’abonnement à l’agenda et les notifications. Les exports sont fermés. L’écran ne se met pas à jour tout seul.
+- On peut voir un membre ou un responsable délégué. Ni un autre super-administrateur, ni une personne qui n’a pas encore accepté son invitation.
+
 ## Repères pour les contributeurs
 
 - Le [catalogue](../apps/api/src/access-roles/rules.ts) fixe les droits délégables. Sur une route administrative, ajouter explicitement `@Delegate` à `@Roles('admin')` pour ouvrir un domaine. Les routes communes au portail et à la gestion vérifient la portée dans le service.

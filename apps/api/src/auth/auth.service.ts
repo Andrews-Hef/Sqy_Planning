@@ -2,8 +2,8 @@ import { BadRequestException, Injectable, NotFoundException, UnauthorizedExcepti
 import { JwtService } from '@nestjs/jwt'
 import type { AuthResponse, InvitationInfo } from '@rassemble/shared'
 import { PrismaService } from '../prisma/prisma.service'
-import { findSessionUser, SESSION_SELECT, toAuthUser, type TokenPayload } from './guards'
 import { hashPassword, verifyPassword } from './passwords'
+import { findSessionUser, readSession, SESSION_SELECT, toAuthUser, type SessionUser, type TokenPayload } from './session'
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
@@ -37,7 +37,7 @@ export class AuthService {
   async refresh(refreshToken: string): Promise<AuthResponse> {
     let payload: TokenPayload
     try {
-      payload = await this.jwt.verifyAsync<TokenPayload>(refreshToken, { secret: process.env.JWT_REFRESH_SECRET })
+      payload = await readSession(this.jwt, refreshToken, process.env.JWT_REFRESH_SECRET)
     } catch {
       throw new UnauthorizedException('Session expirée, reconnectez-vous')
     }
@@ -84,7 +84,7 @@ export class AuthService {
     return this.issue(updated)
   }
 
-  private async issue(user: NonNullable<Awaited<ReturnType<typeof findSessionUser>>>): Promise<AuthResponse> {
+  private async issue(user: SessionUser): Promise<AuthResponse> {
     const payload: TokenPayload = { sub: user.id, ver: user.tokenVersion }
     const [accessToken, refreshToken] = await Promise.all([
       this.jwt.signAsync(payload, { secret: process.env.JWT_ACCESS_SECRET, expiresIn: (process.env.JWT_ACCESS_TTL ?? '15m') as never }),

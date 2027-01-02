@@ -12,6 +12,7 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
+import { ViewAsButton } from './ViewAsButton'
 
 const ROLE_LABEL: Record<Role, string> = { member: 'Membre', admin: 'Super-administrateur' }
 
@@ -104,6 +105,7 @@ export function AccessCard({ person, tasksReady }: { person: Person; tasksReady:
 
             {!link && (
               <div className="flex flex-col gap-2">
+                {account.status === 'active' && account.role === 'member' && !isMe && <ViewAsButton person={person} account={account} />}
                 <Button
                   variant="secondary"
                   disabled={busy}

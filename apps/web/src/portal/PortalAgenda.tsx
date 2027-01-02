@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { colorOf } from '../app/modules'
 import { AccentZone } from '../components/ui/AccentZone'
 import { Card, EmptyCard } from '../components/ui/Card'
+import { Masked } from '../components/ui/Masked'
 import { Tabs } from '../components/ui/Tabs'
 import { plural } from '../lib/format'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
+import { useViewing } from '../store/useViewAsStore'
 import { AgendaItemCard } from './AgendaItemCard'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
 import { MyParts } from './MyParts'
@@ -43,6 +45,7 @@ export function PortalAgenda() {
 }
 
 function Coming() {
+  const viewing = useViewing()
   const { items, toAnswer } = useMyAgenda()
   return (
     <div className="space-y-8">
@@ -80,11 +83,26 @@ function Coming() {
         </div>
       </section>
 
-      <RemindersSection />
+      {viewing ? (
+        <section>
+          <h2 className="mb-3 font-semibold">Mes notifications</h2>
+          <Card className="p-4">
+            <Masked />
+          </Card>
+        </section>
+      ) : (
+        <RemindersSection />
+      )}
 
       <section>
         <h2 className="mb-3 font-semibold">Dans l’agenda de mon téléphone</h2>
-        <CalendarSubscriptionCard />
+        {viewing ? (
+          <Card className="p-4">
+            <Masked />
+          </Card>
+        ) : (
+          <CalendarSubscriptionCard />
+        )}
       </section>
     </div>
   )

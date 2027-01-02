@@ -26,7 +26,7 @@ function Dialog({ onClose, title, children, footer, size = 'md' }: Props) {
 
   return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px] sm:pt-[8vh]"
+      className="fixed inset-x-0 top-(--banner,0px) bottom-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 backdrop-blur-[2px] sm:pt-[8vh]"
       style={accent}
       onMouseDown={onClose}
     >

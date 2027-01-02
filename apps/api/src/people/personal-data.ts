@@ -300,6 +300,6 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
       traiteLe: instant(r.reviewedAt),
     })),
     // An old line may have a type that no longer exists: written as stored.
-    journalDeSesActions: journal.map((j) => ({ date: instant(j.createdAt), action: ACTION[j.action], objet: TYPE_LABEL[j.type as JournalType] ?? j.type })),
+    journalDeSesActions: journal.map((j) => ({ date: instant(j.createdAt), action: j.type === 'viewAs' ? 'consultation' : ACTION[j.action], objet: TYPE_LABEL[j.type as JournalType] ?? j.type })),
   }
 }

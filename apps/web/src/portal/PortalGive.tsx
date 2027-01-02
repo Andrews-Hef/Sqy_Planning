@@ -3,16 +3,19 @@ import { useMemo } from 'react'
 import { Navigate } from 'react-router-dom'
 import { ButtonLink } from '../components/ui/Button'
 import { Card, CardHeader } from '../components/ui/Card'
+import { Masked } from '../components/ui/Masked'
 import { dayFormatter, todayIn } from '../lib/churchTime'
 import { formatEuro, formatEuroExact, formatShortDate } from '../lib/format'
 import { FUNDS } from '../modules/giving/givingMeta'
 import { useAppStore } from '../store/useAppStore'
+import { useViewing } from '../store/useViewAsStore'
 
 export function PortalGive() {
   const me = useAppStore((s) => s.currentUserId)
   const donations = useAppStore((s) => s.donations)
   const donationUrl = useAppStore((s) => s.organization.donationUrl)
 
+  const viewing = useViewing()
   const timeZone = useAppStore((s) => s.timeZone)
   const year = todayIn(timeZone).slice(0, 4)
 
@@ -39,6 +42,13 @@ export function PortalGive() {
           Faire un don
         </ButtonLink>
       </Card>
+
+      {viewing && (
+        <Card className="space-y-2 p-5">
+          <h2 className="font-semibold">Mes dons</h2>
+          <Masked />
+        </Card>
+      )}
 
       {/* Gifts recorded before (or by an admin): only shown when there are some. */}
       {mine.length > 0 && (

@@ -8,6 +8,7 @@ import type {
   AuthResponse,
   CalendarSubscription,
   CalendarSubscriptionLink,
+  ViewAsSession,
   InvitationInfo,
   Directory,
   DirectoryChoices,
@@ -88,8 +89,9 @@ import type {
   PathwayStep,
 } from '@rassemble/shared'
 import { sessionKey } from './sessionKey'
-import { useAuthStore } from '../store/useAuthStore'
+import { currentAccess, useAuthStore } from '../store/useAuthStore'
 import { useConnectionStore } from '../store/useConnectionStore'
+import { useViewAsStore } from '../store/useViewAsStore'
 import type { Changes } from './changes'
 import type { Period } from './period'
 import { ApiError, ConnectionError, readBody, readLimit, send, toApiError } from './http'
@@ -108,11 +110,12 @@ export const setSocketId = (id: string | undefined) => {
 }
 
 async function request<T>(method: string, path: string, body?: unknown, retry = true): Promise<T> {
-  const session = useAuthStore.getState().session
+  const session = currentAccess()
+  const { view, end } = useViewAsStore.getState()
   const token = session?.accessToken
   // A response (or a retry after a 401) cannot cross a change of account or effective rights.
   const checkSession = () => {
-    if (session && sessionKey(useAuthStore.getState().session?.user) !== sessionKey(session.user)) {
+    if (session && sessionKey(currentAccess()?.user) !== sessionKey(session.user)) {
       throw new ApiError('Session expirée, reconnectez-vous', 401)
     }
   }
@@ -123,7 +126,7 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
   }
   const res = await send(path, {
     method,
-    ...(path.startsWith('/department-requests') && { cache: 'no-store' as const }),
+    ...((view || path.startsWith('/department-requests')) && { cache: 'no-store' as const }),
     headers: {
       // The browser writes the type of a form itself, with its separator.
       ...(body !== undefined && !(body instanceof FormData) && { 'content-type': 'application/json' }),
@@ -135,6 +138,12 @@ async function request<T>(method: string, path: string, body?: unknown, retry = 
   }).catch(interrupted)
 
   checkSession()
+  // Never renewed: back to the super-admin's own account.
+  if (res.status === 401 && view) {
+    setInterrupted(false)
+    end(view)
+    throw await toApiError(res)
+  }
   // Expired access token: refresh once, then replay.
   if (res.status === 401 && retry) {
     const outcome = await useAuthStore.getState().refresh()
@@ -279,6 +288,7 @@ export const api = {
     setPastoralAccess: (id: string, seesPastoral: boolean) => request<Account>('PUT', `/accounts/${id}/pastoral`, { seesPastoral }),
     newLink: (id: string) => post<{ account: Account; link: AccountLink }>(`/accounts/${id}/link`),
     remove: (id: string) => del(`/accounts/${id}`),
+    viewAs: (id: string) => post<ViewAsSession>(`/accounts/${id}/view-as`),
   },
 
   accessRoles: {

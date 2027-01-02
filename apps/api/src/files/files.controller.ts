@@ -5,6 +5,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { Transform } from 'class-transformer'
 import { IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
 import { CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { lockFiles, lockRow } from '../common/locks'
 import { toStoredFile } from '../common/mappers'
 import { createOnce } from '../common/once'
@@ -126,6 +127,7 @@ export class GroupFilesController {
 export class FilesController {
   constructor(private readonly service: FilesService) {}
 
+  @VisibleAs()
   @Get(':id')
   @Header('Cache-Control', 'private, no-store')
   @Header('X-Content-Type-Options', 'nosniff')

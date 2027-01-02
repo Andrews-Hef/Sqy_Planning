@@ -12,6 +12,7 @@ import { updated } from '../common/updated'
 import type * as db from '../generated/prisma/client'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { ViewAsController, ViewAsService } from './view-as.controller'
 
 const ROLES = ['admin', 'member'] as const
 
@@ -239,5 +240,5 @@ export class AccountsController {
   }
 }
 
-@Module({ controllers: [AccountsController], providers: [AccountsService] })
+@Module({ controllers: [AccountsController, ViewAsController], providers: [AccountsService, ViewAsService] })
 export class AccountsModule {}
