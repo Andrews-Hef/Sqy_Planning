@@ -34,6 +34,7 @@ const fields = dtos.flatMap((dto) => [...new Set(rulesOf(dto).map((r) => r.prope
  */
 const CLEARABLE = [
   'CreateAnnouncementDto.eventDate',
+  'CreateAnnouncementDto.eventId',
   'CreateAnnouncementDto.eventTime',
   'CreateArrangementDto.tempo',
   'CreateAutomationDto.assigneeId',
@@ -84,6 +85,7 @@ const CLEARABLE = [
   'RoleLeadDto.personId',
   'ServicePreferenceDto.maxPerMonth',
   'UpdateAnnouncementDto.eventDate',
+  'UpdateAnnouncementDto.eventId',
   'UpdateAnnouncementDto.eventTime',
   'UpdateArrangementDto.tempo',
   'UpdateAutomationDto.assigneeId',

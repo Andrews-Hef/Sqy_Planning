@@ -118,7 +118,7 @@ export function RequestCompose({ desk, onSent }: { desk: RequestDesk; onSent: ()
             <Mail className="mt-0.5 size-5 shrink-0 text-(--accent)" aria-hidden />
             <div className="space-y-1 text-sm">
               <p className="font-medium">Vous souhaitez proposer une annonce à diffuser ?</p>
-              <Link to="/portal/announcements" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">Ouvrir le formulaire d’annonce <ArrowRight className="size-4" aria-hidden /></Link>
+              <Link to="/portal/news" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">Aller aux actualités, puis « Proposer » <ArrowRight className="size-4" aria-hidden /></Link>
             </div>
           </Card>
         </div>
@@ -232,7 +232,7 @@ export function RequestSummary({ draft, desk }: { draft: RequestDraft; desk: Req
           </Card>
         )
       })}
-      <p className="rounded-2xl border border-line bg-white p-3 text-sm text-ink-soft">L’acceptation d’une demande ne crée aucune réservation ni diffusion automatique. Pour diffuser une annonce, utilisez le <Link to="/portal/announcements" className="font-semibold text-(--accent) hover:underline">formulaire d’annonce</Link>.</p>
+      <p className="rounded-2xl border border-line bg-white p-3 text-sm text-ink-soft">L’acceptation d’une demande ne crée aucune réservation ni diffusion automatique. Pour diffuser une annonce, ouvrez les <Link to="/portal/news" className="font-semibold text-(--accent) hover:underline">actualités</Link>, puis « Proposer ».</p>
     </div>
   )
 }

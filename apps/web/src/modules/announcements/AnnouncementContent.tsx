@@ -8,8 +8,6 @@ import { eventLine, safeLink } from './announcementUtils'
  * Text is rendered as plain text (React escapes it), line breaks kept.
  */
 export function AnnouncementContent({ announcement: a, badge }: { announcement: PublicAnnouncement & { contact?: string }; badge?: ReactNode }) {
-  const event = eventLine(a)
-  const link = safeLink(a.link)
   return (
     <>
       <div className="flex flex-wrap items-start gap-2">
@@ -17,19 +15,27 @@ export function AnnouncementContent({ announcement: a, badge }: { announcement: 
         {badge}
       </div>
       <p className="mt-1 text-sm break-words whitespace-pre-line">{a.body}</p>
-      <ul className="mt-3 space-y-1 text-sm text-ink-soft empty:hidden">
-        {event && <Detail icon={CalendarDays}>{event}</Detail>}
-        {a.audience && <Detail icon={Users}>{a.audience}</Detail>}
-        {a.contact && <Detail icon={Phone}>Contact : {a.contact}</Detail>}
-        {link && (
-          <Detail icon={ExternalLink}>
-            <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-(--accent) hover:underline">
-              {link}
-            </a>
-          </Detail>
-        )}
-      </ul>
+      <AnnouncementDetails announcement={a} event={eventLine(a)} />
     </>
+  )
+}
+
+/** When and where (`event`), for whom, whom to ask, and the link: nothing without any. */
+export function AnnouncementDetails({ announcement: a, event }: { announcement: PublicAnnouncement & { contact?: string }; event?: string }) {
+  const link = safeLink(a.link)
+  return (
+    <ul className="mt-3 space-y-1 text-sm text-ink-soft empty:hidden">
+      {event && <Detail icon={CalendarDays}>{event}</Detail>}
+      {a.audience && <Detail icon={Users}>{a.audience}</Detail>}
+      {a.contact && <Detail icon={Phone}>Contact : {a.contact}</Detail>}
+      {link && (
+        <Detail icon={ExternalLink}>
+          <a href={link} target="_blank" rel="noopener noreferrer nofollow" className="break-all text-(--accent) hover:underline">
+            {link}
+          </a>
+        </Detail>
+      )}
+    </ul>
   )
 }
 

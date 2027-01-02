@@ -4,6 +4,7 @@ import { announcementDigest, projectionText } from './announcementUtils'
 
 const announcement = (overrides: Partial<Announcement> = {}): Announcement => ({
   id: '1',
+  kind: 'information',
   title: 'Rencontre',
   body: 'Bienvenue à tous.',
   startDate: '2026-12-20',

@@ -81,6 +81,7 @@ export const calendarActions: Slice<CalendarActions> = ({ set, get, sync }) => {
         events: s.events.filter((e) => e.id !== id),
         registrations: s.registrations.filter((r) => r.eventId !== id),
         headcounts: s.headcounts.filter((h) => h.eventId !== id),
+        announcements: s.announcements.filter((a) => a.eventId !== id),
         eventRequests: s.eventRequests.map((r) => (r.eventId === id ? { ...r, eventId: undefined } : r)),
       }))
     },

@@ -41,12 +41,14 @@ import { createOnce, replayed } from '../common/once'
 import { checkPrevious } from '../common/previous'
 import { checkOwnPending, REASON_MAX, RefusalDto, removeRequest, reviewColumns, tooLong, trim } from '../common/requests'
 import { checkNewLink, IsWebLink } from '../common/web-link'
+import { wallClock } from '../groups/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { changesForMembers } from './rules'
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
+const KINDS = ['information', 'priere'] as const
 const CHANNELS = ['culte', 'portail', 'site'] as const
 
 /** Lengths, shared with the forms. */
@@ -59,6 +61,9 @@ export class CreateAnnouncementDto {
   @Matches(DAY, { message: 'Date de début invalide.' }) startDate: string
   @Matches(DAY, { message: 'Date de fin invalide.' }) endDate: string
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'La personne à contacter est obligatoire.' }) @MaxLength(LIMITS.contact, { message: tooLong }) contact: string
+  @IsOptional() @IsIn(KINDS) kind?: (typeof KINDS)[number]
+  /** Those who manage announcements only. Its date, time and place replace those sent. null: no longer about it. */
+  @Clearable() @IsString() @MaxLength(64) eventId?: string | null
   /** null clears it. */
   @Clearable() @Matches(DAY, { message: 'Date de l’événement invalide.' }) eventDate?: string | null
   @Clearable() @Matches(TIME, { message: 'Heure invalide.' }) eventTime?: string | null
@@ -114,8 +119,23 @@ function columns(dto: Partial<Fields>, current?: { startDate: string; endDate: s
     ...(e !== undefined && { endDate: new Date(e) }),
     ...(ed !== undefined && { eventDate: ed ? new Date(ed) : null }),
     ...((et !== undefined || ed === null) && { eventTime: eventTime || null }),
-  } satisfies Prisma.AnnouncementUpdateInput
+  } satisfies Prisma.AnnouncementUncheckedUpdateInput
 }
+
+/** What an announcement takes from the event it is about. */
+export const fromEvent = (event: { start: Date; location: string }) => {
+  const { date, time } = wallClock(event.start)
+  return { eventDate: date, eventTime: time, location: event.location }
+}
+
+/** Held, so that it is neither moved nor removed meanwhile: always before the announcement, as when an event is saved. */
+async function eventFields(tx: Prisma.TransactionClient, id: string) {
+  const [event] = await tx.$queryRaw<{ start: Date; location: string }[]>`SELECT "start", "location" FROM "events" WHERE "id" = ${id} FOR SHARE`
+  if (!event) throw new NotFoundException('Cet événement n’est plus dans l’agenda.')
+  return fromEvent(event)
+}
+
+const NO_LINK = 'Seuls les responsables des annonces peuvent choisir un événement de l’agenda.'
 
 const day = (d: Date) => d.toISOString().slice(0, 10)
 
@@ -128,9 +148,10 @@ export class AnnouncementsService {
     const { id, accept, ...fields } = dto
     const managed = can(user, 'announcements')
     if (accept && !managed) throw new ForbiddenException('Vous n’avez pas le droit d’accepter une annonce.')
+    if (fields.eventId && !managed) throw new ForbiddenException(NO_LINK)
     if (!managed && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
     const accepted = managed && accept === true
-    const data: Prisma.AnnouncementUncheckedCreateInput = {
+    const data = (fields: Fields): Prisma.AnnouncementUncheckedCreateInput => ({
       ...columns(fields),
       id,
       title: fields.title,
@@ -142,11 +163,11 @@ export class AnnouncementsService {
       authorId: user.personId,
       status: accepted ? 'accepted' : 'pending',
       reviewedAt: accepted ? new Date() : null,
-    }
+    })
     return createOnce(
       this.prisma,
       { user, kind: 'announcement', request: dto },
-      async (tx) => toAnnouncement(await tx.announcement.create({ data })),
+      async (tx) => toAnnouncement(await tx.announcement.create({ data: data(fields.eventId ? { ...fields, ...(await eventFields(tx, fields.eventId)) } : fields) })),
       async (tx, id) => {
         const row = await tx.announcement.findUnique({ where: { id } })
         return row && toAnnouncement(row)
@@ -158,7 +179,9 @@ export class AnnouncementsService {
   async update(user: AuthUser, id: string, dto: UpdateAnnouncementDto) {
     const { id: _id, previous: _previous, accept, ...fields } = dto
     if (accept !== undefined) throw new BadRequestException('Utilisez l’acceptation ou le refus pour changer l’état.')
+    if (fields.eventId && !can(user, 'announcements')) throw new ForbiddenException(NO_LINK)
     return this.prisma.$transaction(async (tx) => {
+      if (fields.eventId) Object.assign(fields, await eventFields(tx, fields.eventId))
       // A review waits until the end: a member never changes a request already accepted or refused.
       await lockRow(tx, 'announcements', id)
       const current = await tx.announcement.findUnique({ where: { id } })
@@ -168,6 +191,9 @@ export class AnnouncementsService {
         if (fields.endDate && fields.endDate < today()) throw new BadRequestException('La date de fin de diffusion est déjà passée.')
       }
       if (checkPrevious(dto, toAnnouncement(current))) return replayed(toAnnouncement(current))
+      if (current.eventId && fields.eventId === undefined && (fields.eventDate !== undefined || fields.eventTime !== undefined || fields.location !== undefined)) {
+        throw new BadRequestException('La date, l’heure et le lieu viennent de l’événement : changez-les dans l’agenda.')
+      }
       checkNewLink(fields.link, current.link, 'https')
       const data = columns(fields, {
         startDate: day(current.startDate),

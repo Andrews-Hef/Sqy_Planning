@@ -741,8 +741,13 @@ export interface EventRequest extends ReviewedRequest {
 export type AnnouncementChannel = 'culte' | 'portail' | 'site'
 
 /** An announcement proposed by a member (or created by a manager). */
+export type AnnouncementKind = 'information' | 'priere'
+
 export interface Announcement extends ReviewedRequest {
   id: string
+  kind: AnnouncementKind
+  /** The calendar event it is about: the date, time and place below are then the event's own. */
+  eventId?: string
   title: string
   body: string
   /** First and last day it is shown (YYYY-MM-DD, both included). */

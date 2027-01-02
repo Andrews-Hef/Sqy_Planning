@@ -1,9 +1,15 @@
-import type { Announcement, AnnouncementChannel } from '@rassemble/shared'
+import type { Announcement, AnnouncementChannel, AnnouncementKind } from '@rassemble/shared'
 import type { AnnouncementInput } from '../../lib/api'
+import { addDays } from '../../lib/churchTime'
 import { formatLongDate } from '../../lib/format'
 
 /** Same limits as the API (CreateAnnouncementDto). */
 export const LIMITS = { title: 120, body: 2000, contact: 200, location: 200, audience: 200, link: 500 } as const
+
+export const KINDS: { id: AnnouncementKind; label: string }[] = [
+  { id: 'information', label: 'Information ou demande' },
+  { id: 'priere', label: 'Sujet de prière' },
+]
 
 export const CHANNELS: { id: AnnouncementChannel; label: string }[] = [
   { id: 'culte', label: 'Pendant le culte' },
@@ -14,6 +20,8 @@ export const CHANNEL_LABEL: Record<AnnouncementChannel, string> = { culte: 'Cult
 
 /** What its author wrote, without the review. */
 export const announcementInput = (a: Announcement): AnnouncementInput => ({
+  kind: a.kind,
+  eventId: a.eventId,
   title: a.title,
   body: a.body,
   startDate: a.startDate,
@@ -26,6 +34,17 @@ export const announcementInput = (a: Announcement): AnnouncementInput => ({
   link: a.link,
   channels: a.channels,
 })
+
+/**
+ * The next of a series, such as the families prayed for each week: same text to change, shown as long, from the
+ * day after the last one or from today. Its date is left out: it was the previous one's.
+ */
+export function nextOf(a: Announcement, today: string): AnnouncementInput {
+  const after = addDays(a.endDate, 1)
+  const startDate = after > today ? after : today
+  const length = (Date.parse(a.endDate) - Date.parse(a.startDate)) / 86_400_000
+  return { ...announcementInput(a), startDate, endDate: addDays(startDate, length), eventId: undefined, eventDate: undefined, eventTime: undefined }
+}
 
 /** Shown on `day`: accepted, for the portal (or another channel), first and last day included (same rule as the API). */
 export const isShownOn = (a: Announcement, day: string, channel: AnnouncementChannel = 'portail') =>

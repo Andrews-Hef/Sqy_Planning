@@ -101,6 +101,8 @@ describe('mises à jour', () => {
 
 const row = (over: Partial<db.Announcement> = {}): db.Announcement => ({
   id: 'a1',
+  kind: 'information',
+  eventId: null,
   title: 'Titre',
   body: 'Texte',
   startDate: new Date('2026-12-20'),

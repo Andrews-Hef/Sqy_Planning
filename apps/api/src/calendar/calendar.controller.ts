@@ -20,6 +20,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator'
+import { fromEvent } from '../announcements/announcements.controller'
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { holdPeople, lockBookings, lockChildCodes, lockEvent, lockRow } from '../common/locks'
@@ -95,6 +96,13 @@ class ChildCodeDto {
 
 class PickupDto {
   @Transform(trim) @IsString() @IsNotEmpty({ message: 'Indiquez à qui l’enfant est remis.' }) @MaxLength(100) pickedUpBy: string
+}
+
+/** The announcements of an event follow it; members are told that those already published have changed. */
+async function moveAnnouncements(tx: Prisma.TransactionClient, eventId: string, { eventDate, ...rest }: ReturnType<typeof fromEvent>) {
+  const data = { ...rest, eventDate: new Date(eventDate) }
+  await tx.announcement.updateMany({ where: { eventId, status: 'accepted' }, data: { ...data, changedAt: new Date() } })
+  await tx.announcement.updateMany({ where: { eventId, status: { not: 'accepted' } }, data })
 }
 
 const NO_CHECK_IN = 'Pointage introuvable'
@@ -213,6 +221,8 @@ export class CalendarService {
         },
       })
       await checkCountedDate(tx, { eventId: id }, startDate)
+      const location = dto.location ?? current.location
+      if (startDate.getTime() !== current.start.getTime() || location !== current.location) await moveAnnouncements(tx, id, fromEvent({ start: startDate, location }))
       // More seats may now be available for people on the waiting list.
       await this.registrations.promote(tx, id)
       return this.load(tx, id)

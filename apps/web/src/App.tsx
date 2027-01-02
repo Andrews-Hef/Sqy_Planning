@@ -11,10 +11,9 @@ import { PortalGive } from './portal/PortalGive'
 import { PortalGroup, PortalGroups } from './portal/PortalGroups'
 import { PortalHome } from './portal/PortalHome'
 import { PortalLayout } from './portal/PortalLayout'
-import { PortalAnnouncements } from './portal/PortalAnnouncements'
-import { PortalEvents } from './portal/PortalEvents'
+import { PortalAgenda } from './portal/PortalAgenda'
+import { PortalNews } from './portal/PortalNews'
 import { RequestDeskPage } from './portal/RequestDeskPage'
-import { PortalSchedule } from './portal/PortalSchedule'
 import { PublicPage } from './public/PublicPage'
 import { sessionKey } from './lib/sessionKey'
 import { useFocusKeeper } from './lib/useFocusKeeper'
@@ -58,15 +57,18 @@ export default function App() {
       <Routes>
         <Route path="portal" element={<PortalLayout />}>
           <Route index element={<PortalHome />} />
-          <Route path="schedule" element={<PortalSchedule />} />
-          <Route path="events" element={<PortalEvents />} />
+          <Route path="agenda" element={<PortalAgenda />} />
+          <Route path="news" element={<PortalNews />} />
           <Route path="groups" element={<PortalGroups />} />
           <Route path="groups/:groupId" element={<PortalGroup />} />
           <Route path="directory" element={<PortalDirectory />} />
           <Route path="give" element={<PortalGive />} />
           <Route path="forms/:formId" element={<PortalForm />} />
           <Route path="requests" element={<RequestDeskPage />} />
-          <Route path="announcements" element={<PortalAnnouncements />} />
+          {/* Former addresses: bookmarks, and notifications sent to a device not updated yet. */}
+          <Route path="schedule" element={<Navigate to="/portal/agenda" replace />} />
+          <Route path="announcements" element={<Navigate to="/portal/news" replace />} />
+          <Route path="events" element={<Navigate to="/portal/news?show=events" replace />} />
         </Route>
         {/* Everything else is the back office: members are sent to their portal. */}
         <Route path="*" element={isAdmin || delegated ? <AdminArea /> : <Navigate to="/portal" replace />} />

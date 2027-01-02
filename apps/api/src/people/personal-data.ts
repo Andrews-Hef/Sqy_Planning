@@ -57,6 +57,7 @@ export const PERSONAL_DATA_SELECT = {
   donations: { select: { amount: true, fund: true, method: true, date: true, recurring: true }, orderBy: { date: 'asc' } },
   announcements: {
     select: {
+      kind: true,
       title: true,
       body: true,
       startDate: true,
@@ -269,6 +270,7 @@ export function personalData(p: PersonalDataRow, journal: JournalRow[], audience
     presences: p.checkIns.map((c) => ({ evenement: c.eventName, date: instant(c.date), arriveeEnregistreeLe: instant(c.checkedInAt), ...(c.childLeftAt && { enfantPartiLe: instant(c.childLeftAt), remisSansCodeA: c.childPickedUpBy || null }) })),
     dons: seesDonations ? p.donations.map((d) => ({ montantEnEuros: Number(d.amount), fonds: d.fund, moyen: d.method, date: instant(d.date), regulier: d.recurring })) : DONATIONS_HIDDEN,
     annonces: p.announcements.map((a) => ({
+      type: a.kind === 'priere' ? 'Sujet de prière' : 'Information',
       titre: a.title,
       texte: a.body,
       diffusionDu: day(a.startDate),

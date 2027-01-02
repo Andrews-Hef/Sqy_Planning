@@ -531,6 +531,8 @@ export const toEventRequest = (r: db.EventRequest): EventRequest => ({
 
 export const toAnnouncement = (a: db.Announcement): Announcement => ({
   id: a.id,
+  kind: a.kind,
+  eventId: opt(a.eventId),
   title: a.title,
   body: a.body,
   startDate: day(a.startDate),
