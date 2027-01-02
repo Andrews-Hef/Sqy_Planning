@@ -1,4 +1,5 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post, Put } from '@nestjs/common'
+import { PartialType } from '@nestjs/swagger'
 import type { Account, AccountLink, AuthUser } from '@rassemble/shared'
 import { Type } from 'class-transformer'
 import { ArrayUnique, IsArray, IsBoolean, IsDefined, IsEmail, IsIn, IsObject, IsOptional, IsString, Matches, ValidateNested } from 'class-validator'
@@ -12,10 +13,15 @@ import { updated } from '../common/updated'
 import type * as db from '../generated/prisma/client'
 import { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
+import { ViewAsController, ViewAsService } from './view-as.controller'
 
 const ROLES = ['admin', 'member'] as const
 
-class CreateAccountDto {
+class AccessRoleIdsDto {
+  @IsArray() @ArrayUnique() @IsString({ each: true }) @Matches(/^[\w-]{1,64}$/, { each: true }) accessRoleIds: string[]
+}
+
+class CreateAccountDto extends PartialType(AccessRoleIdsDto) {
   @IsString() personId: string
   @IsEmail({}, { message: 'Adresse e-mail invalide' }) email: string
   @IsIn(ROLES) role: (typeof ROLES)[number]
@@ -24,10 +30,6 @@ class CreateAccountDto {
 class UpdateAccountDto {
   @IsOptional() @IsEmail({}, { message: 'Adresse e-mail invalide' }) email?: string
   @IsOptional() @IsIn(ROLES) role?: (typeof ROLES)[number]
-}
-
-class AccessRoleIdsDto {
-  @IsArray() @ArrayUnique() @IsString({ each: true }) @Matches(/^[\w-]{1,64}$/, { each: true }) accessRoleIds: string[]
 }
 
 export class AssignAccessRolesDto extends AccessRoleIdsDto {
@@ -60,6 +62,8 @@ export const toAccount = (u: db.User & { accessRoles?: { id: string }[] }): Acco
 const HAS_ACCESS = 'Cette personne a déjà un accès'
 const EMAIL_TAKEN = 'Cette adresse e-mail est déjà utilisée par un autre compte'
 
+const MEMBERS_ONLY = 'Les rôles délégués sont réservés aux comptes membres.'
+
 const isDuplicate = (err: unknown): err is Prisma.PrismaClientKnownRequestError => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
 
 /** Maps unique-constraint violations to a readable 409. */
@@ -69,6 +73,13 @@ function rethrowConflict(err: unknown): never {
     throw new ConflictException(JSON.stringify(err.meta)?.includes('personId') ? HAS_ACCESS : EMAIL_TAKEN)
   }
   throw err
+}
+
+/** The delegated roles to give, once lockAccessRoles is held: one removed meanwhile is refused. */
+async function existingRoles(tx: Prisma.TransactionClient, ids: string[]) {
+  const roles = ids.length ? await tx.accessRole.findMany({ where: { id: { in: ids } }, select: { id: true } }) : []
+  if (roles.length !== ids.length) throw new ConflictException('Un rôle sélectionné n’existe plus. Rechargez la page et choisissez de nouveau les rôles.')
+  return roles
 }
 
 /** Call it before an access is removed or lowered: someone else must still be able to run the app. */
@@ -88,15 +99,21 @@ export class AccountsService {
     return user
   }
 
-  /** Create an access for a person: no password yet, an invitation link instead. */
+  /** Create an access for a person, with its delegated roles if any: no password yet, an invitation link instead. */
   async create(dto: CreateAccountDto): Promise<{ account: Account; link: AccountLink }> {
     const person = await this.prisma.person.findUnique({ where: { id: dto.personId }, select: { id: true } })
     if (!person) throw new NotFoundException('Personne introuvable')
     const { token, hash } = newLinkToken()
     const expiresAt = new Date(Date.now() + INVITE_TTL_MS)
-    const user = await this.prisma.user
-      .create({
-        data: { personId: dto.personId, email: dto.email.trim().toLowerCase(), role: dto.role, inviteTokenHash: hash, inviteExpiresAt: expiresAt },
+    const accessRoleIds = dto.accessRoleIds ?? []
+    if (accessRoleIds.length && dto.role !== 'member') throw new BadRequestException(MEMBERS_ONLY)
+    const user = await this.prisma
+      .$transaction(async (tx) => {
+        await lockAccessRoles(tx)
+        return tx.user.create({
+          data: { personId: dto.personId, email: dto.email.trim().toLowerCase(), role: dto.role, inviteTokenHash: hash, inviteExpiresAt: expiresAt, accessRoles: { connect: await existingRoles(tx, accessRoleIds) } },
+          include: ACCOUNT_INCLUDE,
+        })
       })
       .catch(async (err: unknown) => {
         // The first answer was lost, and the link with it: only its hash is kept.
@@ -143,16 +160,14 @@ export class AccountsService {
       await lockAccount(tx, id)
       const user = await this.get(id, tx)
       if (user.id === actor.id) throw new BadRequestException('Vous ne pouvez pas modifier vos propres rôles délégués.')
-      if (user.role !== 'member') throw new BadRequestException('Les rôles délégués sont réservés aux comptes membres.')
+      if (user.role !== 'member') throw new BadRequestException(MEMBERS_ONLY)
       const accessRoleIds = [...dto.accessRoleIds].sort()
       const sent = { accessRoleIds, previous: { accessRoleIds: [...dto.previous.accessRoleIds].sort() } }
       const current = toAccount(user)
       if (checkPrevious(sent, current)) return replayed(current)
-      const count = await tx.accessRole.count({ where: { id: { in: accessRoleIds } } })
-      if (count !== accessRoleIds.length) throw new ConflictException('Un rôle sélectionné n’existe plus. Rechargez la page et choisissez de nouveau les rôles.')
       return toAccount(updated(await tx.user.update({
         where: { id },
-        data: { accessRoles: { set: accessRoleIds.map((id) => ({ id })) }, tokenVersion: { increment: 1 } },
+        data: { accessRoles: { set: await existingRoles(tx, accessRoleIds) }, tokenVersion: { increment: 1 } },
         include: ACCOUNT_INCLUDE,
       })))
     })
@@ -239,5 +254,5 @@ export class AccountsController {
   }
 }
 
-@Module({ controllers: [AccountsController], providers: [AccountsService] })
+@Module({ controllers: [AccountsController, ViewAsController], providers: [AccountsService, ViewAsService] })
 export class AccountsModule {}

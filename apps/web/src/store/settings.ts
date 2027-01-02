@@ -1,9 +1,10 @@
 import type { Account, AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
-import { api, type AccessRoleInput } from '../lib/api'
+import { api, type AccessRoleInput, type AccountInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
 import { put, uid, type Slice } from './slice'
 import { useAuthStore } from './useAuthStore'
+import { useViewAsStore } from './useViewAsStore'
 
 /** Church information, public page and accounts. */
 export interface SettingsActions {
@@ -13,7 +14,7 @@ export interface SettingsActions {
   updatePublicPage: (patch: Changes<PublicPageSettings>) => Promise<void>
 
   // Accounts (admin). Not optimistic: the server creates the one-time link.
-  createAccount: (input: { personId: string; email: string; role: Role }) => Promise<AccountLink>
+  createAccount: (input: AccountInput) => Promise<AccountLink>
   updateAccount: (id: string, patch: { email?: string; role?: Role }) => Promise<void>
   /** Who sees the gifts. */
   setDonationsAccess: (id: string, seesDonations: boolean) => Promise<void>
@@ -21,6 +22,8 @@ export interface SettingsActions {
   setPastoralAccess: (id: string, seesPastoral: boolean) => Promise<void>
   newAccountLink: (id: string) => Promise<AccountLink>
   removeAccount: (id: string) => Promise<void>
+  /** Shows the app as this person sees it, read only. `name`: theirs, for the banner. */
+  viewAs: (id: string, name: string) => Promise<void>
 
   // Delegated access (super-admin only).
   addAccessRole: (input: AccessRoleInput, id?: string) => Promise<void>
@@ -68,6 +71,7 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
       await api.accounts.remove(id)
       set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
     },
+    viewAs: async (id, name) => useViewAsStore.getState().start(await api.accounts.viewAs(id), name),
     addAccessRole: async (input, id = uid()) => {
       const role = await api.accessRoles.create({ ...input, id })
       set((s) => ({ accessRoles: put(s.accessRoles, role) }))

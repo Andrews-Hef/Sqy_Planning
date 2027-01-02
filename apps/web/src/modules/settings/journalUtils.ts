@@ -1,7 +1,7 @@
 import type { JournalAction, JournalEntry, JournalFilters, JournalType } from '@rassemble/shared'
 import { addDays, zonedInstant } from '../../lib/churchTime'
 
-export const ACTION_LABEL: Record<JournalAction, string> = {
+const ACTION_LABEL: Record<JournalAction, string> = {
   create: 'Création',
   update: 'Modification',
   delete: 'Suppression',
@@ -53,7 +53,11 @@ const TYPE_LABEL: Record<JournalType, string> = {
   task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',
+  viewAs: 'Application vue comme une autre personne',
 }
+
+/** « Voir comme » is kept as an export: an admin reading through someone's account. */
+export const actionLabel = ({ action, type }: Pick<JournalEntry, 'action' | 'type'>) => (type === 'viewAs' ? 'Consultation' : ACTION_LABEL[action])
 
 /** An old line may have a type that no longer exists: shown as stored. */
 export const typeLabel = (type: JournalType): string => TYPE_LABEL[type] ?? type
@@ -68,6 +72,7 @@ export const authorLabel = ({ author }: Pick<JournalEntry, 'author'>) => (author
 
 const PAGES: Partial<Record<JournalType, string>> = {
   person: '/people/',
+  viewAs: '/people/',
   personList: '/people?list=',
   pathway: '/people/pathways?parcours=',
   plan: '/services/plans/',

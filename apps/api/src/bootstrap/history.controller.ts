@@ -2,6 +2,7 @@ import { Controller, Get, Param } from '@nestjs/common'
 import type { AuthUser, HistoryData } from '@rassemble/shared'
 import { allAnnouncementsWhere, ANNOUNCEMENTS_ORDER, isOver } from '../announcements/rules'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { EVENT_INCLUDE, FOLLOW_UP_INCLUDE, MEETING_INCLUDE, NOTE_INCLUDE, PLAN_INCLUDE, seatCounts, toAnnouncementFor, toCheckIn, toDonation, toEvent, toFollowUp, toGroupMeetingFor, toGroupMessage, toHistoricalPlanFor, toPastoralNote, toPlan, toRegistration, toSongLyrics, toTask, toUnavailability } from '../common/mappers'
 import type { Prisma } from '../generated/prisma/client'
@@ -34,6 +35,7 @@ export class HistoryController {
 
   /** With everyone's unavailabilities for those who schedule: an old plan warns of them too. */
   @Delegate('planning', 'songs', 'teams', 'attendance', 'events')
+  @VisibleAs()
   @Get('plans')
   async plans(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
     const [plans, unavailabilities] = await Promise.all([
@@ -44,6 +46,7 @@ export class HistoryController {
   }
 
   @Delegate('events', 'attendance')
+  @VisibleAs()
   @Get('events')
   async events(): Promise<Partial<HistoryData>> {
     return { events: await this.readEvents() }
@@ -56,6 +59,7 @@ export class HistoryController {
 
   /** Open to every account (no role asked): members read those of the portal, without the contact (often a name and a number) once over. */
   @Roles()
+  @VisibleAs()
   @Get('announcements')
   async announcements(@CurrentUser() user: AuthUser): Promise<Partial<HistoryData>> {
     const rows = await this.prisma.announcement.findMany({ where: allAnnouncementsWhere(user), orderBy: ANNOUNCEMENTS_ORDER })
@@ -66,12 +70,14 @@ export class HistoryController {
 
   /** The follow-ups of one pathway, those over included. */
   @Delegate('pathways')
+  @VisibleAs()
   @Get('pathways/:id')
   async pathway(@Param('id') pathwayId: string): Promise<Partial<HistoryData>> {
     return { pathwayFollowUps: await this.readFollowUps({ pathwayId }) }
   }
 
   @Delegate('events', 'attendance')
+  @VisibleAs()
   @Get('events/:id')
   async event(@CurrentUser() user: AuthUser, @Param('id') eventId: string): Promise<Partial<HistoryData>> {
     const [events, checkIns, registrations] = await Promise.all([
@@ -98,6 +104,7 @@ export class HistoryController {
 
   /** The lyrics /bootstrap leaves out, for those who may read the whole library. */
   @Delegate('songs', 'planning')
+  @VisibleAs()
   @Get('songs/:id')
   async song(@Param('id') id: string): Promise<Partial<HistoryData>> {
     return { songLyrics: await this.readLyrics({ id }) }
@@ -105,6 +112,7 @@ export class HistoryController {
 
   /** The same for every song of a plan, in one request. */
   @Delegate('songs', 'planning')
+  @VisibleAs()
   @Get('plans/:id/songs')
   async planSongs(@Param('id') planId: string): Promise<Partial<HistoryData>> {
     return { songLyrics: await this.readLyrics({ planItems: { some: { planId } } }) }

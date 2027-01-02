@@ -5,7 +5,7 @@ import { Button } from '../../components/ui/Button'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { formatDateYear, formatTime } from '../../lib/format'
-import { ACTION_LABEL, authorLabel, objectPath, typeLabel } from './journalUtils'
+import { actionLabel, authorLabel, objectPath, typeLabel } from './journalUtils'
 import { useJournal } from './useJournal'
 
 /** Give it a `key` that changes with the filters. */
@@ -48,7 +48,7 @@ function JournalRow({ entry }: { entry: JournalEntry }) {
   return (
     <li className="px-5 py-3 text-sm">
       <p className="font-medium">
-        {ACTION_LABEL[entry.action]} · {typeLabel(entry.type)}
+        {actionLabel(entry)} · {typeLabel(entry.type)}
       </p>
       <p className="text-ink-soft">
         {authorLabel(entry)}, le <time dateTime={entry.at}>{`${formatDateYear(entry.at)} à ${formatTime(entry.at)}`}</time>

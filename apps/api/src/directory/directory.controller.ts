@@ -2,6 +2,7 @@ import { Body, ConflictException, Controller, Get, Injectable, Module, Put } fro
 import type { AuthUser, Directory, DirectoryChoices } from '@rassemble/shared'
 import { IsBoolean } from 'class-validator'
 import { CurrentUser } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import { today } from '../calendar/rules'
 import { PrismaService } from '../prisma/prisma.service'
 import { Concerns } from '../realtime/audience'
@@ -52,6 +53,7 @@ export class DirectoryService {
 export class DirectoryController {
   constructor(private readonly service: DirectoryService) {}
 
+  @VisibleAs()
   @Get()
   read(@CurrentUser() user: AuthUser) {
     return this.service.read(user)

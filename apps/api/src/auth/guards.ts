@@ -2,41 +2,16 @@ import { CanActivate, ExecutionContext, ForbiddenException, Injectable, Unauthor
 import { Reflector } from '@nestjs/core'
 import { JwtService } from '@nestjs/jwt'
 import type { AuthUser, Permission, Role } from '@rassemble/shared'
-import { isPermission } from '../access-roles/rules'
-import type { User } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { can, DELEGATIONS, IS_PUBLIC, isPersonal, PERSONAL, ROLES } from './decorators'
-
-/** Content of access and refresh tokens. `ver` must match User.tokenVersion. */
-export interface TokenPayload {
-  sub: string
-  ver: number
-}
-
-/** Rights and token version must be read from the same database snapshot. */
-export const SESSION_SELECT = {
-  id: true, email: true, role: true, personId: true, tokenVersion: true, seesDonations: true, seesPastoral: true,
-  accessRoles: { select: { permissions: true } },
-} as const
-
-export const findSessionUser = (prisma: PrismaService, id: string) => prisma.$transaction(
-  (tx) => tx.user.findUnique({ where: { id }, select: SESSION_SELECT }),
-  { isolationLevel: 'RepeatableRead' },
-)
-
-export function toAuthUser(user: Pick<User, 'id' | 'email' | 'role' | 'personId'> & { seesDonations?: boolean; seesPastoral?: boolean; accessRoles?: { permissions: string[] }[] }): AuthUser {
-  const delegated = user.role === 'member' ? [...new Set(user.accessRoles?.flatMap((role) => role.permissions))].filter(isPermission) : []
-  const permissions: Permission[] = [...delegated, ...(user.seesDonations ? (['giving'] as const) : []), ...(user.seesPastoral ? (['pastoral'] as const) : [])].sort()
-  return {
-    id: user.id, email: user.email, role: user.role, personId: user.personId,
-    ...(permissions.length && { permissions }),
-  }
-}
+import { findSessionUser, toAuthUser, type TokenPayload } from './session'
+import { checkViewAs, isViewAs, viewedUser, VISIBLE_AS, type ViewAsPayload } from './view-as'
 
 /**
  * Global guard: every route needs a valid access token unless marked @Public().
  * The user is reloaded on each request, so a role change, a removed access or a
  * password change (tokenVersion bump) takes effect immediately.
+ * In « Voir comme » (view-as.ts), both accounts are reloaded and only the reads marked @VisibleAs() answer.
  */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {
@@ -54,11 +29,17 @@ export class JwtAuthGuard implements CanActivate {
     const [scheme, token] = (req.headers.authorization ?? '').split(' ')
     if (scheme !== 'Bearer' || !token) throw new UnauthorizedException('Authentification requise')
 
-    let payload: TokenPayload
+    let payload: TokenPayload | ViewAsPayload
     try {
-      payload = await this.jwt.verifyAsync<TokenPayload>(token, { secret: process.env.JWT_ACCESS_SECRET })
+      payload = await this.jwt.verifyAsync<TokenPayload | ViewAsPayload>(token, { secret: process.env.JWT_ACCESS_SECRET })
     } catch {
       throw new UnauthorizedException('Session expirée')
+    }
+    if (isViewAs(payload)) {
+      req.user = viewedUser(payload, await findSessionUser(this.prisma, payload.viewed), await findSessionUser(this.prisma, payload.by))
+      checkViewAs(req.method, this.reflector.get<boolean>(VISIBLE_AS, ctx.getHandler()))
+      ctx.switchToHttp().getResponse().setHeader('cache-control', 'no-store')
+      return true
     }
     const user = await findSessionUser(this.prisma, payload.sub)
     if (!user || user.tokenVersion !== payload.ver) throw new UnauthorizedException('Session expirée')
