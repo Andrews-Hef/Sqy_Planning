@@ -8,7 +8,7 @@ import { Reflector } from '@nestjs/core'
 import { describe, expect, it } from 'vitest'
 import { RolesGuard } from '../auth/guards'
 import { PersonalDataController, PersonalDataService } from '../people/personal-data.controller'
-import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, DONATIONS_HIDDEN, PASTORAL_HIDDEN, PERSONAL_DATA_SELECT, personalData, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
+import { GROUP_HIDDEN, NOTES_HIDDEN, NOTES_NONE, DONATIONS_HIDDEN, PASTORAL_HIDDEN, PERSONAL_DATA_SELECT, personalData, PRIVATE_HIDDEN, READ_APART, TASKS_HIDDEN, TASKS_NONE, type JournalRow, type PersonalDataRow } from '../people/personal-data'
 import type { PrismaService } from '../prisma/prisma.service'
 
 const d = new Date('2026-01-02T10:00:00Z')
@@ -98,11 +98,11 @@ describe('données d’une personne : rien n’est oublié', () => {
 
   it('toutes les colonnes et relations de Person dans schema.prisma sont lues', () => {
     expect(relations.length).toBeGreaterThanOrEqual(12)
-    // Une nouvelle relation ? L'ajouter à PERSONAL_DATA_SELECT et à personalData().
-    expect(Object.keys(PERSONAL_DATA_SELECT).sort()).toEqual(fields.map((f) => f.name).sort())
+    // Une nouvelle relation ? L'ajouter à PERSONAL_DATA_SELECT et à personalData(), ou à READ_APART et au service.
+    expect([...Object.keys(PERSONAL_DATA_SELECT), ...READ_APART].sort()).toEqual(fields.map((f) => f.name).sort())
   })
 
-  it.each(relations)('la relation %s figure dans le fichier', (relation) => {
+  it.each(relations.filter((r) => !(READ_APART as readonly string[]).includes(r)))('la relation %s figure dans le fichier', (relation) => {
     expect(JSON.stringify(personalData(row, [], 'admin', { seesDonations: true, seesPastoral: true }))).toContain(PROOF[relation] ?? `M-${relation}`)
   })
 
@@ -202,6 +202,7 @@ describe('données d’une personne : droits', () => {
   const ADMIN: AuthUser = { id: 'admin', email: 'admin@exemple.fr', role: 'admin', personId: 'p-admin' }
   const asked: string[] = []
   let journalAsked: unknown
+  let privateAsked = 0
   const db = {
     person: {
       findUnique: async ({ where }: { where: { id: string } }) => {
@@ -219,6 +220,15 @@ describe('données d’une personne : droits', () => {
         return 3
       },
     },
+    privateMessage: {
+      findMany: async ({ where }: { where: { senderId: string } }) => {
+        expect(where.senderId).toBe('p1')
+        privateAsked++
+        return [{ text: 'M-privateMessage', sentAt: d, conversation: { first: { id: 'p0', firstName: 'Ana', lastName: 'Autre' }, second: { id: 'p1', firstName: 'Zoé', lastName: 'Exemple' } } }]
+      },
+      count: async ({ where }: { where: { senderId: unknown } }) => (where.senderId === 'p1' ? 4 : 5),
+    },
+    privateMessageReport: { findMany: async () => [{ createdAt: d, reason: 'M-motif' }] },
     journalEntry: {
       findMany: async ({ where, select }: { where: { authorId: string }; select: unknown }) => {
         journalAsked = { where, select }
@@ -269,6 +279,16 @@ describe('données d’une personne : droits', () => {
     const file = await controller.forPerson(ADMIN, 'p1')
     expect(file).toMatchObject({ demandesAuxDepartements: { nombre: 3, precision: expect.stringContaining('privé') } })
     expect(JSON.stringify(file)).not.toMatch(/M-departmentRequest|ID-DECIDEUR/)
+  })
+
+  it('un admin sait combien de messages privés existent, sans que leur texte soit même lu ; la personne retrouve les siens', async () => {
+    privateAsked = 0
+    const file = await controller.forPerson(ADMIN, 'p1')
+    expect(file.messagesPrives).toEqual({ envoyes: 4, recus: 5, precision: PRIVATE_HIDDEN })
+    expect(privateAsked).toBe(0)
+    expect(JSON.stringify(file)).not.toMatch(/M-privateMessage|M-motif|Ana/)
+    const mine = await controller.mine({ id: 'u1', email: 'x@exemple.fr', role: 'member', personId: 'p1' })
+    expect(mine.messagesPrives).toMatchObject({ envoyes: [{ a: 'Ana Autre', texte: 'M-privateMessage' }], recus: 5, signalements: [{ motif: 'M-motif' }] })
   })
 
   it('un admin reçoit les tâches sur la personne ; elle-même sait seulement qu’il y en a', () => {

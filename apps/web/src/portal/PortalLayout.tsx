@@ -15,6 +15,7 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore, useIsAdmin } from '../store/useAuthStore'
 import { useViewing } from '../store/useViewAsStore'
 import { InstallHelp } from './InstallHelp'
+import { MessagesEntry } from './messages/MessagesEntry'
 
 const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; module: ModuleId }[] = [
   { to: '/portal', label: 'Accueil', icon: House, end: true, module: 'home' },
@@ -29,6 +30,7 @@ const PORTAL_PAGES: { to: string; label: string; module: ModuleId }[] = [
   { to: '/portal/forms', label: 'Formulaire', module: 'forms' },
   { to: '/portal/directory', label: 'Annuaire', module: 'people' },
   { to: '/portal/requests', label: 'Demandes', module: 'home' },
+  { to: '/portal/messages', label: 'Messages', module: 'groups' },
 ]
 
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
@@ -55,7 +57,7 @@ export function PortalLayout() {
     <AccentZone color={color} className="min-h-full accent-page pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-10">
       <header className="glass sticky top-[calc(0.5rem+max(var(--banner,0px),env(safe-area-inset-top)))] z-30 mx-2 mt-2 max-w-2xl rounded-3xl sm:mx-auto">
         <div className="mx-auto flex max-w-2xl items-center gap-2 px-3 py-2.5 sm:gap-3 sm:px-4">
-          <Logo />
+          <Logo compact={isAdmin || delegated} />
           {(isAdmin || delegated) && (
             <Link to="/" className="ml-auto inline-flex items-center gap-1 text-xs font-semibold text-ink-soft hover:text-ink">
               <ArrowLeft className="size-3.5" /> {isAdmin ? 'Admin' : 'Gestion'}
@@ -69,6 +71,7 @@ export function PortalLayout() {
               <span className="hidden max-w-32 truncate text-sm font-semibold sm:inline">{fullName(me)}</span>
             </div>
           )}
+          <MessagesEntry />
           {/* Theirs, not ours to touch: the banner leaves this mode. */}
           {!viewing && (
             <>

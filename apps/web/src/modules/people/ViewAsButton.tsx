@@ -48,7 +48,7 @@ export function ViewAsButton({ person, account }: { person: Person; account: Acc
               <b>Noté dans le journal</b> : votre nom, la personne et l’heure.
             </li>
             <li>
-              <b>Restent masqués</b> : ses dons, les notes de suivi pastoral, les demandes aux départements, son fichier « Mes données », son abonnement à l’agenda et ses notifications. Les exports sont fermés.
+              <b>Restent masqués</b> : ses dons, les notes de suivi pastoral, ses messages privés, les demandes aux départements, son fichier « Mes données », son abonnement à l’agenda et ses notifications. Les exports sont fermés.
             </li>
           </ul>
           {error && <ErrorMessage>{error}</ErrorMessage>}

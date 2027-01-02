@@ -48,6 +48,7 @@ model User {
   pastoralNotes        PastoralNote[]
   directoryEntry       DirectoryEntry?
   automations          Automation[]
+  reportsHandled       PrivateMessageReport[]
 
   @@map("users")
 }
@@ -64,6 +65,8 @@ model ReminderDevice {
   /// Ce que la personne veut recevoir sur cet appareil.
   services      Boolean  @default(true)
   announcements Boolean  @default(false)
+  /// Messages privés : « Nouveau message », sans le nom ni le texte.
+  messages      Boolean  @default(false)
   createdAt     DateTime @default(now())
 
   @@index([userId])
@@ -179,6 +182,13 @@ model Person {
   pathwayFollowUps  PathwayFollowUp[]
   formResponses     FormResponse[]
   pastoralNotes     PastoralNote[]
+  /// Conversations privées : la même relation, selon la place de la fiche dans la paire.
+  privateFirst      PrivateConversation[]  @relation("PrivateFirst")
+  privateSecond     PrivateConversation[]  @relation("PrivateSecond")
+  privateMessages   PrivateMessage[]
+  /// Ses messages signalés, et ceux qu'elle a signalés.
+  reportsAbout      PrivateMessageReport[] @relation("ReportAuthor")
+  reportsMade       PrivateMessageReport[] @relation("ReportReporter")
 
   @@index([lastName])
   @@map("people")
@@ -823,6 +833,76 @@ model GroupMessage {
 
   @@index([groupId, sentAt])
   @@map("group_messages")
+}
+
+/// Conversation privée entre deux fiches, lue par elles seules : jamais dans /bootstrap, l'historique, le journal ou un export d'administrateur.
+/// Une seule par paire : `firstId` est toujours le plus petit des deux identifiants (contrainte en base).
+model PrivateConversation {
+  id             String   @id @default(uuid())
+  firstId        String
+  first          Person   @relation("PrivateFirst", fields: [firstId], references: [id], onDelete: Cascade)
+  secondId       String
+  second         Person   @relation("PrivateSecond", fields: [secondId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+  /// Lu par chacun jusqu'à ce message (PrivateMessage.position). Jamais montré à l'autre.
+  firstRead      Int      @default(0)
+  secondRead     Int      @default(0)
+  /// Cette personne a bloqué l'autre : plus aucun message, dans les deux sens.
+  firstBlocked   Boolean  @default(false)
+  secondBlocked  Boolean  @default(false)
+  /// Une notification est partie vers cette personne, qui n'a pas ouvert la conversation depuis : pas d'autre d'ici là.
+  firstNotified  Boolean  @default(false)
+  secondNotified Boolean  @default(false)
+
+  messages PrivateMessage[]
+
+  @@unique([firstId, secondId])
+  @@index([secondId])
+  @@map("private_conversations")
+}
+
+model PrivateMessage {
+  id             String              @id @default(uuid())
+  conversationId String
+  conversation   PrivateConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  senderId       String
+  sender         Person              @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  /// Vide : supprimé par son auteur, le texte n'existe plus.
+  text           String?
+  sentAt         DateTime            @default(now())
+  /// Ordre des envois, commun à toutes les conversations.
+  position       Int                 @default(autoincrement())
+
+  report PrivateMessageReport?
+
+  @@index([conversationId, position])
+  @@index([senderId])
+  @@map("private_messages")
+}
+
+/// Message signalé aux super-administrateurs : une copie de ce seul message, jamais le reste de la conversation.
+model PrivateMessageReport {
+  id          String          @id @default(uuid())
+  /// Un seul signalement par message. Vide : la conversation a été effacée avec l'une des deux fiches.
+  messageId   String?         @unique
+  message     PrivateMessage? @relation(fields: [messageId], references: [id], onDelete: SetNull)
+  authorId    String
+  author      Person          @relation("ReportAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  reporterId  String?
+  reporter    Person?         @relation("ReportReporter", fields: [reporterId], references: [id], onDelete: SetNull)
+  /// Copiés au moment du signalement : restent même si l'auteur supprime son message.
+  text        String
+  sentAt      DateTime
+  reason      String          @default("")
+  createdAt   DateTime        @default(now())
+  handledAt   DateTime?
+  handledById String?
+  handledBy   User?           @relation(fields: [handledById], references: [id], onDelete: SetNull)
+
+  @@index([authorId])
+  @@index([reporterId])
+  @@index([handledById])
+  @@map("private_message_reports")
 }
 
 /// Lien utile partagé dans un groupe : une adresse web, jamais un fichier.

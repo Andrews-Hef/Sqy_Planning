@@ -84,6 +84,13 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     await api.callAs(otherMember, 'POST', `/groups/${id}/join`)
     return { who: 'member', path: `/groups/${id}/messages`, body: { text: 'x' } }
   }
+  paths.privateMessage = async () => {
+    const { path } = await paths.message()
+    const other = await prisma.groupMember.findFirstOrThrow({ where: { groupId: path.split('/')[2], personId: { not: api.ids.member } } })
+    return { who: 'member', path: '/private-messages', body: { personId: other.personId, text: 'x' } }
+  }
+  /** Written without a line in the journal. */
+  const UNTOLD = ['privateMessage']
   paths.groupLink = async () => ({ path: `/groups/${(await newGroup()).id}/links`, body: { title: 'x', url: 'https://exemple.fr' } })
   paths.meeting = async () => ({ path: `/groups/${(await newGroup()).id}/meetings`, body: { date: `${YEAR}-01-06`, startTime: '19:00', endTime: '20:00', everyWeeks: 1, occurrences: 5 } })
   paths.serviceType = async () => ({ path: '/service-types', body: { name: RUN, defaultTime: '10:00' } })
@@ -149,7 +156,7 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     // Someone else with the same id learns nothing, whatever they send.
     const stranger = await api.callAs(who === 'admin' ? otherAdmin : otherMember, 'POST', path, { ...body, id })
     expect(stranger).toMatchObject({ status: 409, data: { message: TAKEN } })
-    expect(await lines()).toBe(before + 1)
+    expect(await lines()).toBe(before + (UNTOLD.includes(name) ? 0 : 1))
   })
 
   it('un import envoyé deux fois, doublons acceptés compris : rien n’est créé en plus', async () => {

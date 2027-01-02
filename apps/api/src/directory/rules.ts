@@ -8,9 +8,12 @@ export const adultIfBornBy = (day: string) => new Date(Date.UTC(Number(day.slice
 
 export const isMinor = (birthdate: Date | null, day: string) => !!birthdate && birthdate > adultIfBornBy(day)
 
+/** Same rule as `isMinor`: without a date of birth, an adult. */
+export const adultWhere = (day: string) => ({ OR: [{ birthdate: null }, { birthdate: { lte: adultIfBornBy(day) } }] }) satisfies Prisma.PersonWhereInput
+
 /** Checked at each reading: a date of birth or a departure noted later takes the person out. */
 export const listedWhere = (day: string): Prisma.DirectoryEntryWhereInput => ({
-  user: { person: { status: { not: 'inactif' }, OR: [{ birthdate: null }, { birthdate: { lte: adultIfBornBy(day) } }] } },
+  user: { person: { status: { not: 'inactif' }, ...adultWhere(day) } },
 })
 
 export const SHOWN_SELECT = { id: true, firstName: true, lastName: true, phone: true, email: true, city: true, birthdate: true } satisfies Prisma.PersonSelect

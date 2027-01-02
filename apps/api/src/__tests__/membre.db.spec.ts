@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { CalendarEvent, DepartmentRequest, Form, Group, GroupLink, GroupMeeting, RolePermission, Plan } from '@rassemble/shared'
+import type { CalendarEvent, DepartmentRequest, Form, Group, GroupLink, GroupMeeting, RolePermission, Plan, SentPrivateMessage } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { DepartmentRequestSettings, Prisma } from '../generated/prisma/client'
@@ -107,6 +107,18 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     await make(null, 'POST', `/forms/${form.id}/open`)
     await make(asOther, 'PUT', `/forms/${form.id}/response`, { revision: form.revision, answers: [{ questionId: form.questions[0].id, value: hidden('formulaire') }] })
 
+    // Private between two people: not even a super-admin reads it, but the one message that was reported.
+    const third = await api.newPerson('Tiers')
+    const asThird = await api.signIn(third, 'member')
+    await make(asThird, 'PUT', '/directory/me', { listed: true, showPhone: false, showEmail: false, showCity: false, showBirthday: false })
+    const write = (text: string) => make<SentPrivateMessage>(asOther, 'POST', '/private-messages', { id: randomUUID(), personId: third, text })
+    const { conversation, message } = await write(hidden('prive'))
+    const reported = await write(hidden('signale'))
+    await make(asThird, 'POST', `/private-messages/${conversation.id}/messages/${reported.message.id}/report`, { reason: hidden('plainte') })
+    const report = await api.prisma.privateMessageReport.findUniqueOrThrow({ where: { messageId: reported.message.id } })
+    const talk = `/private-messages/${conversation.id}`
+    reads.push('/private-messages', '/private-messages/contacts', talk, '/private-messages/reports')
+
     // Private between its author and the department: no right opens it, nor its settings.
     requestSettings = await api.prisma.departmentRequestSettings.findUnique({ where: { id: 1 } })
     const { id: recipient } = await api.prisma.user.findUniqueOrThrow({ where: { personId: api.ids.admin } })
@@ -124,6 +136,11 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     reads.push(`/history/songs/${song.id}`, `/history/plans/${plan.id}/songs`, `/history/events/${event.id}`, `/history/pathways/${pathway.id}`, `/forms/${form.id}/responses`, `/forms/${form.id}/export`)
     writes = [
       ...groups,
+      ['POST', `${talk}/read`, { upTo: message.id }, 404],
+      ['PUT', `${talk}/block`, { blocked: true }, 404],
+      ['DELETE', `${talk}/messages/${message.id}`, undefined, 404],
+      ['POST', `${talk}/messages/${message.id}/report`, {}, 404],
+      ['POST', `/private-messages/reports/${report.id}/handle`, undefined, 403],
       ['PATCH', `/plans/${plan.id}/assignments/${assignments[0].id}`, { status: 'declined' }, 403],
       ['POST', `/department-requests/${asked.id}/withdraw`, undefined, 404],
       ['POST', `/department-requests/parts/${asked.parts[0].id}/decision`, { revision: 0, action: 'accept', text: '' }, 404],
@@ -165,6 +182,14 @@ describe.skipIf(!url)('un membre face aux données d’un autre, vraie base', ()
     for (const path of reads) expect((await api.call('admin', 'GET', path)).text, path).not.toContain(hidden('secret'))
     expect((await api.call('admin', 'GET', '/department-requests')).text).toContain(hidden('volet'))
     expect((await api.call('admin', 'GET', '/department-requests/past/inbox')).text).toContain(hidden('volet'))
+    // A private message: no admin at all, whatever the address. The reported one: in the reports only.
+    for (const path of reads) {
+      const text = (await api.call('admin', 'GET', path)).text
+      expect(text, path).not.toContain(hidden('prive'))
+      if (path !== '/private-messages/reports') expect(text, path).not.toMatch(/cache_(signale|plainte)/)
+    }
+    expect((await api.call('admin', 'GET', '/private-messages/reports')).text).toContain(hidden('signale'))
+    expect((await api.callAs(asOther, 'GET', reads.find((path) => /^\/private-messages\/[\da-f]{8}-/.test(path))!)).text).toContain(hidden('prive'))
     // Another admin, who is not a recipient, reads none of it.
     const asAdmin = await api.signIn(await api.newPerson(), 'admin')
     for (const path of reads) expect((await api.callAs(asAdmin, 'GET', path)).text, path).not.toMatch(/cache_(volet|sollicitation)/)

@@ -58,8 +58,28 @@ Pour comprendre ce qu’une personne voit, un super-administrateur ouvre sa fich
 - **Lecture seule** : l’API refuse toute modification, même si un bouton reste affiché.
 - **30 minutes** au plus, dans cet onglet seulement. « Quitter » ou un rechargement de la page ramène à son propre compte. Le mode s’arrête aussi dès que l’un des deux comptes change (mot de passe, rôle, accès retiré).
 - **Une ligne dans le journal** au début : qui a regardé, et la fiche de la personne vue.
-- **Restent masqués** : ses dons, les notes de suivi pastoral, les demandes aux départements, « Mes données », l’abonnement à l’agenda et les notifications. Les exports sont fermés. L’écran ne se met pas à jour tout seul.
+- **Restent masqués** : ses dons, les notes de suivi pastoral, ses messages privés et leur nombre, les demandes aux départements, « Mes données », l’abonnement à l’agenda et les notifications. Les exports sont fermés. L’écran ne se met pas à jour tout seul.
 - On peut voir un membre ou un responsable délégué. Ni un autre super-administrateur, ni une personne qui n’a pas encore accepté son invitation.
+
+## Messages privés : qui lit quoi
+
+Deux adultes qui ont un compte peuvent s’écrire depuis le portail, s’ils ont un groupe en commun ou si la personne figure dans l’annuaire. Qui a reçu un message peut toujours répondre.
+
+| Qui | Ce qu’il voit |
+|---|---|
+| Les deux personnes de la conversation | Tous leurs messages. Aucune ne sait si l’autre a lu |
+| Un super-administrateur ou un responsable délégué | **Rien** : ni texte, ni qui écrit à qui. Pas non plus avec « Voir comme », dans le journal ou avec une clé d’accès |
+| Un super-administrateur, après un signalement | **Le seul message signalé**, son auteur, qui le signale, la date et le motif. Dans **Réglages → Messages signalés** |
+| Un super-administrateur qui télécharge les données d’une personne | Le nombre de messages envoyés et reçus, jamais leur texte |
+| La personne qui télécharge ses propres données | Les messages qu’elle a écrits, et le nombre de ceux reçus |
+
+- **Signaler** : seulement un message reçu. La personne est prévenue de ce qui sera montré. Un super-administrateur ne voit pas un signalement sur son propre message ; s’il est seul, l’application le dit à la personne qui signale.
+- **Bloquer** : plus aucun message, dans les deux sens. L’autre personne n’est pas prévenue. Un refus est toujours écrit de la même façon, quelle qu’en soit la raison.
+- **Supprimer son message** : le texte est effacé de la base. Une copie reste dans un signalement déjà fait, et dans les sauvegardes déjà faites.
+- **Mineurs** : pas de messages privés, dans aucun sens. Une fiche sans date de naissance compte comme adulte, comme dans l’annuaire : remplir celle des enfants qui ont un compte.
+- **Limites** : 20 messages par minute, et 10 nouvelles conversations en 24 heures.
+
+**Ce que l’application ne peut pas empêcher.** Les messages ne sont pas chiffrés de bout en bout : la personne qui gère le serveur ou les sauvegardes peut techniquement les lire. Un super-administrateur peut aussi créer un lien pour changer le mot de passe d’un compte, puis s’en servir à la place de la personne. Cette personne ne pourrait alors plus se connecter avec son ancien mot de passe, et le journal garderait une ligne. Retirer un compte puis en créer un autre sur la même fiche ouvre aussi ses conversations. Donner l’accès complet à peu de monde.
 
 ## Connecter un autre outil
 

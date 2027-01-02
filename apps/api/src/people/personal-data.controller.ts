@@ -3,7 +3,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { can, CurrentUser, Roles } from '../auth/decorators'
 import { snapshot } from '../common/snapshot'
 import { PrismaService } from '../prisma/prisma.service'
-import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData, requestData, REQUESTS_SELECT, requestsHidden } from './personal-data'
+import { JOURNAL_SELECT, PERSONAL_DATA_SELECT, personalData, PRIVATE_REPORT_SELECT, PRIVATE_SELECT, privateData, privateHidden, requestData, REQUESTS_SELECT, requestsHidden } from './personal-data'
 
 @Injectable()
 export class PersonalDataService {
@@ -17,10 +17,15 @@ export class PersonalDataService {
       const authorId = person.user?.id
       const journal = authorId ? await tx.journalEntry.findMany({ where: { authorId }, select: JOURNAL_SELECT, orderBy: { id: 'asc' } }) : []
       const data = personalData(person, journal, audience, { seesDonations: audience === 'self' || can(user, 'giving'), seesPastoral: can(user, 'pastoral') && personId !== user.personId })
+      // Without the deleted ones, whose text is gone.
+      const received = await tx.privateMessage.count({ where: { text: { not: null }, senderId: { not: personId }, conversation: { OR: [{ firstId: personId }, { secondId: personId }] } } })
+      const sent = { senderId: personId, text: { not: null } }
       // The administrative export of a fiche cannot be used to read its owner's private correspondence: only that there is some.
-      if (audience === 'admin') return { ...data, demandesAuxDepartements: requestsHidden(authorId ? await tx.departmentRequest.count({ where: { authorId } }) : 0) }
+      if (audience === 'admin') return { ...data, demandesAuxDepartements: requestsHidden(authorId ? await tx.departmentRequest.count({ where: { authorId } }) : 0), messagesPrives: privateHidden(await tx.privateMessage.count({ where: sent }), received) }
       const requests = await tx.departmentRequest.findMany({ where: { authorId }, orderBy: { createdAt: 'asc' }, select: REQUESTS_SELECT })
-      return { ...data, demandesAuxDepartements: requests.map(requestData) }
+      const messages = await tx.privateMessage.findMany({ where: sent, orderBy: { position: 'asc' }, select: PRIVATE_SELECT })
+      const reports = await tx.privateMessageReport.findMany({ where: { reporterId: personId }, orderBy: { createdAt: 'asc' }, select: PRIVATE_REPORT_SELECT })
+      return { ...data, demandesAuxDepartements: requests.map(requestData), messagesPrives: privateData(personId, messages, received, reports) }
     })
   }
 }

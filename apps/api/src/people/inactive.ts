@@ -29,6 +29,12 @@ const TRACES: Record<PersonRelation, Prisma.Sql | null> = {
   teamsLed: Prisma.sql`SELECT "leaderId", ${ongoing} FROM "teams" WHERE "leaderId" IS NOT NULL`,
   memberships: Prisma.sql`SELECT "personId", "joinedAt" FROM "group_members"`,
   messages: Prisma.sql`SELECT "personId", "sentAt" FROM "group_messages"`,
+  // Apart, like the gifts.
+  privateMessages: null,
+  privateFirst: null,
+  privateSecond: null,
+  reportsAbout: null,
+  reportsMade: null,
   checkIns: Prisma.sql`SELECT "personId", "date" FROM "check_ins"`,
   // Apart: see inactivePeople.
   donations: null,
@@ -50,13 +56,14 @@ const TRACES: Record<PersonRelation, Prisma.Sql | null> = {
 const ALL_TRACES = Prisma.join(Object.values(TRACES).filter((t) => t !== null), ' UNION ALL ')
 
 /**
- * The fiches without any trace since `before`, the oldest first. A recent gift or pastoral note keeps a fiche
- * out of the list, but an old one is never what `last` shows: whoever reads it may not have the right to them.
+ * The fiches without any trace since `before`, the oldest first. A recent gift, pastoral note or private message
+ * keeps a fiche out of the list, but an old one is never what `last` shows: whoever reads it may not have the right to them.
  */
 export const inactivePeople = (db: Prisma.TransactionClient, before: Date) => db.$queryRaw<{ id: string; last: Date }[]>`
   WITH "traces"("personId", "at") AS (${ALL_TRACES}),
        "seen" AS (SELECT "personId", max("at") AS "at" FROM "traces" GROUP BY "personId"),
-       "private"("personId", "at") AS (SELECT "personId", "date" FROM "donations" WHERE "personId" IS NOT NULL UNION ALL SELECT "personId", "createdAt" FROM "pastoral_notes"),
+       "private"("personId", "at") AS (SELECT "personId", "date" FROM "donations" WHERE "personId" IS NOT NULL UNION ALL SELECT "personId", "createdAt" FROM "pastoral_notes"
+         UNION ALL SELECT "senderId", "sentAt" FROM "private_messages"),
        "gifts" AS (SELECT "personId", max("at") AS "at" FROM "private" GROUP BY "personId")
   SELECT p."id", GREATEST(p."joinedAt"::timestamp, s."at") AS "last"
   FROM "people" p

@@ -57,11 +57,16 @@ import type {
   HouseholdMember,
   HouseholdRole,
   MeetingAnswer,
+  NewPrivateMessage,
   OpenPosition,
   JournalFilters,
   JournalPage,
   Organization,
   Person,
+  PrivateConversation,
+  PrivateMessagePage,
+  PrivateMessageReport,
+  PrivateReportReceipt,
   PersonList,
   PersonListResult,
   PublicOrganization,
@@ -75,6 +80,7 @@ import type {
   Registration,
   RegistrationSettings,
   Resource,
+  SentPrivateMessage,
   ServicePreference,
   ServiceType,
   Task,
@@ -582,6 +588,21 @@ export const api = {
   directory: {
     get: () => get<Directory>('/directory'),
     choose: (choices: DirectoryChoices & { listed: boolean }) => request<Directory>('PUT', '/directory/me', choices),
+  },
+  /** Read by the page that shows them only, by nobody but their two participants. */
+  privateMessages: {
+    list: () => get<PrivateConversation[]>('/private-messages'),
+    /** Ids of the people who may be written to. */
+    contacts: () => get<string[]>('/private-messages/contacts'),
+    /** The latest messages, or those before this one. */
+    page: (id: string, before?: string) => get<PrivateMessagePage>(`/private-messages/${id}?${new URLSearchParams(before ? { before } : {})}`),
+    send: (message: NewPrivateMessage & { id: string }) => post<SentPrivateMessage>('/private-messages', message),
+    read: (id: string, upTo: string) => post<PrivateConversation>(`/private-messages/${id}/read`, { upTo }),
+    block: (id: string, blocked: boolean) => request<PrivateConversation>('PUT', `/private-messages/${id}/block`, { blocked }),
+    remove: (id: string, messageId: string) => del<SentPrivateMessage>(`/private-messages/${id}/messages/${messageId}`),
+    report: (id: string, messageId: string, reason: string) => post<PrivateReportReceipt>(`/private-messages/${id}/messages/${messageId}/report`, { reason }),
+    reports: () => get<PrivateMessageReport[]>('/private-messages/reports'),
+    handle: (reportId: string) => post<PrivateMessageReport>(`/private-messages/reports/${reportId}/handle`),
   },
   reminders: {
     get: () => get<ReminderSettings>('/reminders'),

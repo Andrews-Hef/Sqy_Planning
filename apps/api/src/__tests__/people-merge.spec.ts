@@ -38,6 +38,7 @@ class Table {
   }
   findMany = async ({ where }: { where?: Where } = {}) => this.rows.filter((r) => matches(r, where)).map((r) => ({ ...r }))
   findUnique = async ({ where }: { where: Where }) => (await this.findMany({ where }))[0] ?? null
+  findFirst = this.findUnique
   count = async ({ where }: { where: Where }) => this.rows.filter((r) => matches(r, where)).length
   update = async ({ where, data }: { where: Where; data: Row }) => {
     const row = this.rows.find((r) => matches(r, where))
@@ -71,6 +72,11 @@ const LINKS = {
   memberships: ['groupMember', 'personId'],
   groupsLed: ['group', 'leaderId'],
   messages: ['groupMessage', 'personId'],
+  privateFirst: ['privateConversation', 'firstId'],
+  privateSecond: ['privateConversation', 'secondId'],
+  privateMessages: ['privateMessage', 'senderId'],
+  reportsAbout: ['privateMessageReport', 'authorId'],
+  reportsMade: ['privateMessageReport', 'reporterId'],
   registrations: ['registration', 'personId'],
   checkIns: ['checkIn', 'personId'],
   unavailabilities: ['unavailability', 'personId'],
@@ -100,6 +106,9 @@ class FakeDb {
     groupMember: new Table(['groupId', 'personId']),
     group: new Table(),
     groupMessage: new Table(),
+    privateConversation: new Table(['firstId', 'secondId']),
+    privateMessage: new Table(),
+    privateMessageReport: new Table(),
     registration: new Table(['eventId', 'personId']),
     checkIn: new Table(['personId', 'eventId']),
     unavailability: new Table(),
@@ -232,6 +241,12 @@ describe('fusion : aucune relation oubliée', () => {
     memberships: { groupId: 'g1', joinedAt: d(2) },
     groupsLed: {},
     messages: { text: 'Bonjour' },
+    // Sorted by id: « 0 » comes before every fiche of these tests, « z » after.
+    privateFirst: { secondId: 'z', firstRead: 0, secondRead: 0 },
+    privateSecond: { firstId: '0', firstRead: 0, secondRead: 0 },
+    privateMessages: { text: 'Bonjour' },
+    reportsAbout: {},
+    reportsMade: {},
     registrations: { eventId: 'e1', seats: 1, answer: '', status: 'confirmed', createdAt: d(2) },
     checkIns: { eventId: 'e1', checkedInAt: d(2) },
     unavailabilities: {},
@@ -247,10 +262,12 @@ describe('fusion : aucune relation oubliée', () => {
     household: { householdId: 'f1', role: 'enfant' },
     user: { tokenVersion: 4 },
   }
+  /** The preview is read by an admin: it does not count these. */
+  const SILENT: Relation[] = ['privateFirst', 'privateSecond', 'reportsAbout', 'reportsMade']
   it.each(Object.keys(LINKS) as Relation[])('%s : rattachée à la fiche gardée, jamais perdue', async (relation) => {
     const [table, column] = LINKS[relation]
     put(table, { id: 'x', [column]: 'a', ...ROW[relation] }, { id: 'y', [column]: 'autre', ...ROW[relation] })
-    expect((await preview()).relations).toMatchObject([{ key: relation, moved: 1, merged: 0 }])
+    expect((await preview()).relations).toMatchObject(SILENT.includes(relation) ? [] : [{ key: relation, moved: 1, merged: 0 }])
     expect(rows(table).map((r) => r[column])).toEqual(['a', 'autre'])
 
     await merge()
@@ -613,7 +630,7 @@ describe('fusion : demande et droits', () => {
   it('verrouille ce qui pointe vers les deux fiches, puis les fiches en dernier', async () => {
     await merge()
     const tables = db.sql.flatMap((sql) => (/FOR (NO KEY )?UPDATE/.test(sql) ? sql.match(/"id" FROM "(\w+)"/)![1] : []))
-    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'pastoral_notes', 'plan_items', 'assignments', 'people'])
+    expect(tables).toEqual(['households', 'groups', 'users', 'teams', 'plans', 'group_meetings', 'tasks', 'forms', 'pathway_follow_ups', 'pastoral_notes', 'private_conversations', 'plan_items', 'assignments', 'people'])
     expect(db.sql.at(-2)).toMatch(/FOR UPDATE k,a/)
     expect(db.sql.at(-1)).toMatch(/"service_types" .*FOR KEY SHARE/)
   })

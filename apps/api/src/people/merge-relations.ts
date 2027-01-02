@@ -7,7 +7,8 @@ import { ConflictException } from '@nestjs/common'
 import type { MergeSource } from '@rassemble/shared'
 import { APP_TIME_ZONE } from '../calendar/rules'
 import { PREFERENCE_INCLUDE } from '../common/mappers'
-import type { CheckIn, Prisma } from '../generated/prisma/client'
+import type { CheckIn, Prisma, PrivateConversation } from '../generated/prisma/client'
+import { columnsOf, joinPlaces, otherOf, pairOf, placeOf } from '../private-messages/rules'
 import { toCustomValue } from './custom-fields'
 import { VALUE_INCLUDE } from './custom-values'
 import { removeIfEmpty } from './households.controller'
@@ -21,8 +22,9 @@ const childFields = ({ kept, absorbed }: Pair<CheckIn>) =>
 
 export interface MergeContext extends MergeIds {
   tx: Tx
-  /** Account of the admin who merges. */
+  /** Account of the admin who merges, and their fiche. */
   actorId: string
+  actorPersonId: string
   /** Otherwise the gifts move without a word about them. */
   seesDonations: boolean
   /** Same for the pastoral notes. */
@@ -55,6 +57,61 @@ const both = ({ kept, absorbed }: MergeIds) => ({ personId: { in: [kept, absorbe
 const keysOf = <T>(pairs: Pair<T>[]) => pairs.map((p) => p.key)
 
 const ACCOUNT_LABEL = 'Compte d’accès'
+
+const CONVERSATIONS_JOINED = 'Les conversations privées des deux fiches sont réunies, et un blocage est gardé. Si les deux fiches se sont écrit l’une à l’autre, ces messages-là sont effacés.'
+const CONVERSATIONS_OF_OTHERS = 'Une des deux fiches est la vôtre, et l’autre a des messages privés : vous pourriez alors les lire. Demandez à un autre super-administrateur de faire cette fusion.'
+
+/** What someone keeps of a conversation, with the first message they have not read. */
+async function placeIn(tx: Tx, c: PrivateConversation, personId: string) {
+  const place = placeOf(c, personId)
+  const next = await tx.privateMessage.findFirst({ where: { conversationId: c.id, senderId: otherOf(c, personId), text: { not: null }, position: { gt: place.read } }, orderBy: { position: 'asc' }, select: { position: true } })
+  return { ...place, unread: next?.position }
+}
+
+/**
+ * The conversations where the absorbed fiche holds this place of the pair. Two with the same person become one, in the order of the
+ * messages; the one between the two fiches goes, or someone would write to themselves. The preview is read by admins: it says
+ * nothing that tells who writes to whom, neither a number of conversations in common nor that these two have one.
+ */
+const conversations = (side: 'firstId' | 'secondId'): Planner => async ({ tx, kept, absorbed, actorPersonId }) => {
+  const theirs = await tx.privateConversation.findMany({ where: { [side]: absorbed } })
+  const ours = [...(await tx.privateConversation.findMany({ where: { firstId: kept } })), ...(await tx.privateConversation.findMany({ where: { secondId: kept } }))]
+  const between = theirs.filter((c) => otherOf(c, absorbed) === kept)
+  const moves: { from: PrivateConversation; into?: PrivateConversation; data: object }[] = []
+  for (const from of theirs.filter((c) => !between.includes(c))) {
+    const other = otherOf(from, absorbed)
+    const into = ours.find((c) => otherOf(c, kept) === other)
+    const pair = pairOf(kept, other)
+    const mine = await placeIn(tx, from, absorbed)
+    const others = await placeIn(tx, from, other)
+    moves.push({
+      from,
+      into,
+      data: {
+        ...pair,
+        ...columnsOf(pair, kept, into ? joinPlaces(await placeIn(tx, into, kept), mine) : mine),
+        ...columnsOf(pair, other, into ? joinPlaces(await placeIn(tx, into, other), others) : others),
+      },
+    })
+  }
+  const foreign = (actorPersonId === kept && theirs.length > 0) || (actorPersonId === absorbed && ours.length > 0)
+  return {
+    label: 'Conversations privées',
+    moved: 0,
+    warnings: theirs.length ? [CONVERSATIONS_JOINED] : [],
+    blockers: foreign ? [CONVERSATIONS_OF_OTHERS] : [],
+    apply: async () => {
+      await tx.privateConversation.deleteMany({ where: { id: { in: between.map((c) => c.id) } } })
+      for (const { from, into, data } of moves) {
+        if (into) {
+          await tx.privateMessage.updateMany({ where: { conversationId: from.id }, data: { conversationId: into.id } })
+          await tx.privateConversation.deleteMany({ where: { id: from.id } })
+        }
+        await tx.privateConversation.update({ where: { id: into?.id ?? from.id }, data })
+      }
+    },
+  }
+}
 
 /** For a relation without any uniqueness rule, `apply` is one updateMany. Otherwise: combine the pairs, drop the absorbed copies, move the rest. */
 export const RELATIONS: Record<PersonRelation, Planner> = {
@@ -142,6 +199,28 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
     label: 'Messages de groupe',
     moved: await tx.groupMessage.count({ where: { personId: absorbed } }),
     apply: () => tx.groupMessage.updateMany({ where: { personId: absorbed }, data: { personId: kept } }),
+  }),
+
+  privateFirst: conversations('firstId'),
+  privateSecond: conversations('secondId'),
+
+  privateMessages: async ({ tx, kept, absorbed }) => ({
+    label: 'Messages privés envoyés',
+    moved: await tx.privateMessage.count({ where: { senderId: absorbed } }),
+    apply: () => tx.privateMessage.updateMany({ where: { senderId: absorbed }, data: { senderId: kept } }),
+  }),
+
+  // Without a word: the admin who merges may be the one reported.
+  reportsAbout: async ({ tx, kept, absorbed }) => ({
+    label: 'Messages signalés',
+    moved: 0,
+    apply: () => tx.privateMessageReport.updateMany({ where: { authorId: absorbed }, data: { authorId: kept } }),
+  }),
+
+  reportsMade: async ({ tx, kept, absorbed }) => ({
+    label: 'Signalements envoyés',
+    moved: 0,
+    apply: () => tx.privateMessageReport.updateMany({ where: { reporterId: absorbed }, data: { reporterId: kept } }),
   }),
 
   /** Same event: see combineSignUps. Seats freed go to the waiting list, as after a cancellation. */

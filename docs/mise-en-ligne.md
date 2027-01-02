@@ -63,7 +63,7 @@ Facultatif. Sans ces deux réglages, rien n'est envoyé et la carte « Mes notif
 
 Garder cette clé : en changer oblige chacun à réactiver ses rappels. Le serveur doit pouvoir joindre en HTTPS les services de Google, Apple, Mozilla et Microsoft. Ils apprennent qu'un appareil reçoit un signal, jamais pourquoi : le message est une seule lettre, chiffrée.
 
-Rappels de service : à 18 h, heure de l'église, au plus un jour en retard si le serveur était arrêté. Annonces : le premier jour où elles paraissent sur le portail, entre 9 h et 20 h, une seule fois, et une seule notification pour plusieurs annonces. **Pas encore essayé avec un vrai envoi.**
+Rappels de service : à 18 h, heure de l'église, au plus un jour en retard si le serveur était arrêté. Annonces : le premier jour où elles paraissent sur le portail, entre 9 h et 20 h, une seule fois, et une seule notification pour plusieurs annonces. Messages privés : tout de suite, à toute heure, une seule fois par conversation tant qu'elle n'a pas été ouverte. **Pas encore essayé avec un vrai envoi.**
 
 ## Sauvegarde automatique
 

@@ -22,6 +22,7 @@ export class ReminderDeviceDto extends DeviceAddressDto implements ReminderDevic
   /** Left out: the choice already made for this device is kept. */
   @IsOptional() @IsBoolean() services?: boolean
   @IsOptional() @IsBoolean() announcements?: boolean
+  @IsOptional() @IsBoolean() messages?: boolean
 }
 
 /** Everyone, for their own devices. Never gives an address back. */
@@ -40,11 +41,11 @@ export class RemindersController {
   /** Also sent each time the card opens, without the choices: gives them back, and the same device again changes nothing. */
   @Concerns(() => ({ id: { in: [] } }))
   @Put('devices')
-  async add(@CurrentUser() user: AuthUser, @Body() { endpoint, p256dh, auth, services, announcements }: ReminderDeviceDto): Promise<ReminderChoices> {
+  async add(@CurrentUser() user: AuthUser, @Body() { endpoint, p256dh, auth, services, announcements, messages }: ReminderDeviceDto): Promise<ReminderChoices> {
     if (!this.reminders.keys) throw new ConflictException('Les rappels ne sont pas activés sur ce site.')
     if (!isPushAddress(endpoint) || !areDeviceKeys(p256dh, auth)) throw new BadRequestException('Ce navigateur n’est pas pris en charge pour les rappels.')
     const known = await this.prisma.reminderDevice.findFirst({ where: { endpoint, userId: user.id } })
-    const choices = { services: services ?? known?.services ?? true, announcements: announcements ?? known?.announcements ?? false }
+    const choices = { services: services ?? known?.services ?? true, announcements: announcements ?? known?.announcements ?? false, messages: messages ?? known?.messages ?? false }
     const device = { p256dh, auth, ...choices }
     if (known && Object.entries(device).every(([key, value]) => known[key as keyof typeof device] === value)) return replayed(choices)
     // Someone else used this device before: it now belongs to whoever is signed in.
@@ -63,5 +64,5 @@ export class RemindersController {
   }
 }
 
-@Module({ controllers: [RemindersController], providers: [RemindersService] })
+@Module({ controllers: [RemindersController], providers: [RemindersService], exports: [RemindersService] })
 export class RemindersModule {}

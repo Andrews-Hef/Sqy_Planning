@@ -4,6 +4,7 @@ import { setDisplayZone } from '../lib/format'
 import { ApiError, ConnectionError, isBusy } from '../lib/http'
 import type { DepartmentRequestActions } from './departmentRequests'
 import { pageData } from './history'
+import type { PrivateMessagesActions } from './privateMessages'
 import type { Slice } from './slice'
 import { EMPTY } from './state'
 import { currentAccess } from './useAuthStore'
@@ -74,7 +75,7 @@ export interface LoadActions {
   dismissError: () => void
 }
 
-export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'refreshRequests'>> = ({ set, get }) => {
+export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'refreshRequests'> & Pick<PrivateMessagesActions, 'refreshPrivateMessages'>> = ({ set, get }) => {
   /** What the open pages show, one entry per page. */
   let opened: HistoryScope[] = []
   /** Number of `load` started: each one reads the history of the open pages again. */
@@ -95,6 +96,7 @@ export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'ref
     load: async () => {
       const userId = currentAccess()?.user.id
       if (get().requestPage) void get().refreshRequests()
+      void get().refreshPrivateMessages()
       let loadId = ++loads
       let baseline = get()
       // Whatever was saved here meanwhile: the answer may have been read before it, and this screen is not told of its own changes.
@@ -250,7 +252,7 @@ export const loadActions: Slice<LoadActions, Pick<DepartmentRequestActions, 'ref
       useConnectionStore.getState().setBusy(false)
       latestRead.clear()
       retryTogether.clear()
-      set({ ...EMPTY, status: 'idle', error: null, history: {}, requestDesk: undefined, requestSettings: undefined, requestError: undefined, requestPage: undefined, requestRead: undefined })
+      set({ ...EMPTY, status: 'idle', error: null, history: {}, requestDesk: undefined, requestSettings: undefined, requestError: undefined, requestPage: undefined, requestRead: undefined, privatePage: undefined })
     },
     dismissError: () => set({ error: null }),
   }

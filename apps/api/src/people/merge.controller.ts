@@ -53,7 +53,7 @@ export class MergeService {
   ) {}
 
   private context(tx: Tx, actor: AuthUser, ids: MergeIds, customChoices: MergeRequest['customChoices'] = []): MergeContext {
-    return { ...ids, tx, actorId: actor.id, seesDonations: can(actor, 'giving'), seesPastoral: can(actor, 'pastoral') && !Object.values(ids).includes(actor.personId), promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
+    return { ...ids, tx, actorId: actor.id, actorPersonId: actor.personId, seesDonations: can(actor, 'giving'), seesPastoral: can(actor, 'pastoral') && !Object.values(ids).includes(actor.personId), promote: (t, eventId) => this.registrations.promote(t, eventId), customChoices: new Map(customChoices.map((c) => [c.fieldId, c.source])) }
   }
 
   private async load(tx: Tx, { kept, absorbed }: MergeIds) {
@@ -78,8 +78,9 @@ export class MergeService {
     })
     return {
       relations: plans.flatMap(({ key, label, moved, merged = 0, detail }) => (moved + merged > 0 ? [{ key, label, moved, merged, ...(detail && { detail }) }] : [])),
-      warnings: plans.flatMap((p) => p.warnings ?? []),
-      blockers: plans.flatMap((p) => p.blockers ?? []),
+      // The private conversations are planned in two halves, which may say the same thing.
+      warnings: [...new Set(plans.flatMap((p) => p.warnings ?? []))],
+      blockers: [...new Set(plans.flatMap((p) => p.blockers ?? []))],
     }
   }
 
@@ -122,7 +123,7 @@ export class MergeService {
           throw new BadRequestException(`Les remarques réunies dépassent ${NOTES_MAX} caractères : raccourcissez-les sur une des fiches, ou gardez celles d’une seule.`)
         }
         const plans = await planRelations(this.context(tx, actor, ids, customChoices))
-        const blockers = plans.flatMap((p) => p.blockers ?? [])
+        const blockers = [...new Set(plans.flatMap((p) => p.blockers ?? []))]
         if (blockers.length) throw new ConflictException(blockers.join(' '))
         for (const plan of plans) await plan.apply()
         await this.ensureNothingLeft(tx, ids.absorbed)

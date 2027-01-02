@@ -13,6 +13,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   accountRequest: 'Demande de compte',
   accountRequestSettings: 'Ouverture des demandes de compte',
   departmentRequest: 'Demande à un département',
+  privateMessage: 'Message privé',
   requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',
   announcement: 'Annonce',

@@ -87,6 +87,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Rencontres des groupes** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Ajouter » crée une rencontre datée ou une série. Les membres y répondent depuis le portail ; seuls le responsable et les admins voient les noms.
 
+**Messages privés** : dans le portail, l'enveloppe en haut de l'écran ou « Écrire » à côté d'un nom, dans un groupe ou dans l'annuaire. Réservés aux adultes ; rien à activer. Les administrateurs ne peuvent pas les lire dans l'application : ils voient seulement un message qu'une personne leur signale (Réglages → « Messages signalés »). Les messages ne sont pas chiffrés de bout en bout, et figurent dans les sauvegardes. Voir [qui lit quoi](docs/roles-et-permissions.md#messages-privés--qui-lit-quoi).
+
 **Liens d'un groupe** : sur la fiche d'un groupe (admin) ou sur sa page dans le portail (responsable), « Liens utiles » → « Ajouter » partage une adresse web avec un titre et une note. Seuls les membres du groupe et les admins les voient ; 20 liens au plus par groupe.
 
 **Fichiers des chants et des groupes** : PDF, MP3 ou M4A, 15 Mo au plus chacun. Sur la fiche d'un chant (10 au plus), ils sont lus par l'équipe des plans où le chant est prévu, dans « Accords ». Dans un groupe (20 au plus), par ses membres ; son responsable et les admins les ajoutent ou les suppriment. Les partitions et les enregistrements sont souvent protégés : déposer seulement ce que l'église a le droit de partager.
@@ -113,7 +115,7 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Formulaires** : un admin écrit des questions (texte, oui/non, date, choix), puis ouvre le formulaire. Les membres connectés répondent depuis l'accueil de leur portail et peuvent modifier ou retirer leur réponse jusqu'à la fermeture. Les admins et les responsables des formulaires lisent les réponses, avec les totaux et un export CSV. Ne demandez pas d'information sensible (santé, situation familiale) sans nécessité. L'application n'envoie aucun e-mail.
 
-**Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec tout ce que l'application conserve sur elle. Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
+**Foyers et données personnelles** : sur la fiche d'une personne, un admin peut la relier à un foyer (visible des admins seulement) et télécharger un fichier JSON avec ce que l'application conserve sur elle (pour les messages privés, seulement leur nombre). Chaque membre peut télécharger ses propres données en bas de l'accueil du portail, sans les notes de suivi.
 
 **Inviter les membres** : sur la fiche d'une personne (Personnes → fiche), carte « Accès à l'application » → « Créer l'accès ». Un lien d'invitation s'affiche : le copier ou l'envoyer depuis sa messagerie. La personne y choisit son mot de passe. Le même endroit sert à changer le rôle, générer un lien de réinitialisation ou retirer l'accès.
 

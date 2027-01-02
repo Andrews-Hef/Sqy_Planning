@@ -17,7 +17,7 @@
  *     then which teams serve on which types: lockServing, before the row of the team or of the type
  *  5. rows, a parent before its children:
  *     a request for an account, households, groups, accounts (including lockRoleAccounts), teams, events, plans, meetings, tasks, forms, pathways,
- *     follow-ups of a pathway, pastoral notes, order-of-service items, assignments
+ *     follow-ups of a pathway, pastoral notes, private conversations, order-of-service items, assignments
  *  6. fiches, last: holdPeople, or the foreign key of whatever is attached to a fiche
  *     then only, to rewrite the preferences of a fiche: holdTypes
  *  7. one choice of a dropdown list: the foreign key of the fiche, event, type of service or group that takes it. To remove it,
@@ -56,6 +56,15 @@ export const lockAccount = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "i
 
 /** Before invalidating the sessions of everyone holding a changed role, in the same order as lockPeople. */
 export const lockRoleAccounts = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "users" WHERE "id" IN (SELECT "B" FROM "_AccessRoleToUser" WHERE "A" = ${id}) ORDER BY "id" FOR UPDATE`
+
+/**
+ * Before one of these people writes to the other: until the end both accounts stay as they are, and two messages sent
+ * together by one person are counted in turn. Returns the fiches that do have an account.
+ */
+export const lockAccountsOf = (tx: Tx, personIds: string[]) => tx.$queryRaw<{ personId: string }[]>`SELECT "personId" FROM "users" WHERE "personId" = ANY(${personIds}) ORDER BY "id" FOR NO KEY UPDATE`
+
+/** One private conversation, before anything in it is read to be changed: a message, a block, what was read, a report. */
+export const lockPrivateConversation = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELECT "id" FROM "private_conversations" WHERE "id" = ${id} FOR UPDATE`
 
 /** Serializes the requests for an account: their number is limited. */
 export const lockAccountRequests = (tx: Tx) => hold(tx, 'account-requests')
@@ -209,6 +218,7 @@ export async function lockPeople(tx: Tx, ids: string[]) {
   await tx.$queryRaw`SELECT "id" FROM "forms" WHERE "id" IN (SELECT "formId" FROM "form_responses" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR NO KEY UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "pathway_follow_ups" WHERE "personId" = ANY(${ids}) OR "assigneeId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "pastoral_notes" WHERE "personId" = ANY(${ids}) OR "authorId" IN (SELECT "id" FROM "users" WHERE "personId" = ANY(${ids})) ORDER BY "id" FOR UPDATE`
+  await tx.$queryRaw`SELECT "id" FROM "private_conversations" WHERE "firstId" = ANY(${ids}) OR "secondId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "plan_items" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "assignments" WHERE "personId" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
   await tx.$queryRaw`SELECT "id" FROM "people" WHERE "id" = ANY(${ids}) ORDER BY "id" FOR UPDATE`
