@@ -1,7 +1,7 @@
 import type { Assignment, OpenPosition, Plan, Team } from '@rassemble/shared'
 import { addDays, dayFormatter, todayIn } from '../../lib/churchTime'
 import { isUpcoming } from '../../lib/format'
-import { openPositionOf, positionsFor, seatsLeft, teamsForPlan } from './planUtils'
+import { openPositionOf, neededPositions, positionsFor, seatsLeft, teamsForPlan } from './planUtils'
 
 export const GRID_WEEKS = [4, 8, 12] as const
 
@@ -52,7 +52,7 @@ export function buildGrid(plans: Plan[], teams: Team[], openPositions: OpenPosit
               plan,
               applicable,
               assignments,
-              vacant: applicable && assignments.every((a) => a.status === 'declined'),
+              vacant: applicable && neededPositions(team, plan).includes(position) && assignments.every((a) => a.status === 'declined'),
               ...(open && { openSeats: seatsLeft(open, plan) }),
             }
           }),

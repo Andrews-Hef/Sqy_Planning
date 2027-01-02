@@ -111,12 +111,16 @@ export function PortalGroup() {
       <Card className="p-4">
         <h1 className="text-xl font-bold">{group.name}</h1>
         <div className="mt-1 flex flex-wrap gap-x-3 text-sm text-ink-soft">
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <Clock className="size-3.5 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
-          </span>
-          <span className="inline-flex min-w-0 items-center gap-1">
-            <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{group.location}</span>
-          </span>
+          {group.schedule && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <Clock className="size-3.5 shrink-0" /> <span className="min-w-0">{group.schedule}</span>
+            </span>
+          )}
+          {group.location && (
+            <span className="inline-flex min-w-0 items-center gap-1">
+              <MapPin className="size-3.5 shrink-0" /> <span className="min-w-0">{group.location}</span>
+            </span>
+          )}
         </div>
         <div className="mt-3 flex -space-x-2">
           {members.slice(0, 8).map((p) => (

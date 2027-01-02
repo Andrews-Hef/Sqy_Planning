@@ -19,6 +19,7 @@ import { cleanLinks, linkError, newLink, type LinkDraft } from '../../lib/links'
 import { usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
+import { keyError } from './chords'
 import { ArrangementsPanel } from './ArrangementsPanel'
 import { ImportSongsModal } from './ImportSongsModal'
 import { ServicesNav } from './ServicesNav'
@@ -270,6 +271,8 @@ export function SongForm({ song, opened, songs, uses, onDone, onRemoved }: SongF
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!draft.title.trim()) return setError('Le titre est obligatoire.')
+    const wrongKey = keyError(draft.key, opened?.key)
+    if (wrongKey) return setError(wrongKey)
     if (draft.links.some((l) => linkError(l, false))) return setError('Corrigez les liens signalés, ou retirez-les.')
     const sections = draft.sections.filter(hasText).map(fromDraft)
     if (lyricsRequired && !sections.length) return setError('Ajoutez au moins une section avec des paroles.')

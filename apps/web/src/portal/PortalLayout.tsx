@@ -25,9 +25,10 @@ const PORTAL_TABS: { to: string; label: string; icon: LucideIcon; end: boolean; 
 ]
 
 /** Pages opened from the home page, without a tab of their own but in the colour of their category. */
-const PORTAL_PAGES: { to: string; module: ModuleId }[] = [
-  { to: '/portal/forms', module: 'forms' },
-  { to: '/portal/directory', module: 'people' },
+const PORTAL_PAGES: { to: string; label: string; module: ModuleId }[] = [
+  { to: '/portal/forms', label: 'Formulaire', module: 'forms' },
+  { to: '/portal/directory', label: 'Annuaire', module: 'people' },
+  { to: '/portal/requests', label: 'Demandes', module: 'home' },
 ]
 
 /** Member-facing shell: phone-width column, tab bar at the bottom on mobile, on top on desktop. */
@@ -45,8 +46,9 @@ export function PortalLayout() {
   // The Give tab only exists when a payment link is set.
   const tabs = donationUrl ? PORTAL_TABS : PORTAL_TABS.filter((t) => t.to !== '/portal/give')
   const tab = [...tabs].reverse().find((t) => (t.end ? pathname === t.to : pathname.startsWith(t.to))) ?? tabs[0]
-  const color = colorOf((PORTAL_PAGES.find((p) => pathname.startsWith(p.to)) ?? tab).module)
-  usePageTitle(tab.label)
+  const page = PORTAL_PAGES.find((p) => pathname.startsWith(p.to)) ?? tab
+  const color = colorOf(page.module)
+  usePageTitle(page.label)
 
   return (
     <AccentZone color={color} className="min-h-full accent-page pb-[calc(7.5rem+env(safe-area-inset-bottom))] sm:pb-10">

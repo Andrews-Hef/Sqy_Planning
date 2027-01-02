@@ -11,6 +11,7 @@ import type { CustomField, CustomValue, CustomValueInput, Person } from '@rassem
 import { CustomFieldInputs } from './CustomFieldInputs'
 import { changedValues, customErrors, lostValues, valuesOf } from './customFields'
 import { tagsOf } from './listUtils'
+import { birthdateError, phoneError } from './personChecks'
 import { emailError } from './personEmail'
 import { TagToggles } from './TagToggles'
 
@@ -83,6 +84,10 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
     if (!draft.lastName.trim()) next.lastName = 'Le nom est requis.'
     const wrongEmail = emailError(draft.email, initial?.email)
     if (wrongEmail) next.email = wrongEmail
+    const wrongPhone = phoneError(draft.phone, initial?.phone)
+    if (wrongPhone) next.phone = wrongPhone
+    const wrongBirthdate = birthdateError(draft.birthdate ?? '', todayIn(timeZone), initial?.birthdate)
+    if (wrongBirthdate) next.birthdate = wrongBirthdate
     const nextCustom = customErrors(customFields, custom)
     setErrors(next)
     setCustomFieldErrors(nextCustom)
@@ -118,7 +123,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
         <Field label="E-mail" error={errors.email}>
           <Input type="email" value={draft.email} onChange={(e) => set('email', e.target.value)} placeholder="prenom.nom@exemple.fr" />
         </Field>
-        <Field label="Téléphone">
+        <Field label="Téléphone" error={errors.phone}>
           <Input type="tel" value={draft.phone} onChange={(e) => set('phone', e.target.value)} placeholder="06 12 34 56 78" />
         </Field>
         <Field label="Adresse">
@@ -127,7 +132,7 @@ export function PersonForm({ initial, onSubmit, onCancel }: Props) {
         <Field label="Ville">
           <Input value={draft.city} onChange={(e) => set('city', e.target.value)} />
         </Field>
-        <Field label="Date de naissance">
+        <Field label="Date de naissance" error={errors.birthdate}>
           <Input type="date" value={draft.birthdate} onChange={(e) => set('birthdate', e.target.value)} />
         </Field>
         <Field label="Genre">

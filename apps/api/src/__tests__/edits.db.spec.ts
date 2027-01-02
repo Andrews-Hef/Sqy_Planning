@@ -6,7 +6,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Form, Group, GroupLink, GroupMeeting, Headcount, Household, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
+import type { AccessRole, Announcement, BootstrapData, CalendarEvent, CustomField, CustomValue, CustomValueInput, Donation, Form, Group, GroupLink, GroupMeeting, Headcount, Household, OpenPosition, Organization, Pathway, Permission, Person, PersonList, Plan, PlanItem, PublicPageSettings, Resource, ServicePreference, ServiceType, Song, Task, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { Organization as OrganizationRow, PublicPage } from '../generated/prisma/client'
 import { toCustomValue } from '../people/custom-fields'
@@ -24,6 +24,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
   let page: PublicPage | null
   let church: OrganizationRow | null
+  const gifts: string[] = []
   const send = <T>(method: string, path: string, body?: unknown) => api.call<T>('admin', method, path, body)
 
   beforeAll(async () => {
@@ -33,6 +34,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     await api.prisma.resource.create({ data: { id: ROOM, name: `${RUN} salle réservée`, kind: 'room' } })
   })
   afterAll(async () => {
+    await api.prisma.donation.deleteMany({ where: { id: { in: gifts } } })
     await api.prisma.accessRole.deleteMany({ where: { name: { startsWith: RUN } } })
     await api.prisma.song.deleteMany({ where: { title: { startsWith: RUN } } })
     await api.prisma.announcement.deleteMany({ where: { title: { startsWith: RUN } } })
@@ -67,6 +69,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['postes d’une équipe', async () => team(), 'positions', ['Chant', 'Basse'], ['Batterie'], { tag: `${RUN} b` }],
     ['nom d’une équipe', async () => team(), 'name', `${RUN} A`, `${RUN} B`, { positions: ['Son'] }],
     ['titre d’un chant', async () => song(), 'title', `${RUN} A`, `${RUN} B`, { ccli: '456' }],
+    ['montant d’un don', async () => gift(), 'amount', 12.5, 20, { fund: 'missions' }],
     ['places d’un poste ouvert', async () => seats(), 'seats', 4, 2, {}],
     ['liens de la page publique', async () => publicPage(), 'links', [{ label: RUN, url: 'https://exemple.fr/a' }], [{ label: RUN, url: 'https://exemple.fr/b' }], { schedule: RUN }],
     ['détail d’une tâche', async () => task(), 'details', 'Mot A', 'Mot B', { title: `${RUN} renommée` }],
@@ -123,6 +126,11 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
   const room = async () => {
     const { data } = await send<Resource>('POST', '/resources', { name: `${RUN} salle`, kind: 'room' })
     return { path: `/resources/${data.id}`, opened: data }
+  }
+  const gift = async () => {
+    const { data } = await send<Donation>('POST', '/donations', { amount: 10, fund: 'offrandes', method: 'especes', recurring: false })
+    gifts.push(data.id)
+    return { path: `/donations/${data.id}`, opened: data }
   }
   const organization = async () => ({ path: '/organization', opened: (await send<Organization>('PATCH', '/organization', { phone: '' })).data })
   const group = async () => {

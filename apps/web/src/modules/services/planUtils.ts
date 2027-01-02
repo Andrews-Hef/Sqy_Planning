@@ -23,8 +23,18 @@ export function positionsFor(team: Team, plan: Plan) {
   return [...team.positions, ...new Set(orphans)]
 }
 
+/** Added when confirming the deletion of a plan: refusals are not worth a warning. */
+export function assignmentsNotice(plan: Plan): string {
+  const n = plan.assignments.filter((a) => countsAsService(a.status)).length
+  return n ? ` ${plural(n, 'affectation sera supprimée', 'affectations seront supprimées')}, sans que les bénévoles soient prévenus.` : ''
+}
+
+/** The positions a plan needs: one removed from the team no longer has to be filled once everyone asked has declined. */
+export const neededPositions = (team: Team, plan: Plan) =>
+  positionsFor(team, plan).filter((position) => team.positions.includes(position) || plan.assignments.some((a) => a.teamId === team.id && a.position === position && countsAsService(a.status)))
+
 export function staffing(plan: Plan, teams: Team[]) {
-  const needed = teamsForPlan(plan, teams).reduce((n, t) => n + positionsFor(t, plan).length, 0)
+  const needed = teamsForPlan(plan, teams).reduce((n, t) => n + neededPositions(t, plan).length, 0)
   const confirmed = plan.assignments.filter((a) => a.status === 'confirmed').length
   const pending = plan.assignments.filter((a) => a.status === 'pending').length
   const declined = plan.assignments.filter((a) => a.status === 'declined').length
@@ -38,7 +48,7 @@ export function postStates(plan: Plan, teams: Team[]): PostState[] {
   const order: PostState[] = ['confirmed', 'pending', 'declined', 'empty']
   return teamsForPlan(plan, teams)
     .flatMap((team) =>
-      positionsFor(team, plan).map((position) => {
+      neededPositions(team, plan).map((position) => {
         const answers = plan.assignments.filter((a) => a.teamId === team.id && a.position === position).map((a) => a.status)
         return order.find((state) => answers.some((a) => a === state)) ?? 'empty'
       }),

@@ -74,5 +74,5 @@ export function personRemovalNotice(given: Given & { accounts: Account[] }, pers
   const about = n ? ` ${plural(n, 'tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte.', 'tâches qui la concernent resteront, sans lien vers sa fiche : relisez leur texte.')}` : ''
   const followed = given.pathwayFollowUps.some((f) => f.personId === personId) ? ' Ses parcours et leur historique seront effacés.' : ''
   const account = given.accounts.find((a) => a.personId === personId)
-  return about + followed + (account ? assigneeLossNotice(given, account.id) : '')
+  return about + followed + (account ? ` Son accès à l’application sera supprimé.${assigneeLossNotice(given, account.id)}` : '')
 }

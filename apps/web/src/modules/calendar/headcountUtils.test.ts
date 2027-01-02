@@ -1,7 +1,7 @@
 import type { Headcount } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import type { CalendarEntry } from './calendarUtils'
-import { countableEntries, deletionNotice, detailLabel, draftFrom, headcountRows, readDraft, targetOf } from './headcountUtils'
+import { countableEntries, deletionNotice, detailLabel, draftFrom, headcountRows, readDraft, registrationsNotice, targetOf } from './headcountUtils'
 
 const entry = (id: string, start: string, kind: CalendarEntry['kind'] = 'event'): CalendarEntry => ({
   id,
@@ -63,4 +63,12 @@ it('libellés', () => {
   expect(deletionNotice(headcounts, 'e1')).toBe(' Son comptage (1 présent) sera aussi supprimé.')
   expect(deletionNotice(headcounts, 'p1')).toContain('110 présents')
   expect(deletionNotice(headcounts, 'e2')).toBe('')
+})
+
+describe('registrationsNotice', () => {
+  it('annonce les inscriptions perdues, liste d’attente comprise, et rien sans inscription', () => {
+    expect(registrationsNotice({ confirmedSeats: 3, waitlistSeats: 2 })).toContain('5 places')
+    expect(registrationsNotice({ confirmedSeats: 0, waitlistSeats: 0 })).toBe('')
+    expect(registrationsNotice()).toBe('')
+  })
 })

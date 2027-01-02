@@ -211,7 +211,35 @@ describe('annonces', () => {
   })
 })
 
+describe('poste ouvert', () => {
+  it('se réinscrire après un refus part avec un nouvel identifiant, et garde une seule affectation', () => {
+    const signUp = vi.spyOn(api.openPositions, 'signUp').mockReturnValue(new Promise(() => {}))
+    useAppStore.setState({
+      currentUserId: 'moi',
+      openPositions: [{ id: 'o', planId: 'p', teamId: 'e', position: 'Chant', seats: 1 }],
+      plans: [{ ...plan, assignments: [{ id: 'refus', personId: 'moi', teamId: 'e', position: 'Chant', status: 'declined' }] }],
+    })
+    useAppStore.getState().signUp('o')
+    expect(signUp.mock.calls[0][1]).not.toBe('refus')
+    expect(useAppStore.getState().plans[0].assignments).toEqual([{ id: 'refus', personId: 'moi', teamId: 'e', position: 'Chant', status: 'confirmed' }])
+  })
+})
+
 describe('don et foyer', () => {
+  it('un don corrigé remplace l’ancien, un don supprimé ne compte plus, un refus ne change rien', async () => {
+    const donation: Donation = { id: 'd', personId: 'x', amount: 30, fund: 'offrandes', method: 'especes', recurring: false, date: '2027-01-03T09:30:00.000Z' }
+    useAppStore.setState({ donations: [donation] })
+    const update = vi.spyOn(api.donations, 'update').mockResolvedValue({ ...donation, personId: undefined })
+    await useAppStore.getState().updateDonation('d', { personId: undefined, previous: { personId: 'x' } })
+    expect(sent(update.mock.calls[0][1])).toEqual({ personId: null, previous: { personId: 'x' } })
+    expect(useAppStore.getState().donations[0].personId).toBeUndefined()
+    vi.spyOn(api.donations, 'remove').mockRejectedValueOnce(new Error('Refus d’essai.')).mockResolvedValue(undefined)
+    await expect(useAppStore.getState().removeDonation('d')).rejects.toThrow('Refus d’essai.')
+    expect(useAppStore.getState().donations).toHaveLength(1)
+    await useAppStore.getState().removeDonation('d')
+    expect(useAppStore.getState().donations).toEqual([])
+  })
+
   it('un don refusé n’est ni affiché ni compté, un don enregistré l’est une seule fois', async () => {
     const donation: Donation = { id: 'd', amount: 30, fund: 'offrandes', method: 'especes', recurring: false, date: '2027-01-03T09:30:00.000Z' }
     const create = vi.spyOn(api.donations, 'create').mockRejectedValueOnce(new Error('Refus d’essai.')).mockResolvedValue(donation)

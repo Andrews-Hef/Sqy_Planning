@@ -112,6 +112,8 @@ const ROUTES = {
     'PATCH custom-fields/:id',
     'POST custom-fields/:id/move',
     'POST donations',
+    'DELETE donations/:id',
+    'PATCH donations/:id',
     'POST event-requests/:id/accept',
     'POST event-requests/:id/reject',
     'POST events',
@@ -287,7 +289,7 @@ describe('droits de chaque route', () => {
     allow('announcements', 'POST announcements/:id/review')
     allow('people', 'POST people', 'PATCH people/:id')
     allow('stats', 'GET stats')
-    allow('giving', 'POST donations', 'GET history/donations')
+    allow('giving', 'POST donations', 'PATCH donations/:id', 'DELETE donations/:id', 'GET history/donations')
     allow('pastoral', 'GET history/pastoral', 'POST pastoral-notes', 'PATCH pastoral-notes/:id', 'DELETE pastoral-notes/:id')
     allow('pathways', 'POST pathways', 'PATCH pathways/:id', 'DELETE pathways/:id', 'POST pathways/:id/follow-ups',
       'POST pathway-follow-ups/:id/move', 'POST pathway-follow-ups/:id/end', 'POST pathway-follow-ups/:id/resume', 'GET history/pathways/:id')
@@ -320,7 +322,7 @@ describe('droits de chaque route', () => {
     permissions = []
   })
 
-  it.each([['giving', { seesDonations: true }, 2], ['pastoral', { seesPastoral: true }, 4]])('le droit personnel « %s » seul n’ouvre que ses routes, et un admin ne les a pas sans lui', async (right, given, count) => {
+  it.each([['giving', { seesDonations: true }, 4], ['pastoral', { seesPastoral: true }, 4]])('le droit personnel « %s » seul n’ouvre que ses routes, et un admin ne les a pas sans lui', async (right, given, count) => {
     const headers = { authorization: `Bearer ${token}` }
     const routes = ROUTES.admin.filter((route) => delegations[route]?.includes(right))
     expect(routes).toHaveLength(count)

@@ -15,7 +15,7 @@ Modules : Accueil, Personnes (`people`), Célébrations (`services`), Groupes (`
 - `docs/priorites.md` : ce que le groupe veut, dans quel ordre, et l'état de chaque fonction. Le lire avant de développer une fonction, et le mettre à jour dans la même PR.
 - `docs/prochaines-taches.md` : tâches prêtes à prendre, avec leurs critères de fin.
 - `CONTRIBUTING.md` : guide pour les membres du groupe qui codent avec une IA.
-- Pas de paiement dans l'application : les dons passent par un lien SumUp. Ne pas étendre le module Dons.
+- Pas de paiement dans l'application : les dons passent par un lien SumUp. Ne pas étendre le module Dons (corriger ou supprimer un don saisi suffit).
 - Le dépôt est public : aucune vraie donnée de membre, aucune parole de chant protégée.
 
 ## Workflow git (obligatoire)

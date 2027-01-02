@@ -61,6 +61,12 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     const form = await newForm()
     return make<Form>(`/forms/${form.id}/open`)
   }
+  const gifts: string[] = []
+  const newGift = async () => {
+    const gift = await make('/donations', { amount: 10, fund: 'offrandes', method: 'especes', recurring: false })
+    gifts.push(gift.id)
+    return gift
+  }
   const newPathway = () => make<Pathway>('/pathways', { name: `${RUN} ${randomUUID().slice(0, 8)}`, steps: ['Un', 'Deux', 'Trois'].map((name) => ({ id: randomUUID(), name })) })
   const follow = async () => {
     const pathway = await newPathway()
@@ -126,6 +132,8 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'PUT accounts/pastoral': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/pastoral`, body: { seesPastoral: true } }),
     'PATCH pastoral-notes': async () => patch(`/pastoral-notes/${(await make('/pastoral-notes', { personId: api.ids.member, text: RUN })).id}`, { text: 'x' }, { text: RUN }),
     'DELETE pastoral-notes': async () => remove(`/pastoral-notes/${(await make('/pastoral-notes', { personId: api.ids.member, text: RUN })).id}`),
+    'PATCH donations': async () => patch(`/donations/${(await newGift()).id}`, { amount: 12.5, personId: api.ids.member }, { amount: 10, personId: null }),
+    'DELETE donations': async () => remove(`/donations/${(await newGift()).id}`),
     'PUT accounts/donations': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/donations`, body: { seesDonations: true } }),
     'POST accounts/link': async () => post(`/accounts/${(await newAccount()).account.id}/link`),
     'DELETE accounts': async () => remove(`/accounts/${(await newAccount()).account.id}`),
@@ -328,6 +336,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   afterAll(async () => {
     const named = { name: { startsWith: RUN } }
     const titled = { title: { startsWith: RUN } }
+    await api.prisma.donation.deleteMany({ where: { id: { in: gifts } } })
     await api.prisma.accessRole.deleteMany({ where: named })
     for (const table of ['form', 'announcement', 'eventRequest', 'plan', 'automation', 'task', 'song', 'calendarEvent'] as const) await (api.prisma[table] as typeof api.prisma.task).deleteMany({ where: titled })
     await api.prisma.pathwayFollowUp.deleteMany({ where: { pathway: named } })

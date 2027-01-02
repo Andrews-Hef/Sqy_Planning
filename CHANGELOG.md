@@ -17,6 +17,20 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Automatisations** (Tâches → Automatisations) : une tâche se crée toute seule quand un visiteur est ajouté, quand quelqu'un devient membre ou répond à un formulaire. Un import n'en crée aucune.
 - **Répétition** d'une section de chant (« x2 »), gardée à l'import et à l'export.
 
+- **Dons** : un don saisi par erreur peut être corrigé ou supprimé, par les seuls comptes qui ont le droit « Dons ». Le journal en garde la trace.
+
+### Corrigé
+
+- « Je m'inscris » ne faisait rien après s'être retiré du même service.
+- Supprimer une fiche, un événement, une célébration ou un groupe annonce maintenant tout ce qui disparaît avec : accès, inscriptions, affectations, fichiers, et nom du donateur.
+- Une fiche supprimée par quelqu'un d'autre ne fait plus disparaître le formulaire en cours de saisie.
+- Un don de « -5 » devenait 5 €, et « 0 place » devenait 1 : la saisie est maintenant refusée.
+- Une date de naissance future, un téléphone sans chiffre et une tonalité inconnue sont refusés. L'import signale un téléphone incomplet.
+- La recherche trouve un numéro de téléphone quelle que soit son écriture.
+- Un poste retiré d'une équipe ne compte plus « à pourvoir » quand il n'y reste que des refus.
+- Un événement qui finit après minuit indique « (le lendemain) ».
+- Affichage : formulaire d'indisponibilité qui dépassait de son cadre, longs liens dans les discussions, responsable d'un élément du déroulé absent sur téléphone, titres d'onglet du portail.
+
 ### Modifié
 
 - **Accueil des membres** : annonces et prochaines dates réunies dans un encart « En ce moment », en haut de la page.

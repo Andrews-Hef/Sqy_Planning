@@ -9,8 +9,9 @@ import { Card } from '../../components/ui/Card'
 import { Select } from '../../components/ui/Field'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { SearchInput } from '../../components/ui/SearchInput'
-import { byLastName, cn, fullName, normalize, plural } from '../../lib/format'
+import { byLastName, cn, fullName, plural } from '../../lib/format'
 import { tagsOf } from './listUtils'
+import { searchPeople } from './peopleSearch'
 
 interface Props {
   people: Person[]
@@ -34,11 +35,9 @@ export function PeopleDirectory({ people, onSaveAsList }: Props) {
   }, [people])
 
   const filtered = useMemo(() => {
-    const q = normalize(query.trim())
-    return people
+    return searchPeople(people, query)
       .filter((p) => status === 'all' || p.status === status)
       .filter((p) => !tag || p.tags?.includes(tag))
-      .filter((p) => !q || normalize(`${p.firstName} ${p.lastName} ${p.email} ${p.phone} ${p.city}`).includes(q))
       .sort(byLastName)
   }, [people, query, status, tag])
 

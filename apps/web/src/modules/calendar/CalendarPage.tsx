@@ -11,14 +11,14 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { addMonths, todayIn } from '../../lib/churchTime'
-import { addMinutes, cn, formatLongDate, formatMonth, formatShortDate, formatTime, isUpcoming, plural } from '../../lib/format'
+import { cn, formatLongDate, formatMonth, formatShortDate, formatTime, formatTimes, isUpcoming, plural } from '../../lib/format'
 import { bothHistories, useHistory, usePastEvents, usePastPlans } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
-import { deletionNotice } from './headcountUtils'
+import { deletionNotice, registrationsNotice } from './headcountUtils'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
 
@@ -180,7 +180,7 @@ function EntryList({ entries, onOpen, showDate, empty }: { entries: CalendarEntr
               <div className="truncate font-medium">{e.title}</div>
               <div className="text-sm text-ink-soft">
                 {showDate && `${formatShortDate(e.start)} · `}
-                {formatTime(e.start)} – {formatTime(addMinutes(e.start, e.durationMin))}
+                {formatTimes(e.start, e.durationMin)}
                 {e.location && ` · ${e.location}`}
               </div>
             </div>
@@ -209,7 +209,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
     .filter(Boolean)
   const cat = EVENT_CATEGORIES[entry.category]
   const remove = async () => {
-    if (!confirm(`Supprimer « ${entry.title} » ?${deletionNotice(headcounts, entry.id)}`)) return
+    if (!confirm(`Supprimer « ${entry.title} » ?${registrationsNotice(event?.registration)}${deletionNotice(headcounts, entry.id)}`)) return
     if (await save(() => removeEvent(entry.id))) onClose()
   }
 
@@ -246,7 +246,7 @@ function EntryModal({ entry, onClose, onEdit }: { entry: CalendarEntry | null; o
       <span className={cn('rounded-full border px-2 py-0.5 text-xs font-semibold', cat.chip)}>{cat.label}</span>
       <div className="mt-3 space-y-1.5 text-sm text-ink-soft">
         <div className="flex items-center gap-2">
-          <Clock className="size-4" /> {formatLongDate(entry.start)} · {formatTime(entry.start)} – {formatTime(addMinutes(entry.start, entry.durationMin))}
+          <Clock className="size-4" /> {formatLongDate(entry.start)} · {formatTimes(entry.start, entry.durationMin)}
         </div>
         {entry.location && (
           <div className="flex items-center gap-2">

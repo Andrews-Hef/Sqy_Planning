@@ -1,4 +1,4 @@
-import type { Headcount } from '@rassemble/shared'
+import type { Headcount, RegistrationSettings } from '@rassemble/shared'
 import type { HeadcountValues } from '../../lib/api'
 import { plural } from '../../lib/format'
 import type { CalendarEntry } from './calendarUtils'
@@ -62,6 +62,12 @@ export const presentLabel = (total: number) => plural(total, 'présent')
 /** "88 adultes · 22 enfants"; empty without detail. */
 export const detailLabel = ({ adults, children }: HeadcountValues) =>
   [adults !== undefined && plural(adults, 'adulte'), children !== undefined && plural(children, 'enfant')].filter(Boolean).join(' · ')
+
+/** Same for an event: those signed up, or waiting, are not told. */
+export function registrationsNotice(r?: Pick<RegistrationSettings, 'confirmedSeats' | 'waitlistSeats'>): string {
+  const seats = r ? r.confirmedSeats + r.waitlistSeats : 0
+  return seats ? ` Ses inscriptions (${plural(seats, 'place')}) seront aussi supprimées, sans que les personnes soient prévenues.` : ''
+}
 
 /** Sentence added when confirming the deletion of an event or a plan: its headcount goes with it. */
 export function deletionNotice(headcounts: Headcount[], entryId: string): string {

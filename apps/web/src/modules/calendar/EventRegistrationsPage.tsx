@@ -15,7 +15,7 @@ import { HistoryPending } from '../../components/ui/HistoryPending'
 import { EmptyState } from '../../components/ui/PageHeader'
 import { dayFormatter } from '../../lib/churchTime'
 import { downloadCsv } from '../../lib/download'
-import { addMinutes, byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTime, fullName } from '../../lib/format'
+import { byLastName, cn, formatDateYear, formatLongDate, formatShortDate, formatTimes, fullName } from '../../lib/format'
 import { useHistory } from '../../lib/useHistory'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
@@ -82,7 +82,7 @@ export function EventRegistrationsPage() {
             <h1 className="mt-2 text-3xl font-bold tracking-tight">{event.title}</h1>
             <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-ink-soft">
               <span className="inline-flex items-center gap-1.5">
-                <Clock className="size-4" /> {formatLongDate(event.start)} · {formatTime(event.start)} – {formatTime(addMinutes(event.start, event.durationMin))}
+                <Clock className="size-4" /> {formatLongDate(event.start)} · {formatTimes(event.start, event.durationMin)}
               </span>
               {event.location && (
                 <span className="inline-flex min-w-0 items-center gap-1.5">
@@ -237,7 +237,7 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const people = useAppStore((s) => s.people)
   const register = useAppStore((s) => s.register)
   const [personId, setPersonId] = useState('')
-  const [seats, setSeats] = useState(1)
+  const [seats, setSeats] = useState('1')
   const [answer, setAnswer] = useState('')
   const { error, saving, save } = useSave()
   const candidates = people.filter((p) => p.status !== 'inactif' && !taken.has(p.id)).sort(byLastName)
@@ -245,9 +245,9 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!personId) return
-    if (!(await save((id) => register(eventId, { personId, seats, answer: answer.trim() }, id)))) return
+    if (!(await save((id) => register(eventId, { personId, seats: Number(seats), answer: answer.trim() }, id)))) return
     setPersonId('')
-    setSeats(1)
+    setSeats('1')
     setAnswer('')
   }
 
@@ -266,7 +266,7 @@ function AddRegistration({ eventId, maxPerSignup, question, taken }: { eventId: 
           </Select>
         </Field>
         <Field label={`Places (max. ${maxPerSignup} pour les membres)`}>
-          <Input type="number" min={1} max={100} value={seats} onChange={(e) => setSeats(Math.max(1, Number(e.target.value) || 1))} />
+          <Input type="number" min={1} max={100} value={seats} required onChange={(e) => setSeats(e.target.value)} />
         </Field>
         {question && (
           <Field label={question}>

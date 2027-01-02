@@ -99,6 +99,13 @@ export const formatShortMonth = (month: string) => formatFor('shortMonth', 'UTC'
 export const addMinutes = (iso: string, minutes: number) =>
   new Date(new Date(iso).getTime() + minutes * 60_000).toISOString()
 
+/** "19:00 – 21:00", and the day after is said: "22:00 – 01:00 (le lendemain)". At most a day long. */
+export const formatTimes = (start: string, minutes: number, dash = ' – ') => {
+  const end = addMinutes(start, minutes)
+  const nextDay = minutes > 0 && dateParts(start).day !== dateParts(end).day
+  return `${formatTime(start)}${dash}${formatTime(end)}${nextDay ? ' (le lendemain)' : ''}`
+}
+
 export const formatDuration = (minutes: number) => {
   if (minutes < 60) return `${minutes} min`
   const h = Math.floor(minutes / 60)

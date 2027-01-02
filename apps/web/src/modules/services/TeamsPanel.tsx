@@ -14,7 +14,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { AssignmentStatus, Plan, Team } from '@rassemble/shared'
 import { OpenPositionControl } from './OpenPositionControl'
 import { ProposalButton } from './ProposalButton'
-import { conflictFor, conflictLabel, positionsFor, teamsForPlan } from './planUtils'
+import { conflictFor, conflictLabel, neededPositions, positionsFor, teamsForPlan } from './planUtils'
 import { servicesThatMonth, unmetWishes } from './proposalUtils'
 
 const STATUS_STYLE: Record<AssignmentStatus, string> = {
@@ -72,7 +72,7 @@ function TeamCard({ plan, team, onAdd }: { plan: Plan; team: Team; onAdd: (posit
           {leader && <p className="truncate text-xs text-ink-soft">Responsable : {fullName(leader)}</p>}
         </div>
         <span className="shrink-0 text-sm text-ink-soft">
-          {confirmed}/{positions.length} confirmés
+          {confirmed}/{neededPositions(team, plan).length} confirmés
         </span>
       </div>
       <ul className="divide-y divide-line">

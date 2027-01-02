@@ -74,13 +74,13 @@ describe('fiche ou compte retiré', () => {
 
   it('le dit avant, seulement s’il y a des tâches', () => {
     expect(personRemovalNotice({ tasks, accounts, pathwayFollowUps: [] }, 'p1')).toBe(
-      ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. 1 tâche confiée à cette personne restera, sans responsable.',
+      ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. Son accès à l’application sera supprimé. 1 tâche confiée à cette personne restera, sans responsable.',
     )
     expect(assigneeLossNotice({ tasks: [...tasks, task('t', { assigneeId: 'u1' })], pathwayFollowUps: [] }, 'u1')).toBe(' 2 tâches confiées à cette personne resteront, sans responsable.')
     expect(personRemovalNotice({ tasks, accounts, pathwayFollowUps: [] }, 'p3')).toBe('')
     const over = { ...followUp('fini', 'p2', 'u1'), outcome: 'completed' as const }
     expect(personRemovalNotice({ tasks: [], accounts, pathwayFollowUps: [followUp('a', 'p1'), followUp('b', 'p2', 'u1'), over] }, 'p1')).toBe(
-      ' Ses parcours et leur historique seront effacés. 1 suivi de parcours confié à cette personne restera, sans responsable.',
+      ' Ses parcours et leur historique seront effacés. Son accès à l’application sera supprimé. 1 suivi de parcours confié à cette personne restera, sans responsable.',
     )
   })
 
@@ -91,7 +91,7 @@ describe('fiche ou compte retiré', () => {
       task('faite-par-u1', { assigneeId: 'u1', doneAt }),
     ]
     expect(personRemovalNotice({ tasks: done, accounts, pathwayFollowUps: [] }, 'p1')).toBe(
-      ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. 1 tâche confiée à cette personne restera, sans responsable.',
+      ' 1 tâche qui la concerne restera, sans lien vers sa fiche : relisez son texte. Son accès à l’application sera supprimé. 1 tâche confiée à cette personne restera, sans responsable.',
     )
     expect(assigneeLossNotice({ tasks: done, pathwayFollowUps: [] }, 'u1')).toBe(' 1 tâche confiée à cette personne restera, sans responsable.')
   })
