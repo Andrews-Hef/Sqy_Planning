@@ -16,7 +16,7 @@ const GONE = {
   personId: 'la personne choisie',
   leaderId: 'le responsable choisi',
   assigneeId: 'le responsable choisi',
-  serviceTypeId: 'le type de célébration choisi',
+  serviceTypeId: 'le type de culte choisi',
   planId: 'ce plan',
   eventId: 'cet événement',
   groupId: 'ce groupe',
@@ -31,7 +31,7 @@ export const goneMessage = (column: keyof typeof GONE) => `Rien n’a été enre
 /** What a unique constraint protects, when the service does not say it itself. */
 const DUPLICATES: Record<string, string> = {
   access_roles_name_key: 'Un rôle porte déjà ce nom.',
-  open_positions_planId_teamId_position_key: 'Ce poste est déjà ouvert aux inscriptions pour cette célébration.',
+  open_positions_planId_teamId_position_key: 'Ce poste est déjà ouvert aux inscriptions pour ce culte.',
 }
 
 /** The name of the constraint, which the database gives in different places depending on the error. */

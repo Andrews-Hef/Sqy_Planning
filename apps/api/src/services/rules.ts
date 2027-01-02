@@ -24,7 +24,7 @@ const count = (n: number, one: string, many: string) => (n > 1 ? `${n} ${many}` 
 /** What goes with a team. `positions`: those open to sign-ups on plans to come. */
 export function teamLossText(assignments: number, positions: number) {
   const lost = [
-    ...(assignments ? [`${count(assignments, 'affectation', 'affectations')}, célébrations passées comprises`] : []),
+    ...(assignments ? [`${count(assignments, 'affectation', 'affectations')}, cultes passés compris`] : []),
     ...(positions ? [count(positions, 'poste ouvert aux inscriptions', 'postes ouverts aux inscriptions')] : []),
   ]
   return `Supprimer cette équipe efface aussi ${lost.join(', et ')}.`
@@ -109,7 +109,7 @@ export interface SignUpContext {
 
 /** Why someone cannot take a seat on an open position, or null when they can. */
 export function signUpRefusal({ plan, seats, taken, unavailable, otherServices }: SignUpContext, now = new Date()): string | null {
-  if (plan.start <= now) return 'Cette célébration a déjà commencé.'
+  if (plan.start <= now) return 'Ce culte a déjà commencé.'
   if (unavailable) return 'Vous avez indiqué être indisponible ce jour-là.'
   if (otherServices.some((s) => overlaps(plan, s))) return 'Vous êtes déjà en service à cet horaire.'
   if (taken >= seats) return 'Ce poste est complet.'

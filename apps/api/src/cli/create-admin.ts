@@ -30,7 +30,7 @@ async function main() {
     // Types first: teams are linked to them.
     if ((await prisma.serviceType.count()) === 0) {
       await insertServiceTypes(prisma, DEFAULT_SERVICE_TYPES)
-      console.log('Types de célébration par défaut créés')
+      console.log('Types de culte par défaut créés')
     }
     if ((await prisma.team.count()) === 0) {
       await insertTeams(prisma, DEFAULT_TEAMS)

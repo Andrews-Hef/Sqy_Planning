@@ -62,7 +62,7 @@ export function ServicesGridPage() {
             </option>
           ))}
         </Select>
-        <Select aria-label="Type de célébration" value={typeId} onChange={(e) => setParam('type', e.target.value)} className="w-auto max-w-full">
+        <Select aria-label="Type de culte" value={typeId} onChange={(e) => setParam('type', e.target.value)} className="w-auto max-w-full">
           <option value="">Tous les types</option>
           {serviceTypes.map((t) => (
             <option key={t.id} value={t.id}>
@@ -76,10 +76,10 @@ export function ServicesGridPage() {
 
       {grid.length === 0 ? (
         <Card>
-          <EmptyState icon={<CalendarX className="size-6" />} title={columns.length === 0 ? 'Aucune célébration sur cette période' : 'Aucune équipe concernée'}>
+          <EmptyState icon={<CalendarX className="size-6" />} title={columns.length === 0 ? 'Aucun culte sur cette période' : 'Aucune équipe concernée'}>
             {columns.length === 0
-              ? 'Choisissez une période plus longue ou un autre type de célébration.'
-              : 'Aucune équipe ne sert sur ces célébrations. Réglez-les dans « Équipes et types ».'}
+              ? 'Choisissez une période plus longue ou un autre type de culte.'
+              : 'Aucune équipe ne sert sur ces cultes. Réglez-les dans « Équipes et types ».'}
           </EmptyState>
         </Card>
       ) : (

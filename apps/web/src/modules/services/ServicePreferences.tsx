@@ -50,7 +50,7 @@ export function ServicePreferences({ personId, intro }: { personId: string; intr
       </Field>
       {serviceTypes.length > 0 && (
         <fieldset>
-          <legend className="mb-1.5 font-medium">Célébrations préférées (aucune cochée : toutes)</legend>
+          <legend className="mb-1.5 font-medium">Cultes préférés (aucun coché : tous)</legend>
           <CheckboxChips choices={serviceTypes} selected={draft.serviceTypeIds} onChange={(serviceTypeIds) => set({ serviceTypeIds })} />
         </fieldset>
       )}

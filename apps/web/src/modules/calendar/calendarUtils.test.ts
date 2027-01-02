@@ -22,7 +22,7 @@ describe('calendarEntries', () => {
     { id: 'autre', name: 'Soirée de prière', defaultTime: '19:30', category: 'culte', template: [] },
   ]
 
-  it('une célébration a la catégorie de son type, jamais celle que son nom laisse penser, et aucun lieu', () => {
+  it('un culte a la catégorie de son type, jamais celle que son nom laisse penser, et aucun lieu', () => {
     const [prayer, other] = calendarEntries([], [plan, { ...plan, id: 'q', serviceTypeId: 'autre', date: '2026-12-27T09:00:00Z' }], types)
     expect(prayer).toMatchObject({ kind: 'plan', location: '', category: 'priere' })
     expect(other).toMatchObject({ kind: 'plan', location: '', category: 'culte' })

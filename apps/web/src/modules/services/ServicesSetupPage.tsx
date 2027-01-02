@@ -11,6 +11,7 @@ import { Field, Input, Select } from '../../components/ui/Field'
 import { HistoryPending } from '../../components/ui/HistoryPending'
 import { Modal } from '../../components/ui/Modal'
 import { EmptyState, PageHeader } from '../../components/ui/PageHeader'
+import { api } from '../../lib/api'
 import { changesSince } from '../../lib/changes'
 import { byLastName, cn, fullName, plural } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
@@ -29,7 +30,7 @@ export function ServicesSetupPage() {
   return (
     <>
       <ServicesNav />
-      <PageHeader title="Équipes et types" subtitle="Les sortes de célébrations de l’église, leurs modèles de déroulé et les équipes qui y servent" />
+      <PageHeader title="Équipes et types" subtitle="Les sortes de cultes de l’église, leurs modèles de déroulé et les équipes qui y servent" />
       {ready ? (
         <div className="space-y-6">
           <TypesCard />
@@ -65,7 +66,7 @@ function TypesCard() {
   return (
     <Card>
       <CardHeader
-        title="Types de célébration"
+        title="Types de culte"
         subtitle="Chaque plan appartient à un type. Un nouveau plan reprend le modèle de déroulé de son type."
         action={
           <Button size="sm" onClick={() => setEditing('new')}>
@@ -75,7 +76,7 @@ function TypesCard() {
       />
       {error && <ErrorMessage className="mx-5 mt-4">{error}</ErrorMessage>}
       {serviceTypes.length === 0 ? (
-        <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de célébration">
+        <EmptyState icon={<CalendarClock className="size-6" />} title="Aucun type de culte">
           Créez par exemple « Culte » ou « Soirée de prière ».
         </EmptyState>
       ) : (
@@ -119,7 +120,7 @@ function TypesCard() {
           })}
         </ul>
       )}
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nouveau type de célébration' : 'Modifier le type'} size="lg">
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title={editing === 'new' ? 'Nouveau type de culte' : 'Modifier le type'} size="lg">
         {editing && <TypeForm type={editing === 'new' ? undefined : editing} onDone={() => setEditing(null)} />}
       </Modal>
     </Card>
@@ -143,6 +144,17 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
   const [openedTeamIds] = useState(() => (type ? teams.filter((t) => t.serviceTypeIds.includes(type.id)) : teams).map((t) => t.id).sort())
   const [teamIds, setTeamIds] = useState(openedTeamIds)
   const { error, saving, save } = useSave()
+  const loading = useSave()
+
+  /** Nothing is saved before the form is. */
+  const putSabbathTemplate = async () => {
+    if (template.length && !confirm('Remplacer le modèle de ce type par la trame du sabbat ?')) return
+    await loading.save(async () => {
+      setTemplate(await api.serviceTypes.sabbathTemplate())
+      setDefaultTime('09:30')
+      setDefaultWeekday(6)
+    })
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -194,7 +206,7 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
         <div className="mb-1.5 flex items-center justify-between">
           <span className="text-sm font-medium">Modèle de déroulé</span>
           {template.length > 0 && (
-            <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => setTemplate([])}>
+            <button type="button" className="text-xs font-semibold text-red-700 hover:underline" onClick={() => setTemplate([])}>
               Vider le modèle
             </button>
           )}
@@ -216,6 +228,11 @@ export function TypeForm({ type, onDone }: { type?: ServiceType; onDone: () => v
             ))}
           </ol>
         )}
+        <Button size="sm" variant="secondary" className="mt-3" disabled={loading.saving} onClick={() => void putSabbathTemplate()}>
+          <ListOrdered className="size-4" /> Mettre la trame du sabbat
+        </Button>
+        <p className="mt-1.5 text-xs text-ink-soft">École du sabbat à 9 h 30, puis culte à 11 h. Le jour et l’heure habituels sont réglés avec. Les cultes déjà préparés ne changent pas.</p>
+        {loading.error && <ErrorMessage className="mt-2">{loading.error}</ErrorMessage>}
       </div>
 
       {error && <ErrorMessage>{error}</ErrorMessage>}

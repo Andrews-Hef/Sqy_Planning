@@ -25,7 +25,7 @@ export function historyLabel({ lastServedOn, servedCount }: Pick<ProposedAssignm
   return servedCount ? `${last} (${servedCount} en un an)` : last
 }
 
-export const PREFERS_OTHERS = 'Préfère servir à d’autres célébrations'
+export const PREFERS_OTHERS = 'Préfère servir à d’autres cultes'
 export const PREFERS_OTHER_MOMENTS = 'Préfère servir à un autre moment de la journée'
 
 /** Why someone who prefers to serve with their household is suggested before others. */

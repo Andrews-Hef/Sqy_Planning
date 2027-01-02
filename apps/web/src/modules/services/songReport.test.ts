@@ -26,7 +26,7 @@ describe('defaultPeriod', () => {
 })
 
 describe('buildSongReport', () => {
-  it('compte un chant une fois par célébration, même présent deux fois dans le déroulé', () => {
+  it('compte un chant une fois par culte, même présent deux fois dans le déroulé', () => {
     const plans = [plan('b', '2026-02-01T09:00:00Z', [item('a')]), plan('a', '2026-01-04T09:00:00Z', [item('a'), item('a')])]
     expect(buildSongReport(plans, [song('a', '123')], YEAR, PARIS).withCcli).toEqual([
       {
@@ -42,7 +42,13 @@ describe('buildSongReport', () => {
     ])
   })
 
-  it('ignore les célébrations à venir, même dans la période', () => {
+  it('nomme un chant hors bibliothèque par son contenu quand la ligne porte le nom d’un moment', () => {
+    const moment = (rest: Partial<PlanItem>) => ({ ...item(undefined, 'Chant de repentance'), role: 'Chantres', ...rest })
+    const plans = [plan('p', '2026-01-04T09:00:00Z', [moment({ description: 'Recueil bleu 12\nDeux strophes' }), moment({})])]
+    expect(buildSongReport(plans, [], YEAR, PARIS).unlinked.map((r) => r.title).sort()).toEqual(['Chant de repentance', 'Recueil bleu 12'])
+  })
+
+  it('ignore les cultes à venir, même dans la période', () => {
     const plans = [plan('demain', '2026-12-22T09:00:00Z', [item('a'), item(undefined, 'Libre')]), plan('en cours', '2026-12-21T11:00:00Z', [item('a')])]
     expect(buildSongReport(plans, [song('a')], YEAR, PARIS)).toEqual({ withCcli: [], withoutCcli: [], unlinked: [] })
   })
@@ -87,7 +93,7 @@ describe('songReportCsv', () => {
 
   it('écrit chaque ligne avec sa remarque et neutralise les formules', () => {
     expect(csv.split('\r\n')).toEqual([
-      '"Titre";"Auteur";"Numéro CCLI";"Nombre de célébrations";"Dates";"Remarque"',
+      '"Titre";"Auteur";"Numéro CCLI";"Nombre de cultes";"Dates";"Remarque"',
       '"\'=Titre";"Autrice";"123";"1";"04/01/2026 (2 fois dans le déroulé)";""',
       '"b";"Autrice";"";"1";"04/01/2026";"Sans numéro CCLI"',
       '"Libre";"";"";"1";"04/01/2026";"Non relié à la bibliothèque"',

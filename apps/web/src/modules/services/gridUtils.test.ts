@@ -26,14 +26,14 @@ describe('plansWithin', () => {
   /** In December and January, the church is one hour ahead of UTC. */
   const at = (day: number, hour = 10) => new Date(Date.UTC(2026, 11, day, hour - 1)).toISOString()
 
-  it.each(['Europe/Paris', 'America/Martinique', 'Pacific/Auckland'])('garde les célébrations à venir jusqu’à la fin du dernier jour à l’église, dans l’ordre : %s', (device) => {
+  it.each(['Europe/Paris', 'America/Martinique', 'Pacific/Auckland'])('garde les cultes à venir jusqu’à la fin du dernier jour à l’église, dans l’ordre : %s', (device) => {
     vi.stubEnv('TZ', device)
     const plans = [plan('dernier jour', at(21 + 28, 23)), plan('trop loin', at(21 + 29, 0)), plan('demain', at(22)), plan('hier', at(20))]
     expect(plansWithin(plans, 4, 'Europe/Paris').map((p) => p.id)).toEqual(['demain', 'dernier jour'])
     expect(plansWithin(plans, 8, 'Europe/Paris').map((p) => p.id)).toEqual(['demain', 'dernier jour', 'trop loin'])
   })
 
-  it('filtre par type de célébration', () => {
+  it('filtre par type de culte', () => {
     const plans = [plan('a', at(22)), plan('b', at(23), [], 'jeunes')]
     expect(plansWithin(plans, 4, 'Europe/Paris', 'jeunes').map((p) => p.id)).toEqual(['b'])
   })
@@ -42,7 +42,7 @@ describe('plansWithin', () => {
 describe('buildGrid', () => {
   const louange = team('louange', ['Chant', 'Piano'])
 
-  it('met une ligne par poste et une case par célébration', () => {
+  it('met une ligne par poste et une case par culte', () => {
     const [group] = buildGrid([plan('a', '2026-12-27T09:00:00Z', [{}]), plan('b', '2027-01-03T09:00:00Z')], [louange])
     expect(group.rows.map((r) => [r.position, r.cells.map((c) => c.vacant)])).toEqual([
       ['Chant', [false, true]],
@@ -58,7 +58,7 @@ describe('buildGrid', () => {
     expect(vacancies(grid).get('a')).toBe(1)
   })
 
-  it('n’attend personne d’une équipe qui ne sert pas sur ce type, et cache une équipe sans célébration', () => {
+  it('n’attend personne d’une équipe qui ne sert pas sur ce type, et cache une équipe sans culte', () => {
     const accueil = team('accueil', ['Porte'], ['jeunes'])
     const plans = [plan('a', '2026-12-27T09:00:00Z'), plan('b', '2027-01-03T09:00:00Z', [], 'jeunes')]
     const grid = buildGrid(plans, [louange, accueil, team('sono', ['Son'], ['autre'])])
@@ -69,7 +69,7 @@ describe('buildGrid', () => {
     ])
   })
 
-  it('indique les places libres d’un poste ouvert, sur sa seule célébration', () => {
+  it('indique les places libres d’un poste ouvert, sur son seul culte', () => {
     const plans = [plan('a', '2026-12-27T09:00:00Z', [{}, { status: 'declined' }]), plan('b', '2027-01-03T09:00:00Z')]
     const open = { id: 'o', planId: 'a', teamId: 'louange', position: 'Chant', seats: 3 }
     const [chant, piano] = buildGrid(plans, [louange], [open])[0].rows

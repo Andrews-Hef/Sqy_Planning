@@ -59,7 +59,7 @@ describe('unmetWishes', () => {
     expect(unmetWishes(limit, target, 3)).toHaveLength(1)
   })
 
-  it('signale une préférence pour d’autres célébrations', () => {
+  it('signale une préférence pour d’autres cultes', () => {
     expect(unmetWishes(toPreference('moi', '', ['jeunes']), target, 9)).toEqual([PREFERS_OTHERS])
     expect(unmetWishes(toPreference('moi', '', ['jeunes', 'culte']), target, 9)).toEqual([])
     expect(unmetWishes(toPreference('moi', '1', ['jeunes']), target, 1)).toHaveLength(2)

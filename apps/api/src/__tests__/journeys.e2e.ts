@@ -56,10 +56,10 @@ describe('parcours essentiels, API construite', () => {
     expect(await load(member.token)).not.toHaveProperty('accounts')
   })
 
-  it('célébration → affectation → réponse du membre', async () => {
+  it('culte → affectation → réponse du membre', async () => {
     const { serviceTypes, teams } = await load(admin)
     const team = teams.find((t) => t.tag === 'Accueil')!
-    const request = { serviceTypeId: serviceTypes[0].id, title: 'Célébration d’essai', date: inDays(7).toISOString() }
+    const request = { serviceTypeId: serviceTypes[0].id, title: 'Culte d’essai', date: inDays(7).toISOString() }
     expect(await refused(member.token, 'POST', '/plans', request)).toBe(403)
     const plan = await api.ok<Plan>(admin, 'POST', '/plans', request)
 

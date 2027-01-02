@@ -4,7 +4,7 @@ import { assignedRoles, effectivePermissions, matchesAccount, matchesRole, sameS
 
 const roles: AccessRole[] = [
   { id: 'a', name: 'Équipe de louange', permissions: ['teams', 'songs'] },
-  { id: 'b', name: 'Célébrations', permissions: ['planning', 'songs'] },
+  { id: 'b', name: 'Cultes', permissions: ['planning', 'songs'] },
 ]
 const account: Account = { id: 'u', personId: 'p', email: 'membre@example.org', role: 'member', status: 'active', accessRoleIds: ['a', 'b'] }
 

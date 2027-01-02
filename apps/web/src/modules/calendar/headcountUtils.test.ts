@@ -29,7 +29,7 @@ it('countableEntries : commencés et pas encore comptés', () => {
   expect(countableEntries(entries, [], new Date('2026-12-15T10:00:00Z')).map((e) => e.id)).toEqual(['e2', 'p1', 'e1'])
 })
 
-it('targetOf distingue événement et célébration', () => {
+it('targetOf distingue événement et culte', () => {
   expect(entries.slice(0, 2).map(targetOf)).toEqual([{ eventId: 'e1' }, { planId: 'p1' }])
 })
 

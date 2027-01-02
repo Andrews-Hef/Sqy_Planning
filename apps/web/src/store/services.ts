@@ -1,5 +1,5 @@
-import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
-import { api, type ServicePreferenceInput, type ServiceTypeUpdate } from '../lib/api'
+import type { Assignment, AssignmentStatus, OpenPosition, Plan, PlanItem, PlanItemPart, ServiceType, Team, TemplateItem, Unavailability } from '@rassemble/shared'
+import { api, type RoleLead, type ServicePreferenceInput, type ServiceTypeUpdate } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { byDate, nullify, put, uid, type Slice } from './slice'
 
@@ -25,6 +25,10 @@ export interface ServicesActions {
   // Services: order of service
   addPlanItem: (planId: string, input: Omit<PlanItem, 'id'>, id: string) => Promise<void>
   updatePlanItem: (planId: string, itemId: string, patch: Changes<Omit<PlanItem, 'id'>>) => Promise<void>
+  /** The content and the equipment of an item, by whoever leads it. */
+  updatePlanItemPart: (planId: string, itemId: string, patch: Changes<PlanItemPart>) => Promise<void>
+  /** Who leads each of these roles, for all their items. */
+  fillRoles: (planId: string, roles: RoleLead[]) => Promise<void>
   removePlanItem: (planId: string, itemId: string) => void
   movePlanItem: (planId: string, itemId: string, direction: -1 | 1) => void
 
@@ -86,6 +90,12 @@ export const servicesActions: Slice<ServicesActions> = ({ set, get, sync }) => {
     },
     updatePlanItem: async (planId, itemId, patch) => {
       replacePlan(await api.plans.updateItem(planId, itemId, nullify(patch)))
+    },
+    updatePlanItemPart: async (planId, itemId, patch) => {
+      replacePlan(await api.plans.updatePart(planId, itemId, nullify(patch)))
+    },
+    fillRoles: async (planId, roles) => {
+      replacePlan(await api.plans.fillRoles(planId, roles))
     },
     removePlanItem: (planId, itemId) => {
       patchPlan(planId, (p) => ({ ...p, items: p.items.filter((it) => it.id !== itemId) }))

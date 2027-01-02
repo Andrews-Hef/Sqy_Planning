@@ -114,7 +114,7 @@ describe.skipIf(!url)('GET /history, vraie base', () => {
     expect(meetings.map(toGroupMeetingFor(user))[0].responses).toEqual([{ personId: other, answer: 'yes' }])
   })
 
-  it('célébrations : toutes, dans l’ordre, avec déroulé et affectations ; celles de /bootstrap en sont, sans trou depuis plansSince', async () => {
+  it('cultes : tous, dans l’ordre, avec déroulé et affectations ; ceux de /bootstrap en sont, sans trou depuis plansSince', async () => {
     const all = sent((await api.prisma.plan.findMany({ include: PLAN_INCLUDE, orderBy: [{ date: 'asc' }, { id: 'asc' }] })).map(toPlan))
     expect((await read('plans')).plans).toEqual(all)
     expect(all.filter((p) => p.title === RUN).map((p) => [p.items.length, p.assignments.length])).toEqual(expect.arrayContaining([[2, 1], [2, 2]]))

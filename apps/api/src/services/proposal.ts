@@ -1,5 +1,5 @@
 /**
- * Proposition d'affectations pour les places vides d'une célébration.
+ * Proposition d'affectations pour les places vides d'un culte.
  * Règles pures, sans hasard : la lecture et l'écriture en base sont dans proposal.controller.ts.
  */
 import type { Assignment, DayMoment, PlanProposal, ProposedAssignment } from '@rassemble/shared'
@@ -73,8 +73,8 @@ type Obstacle = 'declined' | 'onPlan' | 'unavailable' | 'busy' | 'limit'
 
 /** Said of one person, then of n people. */
 const OBSTACLES: Record<Obstacle, { one: string; many: (n: number) => string }> = {
-  declined: { one: 'a refusé de servir à cette célébration', many: (n) => `${n} ${n > 1 ? 'ont' : 'a'} refusé` },
-  onPlan: { one: 'sert déjà à cette célébration', many: (n) => `${n} déjà à un autre poste` },
+  declined: { one: 'a refusé de servir à ce culte', many: (n) => `${n} ${n > 1 ? 'ont' : 'a'} refusé` },
+  onPlan: { one: 'sert déjà à ce culte', many: (n) => `${n} déjà à un autre poste` },
   unavailable: { one: 'est indisponible ce jour-là', many: (n) => `${n} indisponible${n > 1 ? 's' : ''}` },
   busy: { one: 'sert déjà ce jour-là', many: (n) => `${n} déjà en service ce jour-là` },
   limit: { one: 'a atteint son nombre de services souhaité pour ce mois', many: (n) => `${n} au maximum souhaité ce mois-ci` },

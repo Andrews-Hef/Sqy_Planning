@@ -53,8 +53,8 @@ export class OpenPositionsService {
       const team = await tx.team.findUnique({ where: { id: dto.teamId }, include: TEAM_INCLUDE })
       if (!plan) throw new NotFoundException('Plan introuvable')
       if (!team) throw new NotFoundException('Équipe introuvable')
-      if (plan.date <= new Date()) throw new BadRequestException('Cette célébration a déjà commencé.')
-      if (!isOffered({ position: dto.position, plan, team })) throw new BadRequestException('Cette équipe n’a pas ce poste sur cette célébration.')
+      if (plan.date <= new Date()) throw new BadRequestException('Ce culte a déjà commencé.')
+      if (!isOffered({ position: dto.position, plan, team })) throw new BadRequestException('Cette équipe n’a pas ce poste sur ce culte.')
       return toOpenPosition(await tx.openPosition.create({ data: { ...dto, planId } }))
     }
     return createOnce(this.prisma, { user, kind: 'openPosition', request: { ...dto, planId } }, create, async (tx, id) => {
@@ -94,7 +94,7 @@ export class OpenPositionsService {
       if (!isInTeam(person, open.team)) throw new ForbiddenException('Ce poste est réservé aux membres de l’équipe.')
 
       const existing = await tx.assignment.findUnique({ where: { planId_personId: { planId, personId } } })
-      if (existing && existing.status !== 'declined') throw new ConflictException('Vous êtes déjà en service sur cette célébration.')
+      if (existing && existing.status !== 'declined') throw new ConflictException('Vous êtes déjà en service sur ce culte.')
       await this.checkSeat(tx, open, personId)
 
       const data = { teamId: open.teamId, position: open.position, status: 'confirmed' as const }

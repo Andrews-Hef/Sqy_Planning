@@ -40,16 +40,17 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
 | Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
-| Célébrations | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
-| Célébrations | Planning des bénévoles par date | Fait | |
-| Célébrations | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
-| Célébrations | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
-| Célébrations | Réponse accepter ou refuser | Fait | |
-| Célébrations | Rappels automatiques aux bénévoles | En partie | Notifications faites, à essayer sur de vrais téléphones ; e-mails : service d'envoi à choisir |
-| Célébrations | Alerte sur les postes vides et les conflits | Fait | |
-| Célébrations | Déroulé du culte, élément par élément | Fait | |
-| Célébrations | Modèles réutilisables | Fait | Pour le déroulé |
-| Célébrations | Catégorie des types de célébration | Fait | Couleur et nom dans l'agenda |
+| Cultes | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
+| Cultes | Planning des bénévoles par date | Fait | |
+| Cultes | Vue de plusieurs semaines en une grille | Fait | 4, 8 ou 12 semaines |
+| Cultes | Dates d'indisponibilité | Fait | Le responsable du planning les lit, motif compris, sans les modifier |
+| Cultes | Réponse accepter ou refuser | Fait | |
+| Cultes | Rappels automatiques aux bénévoles | En partie | Notifications faites, à essayer sur de vrais téléphones ; e-mails : service d'envoi à choisir |
+| Cultes | Alerte sur les postes vides et les conflits | Fait | |
+| Cultes | Déroulé du culte, élément par élément | Fait | Posture, rôles, contenu rempli par la personne concernée |
+| Cultes | Besoins techniques et vidéos à projeter | Fait | Liens ou description ; les vidéos ne sont pas envoyées dans l'application |
+| Cultes | Modèles réutilisables | Fait | Pour le déroulé ; trame du sabbat fournie |
+| Cultes | Catégorie des types de culte | Fait | Couleur et nom dans l'agenda |
 | Chants | Bibliothèque de chants | Fait | |
 | Chants | Reprise des chants déjà présents dans ProPresenter | Partiel | Import de fichiers .txt, 100 à la fois. Titres « Refrain (x2) » ou « Couplet 1 (FR) » reconnus. À essayer avec de vrais fichiers sortis de ProPresenter |
 | Chants | Création d'un chant complet | Fait | Titre et au moins une section (couplet, refrain, pont…). Un chant déjà présent est signalé |
@@ -87,10 +88,10 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Personnes | Automatisations (message de bienvenue, tâche créée) | En partie : une tâche se crée pour un visiteur, un nouveau membre ou une réponse à un formulaire. Message de bienvenue : attend le choix pour les e-mails |
 | Personnes | Annuaire consultable par les membres | Fait : chacun choisit d'y figurer et ce qu'il montre |
 | Personnes | Statistiques sur la communauté | Fait (admin) : totaux seulement, sans courbe des anciens statuts |
-| Célébrations | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
-| Célébrations | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de célébration, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
-| Célébrations | Inscription libre sur les postes ouverts | Fait |
-| Célébrations | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
+| Cultes | Affectation automatique des bénévoles | Fait : proposition à valider par un admin ou un responsable du planning |
+| Cultes | Préférences (fréquence, horaires, en famille) | Fait : fréquence, types de culte, moments de la journée et « en famille », pris en compte dans la proposition d'affectations |
+| Cultes | Inscription libre sur les postes ouverts | Fait |
+| Cultes | Annonces à projeter pendant le culte (ProPresenter) | Partiel : aperçu, copie et fichier texte par date du culte. Import dans ProPresenter à essayer |
 | Chants | Rapport d'utilisation des chants (CCLI) | Fait |
 | Groupes | Recherche de groupe et demande pour rejoindre | Fait |
 | Groupes | Discussion de groupe | Fait. Le portail affiche le dernier message et charge la [discussion complète](prochaines-taches.md#mission-51--discussions-des-groupes-à-la-demande) à l’ouverture du groupe. |
@@ -110,7 +111,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 
 ## 3. Un jour (23)
 
-- **Célébrations et chants :** suivi du déroulé en direct, lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
+- **Cultes et chants :** suivi du déroulé en direct, lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
 - **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
 - **Agenda :** répartition des inscrits par bus, chambre ou table. Demandés par le groupe le 2 janvier 2027 : [événements sur plusieurs jours](prochaines-taches.md#événements-sur-plusieurs-jours).
 - **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.

@@ -286,6 +286,15 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
       const { id, items } = await withItems()
       return patch(`/plans/${id}/items/${items[1].id}`, { title: 'Z' }, { title: items[1].title })
     },
+    'PATCH plans/items/part': async () => {
+      const { id, items } = await withItems()
+      return patch(`/plans/${id}/items/${items[1].id}/part`, { technicalNotes: 'Z', needs: ['standMic'] }, { technicalNotes: null, needs: null })
+    },
+    'PATCH plans/roles': async () => {
+      const plan = await newPlan()
+      await make(`/plans/${plan.id}/items`, { kind: 'item', title: 'A', durationMin: 5, role: 'Chantres' })
+      return { method: 'PATCH', path: `/plans/${plan.id}/roles`, body: { roles: [{ role: 'Chantres', leadName: 'Z', previous: {} }] } }
+    },
     'POST plans/items/move': async () => {
       const { id, items } = await withItems()
       return post(`/plans/${id}/items/${items.at(-1)!.id}/move`, { direction: -1, past: items.at(-2)!.id })
@@ -489,10 +498,10 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     await refused(post(`/plans/${plan.id}/items`, { ...item, songId: gone }), 400, 'Rien n’a été enregistré : le chant choisi n’existe plus.')
     await refused(post(`/plans/${plan.id}/items`, { ...item, personId: gone }), 400, 'la personne choisie n’existe plus')
     await refused(post(`/plans/${plan.id}/assignments`, { personId: await api.newPerson(), teamId: gone, position: 'Chant' }), 400, 'l’équipe choisie n’existe plus')
-    await refused({ method: 'PATCH', path: `/teams/${team.id}`, body: { serviceTypeIds: [gone] } }, 409, 'le type de célébration choisi n’existe plus')
-    await refused(post('/teams', { name: RUN, positions: ['x'], serviceTypeIds: [gone] }), 409, 'le type de célébration choisi n’existe plus')
+    await refused({ method: 'PATCH', path: `/teams/${team.id}`, body: { serviceTypeIds: [gone] } }, 409, 'le type de culte choisi n’existe plus')
+    await refused(post('/teams', { name: RUN, positions: ['x'], serviceTypeIds: [gone] }), 409, 'le type de culte choisi n’existe plus')
     await refused(post('/service-types', { name: RUN, defaultTime: '10:00', teamIds: [gone] }), 409, 'l’équipe choisie n’existe plus')
-    await refused({ who: 'member', method: 'PUT', path: `/service-preferences/${api.ids.member}`, body: { serviceTypeIds: [gone] } }, 409, 'le type de célébration choisi n’existe plus')
+    await refused({ who: 'member', method: 'PUT', path: `/service-preferences/${api.ids.member}`, body: { serviceTypeIds: [gone] } }, 409, 'le type de culte choisi n’existe plus')
   })
 
   it('un doublon dit de quoi', async () => {

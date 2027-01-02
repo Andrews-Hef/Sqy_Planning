@@ -82,8 +82,8 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     ['lieux de diffusion d’une annonce', async () => announcement(), 'channels', ['portail', 'site'], ['culte'], { contact: 'Accueil' }],
     ['description d’un événement', async () => event(), 'description', 'Texte A', 'Texte B', { location: 'Salle' }],
     ['salles d’un événement', async () => event(), 'bookings', [{ resourceId: ROOM, quantity: 1 }], [], { title: `${RUN} renommé` }],
-    ['date d’une célébration', async () => plan(), 'date', `${YEAR}-01-12T09:00:00.000Z`, `${YEAR}-01-19T09:00:00.000Z`, { series: 'Série' }],
-    ['série d’une célébration', async () => plan(), 'series', 'Série A', 'Série B', { title: `${RUN} renommée` }],
+    ['date d’un culte', async () => plan(), 'date', `${YEAR}-01-12T09:00:00.000Z`, `${YEAR}-01-19T09:00:00.000Z`, { series: 'Série' }],
+    ['série d’un culte', async () => plan(), 'series', 'Série A', 'Série B', { title: `${RUN} renommée` }],
     ['note d’une rencontre', async () => meeting(), 'note', 'Mot A', 'Mot B', { location: 'Salle' }],
     ['critères d’une liste', async () => personList(), 'criteria', { status: 'membre', city: 'Lyon' }, { status: 'visiteur' }, { name: `${RUN} renommée` }],
     ['nom d’un parcours', async () => pathway(), 'name', `${RUN} A`, `${RUN} B`, {}],
@@ -251,7 +251,7 @@ describe.skipIf(!url)('modifications croisées, vraie base', () => {
     expect(await remove(`/teams/${teamId}`)).toMatchObject({ status: 409, data: { loss: 1, message: 'Supprimer cette équipe efface aussi 1 poste ouvert aux inscriptions.' } })
     // Somebody is scheduled between the question and the answer.
     await send('POST', `/plans/${planId}/assignments`, { personId: await api.newPerson(), teamId, position: 'Chant' })
-    expect(await remove(`/teams/${teamId}`, 1)).toMatchObject({ status: 409, data: { loss: 2, message: expect.stringContaining('1 affectation, célébrations passées comprises, et 1 poste ouvert') } })
+    expect(await remove(`/teams/${teamId}`, 1)).toMatchObject({ status: 409, data: { loss: 2, message: expect.stringContaining('1 affectation, cultes passés compris, et 1 poste ouvert') } })
     expect((await send('PATCH', positionPath, { seats: 2 })).status).toBe(200)
     expect((await remove(`/teams/${teamId}`, 2)).status).toBe(204)
 

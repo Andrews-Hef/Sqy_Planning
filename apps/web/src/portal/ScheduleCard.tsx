@@ -1,4 +1,4 @@
-import { Check, Music, X } from 'lucide-react'
+import { Check, ListOrdered, Music, X } from 'lucide-react'
 import { useState } from 'react'
 import { AssignmentBadge } from '../components/ui/Badge'
 import { Button } from '../components/ui/Button'
@@ -6,6 +6,7 @@ import { Card } from '../components/ui/Card'
 import { DateTile } from '../components/ui/DateTile'
 import { cn, formatLongDate, formatTime } from '../lib/format'
 import { PlanChartsModal } from '../modules/services/PlanChartsModal'
+import { RunSheetModal } from '../modules/services/RunSheetModal'
 import { useAppStore } from '../store/useAppStore'
 import type { MyAssignment } from './useMySchedule'
 
@@ -14,6 +15,7 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
   const setStatus = useAppStore((s) => s.setAssignmentStatus)
   const { plan, assignment, teamName } = item
   const [charts, setCharts] = useState(false)
+  const [sheet, setSheet] = useState(false)
   // Several cards share the same buttons.
   const about = `${plan.title}, ${formatLongDate(plan.date)}`
 
@@ -59,6 +61,12 @@ export function ScheduleCard({ item, readOnly }: { item: MyAssignment; readOnly?
           <Music className="size-4" /> Chants et accords
         </Button>
       )}
+      {!readOnly && plan.items.length > 0 && (
+        <Button size="sm" variant="ghost" className="mt-2" aria-label={`Déroulé et technique : ${about}`} onClick={() => setSheet(true)}>
+          <ListOrdered className="size-4" /> Déroulé et technique
+        </Button>
+      )}
+      <RunSheetModal open={sheet} onClose={() => setSheet(false)} plan={plan} />
       <PlanChartsModal open={charts} onClose={() => setCharts(false)} plan={plan} />
     </Card>
   )

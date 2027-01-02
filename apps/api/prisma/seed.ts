@@ -156,7 +156,7 @@ async function main() {
       },
     })
 
-  console.log('Équipes, types de célébration, plans…')
+  console.log('Équipes, types de culte, plans…')
   await insertServiceTypes(prisma, data.serviceTypes)
   await insertTeams(prisma, data.teams)
   await prisma.song.createMany({ data: data.songs.map(({ id, title, author, ccli, links, sections }) => ({ id, title, author, ccli, links: links as unknown as Prisma.InputJsonValue, sections: sections as unknown as Prisma.InputJsonValue })) })
@@ -174,6 +174,12 @@ async function main() {
         title: it.title,
         durationMin: it.durationMin,
         description: it.description ?? null,
+        posture: it.posture ?? null,
+        role: it.role ?? null,
+        leadName: it.leadName ?? null,
+        needs: it.needs ?? [],
+        technicalNotes: it.technicalNotes ?? null,
+        media: (it.media ?? []) as unknown as Prisma.InputJsonValue,
         personId: it.personId ?? null,
         songId: it.songId ?? null,
         arrangementId: it.arrangementId ?? null,

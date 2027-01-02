@@ -51,7 +51,7 @@ describe('heures du sabbat', () => {
     expect(days('2027-01-09T17:00:00Z')).toEqual(['2027-01-15', '2027-01-16'])
   })
 
-  it('seulement quand la célébration principale est le samedi', () => {
+  it('seulement quand le culte principal est le samedi', () => {
     const type = (category: 'culte' | 'priere', defaultWeekday?: number) => ({ category, defaultWeekday }) as never
     expect(keepsSabbath([type('priere', 5), type('culte', 6)])).toBe(true)
     expect(keepsSabbath([type('culte', 0), type('culte', 6)])).toBe(false)

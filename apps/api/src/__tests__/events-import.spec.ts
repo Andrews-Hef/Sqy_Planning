@@ -35,7 +35,7 @@ describe('import d’événements', () => {
 
   it('refuse ce qui manque ou ne se lit pas, sans rien deviner', () => {
     const errors = (line: string) => analyze(line)[0].errors.join(' ')
-    expect(errors(';31/02/2027;25:00;;;;Concert;')).toBe('Titre manquant. Catégorie non reconnue (Célébration, Jeunes, Prière, Formation, Vie communautaire). Date : cette date n’existe pas. Heure de début : « 25:00 » non reconnu (19:30 ou 19h30 attendu).')
+    expect(errors(';31/02/2027;25:00;;;;Concert;')).toBe('Titre manquant. Catégorie non reconnue (Culte, Jeunes, Prière, Formation, Vie communautaire). Date : cette date n’existe pas. Heure de début : « 25:00 » non reconnu (19:30 ou 19h30 attendu).')
     expect(errors('A;;;;;;;')).toBe('Date : à remplir. Heure de début manquante.')
     expect(errors('A;16/01/0027;19:00;;;;;')).toBe('Date : année impossible.')
     expect(errors('A;16/01/2027;19:00;19:00;;;;')).toContain('la même que l’heure de début')

@@ -87,7 +87,7 @@ const assign = (personId: string, over = {}) => plans.assign(admin, 'plan', { pe
 const outcomes = async (...requests: Promise<unknown>[]) => (await Promise.allSettled(requests)).map((r) => (r.status === 'fulfilled' ? 'ok' : (r.reason as Error).message))
 
 describe('affectation à la main', () => {
-  it('crée une demande en attente et renvoie la célébration', async () => {
+  it('crée une demande en attente et renvoie le culte', async () => {
     expect((await assign('sophie', { id: 'neuf' })).assignments).toEqual([{ id: 'neuf', personId: 'sophie', teamId: 'louange', position: 'Chant', status: 'pending' }])
     await expect(plans.assign(admin, 'inconnu', { personId: 'sophie', teamId: 'louange', position: 'Chant' })).rejects.toThrow(NotFoundException)
   })
@@ -99,12 +99,12 @@ describe('affectation à la main', () => {
 
   it.each(['pending', 'confirmed', 'declined'] as const)('refuse un doublon et ne touche pas à la réponse déjà donnée (%s)', async (status) => {
     fake.assignments = [row('a', 'sophie', { position: 'Piano', status })]
-    await expect(assign('sophie')).rejects.toThrow(new ConflictException('Cette personne est déjà affectée à cette célébration (Piano).'))
+    await expect(assign('sophie')).rejects.toThrow(new ConflictException('Cette personne est déjà affectée à ce culte (Piano).'))
     expect(fake.assignments).toEqual([row('a', 'sophie', { position: 'Piano', status })])
   })
 
   it('deux envois en même temps : un seul est enregistré, l’autre reçoit le message du doublon', async () => {
-    expect((await outcomes(assign('sophie'), assign('sophie'))).sort()).toEqual(['Cette personne est déjà affectée à cette célébration (Chant).', 'ok'])
+    expect((await outcomes(assign('sophie'), assign('sophie'))).sort()).toEqual(['Cette personne est déjà affectée à ce culte (Chant).', 'ok'])
     expect(fake.assignments).toHaveLength(1)
   })
 
@@ -131,7 +131,7 @@ describe('statut et retrait', () => {
     expect(await outcomes(plans.unassign('plan', 'a'), plans.setStatus(member('sophie'), 'plan', 'a', 'confirmed'), plans.unassign('plan', 'a'))).toEqual(['ok', 'Affectation introuvable', 'Affectation introuvable'])
   })
 
-  it('un membre ne répond que pour lui-même, et l’adresse doit être celle de la célébration', async () => {
+  it('un membre ne répond que pour lui-même, et l’adresse doit être celle du culte', async () => {
     fake.assignments = [row('a', 'marc')]
     await expect(plans.setStatus(member('sophie'), 'plan', 'a', 'declined')).rejects.toThrow(ForbiddenException)
     await expect(plans.setStatus(admin, 'autre', 'a', 'declined')).rejects.toThrow('Affectation introuvable')

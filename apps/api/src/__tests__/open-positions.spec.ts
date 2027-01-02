@@ -43,7 +43,7 @@ describe('règles des postes ouverts', () => {
     expect(signUpRefusal({ ...free, taken: 3 }, NOW)).toMatch(/complet/)
   })
 
-  it('refuse une célébration commencée et une indisponibilité', () => {
+  it('refuse un culte commencé et une indisponibilité', () => {
     expect(signUpRefusal(free, new Date('2026-12-27T09:00:00Z'))).toMatch(/commencé/)
     expect(signUpRefusal({ ...free, unavailable: true }, NOW)).toMatch(/indisponible/)
   })
@@ -147,7 +147,7 @@ describe('inscription et retrait', () => {
     expect(fake.$queryRaw).toHaveBeenCalledTimes(2)
   })
 
-  it('remplace un ancien refus sur la même célébration', async () => {
+  it('remplace un ancien refus sur le même culte', async () => {
     fake.assignments = [assignment('ancien', 'sophie', { position: 'Piano', status: 'declined' })]
     await open.signUp(member, 'open', { id: 'neuf' })
     expect(fake.assignments).toEqual([assignment('ancien', 'sophie')])

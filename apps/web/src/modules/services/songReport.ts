@@ -55,7 +55,8 @@ export function buildSongReport(allPlans: Plan[], songs: Song[], period: Period,
   const titles = new Map<string, string>()
   const unlinked = usageBy(plans, (it) => {
     if (it.kind !== 'song' || (it.songId && inLibrary.has(it.songId))) return undefined
-    const title = it.title.trim() || 'Sans titre'
+    // « Chant de repentance » names the moment: the song itself is in its content.
+    const title = (it.role && it.description?.split('\n')[0].trim()) || it.title.trim() || 'Sans titre'
     const key = normalize(title)
     if (!titles.has(key)) titles.set(key, title)
     return key
@@ -82,7 +83,7 @@ export function songReportCsv({ withCcli, withoutCcli, unlinked }: SongReport): 
       remark,
     ])
   return toCsv([
-    ['Titre', 'Auteur', 'Numéro CCLI', 'Nombre de célébrations', 'Dates', 'Remarque'],
+    ['Titre', 'Auteur', 'Numéro CCLI', 'Nombre de cultes', 'Dates', 'Remarque'],
     ...lines(withCcli, ''),
     ...lines(withoutCcli, 'Sans numéro CCLI'),
     ...lines(unlinked, 'Non relié à la bibliothèque'),

@@ -22,7 +22,7 @@ export class ProposalDto {
   @IsArray()
   @ArrayMinSize(1, { message: 'Gardez au moins une ligne.' })
   @ArrayMaxSize(200)
-  @ArrayUnique((line?: ProposalLineDto) => line?.personId, { message: 'Une personne n’a qu’un poste par célébration.' })
+  @ArrayUnique((line?: ProposalLineDto) => line?.personId, { message: 'Une personne n’a qu’un poste par culte.' })
   @ValidateNested({ each: true })
   @Type(() => ProposalLineDto)
   assignments: ProposalLineDto[]
@@ -41,7 +41,7 @@ export class ProposalService {
   private async situation(tx: Tx, planId: string, withHouseholds: boolean): Promise<Situation> {
     const plan = await tx.plan.findUnique({ where: { id: planId }, include: { assignments: true, openPositions: true } })
     if (!plan) throw new NotFoundException('Plan introuvable')
-    if (plan.date <= new Date()) throw new BadRequestException('Cette célébration a déjà commencé.')
+    if (plan.date <= new Date()) throw new BadRequestException('Ce culte a déjà commencé.')
 
     const teams = await tx.team.findMany({ where: { serviceTypes: { some: { id: plan.serviceTypeId } } }, include: TEAM_INCLUDE, orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }] })
     const day = new Date(today(plan.date))

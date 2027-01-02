@@ -14,7 +14,7 @@ const LINKS = [
 export function ServicesNav() {
   const { can } = useAccess()
   return (
-    <nav aria-label="Célébrations" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
+    <nav aria-label="Cultes" className="mb-6 flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line">
       {LINKS.filter(({ permission }) => can(permission)).map(({ to, label, icon: Icon, end }) => (
         <NavLink
           key={to}

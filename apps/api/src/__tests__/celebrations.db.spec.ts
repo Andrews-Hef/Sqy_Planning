@@ -1,5 +1,5 @@
 /**
- * Catégorie d'un type de célébration, service en famille et liens d'un chant, contre une vraie base et par les routes.
+ * Catégorie d'un type de culte, service en famille et liens d'un chant, contre une vraie base et par les routes.
  * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run celebrations.db
@@ -16,7 +16,7 @@ const url = process.env.TEST_DATABASE_URL
 const RUN = `essai-${randomUUID().slice(0, 8)}`
 const KEEP = { firstName: 'kept', lastName: 'kept', gender: 'kept', email: 'kept', phone: 'kept', address: 'kept', city: 'kept', birthdate: 'kept', status: 'kept', joinedAt: 'kept', tags: 'kept', notes: 'kept' }
 
-describe.skipIf(!url)('célébrations et chants, vraie base', () => {
+describe.skipIf(!url)('cultes et chants, vraie base', () => {
   let api: Awaited<ReturnType<typeof startApi>>
   let prisma: PrismaService
   let ids: typeof api.ids

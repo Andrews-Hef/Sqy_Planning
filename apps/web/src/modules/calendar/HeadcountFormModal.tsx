@@ -25,7 +25,7 @@ export function HeadcountFormModal({ open, onClose, entries, headcount }: Props)
       {entries.length > 0 ? (
         <HeadcountForm onClose={onClose} entries={entries} headcount={headcount} />
       ) : (
-        <p className="text-sm text-ink-soft">Tous les événements et célébrations déjà commencés sont comptés.</p>
+        <p className="text-sm text-ink-soft">Tous les événements et cultes déjà commencés sont comptés.</p>
       )}
     </Modal>
   )
@@ -44,7 +44,7 @@ function HeadcountForm({ onClose, entries, headcount: current }: Omit<Props, 'op
     e.preventDefault()
     const entry = entries.find((x) => x.id === entryId)
     const result = readDraft(draft)
-    if (!entry) return setError('Choisissez un événement ou une célébration.')
+    if (!entry) return setError('Choisissez un événement ou un culte.')
     if ('problem' in result) return setError(result.problem)
     if (await save((id) => (headcount ? updateHeadcount(headcount.id, result.values, headcount) : addHeadcount({ ...targetOf(entry), ...result.values }, id)))) onClose()
   }
@@ -55,7 +55,7 @@ function HeadcountForm({ onClose, entries, headcount: current }: Omit<Props, 'op
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
-      <Field label="Événement ou célébration">
+      <Field label="Événement ou culte">
         <Select value={entryId} onChange={(e) => setEntryId(e.target.value)} disabled={!!headcount}>
           {entries.map((e) => (
             <option key={e.id} value={e.id}>

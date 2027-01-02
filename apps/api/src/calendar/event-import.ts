@@ -32,7 +32,7 @@ const MAX_LENGTH = { title: 120, location: 200, description: 1000 }
 
 /** What the calendar calls each category, then other words for it (folded). */
 const CATEGORIES: Record<EventCategory, { label: string; others: string[] }> = {
-  culte: { label: 'Célébration', others: ['culte', 'celebrations', 'cultes'] },
+  culte: { label: 'Culte', others: ['cultes', 'celebration', 'celebrations'] },
   jeunes: { label: 'Jeunes', others: ['jeunesse', 'jeune'] },
   priere: { label: 'Prière', others: ['prieres', 'reunion de priere'] },
   formation: { label: 'Formation', others: ['formations'] },

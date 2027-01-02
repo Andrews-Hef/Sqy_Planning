@@ -6,8 +6,8 @@ export const ROLE_NAME_MAX = 100
 
 export const PERMISSION_DETAILS: Record<RolePermission, string> = {
   songs: 'Gérer la bibliothèque de chants, les arrangements et les imports.',
-  teams: 'Gérer les équipes et les types de célébrations.',
-  planning: 'Préparer les célébrations, affecter les bénévoles, consulter leurs disponibilités et préférences, consulter les chants.',
+  teams: 'Gérer les équipes et les types de cultes.',
+  planning: 'Préparer les cultes, affecter les bénévoles, consulter leurs disponibilités et préférences, consulter les chants.',
   announcements: 'Gérer les annonces et relire les propositions.',
   attendance: 'Pointer et compter les présences, consulter les inscriptions aux événements.',
   people: 'Créer et modifier les fiches des personnes, y compris les remarques, mais pas les notes de suivi pastoral. Les comptes, champs personnalisés, listes, imports, exports, suppressions et fusions restent réservés aux super-administrateurs.',

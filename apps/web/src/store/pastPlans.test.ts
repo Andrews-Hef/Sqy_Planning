@@ -34,7 +34,7 @@ const ALL: Plan[] = Array.from({ length: 275 }, (_, w) => addDays('2021-10-03', 
   .map(({ day, time, type, w }, n): Plan => ({
     id: `plan${String(n).padStart(3, '0')}`,
     serviceTypeId: type,
-    title: `Célébration ${n}`,
+    title: `Culte ${n}`,
     date: zonedInstant(day, time, PARIS)!,
     moment: time === '10:00' ? 'morning' : 'evening',
     items: [0, 1, 2].map((i) => ({ id: `${n}-${i}`, kind: 'song', title: `Titre ${(w + i) % 4}`, durationMin: 5 + i, ...((w + i) % 5 && { songId: `s${(w * 2 + i) % 9}` }) })),
@@ -77,7 +77,7 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-describe('pages qui lisent toutes les célébrations', () => {
+describe('pages qui lisent tous les cultes', () => {
   it('le magasin les tient toutes, dans le même ordre ; sans la page, il lui en manque', async () => {
     expect((await plansHeld()).length).toBeLessThan(ALL.length)
     expect(await plansHeld('plans')).toEqual(ALL)
@@ -102,7 +102,7 @@ describe('pages qui lisent toutes les célébrations', () => {
     expect(figures(await plansHeld('plans'))).toEqual(figures(ALL))
   })
 
-  it('comptages, célébrations à compter, agenda d’un ancien mois', async () => {
+  it('comptages, cultes à compter, agenda d’un ancien mois', async () => {
     const held = calendarEntries([], await plansHeld('plans'), types)
     const all = calendarEntries([], ALL, types)
     expect(headcountRows(headcounts, all)).toHaveLength(headcounts.length)
@@ -120,7 +120,7 @@ describe('pages qui lisent toutes les célébrations', () => {
   })
 })
 
-it('fiche d’une personne : ses services et présences, sans lire les autres célébrations, et le magasin reste dans l’ordre', async () => {
+it('fiche d’une personne : ses services et présences, sans lire les autres cultes, et le magasin reste dans l’ordre', async () => {
   const plans = await plansHeld('people/p1')
   expect(plans.length).toBeLessThan(ALL.length)
   expect(plans).toEqual(ALL.filter((p) => plans.some((x) => x.id === p.id)))

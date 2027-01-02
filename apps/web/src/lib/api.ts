@@ -58,6 +58,8 @@ import type {
   PublicPageSettings,
   Plan,
   PlanItem,
+  PlanItemPart,
+  PlanLead,
   PlanProposal,
   Registration,
   RegistrationSettings,
@@ -66,6 +68,7 @@ import type {
   ServiceType,
   Task,
   Team,
+  TemplateItem,
   Unavailability,
   ImportPreview,
   InactivePerson,
@@ -220,6 +223,8 @@ export type PathwayUpdate = Changes<PathwayInput> & { removedSteps?: { stepId: s
 export type PlacementInput = Required<Pick<PathwayFollowUp, 'pathwayId' | 'personId'>> & { stepId: PathwayStep['id']; assigneeId?: string }
 
 /** Typed client for the REST API. */
+export type RoleLead = PlanLead & { role: string; previous: PlanLead }
+
 export const api = {
   bootstrap: () => get<BootstrapData>('/bootstrap'),
   departmentRequests: {
@@ -283,6 +288,7 @@ export const api = {
   },
 
   serviceTypes: {
+    sabbathTemplate: () => get<TemplateItem[]>('/service-types/sabbath-template'),
     create: (t: New<ServiceType> & { teamIds?: string[] }) => post<ServiceType>('/service-types', t),
     update: (id: string, t: Changes<ServiceTypeUpdate>) => patch<ServiceType>(`/service-types/${id}`, t),
     /** Refused with `loss` when volunteers prefer it, without `confirmedLoss`. */
@@ -443,6 +449,10 @@ export const api = {
     update: (id: string, p: Changes<Pick<Plan, 'serviceTypeId' | 'title' | 'series' | 'date'>>) => patch<Plan>(`/plans/${id}`, p),
     remove: (id: string) => del(`/plans/${id}`),
     addItem: (planId: string, it: New<PlanItem>) => post<Plan>(`/plans/${planId}/items`, it),
+    /** By whoever leads this item. */
+    updatePart: (planId: string, itemId: string, part: Changes<PlanItemPart>) => patch<Plan>(`/plans/${planId}/items/${itemId}/part`, part),
+    /** `previous`: who was shown for the role. An item given to somebody else keeps them. */
+    fillRoles: (planId: string, roles: RoleLead[]) => patch<Plan>(`/plans/${planId}/roles`, { roles }),
     updateItem: (planId: string, itemId: string, it: Changes<Omit<PlanItem, 'id'>>) => patch<Plan>(`/plans/${planId}/items/${itemId}`, it),
     /** `past`: the neighbour to go past, so that the same move sent twice happens once. */
     moveItem: (planId: string, itemId: string, direction: -1 | 1, past?: string) => post<Plan>(`/plans/${planId}/items/${itemId}/move`, { direction, past }),

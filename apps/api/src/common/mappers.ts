@@ -30,6 +30,8 @@ import type {
   PublicPerson,
   Plan,
   PlanItem,
+  PlanMedia,
+  PlanPosture,
   Registration,
   Resource,
   ReviewedRequest,
@@ -44,6 +46,7 @@ import type {
   StoredFile,
   Task,
   Team,
+  TechnicalNeed,
   TemplateItem,
   Unavailability,
 } from '@rassemble/shared'
@@ -184,18 +187,33 @@ export const toTeam = (t: db.Team & { serviceTypes: { id: string }[] }): Team =>
 })
 
 const KINDS = new Set(['header', 'song', 'item', 'media'])
+export const POSTURES = ['sitting', 'standing', 'kneeling', 'sittingStanding'] as const satisfies readonly PlanPosture[]
+export const TECHNICAL_NEEDS = ['handheldMic', 'headsetMic', 'standMic', 'instrument', 'soundtrack', 'lectern'] as const satisfies readonly TechnicalNeed[]
+const text = (value: unknown) => (typeof value === 'string' && value ? value : undefined)
+const filled = <T>(list: T[]) => (list.length ? list : undefined)
+const without = <T extends object>(row: T) => Object.fromEntries(Object.entries(row).filter(([, value]) => value !== undefined)) as T
+
+/** JSON in the database: keep only well-formed ones, in order. */
+const toMedia = (json: unknown): PlanMedia[] =>
+  (Array.isArray(json) ? (json as unknown[]) : [])
+    .filter((m): m is PlanMedia => typeof m === 'object' && m !== null && typeof (m as PlanMedia).label === 'string')
+    .map(({ label, url }) => without({ label, url: text(url) }))
 
 /** The template is JSON in the database: keep only well-formed items. */
 export function toTemplate(json: unknown): TemplateItem[] {
   if (!Array.isArray(json)) return []
   return json
     .filter((it): it is Record<string, unknown> => typeof it === 'object' && it !== null && KINDS.has(String(it.kind)) && typeof it.title === 'string')
-    .map((it) => ({
+    .map((it) => without({
       kind: it.kind as TemplateItem['kind'],
       title: it.title as string,
       durationMin: typeof it.durationMin === 'number' ? it.durationMin : 0,
-      ...(typeof it.description === 'string' && it.description && { description: it.description }),
-      ...(typeof it.songId === 'string' && it.songId && { songId: it.songId }),
+      description: text(it.description),
+      songId: text(it.songId),
+      posture: POSTURES.find((p) => p === it.posture),
+      role: text(it.role),
+      needs: filled(TECHNICAL_NEEDS.filter((n) => Array.isArray(it.needs) && it.needs.includes(n))),
+      technicalNotes: text(it.technicalNotes),
     }))
 }
 
@@ -291,7 +309,13 @@ export const toPlanItem = (it: db.PlanItem): PlanItem => ({
   title: it.title,
   durationMin: it.durationMin,
   description: opt(it.description),
+  posture: opt(it.posture),
+  role: opt(it.role),
   personId: opt(it.personId),
+  leadName: opt(it.leadName),
+  needs: filled(it.needs ?? []),
+  technicalNotes: opt(it.technicalNotes),
+  media: filled(toMedia(it.media)),
   songId: opt(it.songId),
   arrangementId: opt(it.arrangementId),
   songKey: opt(it.songKey),
@@ -328,7 +352,7 @@ export const toHistoricalPlanFor = (user: AuthUser, now = new Date()) => (p: Par
   if (can(user, 'planning') || p.date >= memberPlansSince(now) || p.assignments.some((a) => a.personId === user.personId)) {
     return toPlanFor(user)(p)
   }
-  const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null })) : []
+  const items = can(user, 'songs') ? p.items.filter((it) => it.kind === 'song').map((it) => ({ ...it, personId: null, description: null, role: null, leadName: null, needs: [], technicalNotes: null, media: [] })) : []
   return { ...toPlan({ ...p, items, assignments: [] }), totalDurationMin: p.items.reduce((total, item) => total + item.durationMin, 0) }
 }
 

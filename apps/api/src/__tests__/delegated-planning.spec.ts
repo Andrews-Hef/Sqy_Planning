@@ -15,22 +15,24 @@ const item = (id: string, kind: PlanItem['kind']): PlanItem => ({
   id, kind, title: 'Titre', durationMin: 5, planId: 'plan', position: 0,
   personId: 'someone', description: 'Information personnelle',
   songId: kind === 'song' ? 'chant' : null, songKey: null, arrangementId: null,
+  posture: 'standing', role: 'Chantres', leadName: 'Un invité', needs: ['headsetMic'], technicalNotes: 'Allergique au bruit', media: [{ label: 'Vidéo' }],
 })
 const assignment = (personId: string): Assignment => ({
   id: 'assignment-' + personId, planId: 'plan', personId, teamId: 'team', position: 'Chant', status: 'declined',
 })
 const old = {
-  id: 'plan', date: new Date('2027-01-01T10:00:00Z'), title: 'Célébration', series: null, serviceTypeId: 'culte',
+  id: 'plan', date: new Date('2027-01-01T10:00:00Z'), title: 'Culte', series: null, serviceTypeId: 'culte',
   items: [item('song', 'song'), item('item', 'item')],
   assignments: [assignment('someone')],
 }
 
-describe('lecture des célébrations par délégation', () => {
+describe('lecture des cultes par délégation', () => {
   it('limite les anciens plans des responsables à ce dont ils ont besoin', () => {
     const song = toHistoricalPlanFor(member('songs'), now)(old)
     expect(song.items).toMatchObject([{ id: 'song', songId: 'chant' }])
     expect(song.items[0].personId).toBeUndefined()
     expect(song.items[0].description).toBeUndefined()
+    for (const field of ['role', 'leadName', 'needs', 'technicalNotes', 'media'] as const) expect(song.items[0][field]).toBeUndefined()
     expect(song.assignments).toEqual([])
     for (const permission of ['teams', 'attendance'] as const) {
       expect(toHistoricalPlanFor(member(permission), now)(old)).toMatchObject({ items: [], assignments: [], totalDurationMin: 10 })
@@ -40,7 +42,7 @@ describe('lecture des célébrations par délégation', () => {
     expect(planning.assignments).toHaveLength(1)
   })
 
-  it('conserve la visibilité normale de ses plans et des célébrations récentes', () => {
+  it('conserve la visibilité normale de ses plans et des cultes récents', () => {
     const convert = toHistoricalPlanFor(member('songs'), now)
     expect(convert({ ...old, date: now })).toMatchObject({ items: expect.any(Array), assignments: [] })
     expect(convert({ ...old, date: now }).items).toHaveLength(2)

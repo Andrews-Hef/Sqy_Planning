@@ -38,7 +38,7 @@ import type {
 } from '@rassemble/shared'
 import { initialStatus, today } from '../src/calendar/rules'
 import { zonedInstant } from '../src/groups/rules'
-import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS } from '../src/common/defaults'
+import { DEFAULT_SERVICE_TYPES, DEFAULT_TEAMS, SABBATH_TEMPLATE } from '../src/common/defaults'
 
 /** Demo people always have every field (only the member view of others leaves some out). */
 type Person = SharedPerson & Required<Pick<SharedPerson, 'gender' | 'tags' | 'joinedAt'>>
@@ -210,29 +210,29 @@ const item = (kind: PlanItem['kind'], title: string, durationMin: number, extra:
   ...extra,
 })
 
-function weeklyItems(index: number, preacherId: string, hostId: string, leaderId: string): PlanItem[] {
+/** The Sabbath template, filled in: who holds each role, the songs, the sermon, what the technical team prepares. */
+function weeklyItems(index: number, preacherId: string, hostId: string, leaderId: string, storyId: string): PlanItem[] {
   const [sermon, ref] = SERMONS[index % SERMONS.length]
-  const song = (k: number) => SONGS[(index * 3 + k) % SONGS.length]
-  const songItem = (k: number, durationMin: number, extra: Partial<PlanItem> = {}) => {
-    const s = song(k)
-    return item('song', s.title, durationMin, { songId: s.id, personId: leaderId, ...extra })
+  const leads: Record<string, Partial<PlanItem>> = {
+    Prédicateur: { personId: preacherId },
+    Chantres: { personId: leaderId },
+    'Officiant 1': { personId: hostId },
+    'Histoire des enfants': { personId: storyId },
+    'Animateur de l’école du sabbat': { leadName: 'Un invité de la région' },
   }
-  return [
-    item('header', 'Accueil', 0),
-    item('media', 'Compte à rebours & vidéo d’annonces', 5),
-    item('item', 'Mot de bienvenue', 3, { personId: hostId }),
-    item('header', 'Louange', 0),
-    songItem(0, 5),
-    songItem(1, 5),
-    songItem(2, 6, { description: 'Reprise du refrain x2' }),
-    item('item', 'Prière', 3, { personId: hostId }),
-    item('header', 'Message', 0),
-    item('item', `Lecture biblique — ${ref}`, 4),
-    item('item', `Prédication : « ${sermon} »`, 32, { personId: preacherId }),
-    item('header', 'Envoi', 0),
-    songItem(3, 5),
-    item('item', 'Annonces & bénédiction', 5, { personId: hostId }),
-  ]
+  const contents: Record<string, Partial<PlanItem>> = {
+    'Lecture du texte de base': { description: ref },
+    Message: { description: sermon, needs: ['headsetMic', 'lectern'] },
+    'Histoire pour les enfants': {
+      needs: ['handheldMic'],
+      technicalNotes: 'Un deuxième micro pour les réponses des enfants.',
+      media: [{ label: 'Images de l’histoire', url: 'https://exemple.org/histoire' }],
+    },
+  }
+  let songs = index * 3
+  return SABBATH_TEMPLATE.map(({ kind, title, durationMin, ...rest }) =>
+    item(kind, title, durationMin, { ...rest, ...(kind === 'song' && { songId: SONGS[songs++ % SONGS.length].id }), ...(rest.role && leads[rest.role]), ...contents[title] }),
+  )
 }
 
 function prayerItems(hostId: string): PlanItem[] {
@@ -672,7 +672,7 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
     ['g-jeunes', 'Jonathan', 'Salut, je suis nouveau à Lyon, je peux venir ?', 9],
     ['g-jeunes', 'Antoine', 'Bien sûr Jonathan, bienvenue !', 8],
     ['g-romains', 'Samuel', 'Pour mercredi : lire Romains 8, versets 18 à 39.', 40],
-    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre samedi après la célébration.', 100],
+    ['g-decouverte', 'Sarah', 'Bienvenue dans le parcours ! Première rencontre samedi après le culte.', 100],
     ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
   ]
   const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
@@ -723,10 +723,10 @@ export function createDemoData(): DemoData {
     plans.push({
       id,
       serviceTypeId: 'st-celebration',
-      title: 'Célébration',
+      title: 'Culte',
       series: idx < 4 ? 'Série : Les Psaumes' : 'Série : Un nouveau départ',
-      date: weekdayAt(w, 6, 10, 30).toISOString(),
-      items: weeklyItems(idx, preachers[idx % 3], hosts[idx % 3], leader),
+      date: weekdayAt(w, 6, 9, 30).toISOString(),
+      items: weeklyItems(idx, preachers[idx % 3], hosts[idx % 3], leader, byName('Camille')),
       assignments,
     })
   }
@@ -758,7 +758,7 @@ export function createDemoData(): DemoData {
     items: [
       item('header', 'Accueil', 0),
       item('item', 'Chocolat chaud & accueil des familles', 15, { personId: byName('Chloé') }),
-      item('header', 'Célébration', 0),
+      item('header', 'Culte', 0),
       item('song', 'Douce nuit', 4, { personId: byName('Sophie') }),
       item('song', 'Les anges dans nos campagnes', 4, { personId: byName('Sophie') }),
       item('media', 'Saynète des enfants', 12, { personId: byName('Camille') }),

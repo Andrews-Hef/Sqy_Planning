@@ -518,7 +518,7 @@ model FormAnswer {
   @@map("form_answers")
 }
 
-// ─── Célébrations ─────────────────────────────────────────────────────────
+// ─── Cultes ─────────────────────────────────────────────────────────
 
 model Team {
   id            String         @id @default(uuid())
@@ -529,7 +529,7 @@ model Team {
   sortOrder     Int            @default(0)
   leaderId      String?
   leader        Person?        @relation("TeamLeader", fields: [leaderId], references: [id], onDelete: SetNull)
-  /// Types de célébration où l'équipe sert.
+  /// Types de culte où l'équipe sert.
   serviceTypes  ServiceType[]
   assignments   Assignment[]
   openPositions OpenPosition[]
@@ -546,7 +546,7 @@ model ServiceType {
   /// Couleur et nom dans l'agenda, comme pour un événement.
   category       EventCategory       @default(culte)
   sortOrder      Int                 @default(0)
-  /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId? }].
+  /// Modèle de déroulé copié dans chaque nouveau plan : [{ kind, title, durationMin, description?, songId?, posture?, role?, needs?, technicalNotes? }].
   template       Json                @default("[]")
   plans          Plan[]
   teams          Team[]
@@ -579,25 +579,53 @@ enum PlanItemKind {
   media
 }
 
+/// Posture de l'assemblée pendant un élément du déroulé.
+enum PlanPosture {
+  sitting
+  standing
+  kneeling
+  sittingStanding
+}
+
+/// Ce que la technique doit préparer pour un élément.
+enum TechnicalNeed {
+  handheldMic
+  headsetMic
+  standMic
+  instrument
+  soundtrack
+  lectern
+}
+
 model PlanItem {
-  id            String       @id @default(uuid())
-  planId        String
-  plan          Plan         @relation(fields: [planId], references: [id], onDelete: Cascade)
+  id             String          @id @default(uuid())
+  planId         String
+  plan           Plan            @relation(fields: [planId], references: [id], onDelete: Cascade)
   /// Ordre dans le déroulé (0, 1, 2…).
-  position      Int
-  kind          PlanItemKind
-  title         String
-  durationMin   Int
-  description   String?
-  personId      String?
-  person        Person?      @relation(fields: [personId], references: [id], onDelete: SetNull)
-  songId        String?
-  song          Song?        @relation(fields: [songId], references: [id], onDelete: SetNull)
+  position       Int
+  kind           PlanItemKind
+  title          String
+  durationMin    Int
+  /// Texte biblique, thème, recueil et numéro d'un chant…
+  description    String?
+  posture        PlanPosture?
+  /// Rôle qui s'en charge, repris du modèle (« Prédicateur », « Chantres ») : rempli une fois pour toutes ses lignes.
+  role           String?
+  /// Qui s'en charge, quand ce n'est pas une seule fiche : un invité, « Anne et Paul ».
+  leadName       String?
+  needs          TechnicalNeed[]
+  technicalNotes String?
+  /// À projeter : [{ label, url? }].
+  media          Json            @default("[]")
+  personId       String?
+  person         Person?         @relation(fields: [personId], references: [id], onDelete: SetNull)
+  songId         String?
+  song           Song?           @relation(fields: [songId], references: [id], onDelete: SetNull)
   /// Arrangement choisi pour ce jour-là (vide : l'arrangement par défaut du chant).
-  arrangementId String?
-  arrangement   Arrangement? @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
+  arrangementId  String?
+  arrangement    Arrangement?    @relation(fields: [arrangementId], references: [id], onDelete: SetNull)
   /// Tonalité de ce jour-là (vide : celle de l'arrangement).
-  songKey       String?
+  songKey        String?
 
   @@index([planId, position])
   @@map("plan_items")
@@ -614,7 +642,7 @@ enum ReminderKind {
   service
 }
 
-/// Rappel déjà parti, pour ne pas le renvoyer. Le jour en fait partie : une célébration déplacée en a un nouveau.
+/// Rappel déjà parti, pour ne pas le renvoyer. Le jour en fait partie : un culte déplacé en a un nouveau.
 model ReminderSent {
   assignmentId String
   assignment   Assignment   @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
@@ -1087,7 +1115,7 @@ model Unavailability {
   @@map("unavailabilities")
 }
 
-/// Moment de la journée où commence une célébration : avant 12 h, de 12 h à 18 h, à partir de 18 h.
+/// Moment de la journée où commence un culte : avant 12 h, de 12 h à 18 h, à partir de 18 h.
 enum DayMoment {
   morning
   afternoon
@@ -1100,7 +1128,7 @@ model ServicePreference {
   person        Person        @relation(fields: [personId], references: [id], onDelete: Cascade)
   /// Services au plus par mois civil. Absent : pas de limite.
   maxPerMonth   Int?
-  /// Types de célébration préférés. Vide : tous.
+  /// Types de culte préférés. Vide : tous.
   serviceTypes  ServiceType[]
   /// Moments de la journée préférés. Vide : tous.
   moments       DayMoment[]   @default([])

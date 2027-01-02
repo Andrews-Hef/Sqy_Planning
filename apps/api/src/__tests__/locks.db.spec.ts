@@ -98,7 +98,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
-  it('fusion pendant que les deux fiches sont affectées à la même célébration', async () => {
+  it('fusion pendant que les deux fiches sont affectées à le même culte', async () => {
     const team = await prisma.team.create({ data: { name: RUN, tag: RUN, positions: ['a'], sortOrder: 999 } })
     try {
       for (let i = 0; i < ROUNDS; i++) {
@@ -270,7 +270,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
-  it('célébration et déroulé modifiés pendant des affectations et des suppressions (fiche, chant, arrangement, plan)', async () => {
+  it('culte et déroulé modifiés pendant des affectations et des suppressions (fiche, chant, arrangement, plan)', async () => {
     const [songs, arrangements] = [new SongsService(prisma), new ArrangementsService(prisma)]
     const team = await prisma.team.create({ data: { name: RUN, tag: RUN, positions: ['a'], sortOrder: 999 } })
     try {
@@ -300,7 +300,7 @@ describe.skipIf(!url)('écritures au même instant, vraie base', () => {
     }
   })
 
-  it('chant ou arrangement supprimé pendant que les célébrations qui le jouent sont supprimées ou réordonnées', async () => {
+  it('chant ou arrangement supprimé pendant que les cultes qui le jouent sont supprimées ou réordonnées', async () => {
     const [songs, arrangements] = [new SongsService(prisma), new ArrangementsService(prisma)]
     for (let i = 0; i < ROUNDS * 3; i++) {
       const song = await prisma.song.create({ data: { title: RUN, author: '', ccli: '', arrangements: { create: [{ name: 'A', key: 'Do', position: 0 }, { name: 'B', key: 'Ré', position: 1 }] } }, include: { arrangements: { orderBy: { position: 'asc' } } } })
