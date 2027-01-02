@@ -143,6 +143,12 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     },
     'DELETE accounts': async () => remove(`/accounts/${(await newAccount()).account.id}`),
     'POST auth/links': async () => post(`/auth/links/${(await newAccount()).link.token}`, { password: randomUUID() }),
+    'PATCH account-requests/settings': async () => patch('/account-requests/settings', { enabled: !church?.acceptsAccountRequests }, { enabled: !!church?.acceptsAccountRequests }),
+    'POST account-requests/reject': async () => {
+      const seen = { firstName: 'Test', lastName: RUN, email: `${RUN}@exemple.fr`, phone: '', message: '' }
+      const { id } = await api.prisma.accountRequest.create({ data: { ...seen, passwordHash: 'x' } })
+      return post(`/account-requests/${id}/reject`, { previous: seen })
+    },
     'PATCH announcements': async () => ({ ...patch(`/announcements/${(await newAnnouncement()).id}`, { title: `${RUN} b` }, { title: RUN }), who: 'member' }),
     'POST announcements/review accepter': async () => post(`/announcements/${(await newAnnouncement()).id}/review`, { status: 'accepted', previous: { status: 'pending', rejectionReason: null } }),
     'POST announcements/review refuser': async () => post(`/announcements/${(await newAnnouncement()).id}/review`, { status: 'rejected', reason: 'x', previous: { status: 'pending', rejectionReason: null } }),
@@ -365,6 +371,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
 
   /** Everything else gives the same answer twice. Removed twice: « … introuvable », which is true. */
   const REFUSED: Record<string, [status: number, message: string]> = {
+    'POST account-requests/reject': [409, 'Cette demande vient d’être traitée par un autre administrateur.'],
     'POST accounts': [409, 'Cette personne a déjà un accès. S’il vous manque son lien d’invitation, rechargez la page, puis créez un nouveau lien depuis sa fiche.'],
     // The password is saved, but a used link is never told apart from a wrong one.
     'POST auth/links': [404, 'Ce lien n’est plus valide'],

@@ -12,6 +12,7 @@ import { formatDateYear, formatLongDate, formatTime, fullName, isUpcoming, plura
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { InactiveNotice } from '../people/InactiveNotice'
 import { staffing } from '../services/planUtils'
+import { AccountRequestsNotice } from '../settings/accountRequests/AccountRequestsNotice'
 import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
@@ -46,6 +47,8 @@ export function HomePage() {
         <Kpi module="services" icon={<CalendarClock />} label="Cultes à venir" value={upcoming.length} to="/services" />
         <Kpi module="services" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
       </div>
+
+      {full && <AccountRequestsNotice className="mb-8" />}
 
       <div className="mb-8 empty:hidden" style={accentStyle(colorOf('calendar'))}>
         <SabbathCard />

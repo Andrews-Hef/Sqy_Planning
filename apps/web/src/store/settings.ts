@@ -1,4 +1,4 @@
-import type { Account, AccountLink, Organization, PublicPageSettings, Role } from '@rassemble/shared'
+import type { Account, AccountLink, AccountRequest, AccountRequestSeen, AccountRequestSettings, Organization, PublicPageSettings, Role } from '@rassemble/shared'
 import { api, type AccessRoleInput, type AccountInput } from '../lib/api'
 import type { Changes } from '../lib/changes'
 import { withoutAssignee } from '../modules/tasks/taskUtils'
@@ -25,6 +25,12 @@ export interface SettingsActions {
   /** Shows the app as this person sees it, read only. `name`: theirs, for the banner. */
   viewAs: (id: string, name: string) => Promise<void>
 
+  // Requests for an account (admin)
+  updateAccountRequestSettings: (patch: Changes<AccountRequestSettings>) => Promise<void>
+  /** Creates the account, with a new fiche or for the one given; `previous`: what the admin read. */
+  acceptAccountRequest: (requestId: string, choice: { personId?: string; previous: AccountRequestSeen }, id: string) => Promise<Account>
+  rejectAccountRequest: (requestId: string, previous: AccountRequestSeen) => Promise<void>
+
   // Delegated access (super-admin only).
   addAccessRole: (input: AccessRoleInput, id?: string) => Promise<void>
   updateAccessRole: (id: string, patch: Changes<AccessRoleInput>) => Promise<void>
@@ -38,6 +44,8 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
     // One's own rights: this screen is not told of its own changes.
     if (account.id === useAuthStore.getState().session?.user.id) await get().load()
   }
+
+  const without = (requests: AccountRequest[], id: string) => requests.filter((r) => r.id !== id)
 
   return {
     // ── Church information ──
@@ -72,6 +80,22 @@ export const settingsActions: Slice<SettingsActions> = ({ get, set }) => {
       set((s) => ({ accounts: s.accounts.filter((a) => a.id !== id), tasks: withoutAssignee(s.tasks, id), pathwayFollowUps: withoutAssignee(s.pathwayFollowUps, id) }))
     },
     viewAs: async (id, name) => useViewAsStore.getState().start(await api.accounts.viewAs(id), name),
+
+    // ── Requests for an account ──
+    updateAccountRequestSettings: async (patch) => {
+      const accountRequestSettings = await api.accountRequests.updateSettings(patch)
+      set({ accountRequestSettings })
+    },
+    acceptAccountRequest: async (requestId, choice, id) => {
+      const { account, person } = await api.accountRequests.accept(requestId, { ...choice, id })
+      set((s) => ({ accountRequests: without(s.accountRequests, requestId), accounts: put(s.accounts, account), people: put(s.people, person) }))
+      return account
+    },
+    rejectAccountRequest: async (requestId, previous) => {
+      await api.accountRequests.reject(requestId, previous)
+      set((s) => ({ accountRequests: without(s.accountRequests, requestId) }))
+    },
+
     addAccessRole: async (input, id = uid()) => {
       const role = await api.accessRoles.create({ ...input, id })
       set((s) => ({ accessRoles: put(s.accessRoles, role) }))

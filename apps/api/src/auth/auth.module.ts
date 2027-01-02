@@ -7,7 +7,7 @@ import { AuthController } from './auth.controller'
 import { AuthService } from './auth.service'
 import { JwtAuthGuard, RolesGuard } from './guards'
 
-/** The e-mail of a sign-in, before validation. Only /auth/login has one among the limited routes. */
+/** The e-mail of a sign-in or of a request for an account, before validation: no other limited route has one. */
 const emailOf = (req: Request) => {
   const email: unknown = req.body?.email
   return typeof email === 'string' ? email.trim().toLowerCase() : undefined

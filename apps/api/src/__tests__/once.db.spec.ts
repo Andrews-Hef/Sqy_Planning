@@ -106,6 +106,11 @@ describe.skipIf(!url)('envois répétés, vraie base', () => {
     await prisma.person.update({ where: { id: api.ids.member }, data: { tags: [RUN] } })
     return { who: 'member', path: `/open-positions/${(await make(path, body)).id}/sign-up`, body: {} }
   }
+  paths.acceptedAccount = async () => {
+    const seen = { firstName: 'Test', lastName: RUN, email: `${newId()}@exemple.fr`, phone: '', message: '' }
+    const { id } = await prisma.accountRequest.create({ data: { ...seen, passwordHash: 'x' } })
+    return { path: `/account-requests/${id}/accept`, body: { previous: seen } }
+  }
   paths.acceptedEvent = async () => ({ path: `/event-requests/${(await make('/event-requests', { title: RUN, start: future, durationMin: 60 })).id}/accept`, body: newEvent() })
 
   beforeAll(async () => {

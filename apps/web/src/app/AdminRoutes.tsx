@@ -30,6 +30,7 @@ import { ServicesPage } from '../modules/services/ServicesPage'
 import { ServicesSetupPage } from '../modules/services/ServicesSetupPage'
 import { SongReportPage } from '../modules/services/SongReportPage'
 import { SongsPage } from '../modules/services/SongsPage'
+import { AccountRequestsPage } from '../modules/settings/accountRequests/AccountRequestsPage'
 import { JournalPage } from '../modules/settings/JournalPage'
 import { RequestSettingsPage } from '../modules/settings/RequestSettingsPage'
 import { SettingsPage } from '../modules/settings/SettingsPage'
@@ -74,6 +75,7 @@ export default function AdminRoutes() {
         {full && <Route path="tasks/automations" element={<AutomationsPage />} />}
         {full && <Route path="tasks" element={<TasksPage />} />}
         {full && <Route path="settings" element={<SettingsPage />} />}
+        {full && <Route path="settings/accounts" element={<AccountRequestsPage />} />}
         {full && <Route path="settings/requests" element={<RequestSettingsPage />} />}
         {full && <Route path="settings/journal" element={<JournalPage />} />}
       </Route>

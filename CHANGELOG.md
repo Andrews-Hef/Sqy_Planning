@@ -6,6 +6,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Ajouté
 
+- **Demander un compte** depuis la page de connexion. Un super-administrateur accepte (nouvelle fiche « Visiteur », ou fiche existante sans compte) ou refuse ; avant cela, la personne ne peut pas se connecter. **Désactivé au départ** : Réglages → « Demandes de compte ». L'application n'envoie pas d'e-mail : prévenir la personne soi-même.
 - **Trame du sabbat** : école du sabbat à 9 h 30, puis culte à 11 h, avec durées, postures (assis, debout, à genoux) et rôles. Chaque nouveau culte en part, déjà rempli. Une nouvelle installation l'a d'office. **Sur une installation existante** : Cultes → « Équipes et types » → modifier le type « Culte » → « Mettre la trame du sabbat », puis enregistrer. Les cultes déjà préparés ne changent pas.
 - **Qui fait quoi** : le nom du prédicateur, des chantres, des officiants… se saisit une fois et se met sur toutes les lignes du rôle. Un invité ou plusieurs personnes s'écrivent librement.
 - **Technique et projection** : pour chaque moment du culte, micros et matériel, commentaire pour la technique, vidéos et images à projeter (un lien, ou la description du fichier apporté). « Fiche technique » les réunit, à lire ou à copier.

@@ -10,7 +10,7 @@ import type { GroupMessage } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma } from '../generated/prisma/client'
-import { checkInAudience, messageAudience } from '../realtime/audience'
+import { adminAudience, checkInAudience, messageAudience } from '../realtime/audience'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -76,6 +76,18 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
     })
     expect(changed).toEqual(['admin', 'attendance'])
     expect(await told(checkInAudience(undefined))).toEqual(changed)
+  })
+
+  it('demande de compte : les admins seulement', async () => {
+    const church = await api.prisma.organization.findUniqueOrThrow({ where: { id: 1 } })
+    await api.prisma.organization.update({ where: { id: 1 }, data: { acceptsAccountRequests: true } })
+    const id = randomUUID()
+    const changed = await changedBy(['/bootstrap'], () => api.callAs('', 'POST', '/account-requests', { id, firstName: 'Test', lastName: run, email: `${id}@exemple.fr`, password: randomUUID() }))
+    await api.prisma.accountRequest.delete({ where: { id } })
+    await api.prisma.creation.delete({ where: { id } })
+    await api.prisma.organization.update({ where: { id: 1 }, data: church })
+    expect(changed).toEqual(['admin'])
+    expect(await told(adminAudience(undefined))).toEqual(changed)
   })
 
   it('message : les membres du groupe et les admins', async () => {

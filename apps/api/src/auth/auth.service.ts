@@ -7,6 +7,7 @@ import { findSessionUser, readSession, SESSION_SELECT, toAuthUser, type SessionU
 import { hashToken, passwordColumns } from './tokens'
 
 const INVALID = 'E-mail ou mot de passe incorrect'
+const WAITING = 'Votre demande de compte attend encore la validation d’un responsable. Vous pourrez vous connecter dès qu’elle sera acceptée.'
 const LINK_INVALID = 'Ce lien n’est plus valide. Si vous venez de choisir votre mot de passe, connectez-vous avec lui. Sinon, demandez un nouveau lien à un administrateur.'
 
 /** How precise the last visit of an open session is. */
@@ -23,15 +24,26 @@ export class AuthService {
   ) {}
 
   async login(email: string, password: string): Promise<AuthResponse> {
+    const address = email.trim().toLowerCase()
     const user = await this.prisma.$transaction(
-      (tx) => tx.user.findUnique({ where: { email: email.trim().toLowerCase() }, select: { ...SESSION_SELECT, passwordHash: true } }),
+      (tx) => tx.user.findUnique({ where: { email: address }, select: { ...SESSION_SELECT, passwordHash: true } }),
       { isolationLevel: 'RepeatableRead' },
     )
     const ok = await verifyPassword(user?.passwordHash ?? (await this.dummyHash), password)
     // Same error whether the e-mail exists, the invitation is pending or the password is wrong.
-    if (!user?.passwordHash || !ok) throw new UnauthorizedException(INVALID)
+    if (!user?.passwordHash || !ok) throw new UnauthorizedException((await this.isWaiting(address, password)) ? WAITING : INVALID)
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } })
     return this.issue(user)
+  }
+
+  /**
+   * Only whoever chose the password of a request learns that it is waiting. Asked after every refusal, even when the
+   * address has an account: otherwise, asking for an account in someone's name would tell whether they have one.
+   */
+  private async isWaiting(email: string, password: string) {
+    const request = await this.prisma.accountRequest.findUnique({ where: { email }, select: { passwordHash: true } })
+    const ok = await verifyPassword(request?.passwordHash ?? (await this.dummyHash), password)
+    return !!request && ok
   }
 
   async refresh(refreshToken: string): Promise<AuthResponse> {

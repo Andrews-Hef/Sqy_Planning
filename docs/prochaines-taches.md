@@ -286,10 +286,12 @@ Fait :
 - [x] Conservation : une fiche sans activité depuis 3 ans est signalée aux super-administrateurs (Accueil et Personnes), qui la gardent ou la suppriment. Rien n'est effacé tout seul. Le compte part de la création de la fiche ; pour les fiches déjà là, de la mise à jour, car leur date de création n'est pas connue.
 - [x] Heures du sabbat : coucher du soleil du vendredi et du samedi, sur l'accueil, l'agenda et l'accueil du portail, quand le culte principal est le samedi. Calculées sans service extérieur, pour la ville de l'église ou la plus proche, choisie dans les Réglages.
 - [x] « Célébration » s'appelle « Culte ». Chaque samedi part de la trame de l'église (école du sabbat puis culte), avec les besoins techniques et les vidéos à projeter.
+- [x] Comptes : chacun peut demander le sien, un super-administrateur valide. Une demande sans réponse après 90 jours est signalée, jamais effacée toute seule.
 
 À faire :
 
 - [ ] Trame du sabbat : la mettre sur le site existant (Cultes → « Équipes et types » → « Mettre la trame du sabbat »).
+- [ ] Demandes de compte : les activer sur le site (Réglages → « Demandes de compte ») quand l'équipe est prête à y répondre.
 - [ ] Rappels par e-mail : service d'envoi à choisir. Les règles (qui, quand, une seule fois) sont dans `apps/api/src/reminders` ; il reste le choix de chaque personne et l'envoi.
 - [ ] Rappels par notification : créer la clé sur le serveur ([mode d'emploi](mise-en-ligne.md#notifications--services-et-annonces)), puis essayer sur un vrai iPhone et un vrai Android.
 

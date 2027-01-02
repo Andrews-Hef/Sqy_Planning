@@ -67,7 +67,7 @@ const MEMBERS_ONLY = 'Les rôles délégués sont réservés aux comptes membres
 const isDuplicate = (err: unknown): err is Prisma.PrismaClientKnownRequestError => err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
 
 /** Maps unique-constraint violations to a readable 409. */
-function rethrowConflict(err: unknown): never {
+export function rethrowConflict(err: unknown): never {
   if (isDuplicate(err)) {
     // The database only names the constraint: users_personId_key or users_email_key.
     throw new ConflictException(JSON.stringify(err.meta)?.includes('personId') ? HAS_ACCESS : EMAIL_TAKEN)

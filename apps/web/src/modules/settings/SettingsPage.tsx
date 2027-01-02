@@ -19,6 +19,7 @@ import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { useAuthStore } from '../../store/useAuthStore'
 import { assigneeLossNotice } from '../tasks/taskUtils'
+import { AccountRequestsCard } from './accountRequests/AccountRequestsCard'
 import { AccessRolesCard } from './AccessRolesCard'
 import { DonationsAccessCard, PastoralAccessCard } from './PersonalRightCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
@@ -36,6 +37,7 @@ export function SettingsPage() {
       <ChurchCard />
       <PublicPageCard />
       <CustomFieldsCard />
+      <AccountRequestsCard />
       <AdminsCard />
       <div id="roles">
         <AccessRolesCard />

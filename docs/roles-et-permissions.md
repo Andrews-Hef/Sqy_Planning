@@ -10,7 +10,7 @@ Un membre peut assurer plusieurs responsabilités avec le même compte. Par exem
 
 **Depuis les Réglages**, pour voir tous les comptes ensemble :
 
-1. Vérifier que la personne a déjà un compte membre. Si besoin, créer son accès depuis sa fiche.
+1. Vérifier que la personne a déjà un compte membre. Si besoin, créer son accès depuis sa fiche. Si les demandes de compte sont ouvertes, la personne peut aussi demander le sien ; un super-administrateur l’accepte dans **Réglages → Demandes de compte**, toujours sans rôle.
 2. En tant que super-administrateur, ouvrir **Réglages → Rôles délégués → Attributions**.
 3. Rechercher la personne par son nom ou son adresse de connexion. Choisir **Attribuer** ou **Modifier**.
 4. Cocher les rôles voulus et relire **Droits cumulés après enregistrement**. Décocher tous les rôles pour revenir au seul portail membre.
@@ -45,7 +45,7 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 
 ## Accès complet et protections
 
-Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
+Les anciens comptes administrateurs conservent l’accès complet. Seuls ces super-administrateurs gèrent les accès, les demandes de compte, les rôles, les réglages, le journal, l’accès aux dons, les tâches et l’administration des groupes. Les imports, exports, suppressions et fusions de fiches, les foyers, listes et champs personnalisés restent réservés. Chacun conserve ses droits personnels dans le portail.
 
 Promouvoir un membre au rang de super-administrateur, depuis l’application ou avec la commande `create-admin`, efface ses délégations et son accès aux dons. S’il redevient membre, les anciennes délégations ne reviennent pas. Impossible de retirer son propre accès complet ou de supprimer le dernier administrateur actif.
 

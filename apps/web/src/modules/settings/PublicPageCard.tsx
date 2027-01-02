@@ -1,10 +1,11 @@
 import type { PublicPageSettings } from '@rassemble/shared'
 import { Check, ExternalLink, Eye } from 'lucide-react'
-import { useCallback, useId, useState, type FormEvent, type ReactNode } from 'react'
+import { useCallback, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardHeader } from '../../components/ui/Card'
+import { CheckboxOption } from '../../components/ui/CheckboxOption'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Field, Textarea } from '../../components/ui/Field'
 import { LinksEditor } from '../../components/ui/LinksEditor'
@@ -65,9 +66,9 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
         action={<Badge tone={settings.enabled ? 'green' : 'slate'}>{settings.enabled ? 'En ligne' : 'Désactivée'}</Badge>}
       />
       <form onSubmit={submit} className="space-y-5 p-5">
-        <Option checked={draft.enabled} onChange={(enabled) => set({ enabled })} label="Activer la page publique">
+        <CheckboxOption checked={draft.enabled} onChange={(enabled) => set({ enabled })} label="Activer la page publique">
           Elle montre le nom, la ville et l’adresse postale de l’église, avec les textes et les liens ci-dessous. L’e-mail et le téléphone n’y sont pas.
-        </Option>
+        </CheckboxOption>
         {settings.enabled && (
           <Link to="/bienvenue" target="_blank" className="inline-flex items-center gap-1.5 text-sm font-semibold text-(--accent) hover:underline">
             Ouvrir la page /bienvenue <ExternalLink className="size-4" aria-hidden />
@@ -84,14 +85,14 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
 
         <LinksEditor legend="Liens vers d’autres sites" links={draft.links} onChange={(links) => set({ links })} max={LIMITS.links} placeholder="Nom du bouton" httpsOnly />
 
-        <Option checked={draft.showDonation} onChange={(showDonation) => set({ showDonation })} label="Publier le lien de don">
+        <CheckboxOption checked={draft.showDonation} onChange={(showDonation) => set({ showDonation })} label="Publier le lien de don">
           Un bouton « Faire un don » ouvre le lien SumUp réglé plus haut. Sans cette case, seules les personnes connectées le voient.
           {draft.showDonation && !organization.donationUrl && <b className="block text-amber-800">Aucun lien de don n’est réglé : le bouton n’apparaîtra pas.</b>}
-        </Option>
-        <Option checked={draft.showAnnouncements} onChange={(showAnnouncements) => set({ showAnnouncements })} label="Publier les annonces prévues pour le site">
+        </CheckboxOption>
+        <CheckboxOption checked={draft.showAnnouncements} onChange={(showAnnouncements) => set({ showAnnouncements })} label="Publier les annonces prévues pour le site">
           Les annonces acceptées et à diffuser « Sur le site » s’affichent pendant leurs dates. La personne à contacter n’est pas publiée, mais le titre et le texte le sont tels
           quels : vérifiez qu’ils ne contiennent ni nom ni numéro.
-        </Option>
+        </CheckboxOption>
 
         {error && <ErrorMessage>{error}</ErrorMessage>}
         <div className="flex flex-wrap items-center justify-end gap-3">
@@ -113,20 +114,5 @@ function PublicPageForm({ settings }: { settings: PublicPageSettings }) {
         <PublicPageView page={previewPage(draft, organization, announcements, todayIn(timeZone))} preview />
       </Modal>
     </Card>
-  )
-}
-
-function Option({ checked, onChange, label, children }: { checked: boolean; onChange: (checked: boolean) => void; label: string; children: ReactNode }) {
-  const hintId = useId()
-  return (
-    <div className="text-sm">
-      <label className="flex items-start gap-2.5 font-medium">
-        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} aria-describedby={hintId} className="mt-0.5 size-4 shrink-0 accent-(--accent)" />
-        {label}
-      </label>
-      <p id={hintId} className="mt-0.5 pl-6.5 text-xs text-ink-soft">
-        {children}
-      </p>
-    </div>
   )
 }
