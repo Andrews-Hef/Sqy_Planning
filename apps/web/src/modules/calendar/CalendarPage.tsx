@@ -1,6 +1,6 @@
 import { useAccess } from '../../app/useAccess'
 import type { CalendarEvent } from '@rassemble/shared'
-import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
+import { CalendarPlus, ChevronLeft, ChevronRight, Clock, DoorOpen, ExternalLink, FileUp, MapPin, Pencil, Ticket, Trash2, UserCheck } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { SabbathCard } from '../../components/SabbathCard'
@@ -18,6 +18,7 @@ import { useAppStore } from '../../store/useAppStore'
 import { CalendarTabs } from './CalendarTabs'
 import { entriesByDay, EVENT_CATEGORIES, monthGrid, seatsLabel, useCalendarEntries, type CalendarEntry } from './calendarUtils'
 import { EventFormModal } from './EventFormModal'
+import { ImportEventsModal } from './ImportEventsModal'
 import { deletionNotice, registrationsNotice } from './headcountUtils'
 
 const WEEKDAYS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
@@ -33,6 +34,7 @@ export function CalendarPage() {
   const [month, setMonth] = useState(today)
   const [selectedDay, setSelectedDay] = useState(today)
   const [creating, setCreating] = useState(false)
+  const [importing, setImporting] = useState(false)
   const [opened, setOpened] = useState<CalendarEntry | null>(null)
   const [editing, setEditing] = useState<CalendarEvent | null>(null)
 
@@ -51,9 +53,14 @@ export function CalendarPage() {
         title="Agenda & présences"
         subtitle="Événements à venir et pointage des arrivées"
         actions={can('events') && (
-          <Button onClick={() => setCreating(true)}>
-            <CalendarPlus className="size-4" /> Nouvel événement
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setImporting(true)}>
+              <FileUp className="size-4" /> Importer
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <CalendarPlus className="size-4" /> Nouvel événement
+            </Button>
+          </>
         )}
       />
       <CalendarTabs />
@@ -154,6 +161,7 @@ export function CalendarPage() {
       </div>
 
       <EventFormModal open={creating} onClose={() => setCreating(false)} defaultDate={selectedDay} />
+      <ImportEventsModal open={importing} onClose={() => setImporting(false)} />
       <EntryModal
         key={opened?.id}
         entry={opened}

@@ -224,7 +224,7 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 **Besoin.** Un événement comme les « 10 jours de prière » dure plusieurs jours, et chacun s'inscrit aux jours de son choix, pas à l'ensemble.
 
-**Aujourd'hui.** Un événement dure 24 heures au plus et une personne ne s'y inscrit qu'une fois. En attendant : créer un événement par jour.
+**Aujourd'hui.** Un événement dure 24 heures au plus et une personne ne s'y inscrit qu'une fois. En attendant : créer un événement par jour, ce que l'import permet en une fois.
 
 **Solution conseillée.** Une série : le formulaire propose « Répéter sur N jours » et crée un événement par jour, reliés par un identifiant commun. Chaque jour garde ses places, sa liste d'attente, sa salle, ses présences et son comptage, sans rien changer à ce qui existe. Le portail réunit la série dans une seule carte, avec une case par jour.
 
@@ -238,17 +238,10 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 ### Import de plusieurs événements
 
-**Besoin.** Entrer le programme de l'année sans saisir les événements un par un.
-
-**Aujourd'hui.** Seuls les personnes et les chants s'importent. Dans l'autre sens, chacun peut déjà voir les événements dans son téléphone (Portail → Planning → « Mon agenda externe »), en lecture seule.
-
-**Solution conseillée.** Un fichier CSV (titre, date, heure, durée, lieu, catégorie, description), avec le même parcours que l'import des personnes : modèle à télécharger, aperçu ligne par ligne, puis création. Les fichiers .ics exportés de Google Agenda ou d'Apple Calendrier peuvent venir ensuite : leurs répétitions et leurs journées entières demandent plus de travail.
-
-**À prévoir.**
-
-- Signaler un événement déjà présent (même titre, même début), et ne rien créer en double si l'envoi est répété.
-- Salles : les laisser de côté au début, ou refuser la ligne en cas de conflit.
-- Une limite de lignes par fichier, et le droit « Événements » vérifié par l'API.
+- [x] Agenda → « Importer », avec le droit « Événements » : modèle CSV, aperçu ligne par ligne, puis création tout ou rien. Titre, date et heure de début obligatoires ; heure de fin ou durée, lieu, catégorie et description facultatifs. 1 000 lignes au plus.
+- [x] Un événement déjà présent (même titre, même début) est ignoré, sauf accord. Un envoi répété ne crée rien en double.
+- [ ] À essayer avec un vrai programme du groupe.
+- [ ] Ensuite, si le groupe en a besoin : réserver les salles depuis le fichier (aujourd'hui le lieu reste un texte), et lire les fichiers .ics de Google Agenda ou d'Apple Calendrier, dont les répétitions et les journées entières demandent plus de travail.
 
 Une synchronisation dans les deux sens avec Google ou Apple n'est pas conseillée : elle demande de garder les accès aux comptes personnels.
 

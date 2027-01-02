@@ -47,6 +47,7 @@ export const JOURNALED: Record<string, RouteRule> = {
   'custom-fields/move': { type: 'customField', action: 'update' },
   donations: { type: 'donation' },
   events: { type: 'event' },
+  'events/import': { type: 'event' },
   'event-requests': { type: 'eventRequest' },
   // Also creates the event: found from the request.
   'event-requests/accept': { type: 'eventRequest', action: 'update' },
@@ -122,6 +123,7 @@ export const NOT_JOURNALED: Record<string, string> = {
   'reminders/devices': 'notifications sur un appareil, pour soi-même',
   'reminders/devices/remove': 'notifications sur un appareil, pour soi-même',
   'people/import/preview': 'lecture seule : aperçu avant import',
+  'events/import/preview': 'lecture seule : aperçu avant import',
 }
 
 /** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */

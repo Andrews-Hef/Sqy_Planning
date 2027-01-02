@@ -1083,6 +1083,36 @@ export interface ImportResult {
   skippedDuplicates: number
 }
 
+// ─── Import des événements (droit « événements ») ─────────────────────────
+
+/** What is sent to preview or import a file. The file travels as base64, unchanged. */
+export interface EventImportRequest {
+  /** Id of the import, chosen by the app: sent again after a lost answer, it creates nothing more. */
+  id?: string
+  file: string
+  /** Line numbers of probable duplicates to create anyway (never changes an existing event). */
+  includeDuplicates?: number[]
+}
+
+export interface EventImportRow {
+  /** Line number in the file (the header is line 1). */
+  line: number
+  status: 'ready' | 'error' | 'duplicate'
+  errors: string[]
+  /** To check, without preventing the import. */
+  warnings: string[]
+  /** For duplicates: same title at the same time as an earlier line, or as an existing event without `line`. */
+  duplicateOf?: { line?: number }
+  /** What could be read: in error, some of it is missing. */
+  event: Pick<CalendarEvent, 'title' | 'location'> & Partial<Pick<CalendarEvent, 'start' | 'durationMin' | 'category'>>
+}
+
+export interface EventImportPreview {
+  /** Columns left out although they are filled. */
+  notices: string[]
+  rows: EventImportRow[]
+}
+
 // ─── Journal des modifications (admin) ────────────────────────────────────
 
 export type JournalAction = 'create' | 'update' | 'delete' | 'export'

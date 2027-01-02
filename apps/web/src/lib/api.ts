@@ -26,6 +26,8 @@ import type {
   CustomFieldType,
   CustomValueInput,
   Donation,
+  EventImportPreview,
+  EventImportRequest,
   EventRequest,
   Form,
   FormAnswer,
@@ -491,6 +493,11 @@ export const api = {
 
   events: {
     create: (e: EventPayload & { id: string }) => post<CalendarEvent>('/events', e),
+    importTemplate: () => get<string>('/events/import/template'),
+    /** Read-only: what the file would create. */
+    previewImport: (r: Pick<EventImportRequest, 'file'>) => post<EventImportPreview>('/events/import/preview', r),
+    /** All or nothing. `id`: of the import, the same when it is sent again. */
+    import: (r: EventImportRequest) => post<ImportResult>('/events/import', r),
     /** `registration: null` closes sign-ups; null capacity/deadline clear them. */
     update: (id: string, e: Changes<EventPayload>) => patch<CalendarEvent>(`/events/${id}`, e),
     remove: (id: string) => del(`/events/${id}`),

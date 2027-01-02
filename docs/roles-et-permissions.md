@@ -31,7 +31,7 @@ Avant de modifier les droits d’un rôle, consulter les comptes concernés. La 
 | Parcours de suivi | Gérer les parcours et faire avancer les personnes. L’attribution du suivi à un compte administrateur reste réservée aux super-administrateurs. |
 | Statistiques | Consulter les chiffres agrégés de la communauté. |
 | Formulaires | Gérer les formulaires, lire et exporter toutes les réponses. |
-| Événements | Gérer les événements, les demandes, les inscriptions, les salles et le matériel. Le pointage, et la suppression d’un événement avec des présences saisies, demandent aussi le droit Présences. |
+| Événements | Gérer les événements et leur import, les demandes, les inscriptions, les salles et le matériel. Le pointage, et la suppression d’un événement avec des présences saisies, demandent aussi le droit Présences. |
 
 **Les dons ont leur propre droit.** Aucun rôle ne le donne, et un super-administrateur ne l’a pas d’office. Il se donne compte par compte dans **Réglages → Accès aux dons**, à un membre ou à un super-administrateur, soi-même compris. Sans lui : pas de page Dons, et ni l’export d’une fiche ni l’aperçu d’une fusion ne parlent des dons. Chacun voit toujours les siens. Le droit se retire tout de suite, sans couper la session, et chaque changement laisse une ligne dans le journal.
 

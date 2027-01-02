@@ -3,7 +3,7 @@
  * Règles pures, et seule source : le front ne fait que les afficher.
  */
 import type { CommunityStats, MembershipStatus, StatsMonth } from '@rassemble/shared'
-import { ageOn } from '../people/lists'
+import { ageOn } from '../common/days'
 import { isInTeam } from '../services/rules'
 
 /** Five years: beyond that, the monthly charts can no longer be read. */
