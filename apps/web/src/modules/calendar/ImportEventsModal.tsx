@@ -7,7 +7,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage'
 import { Modal } from '../../components/ui/Modal'
 import { Tabs } from '../../components/ui/Tabs'
 import { api } from '../../lib/api'
-import { CSV_ACCEPT, readCsvFile } from '../../lib/csvFile'
+import { IMPORT_ACCEPT, readImportFile } from '../../lib/importFile'
 import { downloadCsv } from '../../lib/download'
 import { cn, formatLongDate, formatTimes, plural } from '../../lib/format'
 import { ApiError } from '../../lib/http'
@@ -18,7 +18,7 @@ type Tab = EventImportRow['status']
 
 const countOf = (rows: EventImportRow[], status: Tab) => rows.filter((r) => r.status === status).length
 
-/** Import of events from a CSV file: preview, then one all-or-nothing write. */
+/** Import of events from an Excel or CSV file: preview, then one all-or-nothing write. */
 export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const categories = useAppStore((s) => s.eventCategories)
   const importEvents = useAppStore((s) => s.importEvents)
@@ -82,7 +82,7 @@ export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: (
     // Some browsers say so when the choice is cancelled.
     if (!f) return
     reset()
-    const read = await readCsvFile(f)
+    const read = await readImportFile(f)
     if ('error' in read) return setError(read.error)
     setFile({ name: f.name, data: read.data })
     await runPreview(read.data)
@@ -152,7 +152,7 @@ export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: (
             <Info className="mt-0.5 size-4 shrink-0" />
             <div className="min-w-0 space-y-2">
               <p>
-                Remplissez le modèle dans un tableur, une ligne par événement, puis enregistrez-le en CSV. <strong className="font-semibold text-ink">Titre, date et heure de début sont obligatoires.</strong> Pour un événement de
+                Remplissez le modèle dans un tableur, une ligne par événement, puis enregistrez-le en Excel (.xlsx) ou en CSV. <strong className="font-semibold text-ink">Titre, date et heure de début sont obligatoires.</strong> Pour un événement de
                 plusieurs jours, mettez une ligne par jour.
               </p>
               <p>
@@ -163,7 +163,7 @@ export function ImportEventsModal({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={inputRef} type="file" accept={CSV_ACCEPT} hidden aria-label="Fichier d’événements" onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={inputRef} type="file" accept={IMPORT_ACCEPT} hidden aria-label="Fichier d’événements" onChange={(e) => void pick(e.target.files?.[0])} />
             <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={saving}>
               <FileUp className="size-4" /> {file ? 'Choisir un autre fichier' : 'Choisir un fichier'}
             </Button>

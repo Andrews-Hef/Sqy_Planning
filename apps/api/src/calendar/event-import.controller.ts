@@ -53,7 +53,7 @@ export class EventImportService {
 
   async preview(dto: PreviewEventsDto): Promise<EventImportPreview> {
     const file = this.reading(() => readFile(dto.file))
-    const notices = this.reading(() => eventNotices(file))
+    const notices = [...file.notices, ...this.reading(() => eventNotices(file))]
     const rows = await this.analyze(this.prisma, file)
     return { notices, rows: rows.map(({ data: _data, ...row }) => row) }
   }

@@ -38,7 +38,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
 | Personnes | Fiches des membres et des foyers | Fait | Un foyer par personne, visible des admins seulement. « Fois au service » et la liste passée excluent les refus et incluent les affectations en attente |
-| Personnes | Import et export des données | Fait | Fichier CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. À essayer avec un vrai tableur du groupe |
+| Personnes | Import et export des données | Fait | Fichier Excel (.xlsx) ou CSV, 1 000 fiches au plus par import. Les doublons probables sont ignorés sauf accord. Adresse e-mail vérifiée à la saisie et à l'import. Foyers compris : en cas de même nom, l'aperçu demande lequel. Copie de tableur et titres courants reconnus ; colonnes et téléphones incertains signalés. À essayer avec un vrai tableur du groupe |
 | Personnes | Formulaires personnalisés | Fait | Il faut un compte. Ni pièce jointe, ni e-mail, ni formulaire public |
 | Cultes | Équipes, postes et responsables | Fait | Deux responsables ne s'effacent plus leurs changements ; une suppression annonce ce qu'elle efface |
 | Cultes | Planning des bénévoles par date | Fait | |
@@ -104,7 +104,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Réservation de salles et de matériel | Fait |
 | Agenda | Demandes d'événement avec validation | Fait |
 | Agenda | Détection des doubles réservations | Fait |
-| Agenda | Import de plusieurs événements | Fait : fichier CSV, doublons signalés. Ni salle réservée ni inscription ouverte. À essayer avec un vrai programme |
+| Agenda | Import de plusieurs événements | Fait : fichier Excel ou CSV, doublons signalés. Ni salle réservée ni inscription ouverte. À essayer avec un vrai programme |
 | Agenda | Événements sur plusieurs jours | Fait : un événement par jour, inscription aux jours de son choix, modification d'un jour ou de tous ceux à venir |
 | Agenda | Places limitées et liste d'attente | Fait |
 | Général | Tâches à faire et tableau de bord | Fait (admin). Tâches ouvertes au démarrage. Les [tâches terminées](prochaines-taches.md#mission-50--tâches-terminées-à-la-demande) se chargent à la demande et s’affichent par dix. Les avertissements de suppression et de retrait les incluent. Sans rappel ni répétition |

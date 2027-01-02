@@ -7,7 +7,7 @@ import { Field, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { Tabs } from '../../components/ui/Tabs'
 import { api } from '../../lib/api'
-import { CSV_ACCEPT, readCsvFile } from '../../lib/csvFile'
+import { IMPORT_ACCEPT, readImportFile } from '../../lib/importFile'
 import { downloadCsv } from '../../lib/download'
 import { plural } from '../../lib/format'
 import { ApiError } from '../../lib/http'
@@ -33,12 +33,16 @@ const FIELDS: { field: ImportField; label: string }[] = [
   { field: 'householdRole', label: 'Rôle dans le foyer' },
 ]
 
-const DELIMITER_LABEL: Record<ImportPreview['delimiter'], string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' }
-const ENCODING_LABEL: Record<ImportPreview['encoding'], string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16': 'UTF-16' }
+const DELIMITER_LABEL: Record<NonNullable<ImportPreview['delimiter']>, string> = { ';': 'point-virgule', ',': 'virgule', '\t': 'tabulation' }
+const ENCODING_LABEL: Record<NonNullable<ImportPreview['encoding']>, string> = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'utf-16': 'UTF-16' }
 
 type Tab = ImportRow['status']
 
-/** Import of fiches from a CSV file: mapping, preview, then one all-or-nothing write. */
+/** How the file was read, to spot a wrong sheet or separator. */
+const fileDetails = ({ sheet, encoding, delimiter }: ImportPreview) =>
+  encoding && delimiter ? `${ENCODING_LABEL[encoding]} · séparateur : ${DELIMITER_LABEL[delimiter]}` : `Excel · feuille « ${sheet} »`
+
+/** Import of fiches from an Excel or CSV file: mapping, preview, then one all-or-nothing write. */
 export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const importPeople = useAppStore((s) => s.importPeople)
   const customFields = useAppStore((s) => s.customFields)
@@ -105,7 +109,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
     // Some browsers say so when the choice is cancelled.
     if (!f) return
     reset()
-    const read = await readCsvFile(f)
+    const read = await readImportFile(f)
     if ('error' in read) return setError(read.error)
     const next = { name: f.name, data: read.data }
     setFile(next)
@@ -208,7 +212,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           <div className="flex gap-2 rounded-2xl bg-(--accent)/5 p-3 text-sm text-ink-soft">
             <Info className="mt-0.5 size-4 shrink-0" />
             <p>
-              Fichier CSV, ou texte séparé par des tabulations, avec les titres des colonnes sur la première ligne ; prénom et nom dans deux colonnes. 1 000 lignes et 1 Mo au maximum : au-delà,
+              Fichier Excel (.xlsx) ou CSV, avec les titres des colonnes sur la première ligne ; prénom et nom dans deux colonnes. 1 000 lignes et 1 Mo au maximum : au-delà,
               découpez-le en plusieurs fichiers, avec la ligne de titres en haut de chacun. Dates au format JJ/MM/AAAA ou AAAA-MM-JJ.
               {customFields.length > 0 && ' Une colonne qui porte le nom d’un champ personnalisé est reconnue ; aucun champ ni choix n’est créé.'} L’import crée seulement des fiches : aucun accès à
               l’application, aucune invitation. Rien n’est enregistré avant la confirmation.
@@ -216,7 +220,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            <input ref={inputRef} type="file" accept={CSV_ACCEPT} hidden onChange={(e) => void pick(e.target.files?.[0])} />
+            <input ref={inputRef} type="file" accept={IMPORT_ACCEPT} hidden onChange={(e) => void pick(e.target.files?.[0])} />
             <Button variant="secondary" onClick={() => inputRef.current?.click()} disabled={saving}>
               <FileUp className="size-4" /> {file ? 'Choisir un autre fichier' : 'Choisir un fichier'}
             </Button>
@@ -228,7 +232,7 @@ export function ImportPeopleModal({ open, onClose }: { open: boolean; onClose: (
           {file && (
             <p className="text-sm text-ink-soft">
               <span className="font-medium text-ink">{file.name}</span>
-              {preview && ` · ${preview.rows.length || '—'} ligne${preview.rows.length > 1 ? 's' : ''} · ${ENCODING_LABEL[preview.encoding]} · séparateur : ${DELIMITER_LABEL[preview.delimiter]}`}
+              {preview && ` · ${preview.rows.length || '—'} ligne${preview.rows.length > 1 ? 's' : ''} · ${fileDetails(preview)}`}
             </p>
           )}
 

@@ -56,7 +56,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [ ] Rappels par e-mail : service d'envoi à choisir.
 - [ ] Ajustements qui dépendent des réponses du groupe.
 - [x] Automatisations, fichiers des chants et des groupes, sortie sécurisée des enfants.
-- [ ] Import des personnes directement depuis un fichier Excel (.xlsx). Aujourd'hui, l'import de 1 000 fiches d'un coup existe (Personnes → Importer), mais il faut d'abord enregistrer le tableau en CSV.
+- [x] Import des personnes et des événements directement depuis un fichier Excel (.xlsx), 1 000 lignes à la fois. À essayer avec le vrai tableau de l'église.
 - [x] [Événements sur plusieurs jours](#événements-sur-plusieurs-jours), avec inscription jour par jour (« 10 jours de prière »).
 - [ ] [Import de plusieurs événements d'un coup](#import-de-plusieurs-événements).
 - [ ] Plus tard : assistant IA.

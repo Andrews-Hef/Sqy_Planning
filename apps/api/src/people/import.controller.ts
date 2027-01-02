@@ -21,7 +21,7 @@ import { PersonListsService } from './lists.controller'
 export class ImportDto {
   /** Id of this import: sent again after a lost answer, it creates nothing more. Unused by the preview. */
   @IsOptional() @IsUUID() id?: string
-  /** The CSV file, base64-encoded (1 MB at most once decoded). */
+  /** The CSV or Excel file, base64-encoded (1 MB at most once decoded). */
   @IsString() @IsBase64(undefined, { message: 'Fichier illisible.' }) @MaxLength(Math.ceil(MAX_BYTES / 3) * 4, { message: TOO_BIG }) file: string
   @IsOptional() @IsObject() mapping?: ImportMapping
   @IsOptional() @IsIn(['F', 'M']) defaultGender?: 'F' | 'M'
@@ -82,9 +82,10 @@ export class PeopleImportService {
     return {
       encoding: file.encoding,
       delimiter: file.delimiter,
+      sheet: file.sheet,
       headers: file.headers,
       mapping,
-      notices: columnNotices(file, mapping),
+      notices: [...file.notices, ...columnNotices(file, mapping)],
       rows: rows.map(({ data: _data, custom: _custom, household: _household, doubtful: _doubtful, cutPhone: _cutPhone, ...row }) => row),
       counts: {
         ready: rows.filter((r) => r.status === 'ready').length,
