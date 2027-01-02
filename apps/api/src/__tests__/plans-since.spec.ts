@@ -2,7 +2,7 @@ import type { AuthUser } from '@rassemble/shared'
 import { describe, expect, it } from 'vitest'
 import { plansSince, plansWhere } from '../services/rules'
 
-describe('célébrations de /bootstrap pour un admin', () => {
+describe('cultes de /bootstrap pour un admin', () => {
   it('commencent le premier jour du mois dernier, à l’heure de l’église', () => {
     expect(plansSince(new Date('2026-12-22T10:00:00Z'))).toBe('2026-11-01')
     expect(plansSince(new Date('2027-01-31T10:00:00Z'))).toBe('2026-12-01')

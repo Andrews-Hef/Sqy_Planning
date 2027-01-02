@@ -160,7 +160,7 @@ function WeekPlanning() {
         </table>
       </div>
       <p className="border-t border-line px-5 py-2.5 text-xs text-ink-soft">
-        Les réservations se font depuis chaque événement (Agenda → un événement → Modifier). Les célébrations des plans ne réservent pas encore de salle.
+        Les réservations se font depuis chaque événement (Agenda → un événement → Modifier). Les cultes ne réservent pas encore de salle.
       </p>
     </Card>
   )

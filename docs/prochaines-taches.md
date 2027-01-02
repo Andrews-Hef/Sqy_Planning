@@ -11,7 +11,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 ### Fait
 
 - [x] Personnes : fiches, foyers, import et export, champs personnalisés, listes, fusion des doublons, parcours, statistiques.
-- [x] Célébrations : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
+- [x] Cultes : équipes, planning, grille sur plusieurs semaines, déroulé et modèles, indisponibilités, préférences des bénévoles, proposition d'affectations.
 - [x] Chants : bibliothèque, arrangements et tonalités, import et export des paroles en texte, rapport CCLI.
 - [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
 - [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
@@ -94,7 +94,7 @@ Dans cet essai, la réponse initiale de l’API pour un administrateur pèse **8
 | Réponse complète en gzip, octets | 91 891 | 10 785 |
 | Tableau des inscriptions seul en gzip, octets | 81 337 | 574 |
 
-**Conditions de l’essai.** Nous n’avons pas retrouvé le jeu de la mission 43. Le nouvel échantillon isole les inscriptions, sans célébrations ni autres historiques. Il comprend 300 fiches, un compte administrateur et un événement par mois de janvier 2022 à décembre 2026. Chaque événement compte 35 inscriptions confirmées et 5 en attente, avec une place par inscription et aucune réponse libre. L’admin est inscrit huit fois.
+**Conditions de l’essai.** Nous n’avons pas retrouvé le jeu de la mission 43. Le nouvel échantillon isole les inscriptions, sans cultes ni autres historiques. Il comprend 300 fiches, un compte administrateur et un événement par mois de janvier 2022 à décembre 2026. Chaque événement compte 35 inscriptions confirmées et 5 en attente, avec une place par inscription et aucune réponse libre. L’admin est inscrit huit fois.
 
 **Vérification.** Comparaison du résultat de `BootstrapService.load` (route `GET /api/bootstrap`) avant la [PR #21](https://github.com/Andrews-Hef/Sqy_Planning/pull/21) (`e5ff814`) et sur `2b5b766`, avec la même base et le même compte. Mesure du JSON UTF-8 avec `JSON.stringify`, puis `gzipSync` par défaut sous Node 24. Tous les autres champs sont identiques. Pour chacun des 60 événements, la liste à la demande correspond à l’ancienne liste filtrée, dans le même ordre, avec les mêmes totaux de places.
 
@@ -206,11 +206,11 @@ Le protocole d’essai proposé utilise une copie de la bibliothèque. La compat
 
 - [x] Un pointage ou un message ne fait recharger que les comptes concernés, et les rechargements sont répartis dans le temps.
 - [x] Connexion : toute la salle peut se connecter derrière une même adresse IP. Dix essais par minute sur un même compte.
-- [x] Une modification croisée est refusée au lieu d’être écrasée : tâches, salles, groupes, liens, foyers, informations de l’église, annonces, événements, célébrations et leur déroulé, rencontres, comptages, listes et parcours.
-- [x] Supprimer un chant ou un arrangement ne bloque plus les célébrations qui le jouent.
+- [x] Une modification croisée est refusée au lieu d’être écrasée : tâches, salles, groupes, liens, foyers, informations de l’église, annonces, événements, cultes et leur déroulé, rencontres, comptages, listes et parcours.
+- [x] Supprimer un chant ou un arrangement ne bloque plus les cultes qui le jouent.
 - [x] Au démarrage, l’application ne reçoit que les données récentes ; le reste est lu à la demande.
 - [x] Préférences d’un bénévole, titre, introduction et date limite d’un formulaire : même règle. L’écrasement a été constaté, puis corrigé.
-- [x] Équipes, types de célébration et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
+- [x] Équipes, types de culte et places ouvertes : même règle. Supprimer une équipe ou un type annonce d’abord ce qui serait effacé avec.
 - [x] Accepter ou refuser une annonce porte sur ce que le responsable a lu. Si elle a changé depuis, ou si quelqu’un d’autre a déjà décidé, rien n’est enregistré et l’écran montre la nouvelle version. Les demandes d’événement et de groupe ne sont pas concernées : elles ne se modifient pas.
 - [ ] Non vérifié : un dimanche réel, avec beaucoup de téléphones sur le même réseau.
 - [x] Une page lue pendant que quelqu’un supprime ce qu’elle affiche ne donne plus d’erreur (mission 74).
@@ -274,7 +274,7 @@ Choix faits par une personne de l'équipe, à signaler au groupe.
 
 Fait :
 
-- [x] Jour de culte : réglable pour chaque type de célébration (samedi, dimanche ou autre). Une nouvelle installation propose le samedi.
+- [x] Jour de culte : réglable pour chaque type de culte (samedi, dimanche ou autre). Une nouvelle installation propose le samedi.
 - [x] Statut des autres : un simple membre ne le reçoit plus. Les responsables du planning, des équipes, des événements et des présences le gardent, pour ne pas proposer une personne inactive.
 - [x] Genre : facultatif. Un visiteur créé au pointage n'en a pas.
 - [x] Lien d'invitation déjà utilisé : la page propose de se connecter avec le mot de passe choisi.
@@ -283,10 +283,12 @@ Fait :
 - [x] Dons : un droit à part, donné compte par compte dans les Réglages. Les administrateurs ne l'ont pas d'office : après la mise à jour, l'un d'eux doit le donner aux bonnes personnes.
 - [x] Import des foyers : l'aperçu montre les foyers du même nom et leurs membres ; il faut choisir d'en rejoindre un ou d'en créer un autre. L'export contient aussi les foyers.
 - [x] Conservation : une fiche sans activité depuis 3 ans est signalée aux super-administrateurs (Accueil et Personnes), qui la gardent ou la suppriment. Rien n'est effacé tout seul. Le compte part de la création de la fiche ; pour les fiches déjà là, de la mise à jour, car leur date de création n'est pas connue.
-- [x] Heures du sabbat : coucher du soleil du vendredi et du samedi, sur l'accueil, l'agenda et l'accueil du portail, quand la célébration principale est le samedi. Calculées sans service extérieur, pour la ville de l'église ou la plus proche, choisie dans les Réglages.
+- [x] Heures du sabbat : coucher du soleil du vendredi et du samedi, sur l'accueil, l'agenda et l'accueil du portail, quand le culte principal est le samedi. Calculées sans service extérieur, pour la ville de l'église ou la plus proche, choisie dans les Réglages.
+- [x] « Célébration » s'appelle « Culte ». Chaque samedi part de la trame de l'église (école du sabbat puis culte), avec les besoins techniques et les vidéos à projeter.
 
 À faire :
 
+- [ ] Trame du sabbat : la mettre sur le site existant (Cultes → « Équipes et types » → « Mettre la trame du sabbat »).
 - [ ] Rappels par e-mail : service d'envoi à choisir. Les règles (qui, quand, une seule fois) sont dans `apps/api/src/reminders` ; il reste le choix de chaque personne et l'envoi.
 - [ ] Rappels par notification : créer la clé sur le serveur ([mode d'emploi](mise-en-ligne.md#notifications--services-et-annonces)), puis essayer sur un vrai iPhone et un vrai Android.
 

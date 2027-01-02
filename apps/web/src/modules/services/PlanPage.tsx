@@ -1,4 +1,4 @@
-import { BookmarkPlus, CalendarX, Check, Clock, Download, ListOrdered, Music, Pencil, Trash2, Users } from 'lucide-react'
+import { BookmarkPlus, CalendarX, Check, ClipboardList, Clock, Download, ListOrdered, Music, Pencil, Trash2, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { BackLink } from '../../components/ui/BackLink'
@@ -19,6 +19,7 @@ import { PlanChartsModal } from './PlanChartsModal'
 import { PlanFormModal } from './PlanFormModal'
 import { PlanLyricsModal } from './PlanLyricsModal'
 import { assignmentsNotice, isBeforePlans, staffing, totalDuration } from './planUtils'
+import { RunSheetModal } from './RunSheetModal'
 import { TeamsPanel } from './TeamsPanel'
 
 const TABS = [
@@ -40,6 +41,7 @@ export function PlanPage() {
   const [editing, setEditing] = useState(false)
   const [lyrics, setLyrics] = useState(false)
   const [charts, setCharts] = useState(false)
+  const [sheet, setSheet] = useState(false)
   const [templateSaved, setTemplateSaved] = useState(false)
   const { error, saving, save } = useSave()
   // An old plan, or one not received: read them all, as those of its month tell who already serves.
@@ -51,7 +53,7 @@ export function PlanPage() {
       <Card>
         <EmptyState icon={<CalendarX className="size-6" />} title="Plan introuvable" page>
           <Link to="/services" className="font-semibold text-(--accent) hover:underline">
-            Retour aux célébrations
+            Retour aux cultes
           </Link>
         </EmptyState>
       </Card>
@@ -60,12 +62,12 @@ export function PlanPage() {
 
   const { needed, confirmed, pending, declined } = staffing(plan, teams)
 
-  /** The order of service (without who leads each item) becomes the template of this plan's type. */
+  /** The order of service (without who leads each item, nor what is projected) becomes the template of this plan's type. */
   const asTemplate = async () => {
     if (!serviceType) return
     const replace = serviceType.template.length > 0 ? ` Il remplacera le modèle actuel (${serviceType.template.length} éléments).` : ''
     if (!confirm(`Enregistrer ce déroulé comme modèle de « ${serviceType.name} » ? Les prochains plans de ce type partiront de ce déroulé.${replace}`)) return
-    const items = plan.items.map(({ kind, title, durationMin, description, songId }) => ({ kind, title, durationMin, ...(description && { description }), ...(songId && { songId }) }))
+    const items = plan.items.map(({ kind, title, durationMin, description, songId, posture, role, needs, technicalNotes }) => ({ kind, title, durationMin, description, songId, posture, role, needs, technicalNotes }))
     setTemplateSaved(await save(() => saveTemplate(serviceType.id, items)))
   }
 
@@ -76,7 +78,7 @@ export function PlanPage() {
 
   return (
     <>
-      <BackLink to="/services">Célébrations</BackLink>
+      <BackLink to="/services">Cultes</BackLink>
 
       <Card className="mb-6 p-5">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -96,6 +98,9 @@ export function PlanPage() {
               {templateSaved ? <Check className="size-4 text-green-600" /> : <BookmarkPlus className="size-4" />}
               {templateSaved ? 'Modèle enregistré' : 'Enregistrer comme modèle'}
             </Button>}
+            <Button variant="secondary" onClick={() => setSheet(true)}>
+              <ClipboardList className="size-4" /> Fiche technique
+            </Button>
             <Button variant="secondary" onClick={() => setLyrics(true)}>
               <Download className="size-4" /> Paroles des chants
             </Button>
@@ -127,6 +132,7 @@ export function PlanPage() {
 
       <PlanFormModal open={editing} onClose={() => setEditing(false)} plan={plan} />
       <PlanLyricsModal open={lyrics} onClose={() => setLyrics(false)} plan={plan} />
+      <RunSheetModal open={sheet} onClose={() => setSheet(false)} plan={plan} technical />
       <PlanChartsModal open={charts} onClose={() => setCharts(false)} plan={plan} />
     </>
   )

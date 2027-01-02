@@ -37,7 +37,7 @@ function PlanForm(props: Omit<Props, 'open'>) {
   if (!hasTypes) {
     return (
       <div className="space-y-4 text-sm">
-        <p>Créez d’abord un type de célébration (culte, soirée de prière…) : chaque plan appartient à un type.</p>
+        <p>Créez d’abord un type de culte (culte du sabbat, soirée de prière…) : chaque plan appartient à un type.</p>
         <div className="flex justify-end gap-2 border-t border-line pt-4">
           <Button variant="secondary" onClick={props.onClose}>
             Fermer
@@ -95,7 +95,7 @@ function PlanFields({ plan: current, onClose, onSaved }: Omit<Props, 'open'>) {
 
   return (
     <form onSubmit={submit} className="space-y-4">
-      <Field label="Type de célébration">
+      <Field label="Type de culte">
         <Select value={serviceTypeId} onChange={(e) => changeType(e.target.value)}>
           {serviceTypes.map((t) => (
             <option key={t.id} value={t.id}>

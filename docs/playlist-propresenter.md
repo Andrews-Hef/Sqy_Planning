@@ -6,7 +6,7 @@
 
 ## Ce que l’équipe peut faire dès maintenant
 
-Dans le déroulé de la célébration, choisir **Paroles des chants**. Le [téléchargement](../apps/web/src/modules/services/planLyrics.ts) produit une archive ZIP de fichiers texte numérotés. Un chant prévu deux fois y figure deux fois. Si un chant n’est pas relié à la bibliothèque de Rassemble ou si ses paroles manquent, il garde son numéro sans produire de fichier. L’[aperçu](../apps/web/src/modules/services/PlanLyricsModal.tsx) signale ces omissions. L’archive contient uniquement les chants.
+Dans le déroulé du culte, choisir **Paroles des chants**. Le [téléchargement](../apps/web/src/modules/services/planLyrics.ts) produit une archive ZIP de fichiers texte numérotés. Un chant prévu deux fois y figure deux fois. Si un chant n’est pas relié à la bibliothèque de Rassemble ou si ses paroles manquent, il garde son numéro sans produire de fichier. L’[aperçu](../apps/web/src/modules/services/PlanLyricsModal.tsx) signale ces omissions. L’archive contient uniquement les chants.
 
 Pour un chant absent de ProPresenter, extraire le fichier texte, puis utiliser [l’import de présentations](https://files.renewedvision.com/propresenter/support/Pro7UserGuide.pdf#page=95). Vérifier les accents, la découpe des diapositives et les reprises. La [spécification publique](https://openapi.propresenter.com/swagger.json) consultée ne décrit aucune commande pour créer ces diapositives à partir d’un texte.
 

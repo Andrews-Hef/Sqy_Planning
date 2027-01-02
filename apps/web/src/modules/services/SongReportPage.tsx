@@ -45,7 +45,7 @@ export function SongReportPage() {
 
       <PeriodFields period={period} onChange={setPeriod} />
       <p className="mb-6 max-w-2xl text-sm text-ink-soft">
-        Un chant compte une fois par célébration, même s’il est plusieurs fois dans le même déroulé (« 2× » à côté de la date). Seules les célébrations passées comptent, à partir de trois heures après leur début. Les deux dates sont incluses (fuseau {timeZone}).
+        Un chant compte une fois par culte, même s’il est plusieurs fois dans le même déroulé (« 2× » à côté de la date). Seuls les cultes passés comptent, à partir de trois heures après leur début. Les deux dates sont incluses (fuseau {timeZone}).
       </p>
 
       {error ? (
@@ -55,7 +55,7 @@ export function SongReportPage() {
       ) : empty ? (
         <Card>
           <EmptyState icon={<Music className="size-6" />} title="Aucun chant sur cette période">
-            Aucune célébration passée entre ces deux dates ne contient de chant.
+            Aucun culte passé entre ces deux dates ne contient de chant.
           </EmptyState>
         </Card>
       ) : (

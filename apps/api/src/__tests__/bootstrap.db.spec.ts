@@ -1,5 +1,5 @@
 /**
- * Ce que GET /bootstrap envoie, contre une vraie base : les célébrations et les fiches, pour un admin et pour un membre.
+ * Ce que GET /bootstrap envoie, contre une vraie base : les cultes et les fiches, pour un admin et pour un membre.
  * Ignoré sans TEST_DATABASE_URL ; la CI les lance avec npm run test:base. La base doit être migrée ; ce que le test crée est effacé.
  *
  *   TEST_DATABASE_URL="$DATABASE_URL" npx vitest run bootstrap.db
@@ -42,11 +42,11 @@ describe.skipIf(!url)('GET /bootstrap, vraie base', () => {
     await api.stop()
   })
 
-  it('célébrations : un membre reçoit celles à venir, du dernier jour, et toutes celles où il est affecté', async () => {
+  it('cultes : un membre reçoit ceux à venir, du dernier jour, et tous ceux où il est affecté', async () => {
     expect(await plansOf('member')).toEqual(['ancien servi', 'ancien refusé', 'en cours', 'à venir'])
   })
 
-  it('célébrations : un admin reçoit celles depuis le mois dernier, et toutes celles où il est affecté', async () => {
+  it('cultes : un admin reçoit ceux depuis le mois dernier, et tous ceux où il est affecté', async () => {
     expect(await plansOf('admin')).toEqual(['ancien', 'ancien servi', 'avant-hier', 'en cours', 'à venir'])
     expect((await load('admin')).plansSince).toBe(plansSince())
     expect(await load('member')).not.toHaveProperty('plansSince')

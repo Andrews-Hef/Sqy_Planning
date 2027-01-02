@@ -43,7 +43,7 @@ export function HomePage() {
       <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi module="people" icon={<Users />} label="Personnes actives" value={active} to="/people" />
         <Kpi module="people" icon={<UserPlus />} label="Nouveaux visiteurs" value={visitors.length} to="/people" />
-        <Kpi module="services" icon={<CalendarClock />} label="Célébrations à venir" value={upcoming.length} to="/services" />
+        <Kpi module="services" icon={<CalendarClock />} label="Cultes à venir" value={upcoming.length} to="/services" />
         <Kpi module="services" icon={<Hourglass />} label="Réponses en attente" value={pendingTotal} to="/services" />
       </div>
 
@@ -55,7 +55,7 @@ export function HomePage() {
         {next && (
           <Card className="lg:col-span-2" style={accentStyle(colorOf('services'))}>
             <CardHeader
-              title="Prochaine célébration"
+              title="Prochain culte"
               subtitle={`${formatLongDate(next.date)} · ${formatTime(next.date)}`}
               action={
                 <Link to={`/services/plans/${next.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-(--accent) hover:underline">

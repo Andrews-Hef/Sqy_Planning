@@ -25,7 +25,7 @@ export interface ModuleDef {
 export const MODULES: ModuleDef[] = [
   { id: 'home', label: 'Accueil', description: 'Vue d’ensemble de la communauté', path: '/', icon: House, color: BRAND, ready: true },
   { id: 'people', label: 'Personnes', description: 'Annuaire, profils et suivi des membres', path: '/people', icon: Users, color: '#0a5da6', ready: true },
-  { id: 'services', label: 'Célébrations', description: 'Déroulés, équipes et bénévoles', path: '/services', icon: ListMusic, color: '#7c34b8', ready: true },
+  { id: 'services', label: 'Cultes', description: 'Déroulés, équipes et bénévoles', path: '/services', icon: ListMusic, color: '#7c34b8', ready: true },
   { id: 'groups', label: 'Groupes', description: 'Petits groupes, inscrits et discussions', path: '/groups', icon: MessagesSquare, color: '#a62662', ready: true },
   { id: 'calendar', label: 'Agenda', description: 'Événements à venir et pointage des arrivées', path: '/calendar', icon: CalendarDays, color: '#09667a', ready: true },
   { id: 'giving', label: 'Dons', description: 'Suivi des dons et cotisations', path: '/giving', icon: HandCoins, color: '#785200', ready: true },

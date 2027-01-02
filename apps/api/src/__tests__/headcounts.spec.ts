@@ -96,18 +96,18 @@ beforeEach(() => {
 })
 
 describe('comptages', () => {
-  it('note un total, avec ou sans détail, pour un événement ou une célébration', async () => {
+  it('note un total, avec ou sans détail, pour un événement ou un culte', async () => {
     expect(await service.create(ADMIN, { id: 'h1', eventId: 'e-past', total: 80 })).toEqual({ id: 'h1', eventId: 'e-past', planId: undefined, total: 80, adults: undefined, children: undefined })
     expect(await service.create(ADMIN, { planId: 'p-past', total: 80, adults: 60, children: 20 })).toMatchObject({ planId: 'p-past', adults: 60, children: 20 })
   })
 
-  it('un seul comptage par événement ou célébration', async () => {
+  it('un seul comptage par événement ou culte', async () => {
     await service.create(ADMIN, { planId: 'p-past', total: 80 })
     await expect(service.create(ADMIN, { planId: 'p-past', total: 90 })).rejects.toThrow('Un comptage existe déjà')
     expect(db.counts).toMatchObject([{ total: 80 }])
   })
 
-  it('refuse un événement ou une célébration à venir, inconnu, ou les deux à la fois', async () => {
+  it('refuse un événement ou un culte à venir, inconnu, ou les deux à la fois', async () => {
     await expect(service.create(ADMIN, { eventId: 'e-future', total: 1 })).rejects.toThrow(ConflictException)
     await expect(service.create(ADMIN, { planId: 'p-future', total: 1 })).rejects.toThrow(ConflictException)
     await expect(service.create(ADMIN, { planId: 'e-past', total: 1 })).rejects.toThrow(NotFoundException)

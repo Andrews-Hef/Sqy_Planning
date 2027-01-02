@@ -149,7 +149,7 @@ describe('arrangement et tonalité d’un élément du déroulé', () => {
   })
 
   it('reste lisible quand l’arrangement a été supprimé', () => {
-    const row = { id: 'i', planId: 'p1', position: 0, kind: 'song' as const, title: 'A', durationMin: 4, description: null, personId: null, songId: 's1', arrangementId: null, songKey: 'Mi' }
+    const row = { id: 'i', planId: 'p1', position: 0, kind: 'song' as const, title: 'A', durationMin: 4, description: null, personId: null, songId: 's1', arrangementId: null, songKey: 'Mi', posture: null, role: null, leadName: null, needs: [], technicalNotes: null, media: [] }
     expect(toPlanItem(row)).toMatchObject({ songId: 's1', arrangementId: undefined, songKey: 'Mi' })
   })
 })

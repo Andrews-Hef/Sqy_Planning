@@ -4,13 +4,17 @@ import { Avatar } from '../../components/ui/Avatar'
 import { Button, IconButton } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { ErrorMessage } from '../../components/ui/ErrorMessage'
-import { Field, Input, Select, Textarea } from '../../components/ui/Field'
+import { Field, Input, Select } from '../../components/ui/Field'
 import { Modal } from '../../components/ui/Modal'
 import { changesSince } from '../../lib/changes'
 import { addMinutes, byLastName, cn, formatDuration, formatTime, fullName, normalize } from '../../lib/format'
 import { useSave } from '../../lib/useSave'
 import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import type { Plan, PlanItem, PlanItemKind, Song } from '@rassemble/shared'
+import { ItemNeeds } from './ItemNeeds'
+import { ItemPartFields } from './ItemPartFields'
+import { cleanPart, leadNames, planRoles, POSTURES, titleWithSong } from './planItems'
+import { PlanRoles } from './PlanRoles'
 import { itemOffsets, totalDuration } from './planUtils'
 import { arrangementLabel, dayKeys, playedAs } from './songArrangements'
 
@@ -44,6 +48,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           </p>
         </div>
       </div>
+      <PlanRoles plan={plan} />
 
       <ol>
         {plan.items.map((it, i) => {
@@ -51,7 +56,9 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           const person = it.personId ? peopleById.get(it.personId) : undefined
           const song = it.songId ? songsById.get(it.songId) : undefined
           const { arrangement, key } = playedAs(it, song)
-          const detail = [key && `Tonalité : ${key}`, song && song.arrangements.length > 1 && arrangement?.name, it.description || song?.author].filter(Boolean).join(' · ')
+          const names = leadNames(it, peopleById)
+          const start = formatTime(addMinutes(plan.date, offsets[i]))
+          const detail = [song && song.title !== it.title && song.title, key && `Tonalité : ${key}`, song && song.arrangements.length > 1 && arrangement?.name, it.description || song?.author].filter(Boolean).join(' · ')
           const actions = (
             <div className="ml-auto flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
               <IconButton aria-label={`Monter « ${it.title} »`} disabled={i === 0} onClick={() => movePlanItem(plan.id, it.id, -1)}>
@@ -72,7 +79,8 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           if (it.kind === 'header') {
             return (
               <li key={it.id} className="group flex items-center gap-3 border-b border-line bg-(--accent)/5 px-5 py-2">
-                <span className="min-w-0 flex-1 text-xs font-bold text-ink-soft">{it.title}</span>
+                <span className="w-12 shrink-0 text-right text-xs font-bold text-ink-soft tabular-nums">{start}</span>
+                <span className="min-w-0 flex-1 text-sm font-bold">{it.title}</span>
                 {actions}
               </li>
             )
@@ -81,7 +89,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
           return (
             <li key={it.id} className="group flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-line px-5 py-3 last:border-b-0 sm:flex-nowrap">
               <div className="w-12 shrink-0 text-right">
-                <div className="text-sm font-semibold tabular-nums">{formatTime(addMinutes(plan.date, offsets[i]))}</div>
+                <div className="text-sm font-semibold tabular-nums">{start}</div>
                 <div className="text-xs text-ink-soft tabular-nums">{it.durationMin} min</div>
               </div>
               <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', meta.className)} title={meta.label}>
@@ -89,14 +97,18 @@ export function OrderOfService({ plan }: { plan: Plan }) {
               </span>
               {/* On a phone the title keeps this width, and the buttons go under it. */}
               <div className="min-w-0 flex-1 basis-28 sm:basis-0">
-                <div className="font-medium break-words sm:truncate">{it.title}</div>
-                {detail && <div className="text-sm break-words text-ink-soft sm:truncate">{detail}</div>}
-                {person && <div className="text-sm break-words text-ink-soft sm:hidden">{fullName(person)}</div>}
+                <div className="font-medium break-words">
+                  {it.title}
+                  {it.posture && <span className="ml-2 text-xs font-normal whitespace-nowrap text-ink-soft">{POSTURES[it.posture]}</span>}
+                </div>
+                {detail && <div className="text-sm break-words whitespace-pre-line text-ink-soft">{detail}</div>}
+                <ItemNeeds item={it} />
+                {(names || it.role) && <div className={cn('text-sm break-words sm:hidden', names ? 'text-ink-soft' : 'text-amber-700')}>{names || `${it.role} : à choisir`}</div>}
               </div>
-              {person && (
-                <div className="hidden items-center gap-2 text-sm text-ink-soft sm:flex">
-                  <Avatar person={person} size="sm" />
-                  {fullName(person)}
+              {(names || it.role) && (
+                <div className={cn('hidden max-w-44 items-center gap-2 text-sm sm:flex', names ? 'text-ink-soft' : 'text-amber-700')}>
+                  {person && <Avatar person={person} size="sm" />}
+                  <span className="min-w-0 break-words">{names || `${it.role} : à choisir`}</span>
                 </div>
               )}
               {actions}
@@ -107,7 +119,7 @@ export function OrderOfService({ plan }: { plan: Plan }) {
 
       <QuickAdd songs={songs} onAdd={(item, id) => addPlanItem(plan.id, item, id)} />
 
-      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Modifier l’élément">
+      <Modal open={editing !== null} onClose={() => setEditing(null)} title="Modifier l’élément" size="lg">
         {editing && <ItemEditor plan={plan} item={editing} onDone={() => setEditing(null)} />}
       </Modal>
     </Card>
@@ -194,10 +206,10 @@ export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem;
   const song = songs.find((x) => x.id === draft.songId)
   const arrangementKey = playedAs({ arrangementId: draft.arrangementId }, song).key
 
-  /** Picking a library song also sets the item title, and forgets the previous song's arrangement and key. */
+  /** Picking a library song sets the item title unless it has its own, and forgets the previous song's arrangement and key. */
   const pickSong = (songId: string) => {
     const picked = songs.find((x) => x.id === songId)
-    setDraft({ ...draft, songId: picked?.id, title: picked?.title ?? draft.title, arrangementId: undefined, songKey: undefined })
+    setDraft({ ...draft, songId: picked?.id, title: titleWithSong(draft.title, picked, song), arrangementId: undefined, songKey: undefined })
   }
 
   // Suggest people serving on this plan first.
@@ -210,8 +222,12 @@ export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem;
     const { id: _id, ...patch } = draft
     const next = {
       ...patch,
+      ...cleanPart(draft),
+      role: draft.role?.trim() || undefined,
+      leadName: draft.leadName?.trim() || undefined,
       title: draft.title.trim(),
       durationMin: draft.kind === 'header' ? 0 : draft.durationMin,
+      ...(draft.kind === 'header' && { posture: undefined, role: undefined, personId: undefined, leadName: undefined, description: undefined, needs: undefined, technicalNotes: undefined, media: undefined }),
       // Only songs link to the library.
       ...(draft.kind !== 'song' && { songId: undefined, arrangementId: undefined, songKey: undefined }),
     }
@@ -275,11 +291,21 @@ export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem;
       )}
       {draft.kind !== 'header' && (
         <>
-          <div className="grid grid-cols-3 gap-4">
+          <div className="grid grid-cols-2 gap-4">
             <Field label="Durée (min)">
               <Input type="number" min={0} value={draft.durationMin} onChange={(e) => setDraft({ ...draft, durationMin: Math.max(0, Number(e.target.value)) })} />
             </Field>
-            <Field label="Responsable" className="col-span-2">
+            <Field label="Posture">
+              <Select value={draft.posture ?? ''} onChange={(e) => setDraft({ ...draft, posture: (e.target.value || undefined) as PlanItem['posture'] })}>
+                <option value="">— Non précisée —</option>
+                {Object.entries(POSTURES).map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label="Responsable" className="col-span-2 sm:col-span-1">
               <Select value={draft.personId ?? ''} onChange={(e) => setDraft({ ...draft, personId: e.target.value || undefined })}>
                 <option value="">— Aucun —</option>
                 {sorted.map((p) => (
@@ -290,10 +316,19 @@ export function ItemEditor({ plan, item, onDone }: { plan: Plan; item: PlanItem;
                 ))}
               </Select>
             </Field>
+            <Field label="Autre nom (invité, plusieurs personnes)" className="col-span-2 sm:col-span-1">
+              <Input maxLength={200} value={draft.leadName ?? ''} onChange={(e) => setDraft({ ...draft, leadName: e.target.value })} />
+            </Field>
+            <Field label="Rôle" className="col-span-2">
+              <Input maxLength={80} list="plan-roles" autoComplete="off" value={draft.role ?? ''} onChange={(e) => setDraft({ ...draft, role: e.target.value })} placeholder="Prédicateur, Chantres…" />
+              <datalist id="plan-roles">
+                {planRoles(plan.items).map(({ role }) => (
+                  <option key={role} value={role} />
+                ))}
+              </datalist>
+            </Field>
           </div>
-          <Field label="Notes">
-            <Textarea value={draft.description ?? ''} onChange={(e) => setDraft({ ...draft, description: e.target.value || undefined })} placeholder="Consignes techniques, reprises…" />
-          </Field>
+          <ItemPartFields part={draft} kind={draft.kind} onChange={(part) => setDraft({ ...draft, ...part })} />
         </>
       )}
       {error && <ErrorMessage>{error}</ErrorMessage>}

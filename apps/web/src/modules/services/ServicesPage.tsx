@@ -41,7 +41,7 @@ export function ServicesPage() {
     <>
       <ServicesNav />
       <PageHeader
-        title="Célébrations"
+        title="Cultes"
         subtitle="Planifiez les déroulés et coordonnez les équipes de bénévoles"
         actions={
           <Button onClick={() => setCreating(true)}>
@@ -72,7 +72,7 @@ export function ServicesPage() {
           {visible.length === 0 && (
             <Card>
               <EmptyState icon={<CalendarX className="size-6" />} title={tab === 'upcoming' ? 'Aucun plan à venir' : 'Aucun plan passé'}>
-                Créez un plan pour commencer à organiser une célébration.
+                Créez un plan pour commencer à organiser un culte.
               </EmptyState>
             </Card>
           )}

@@ -14,7 +14,7 @@ const LOOK: Record<PostState, string> = {
 export function PostArches({ plan, past = false }: { plan: Plan; past?: boolean }) {
   const teams = useAppStore((s) => s.teams)
   const posts = postStates(plan, teams)
-  if (posts.length === 0) return <p className="text-sm text-ink-soft">Aucune équipe sur ce type de célébration</p>
+  if (posts.length === 0) return <p className="text-sm text-ink-soft">Aucune équipe sur ce type de culte</p>
   const count = (state: PostState) => posts.filter((p) => p === state).length
   const confirmed = count('confirmed')
   const pending = count('pending')

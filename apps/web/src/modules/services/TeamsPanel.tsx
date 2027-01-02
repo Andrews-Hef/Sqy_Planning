@@ -35,7 +35,7 @@ export function TeamsPanel({ plan }: { plan: Plan }) {
       {teams.length > 0 && <ProposalButton plan={plan} />}
       {teams.length === 0 && (
         <Card className="p-6 text-center text-sm text-ink-soft md:col-span-2">
-          Aucune équipe ne sert sur ce type de célébration.{' '}
+          Aucune équipe ne sert sur ce type de culte.{' '}
           {can('teams') && <Link to="/services/setup" className="inline-flex items-center gap-1 font-semibold text-(--accent) hover:underline">
             <Settings2 className="size-4" /> Configurer les équipes
           </Link>}

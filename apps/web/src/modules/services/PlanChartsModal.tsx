@@ -23,7 +23,7 @@ export function PlanChartsModal({ open, onClose, plan }: { open: boolean; onClos
             return (
               <li key={it.id}>
                 <h3 className="mb-1 font-semibold">
-                  {i + 1}. {it.title}
+                  {i + 1}. {song && song.title !== it.title ? `${it.title} : ${song.title}` : it.title}
                   {song && song.arrangements.length > 1 && arrangement && <span className="font-normal text-ink-soft"> · {arrangement.name}</span>}
                 </h3>
                 {song && <SongLinks song={song} />}

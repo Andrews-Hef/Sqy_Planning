@@ -9,7 +9,7 @@ export type HeadcountTarget = { eventId: string } | { planId: string }
 export function headcountTarget({ eventId, planId }: { eventId?: string; planId?: string }): HeadcountTarget {
   if (eventId && !planId) return { eventId }
   if (planId && !eventId) return { planId }
-  throw new BadRequestException('Choisissez un événement ou une célébration.')
+  throw new BadRequestException('Choisissez un événement ou un culte.')
 }
 
 export interface HeadcountValues {
@@ -44,7 +44,7 @@ export interface HeadcountLine extends HeadcountValues {
   title: string
 }
 
-const KIND_LABEL = { event: 'Événement', plan: 'Célébration' }
+const KIND_LABEL = { event: 'Événement', plan: 'Culte' }
 
 /** Export, most recent first. A missing detail stays empty: it does not mean zero. */
 export function headcountsCsv(lines: HeadcountLine[]): string {

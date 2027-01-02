@@ -63,7 +63,7 @@ describe.skipIf(!url)('rappels, vraie base', () => {
   const assign = (status: 'pending' | 'confirmed' | 'declined', personId = api.ids.member) => api.prisma.assignment.create({ data: { ...place, personId, position: 'Son', status } })
   const turnOn = (name: string, who: 'admin' | 'member' = 'member', choices: Partial<ReminderChoices> = {}) => api.call<ReminderChoices>(who, 'PUT', '/reminders/devices', { endpoint: address(name), ...KEYS, ...choices })
 
-  it('un seul rappel par service, sur chaque appareil ; un autre si la célébration change de jour', async () => {
+  it('un seul rappel par service, sur chaque appareil ; un autre si le culte change de jour', async () => {
     await assign('confirmed')
     expect(await service.send(TWO_DAYS_BEFORE)).toBe(0)
     for (const name of ['tel', 'ordi', 'tel']) expect((await turnOn(name)).status).toBe(200)

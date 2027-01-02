@@ -54,7 +54,7 @@ export function StatsReport({ period }: { period: Period }) {
         <ChartCard title="Fiches par date d’arrivée" subtitle="Nombre de fiches à la fin de chaque mois">
           <ColumnChart columns={peopleColumns(stats)} caption="Fiches par mois, selon la date d’arrivée" heading="Mois" maxLabels={MAX_LABELS} />
         </ChartCard>
-        <ChartCard title="Présences comptées" subtitle="Total des comptages du mois, célébrations et événements ensemble">
+        <ChartCard title="Présences comptées" subtitle="Total des comptages du mois, cultes et événements ensemble">
           {months.some((m) => m.headcounts > 0) ? (
             <ColumnChart columns={attendanceColumns(stats)} caption="Présences comptées par mois" heading="Mois" maxLabels={MAX_LABELS} />
           ) : (

@@ -3,6 +3,7 @@ import { plural } from '../lib/format'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { Unavailabilities } from '../modules/services/Unavailabilities'
 import { useAppStore } from '../store/useAppStore'
+import { MyParts } from './MyParts'
 import { RemindersSection } from './RemindersSection'
 import { CalendarSubscriptionCard } from './CalendarSubscriptionCard'
 import { OpenPositions } from './OpenPositions'
@@ -33,6 +34,8 @@ export function PortalSchedule() {
         </div>
       </section>
 
+      <MyParts />
+
       <section>
         <h2 className="mb-3 font-semibold">Postes ouverts dans mes équipes</h2>
         <OpenPositions />
@@ -48,7 +51,7 @@ export function PortalSchedule() {
       <section>
         <h2 className="mb-3 font-semibold">Mes préférences</h2>
         <Card className="p-4">
-          <ServicePreferences personId={me} intro="Facultatif. Seuls vous, les administrateurs et les responsables du planning voient ces préférences, prises en compte quand une célébration propose des bénévoles." />
+          <ServicePreferences personId={me} intro="Facultatif. Seuls vous, les administrateurs et les responsables du planning voient ces préférences, prises en compte quand un culte propose des bénévoles." />
         </Card>
       </section>
 

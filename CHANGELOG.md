@@ -6,8 +6,12 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Ajouté
 
-- **Jour habituel** de chaque type de célébration : un nouveau plan propose le prochain samedi, dimanche ou autre jour choisi. Une nouvelle installation commence le samedi.
-- **Heures du sabbat** sur l'accueil et dans l'agenda, quand la célébration principale est le samedi. Si la ville de l'église n'est pas reconnue, choisir la plus proche dans les Réglages.
+- **Trame du sabbat** : école du sabbat à 9 h 30, puis culte à 11 h, avec durées, postures (assis, debout, à genoux) et rôles. Chaque nouveau culte en part, déjà rempli. Une nouvelle installation l'a d'office. **Sur une installation existante** : Cultes → « Équipes et types » → modifier le type « Culte » → « Mettre la trame du sabbat », puis enregistrer. Les cultes déjà préparés ne changent pas.
+- **Qui fait quoi** : le nom du prédicateur, des chantres, des officiants… se saisit une fois et se met sur toutes les lignes du rôle. Un invité ou plusieurs personnes s'écrivent librement.
+- **Technique et projection** : pour chaque moment du culte, micros et matériel, commentaire pour la technique, vidéos et images à projeter (un lien, ou la description du fichier apporté). « Fiche technique » les réunit, à lire ou à copier.
+- **Mes moments à préparer** (Portail, Planning) : la personne à qui un moment est confié remplit elle-même son contenu et ses besoins, jusqu'au début du culte. Les bénévoles y lisent aussi le déroulé complet.
+- **Jour habituel** de chaque type de culte : un nouveau plan propose le prochain samedi, dimanche ou autre jour choisi. Une nouvelle installation commence le samedi.
+- **Heures du sabbat** sur l'accueil et dans l'agenda, quand le culte principal est le samedi. Si la ville de l'église n'est pas reconnue, choisir la plus proche dans les Réglages.
 - **Rappels aux bénévoles** par notification : 2 jours avant un service, et 5 jours avant sans réponse. Chacun les active sur son appareil (Portail, Planning). Rien ne part tant que `PUSH_PRIVATE_KEY` et `PUSH_CONTACT` ne sont pas remplis sur le serveur.
 - **Notes de suivi pastoral** datées, sur la fiche et dans Personnes → Suivi pastoral. Le droit se donne compte par compte dans les Réglages ; personne ne l'a au départ. Chacun peut demander les notes qui parlent de soi, mais ne les lit pas dans l'application.
 - **Notification pour une nouvelle annonce**, au choix de chacun (Portail, Annonces ou Planning). Les rappels de service déjà activés continuent ; les annonces sont à cocher. Ce qui est déjà publié n'est pas signalé.
@@ -22,7 +26,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 ### Corrigé
 
 - « Je m'inscris » ne faisait rien après s'être retiré du même service.
-- Supprimer une fiche, un événement, une célébration ou un groupe annonce maintenant tout ce qui disparaît avec : accès, inscriptions, affectations, fichiers, et nom du donateur.
+- Supprimer une fiche, un événement, un culte ou un groupe annonce maintenant tout ce qui disparaît avec : accès, inscriptions, affectations, fichiers, et nom du donateur.
 - Une fiche supprimée par quelqu'un d'autre ne fait plus disparaître le formulaire en cours de saisie.
 - Un don de « -5 » devenait 5 €, et « 0 place » devenait 1 : la saisie est maintenant refusée.
 - Une date de naissance future, un téléphone sans chiffre et une tonalité inconnue sont refusés. L'import signale un téléphone incomplet.
@@ -33,6 +37,8 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 
 ### Modifié
 
+- **« Célébration » devient « Culte »** partout dans l'application. Le type et les cultes nommés exactement « Célébration » sont renommés ; un autre nom est gardé.
+- Choisir un chant garde le nom du moment (« Chant de repentance ») et affiche le titre du chant dessous.
 - **Accueil des membres** : annonces et prochaines dates réunies dans un encart « En ce moment », en haut de la page.
 - **Page Annonces des membres** : en ce moment, à venir, et passées sur demande. « Nouveau » ou « Modifiée le… » s'affiche pendant une semaine. **Une annonce acceptée pour le portail est maintenant visible avant son premier jour de diffusion.** Sur téléphone, « Annonces » prend la place de « Don » dans la barre du bas ; le don reste sur l'accueil.
 - Les fiches sans activité depuis 3 ans sont signalées aux super-administrateurs, qui les gardent ou les suppriment. Rien n'est effacé tout seul. Pour les fiches déjà là, les 3 ans partent de cette mise à jour.
@@ -44,7 +50,7 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - Un simple membre ne reçoit plus le statut des autres.
 - 400 connexions par minute et par adresse IP au lieu de 100 ; toujours 10 par compte.
 
-Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`, `20270101130000_fichiers`, `20270101140000_sortie_enfants`.
+Migrations : `20261230120000_jour_habituel_et_genre_facultatif`, `20261230130000_droit_dons`, `20261230140000_fiches_sans_activite`, `20261230150000_rappels`, `20261230160000_ville_du_soleil`, `20261230170000_annonce_modifiee`, `20270101090000_suivi_pastoral`, `20270101100000_notifications_annonces`, `20270101110000_annuaire`, `20270101120000_automatisations`, `20270101130000_fichiers`, `20270101140000_sortie_enfants`, `20270102100000_trame_du_culte`.
 
 ## [0.3.1] - 2026-12-30
 

@@ -1,4 +1,4 @@
-import { Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
+import { Body, ConflictException, Controller, Delete, ForbiddenException, Get, HttpCode, Injectable, NotFoundException, Param, Patch, Post, Query } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
 import { Transform, Type } from 'class-transformer'
@@ -22,7 +22,8 @@ import {
 import { can, CurrentUser, Delegate, isAdmin, Roles } from '../auth/decorators'
 import { EVENT_CATEGORIES } from '../calendar/rules'
 import { Clearable } from '../common/clearable'
-import { TEAM_INCLUDE, toServiceType, toTeam } from '../common/mappers'
+import { SABBATH_TEMPLATE } from '../common/defaults'
+import { POSTURES, TEAM_INCLUDE, TECHNICAL_NEEDS, toServiceType, toTeam } from '../common/mappers'
 import { lockRow, lockServing } from '../common/locks'
 import { checkLoss, ConfirmedLossDto } from '../common/loss'
 import { createOnce, replayed } from '../common/once'
@@ -43,6 +44,10 @@ export class TemplateItemDto {
   @IsInt() @Min(0) @Max(600) durationMin: number
   @IsOptional() @IsString() @MaxLength(1000) description?: string
   @IsOptional() @IsString() songId?: string
+  @IsOptional() @IsIn(POSTURES) posture?: (typeof POSTURES)[number]
+  @IsOptional() @IsString() @MaxLength(80) role?: string
+  @IsOptional() @IsArray() @ArrayUnique() @IsIn(TECHNICAL_NEEDS, { each: true }) needs?: (typeof TECHNICAL_NEEDS)[number][]
+  @IsOptional() @IsString() @MaxLength(1000) technicalNotes?: string
 }
 
 export class CreateServiceTypeDto {
@@ -84,7 +89,7 @@ class UpdateTeamDto extends PartialType(CreateTeamDto) {
   @IsOptional() @IsObject() previous?: object
 }
 
-const TYPE_NOT_FOUND = 'Type de célébration introuvable'
+const TYPE_NOT_FOUND = 'Type de culte introuvable'
 const TEAM_NOT_FOUND = 'Équipe introuvable'
 
 @Injectable()
@@ -244,6 +249,12 @@ export class SetupService {
 @Controller('service-types')
 export class ServiceTypesController {
   constructor(private readonly service: SetupService) {}
+
+  /** The order of service to start from, for a type that already exists. */
+  @Get('sabbath-template')
+  sabbathTemplate() {
+    return SABBATH_TEMPLATE
+  }
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateServiceTypeDto) {

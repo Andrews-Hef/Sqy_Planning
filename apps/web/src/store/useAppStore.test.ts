@@ -15,7 +15,7 @@ const sent = (body: unknown) => JSON.parse(JSON.stringify(body)) as unknown
 afterEach(() => vi.restoreAllMocks())
 
 describe('champ vidé à l’écran', () => {
-  it('efface la série d’une célébration', () => {
+  it('efface la série d’un culte', () => {
     const update = vi.spyOn(api.plans, 'update').mockResolvedValue(plan)
     useAppStore.setState({ plans: [plan] })
     useAppStore.getState().updatePlan('p', { title: 'Culte', series: undefined })

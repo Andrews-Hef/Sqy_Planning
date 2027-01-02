@@ -14,6 +14,7 @@ import { PathwayFormModal } from '../modules/people/pathways/PathwayFormModal'
 import { ServicePreferences } from '../modules/services/ServicePreferences'
 import { ItemEditor } from '../modules/services/OrderOfService'
 import { SeatsForm } from '../modules/services/OpenPositionControl'
+import { PartForm } from '../portal/MyParts'
 import { TeamForm, TypeForm } from '../modules/services/ServicesSetupPage'
 import { PlanFormModal } from '../modules/services/PlanFormModal'
 import { useAppStore } from '../store/useAppStore'
@@ -46,6 +47,7 @@ const announcement: Announcement = { id: 'a', title: 'Repas', body: 'Texte', sta
 const event: CalendarEvent = { id: 'e', title: 'Fête', category: 'communaute', start: '2031-01-05T18:00:00.000Z', durationMin: 60, location: 'Salle', checkInEnabled: false, bookings: [{ resourceId: 's', quantity: 1 }], registration: { maxPerSignup: 2, question: '', confirmedSeats: 3, waitlistSeats: 0 } }
 const headcount: Headcount = { id: 'h', eventId: 'e', total: 10 } as Headcount
 const item: PlanItem = { id: 'i', kind: 'song', title: 'Chant', durationMin: 5, songId: 'c' }
+const prepared: PlanItem = { id: 'j', kind: 'item', title: 'Histoire', durationMin: 8, posture: 'sitting', role: 'Histoire des enfants', leadName: 'Un invité', needs: ['handheldMic', 'lectern'], technicalNotes: 'Deux micros', media: [{ label: 'Vidéo', url: 'https://exemple.org' }, { label: 'Clé USB' }] }
 const plan: Plan = { id: 'p', serviceTypeId: 'y', title: 'Culte', date: '2031-01-05T09:00:00.000Z', items: [item], assignments: [] } as unknown as Plan
 const meeting: GroupMeeting = { id: 'm', groupId: 'g', date: '2031-01-06', startTime: '19:00', endTime: '21:00', start: '2031-01-06T18:00:00.000Z', end: '2031-01-06T20:00:00.000Z', location: '', note: '', cancelled: false, counts: { yes: 1, no: 0, maybe: 0 } }
 const list: PersonList = { id: 'l', name: 'Jeunes', criteria: { status: 'membre', age: { max: 25 } } }
@@ -78,9 +80,11 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
     ['annonce', () => submitted(<EditAnnouncementForm announcement={announcement} onDone={nothing} />, vi.spyOn(api.announcements, 'update'))],
     ['événement, sans ses places déjà prises', () => submitted(<EventFormModal open event={event} onClose={nothing} />, vi.spyOn(api.events, 'update'))],
     ['équipe', () => submitted(<TeamForm team={{ id: 'q', name: 'Louange', tag: 'Louange', positions: ['Chant'], serviceTypeIds: ['z', 'y'] }} onDone={nothing} />, vi.spyOn(api.teams, 'update'))],
-    ['type de célébration', () => submitted(<TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, vi.spyOn(api.serviceTypes, 'update'))],
+    ['type de culte', () => submitted(<TypeForm type={{ id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] }} onDone={nothing} />, vi.spyOn(api.serviceTypes, 'update'))],
     ['places d’un poste ouvert', () => submitted(<SeatsForm current={{ id: 'o', planId: 'p', teamId: 'q', position: 'Chant', seats: 3 }} target={{ planId: 'p', teamId: 'q', position: 'Chant' }} onDone={nothing} />, vi.spyOn(api.openPositions, 'setSeats'))],
     ['élément du déroulé', () => submitted(<ItemEditor plan={plan} item={item} onDone={nothing} />, vi.spyOn(api.plans, 'updateItem'))],
+    ['élément du déroulé complet', () => submitted(<ItemEditor plan={plan} item={prepared} onDone={nothing} />, vi.spyOn(api.plans, 'updateItem'))],
+    ['moment à préparer', () => submitted(<PartForm planId="p" item={prepared} onDone={nothing} />, vi.spyOn(api.plans, 'updatePart'))],
     ['rencontre', () => submitted(<MeetingFormModal open group={group} meeting={meeting} onClose={nothing} />, vi.spyOn(api.groups, 'updateMeeting'))],
     ['liste de personnes', () => submitted(<ListFormModal draft={list} onClose={nothing} onSaved={nothing} />, vi.spyOn(api.personLists, 'update'))],
     ['préférences', () => submitted(<ServicePreferences personId="p" />, vi.spyOn(api.servicePreferences, 'save'))],
@@ -89,7 +93,7 @@ describe('formulaire de modification : seuls les champs changés partent', () =>
     expect(submit()).toEqual({ previous: {} })
   })
 
-  it('célébration : enregistrée telle quelle, aucun champ', () => {
+  it('culte : enregistré tel quel, aucun champ', () => {
     const type: ServiceType = { id: 'y', name: 'Culte', defaultTime: '10:00', category: 'culte', template: [] } as unknown as ServiceType
     // Rendered without a DOM, a component reads the first state of the store.
     const first = useAppStore.getInitialState()

@@ -13,7 +13,7 @@ export function holds(sent: unknown, now: unknown): boolean {
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-const OUTDATED_FORM = 'Quelqu’un d’autre vient de modifier la même chose. Rien n’a été enregistré : copiez votre saisie si besoin, puis fermez et rouvrez ce formulaire, ou rechargez la page.'
+export const OUTDATED_FORM = 'Quelqu’un d’autre vient de modifier la même chose. Rien n’a été enregistré : copiez votre saisie si besoin, puis fermez et rouvrez ce formulaire, ou rechargez la page.'
 
 /**
  * For a form left open while somebody else saves: it sends only what was changed in it and, in

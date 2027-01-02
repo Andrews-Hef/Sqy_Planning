@@ -85,7 +85,7 @@ export const RELATIONS: Record<PersonRelation, Planner> = {
         .filter((p) => !isSamePost(p))
         .map(
           (p) =>
-            `${planName(p)} : les deux fiches servent à des postes différents (${p.kept.team.name}, ${p.kept.position} ; ${p.absorbed.team.name}, ${p.absorbed.position}). Une personne n’a qu’une affectation par célébration : retirez l’une des deux dans le plan avant de fusionner.`,
+            `${planName(p)} : les deux fiches servent à des postes différents (${p.kept.team.name}, ${p.kept.position} ; ${p.absorbed.team.name}, ${p.absorbed.position}). Une personne n’a qu’une affectation par culte : retirez l’une des deux dans le plan avant de fusionner.`,
         ),
       warnings: pairs
         .filter((p) => isSamePost(p) && p.kept.status !== p.absorbed.status)

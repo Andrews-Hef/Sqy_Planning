@@ -301,13 +301,35 @@ export interface ServiceType {
 
 export type PlanItemKind = 'header' | 'song' | 'item' | 'media'
 
+/** How the congregation takes part: « A », « D », « G » on a printed order of service. */
+export type PlanPosture = 'sitting' | 'standing' | 'kneeling' | 'sittingStanding'
+
+export type TechnicalNeed = 'handheldMic' | 'headsetMic' | 'standMic' | 'instrument' | 'soundtrack' | 'lectern'
+
+/** Something to project: a video, slides… Without `url`, it is brought that day. */
+export interface PlanMedia {
+  label: string
+  url?: string
+}
+
 export interface PlanItem {
   id: string
   kind: PlanItemKind
   title: string
   durationMin: number
+  /** Bible text, theme, song book and number… */
   description?: string
+  posture?: PlanPosture
+  /** Who leads it, by role (« Prédicateur »): filled in once for all its items. */
+  role?: string
   personId?: string
+  /** Who leads it when it is not one fiche: a guest, several people. */
+  leadName?: string
+  /** Never empty. */
+  needs?: TechnicalNeed[]
+  technicalNotes?: string
+  /** Never empty. */
+  media?: PlanMedia[]
   /** Song from the library, for 'song' items. */
   songId?: string
   /** Arrangement chosen for that day; absent: the song's default one. */
@@ -316,8 +338,14 @@ export interface PlanItem {
   songKey?: string
 }
 
-/** A plan item without its id or person: what a service type's template stores. */
-export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId'>
+/** What the person leading an item may fill in themself. */
+export type PlanItemPart = Pick<PlanItem, 'description' | 'needs' | 'technicalNotes' | 'media'>
+
+/** Who leads the items of a role. */
+export type PlanLead = Pick<PlanItem, 'personId' | 'leadName'>
+
+/** A plan item without its id, its person or what is projected that day: what a service type's template stores. */
+export type TemplateItem = Pick<PlanItem, 'kind' | 'title' | 'durationMin' | 'description' | 'songId' | 'posture' | 'role' | 'needs' | 'technicalNotes'>
 
 /** Without its lyrics: a screen that shows them reads them (`SongLyrics`). */
 export interface Song {

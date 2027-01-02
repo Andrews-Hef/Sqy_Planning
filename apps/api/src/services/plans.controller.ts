@@ -1,14 +1,17 @@
 import { BadRequestException, Body, ConflictException, Controller, Delete, ForbiddenException, HttpCode, Injectable, Module, NotFoundException, Param, Patch, Post } from '@nestjs/common'
 import { PartialType } from '@nestjs/swagger'
 import type { AuthUser } from '@rassemble/shared'
-import { IsDateString, IsIn, IsInt, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator'
+import { Transform, Type } from 'class-transformer'
+import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsDateString, IsIn, IsInt, IsNotEmpty, IsObject, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength, ValidateNested } from 'class-validator'
 import { can, CurrentUser, Delegate, Roles } from '../auth/decorators'
 import { Clearable } from '../common/clearable'
 import { lockPlan, lockSchedule } from '../common/locks'
-import { PLAN_INCLUDE, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
+import { PLAN_INCLUDE, POSTURES, TECHNICAL_NEEDS, toPlan, toPlanFor, toPlanItem, toTemplate } from '../common/mappers'
 import { MoveDto, moved } from '../common/move'
 import { createOnce, replayed } from '../common/once'
-import { checkPrevious } from '../common/previous'
+import { checkPrevious, OUTDATED_FORM } from '../common/previous'
+import { trim } from '../common/requests'
+import { IsWebLink } from '../common/web-link'
 import type { Prisma } from '../generated/prisma/client'
 import { checkCountedDate } from '../headcounts/rules'
 import { PrismaService } from '../prisma/prisma.service'
@@ -35,12 +38,44 @@ class UpdatePlanDto extends PartialType(CreatePlanDto) {
   @IsOptional() @IsObject() previous?: object
 }
 
-export class CreateItemDto {
+class PlanMediaDto {
+  @Transform(trim) @IsString() @IsNotEmpty({ message: 'Dites ce qu’il faut projeter.' }) @MaxLength(120) label: string
+  @IsOptional() @IsString() @MaxLength(500) @IsWebLink('https') url?: string
+}
+
+/** What the person leading an item fills in, as well as those in charge. */
+class ItemPartDto {
+  @Clearable() @IsString() @MaxLength(1000) description?: string | null
+  @Clearable() @IsArray() @ArrayUnique() @IsIn(TECHNICAL_NEEDS, { each: true }) needs?: (typeof TECHNICAL_NEEDS)[number][] | null
+  @Clearable() @IsString() @MaxLength(1000) technicalNotes?: string | null
+  @Clearable() @IsArray() @ArrayMaxSize(10) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => PlanMediaDto) media?: PlanMediaDto[] | null
+}
+export class UpdateItemPartDto extends ItemPartDto {
+  /** What the changed fields held when the form opened: see checkPrevious. */
+  @IsOptional() @IsObject() previous?: object
+}
+
+class LeadDto {
+  @Clearable() @IsString() personId?: string | null
+  @Clearable() @IsString() @MaxLength(200) leadName?: string | null
+}
+class RoleLeadDto extends LeadDto {
+  @IsString() @IsNotEmpty() @MaxLength(80) role: string
+  /** Who was shown for this role. An item given to somebody else keeps them. */
+  @IsObject() @ValidateNested() @Type(() => LeadDto) previous: LeadDto
+}
+export class FillRolesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(50) @ArrayUnique((r?: RoleLeadDto) => r?.role) @IsObject({ each: true }) @ValidateNested({ each: true }) @Type(() => RoleLeadDto) roles: RoleLeadDto[]
+}
+
+export class CreateItemDto extends ItemPartDto {
   @IsOptional() @IsUUID() id?: string
   @IsIn(KINDS) kind: (typeof KINDS)[number]
   @IsString() @MinLength(1) @MaxLength(200) title: string
   @IsInt() @Min(0) @Max(600) durationMin: number
-  @Clearable() @IsString() @MaxLength(1000) description?: string | null
+  @Clearable() @IsIn(POSTURES) posture?: (typeof POSTURES)[number] | null
+  @Clearable() @IsString() @MaxLength(80) role?: string | null
+  @Clearable() @IsString() @MaxLength(200) leadName?: string | null
   @Clearable() @IsString() personId?: string | null
   @Clearable() @IsString() songId?: string | null
   /** For that day only. Empty: the song's default arrangement, and the arrangement's key. */
@@ -64,6 +99,17 @@ class AssignmentStatusDto {
 }
 
 type Tx = Prisma.TransactionClient
+
+/** Columns of an item that hold what is typed: empty is null. Undefined: unchanged. */
+function partColumns({ description, needs, technicalNotes, media }: ItemPartDto) {
+  return {
+    ...(description !== undefined && { description: description || null }),
+    ...(needs !== undefined && { needs: needs ?? [] }),
+    ...(technicalNotes !== undefined && { technicalNotes: technicalNotes || null }),
+    ...(media !== undefined && { media: (media ?? []).map(({ label, url }) => ({ label, ...(url && { url }) })) }),
+  }
+}
+const sameLead = (a: LeadDto, b: LeadDto) => (a.personId || null) === (b.personId || null) && (a.leadName || null) === (b.leadName || null)
 
 @Injectable()
 export class PlansService {
@@ -99,7 +145,7 @@ export class PlansService {
       throw new ConflictException('Cet élément existe déjà.')
     }
     const type = await tx.serviceType.findUnique({ where: { id: dto.serviceTypeId }, select: { template: true } })
-    if (!type) throw new NotFoundException('Type de célébration introuvable')
+    if (!type) throw new NotFoundException('Type de culte introuvable')
     const fromType = toTemplate(type.template)
     // A song deleted from the library since the template was saved keeps its title only.
     const songIds = new Set((await tx.song.findMany({ where: { id: { in: fromType.flatMap((it) => it.songId ?? []) } }, select: { id: true } })).map((x) => x.id))
@@ -155,14 +201,14 @@ export class PlansService {
       const song = await this.songChoice(dto, undefined, tx)
       if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
       const last = await tx.planItem.aggregate({ where: { planId }, _max: { position: true } })
-      await tx.planItem.create({ data: { ...dto, personId: dto.personId || null, songId: dto.songId || null, description: dto.description || null, ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
+      await tx.planItem.create({ data: { ...dto, role: dto.role || null, leadName: dto.leadName || null, personId: dto.personId || null, songId: dto.songId || null, needs: [], media: [], ...partColumns(dto), ...song, planId, position: (last._max.position ?? -1) + 1, durationMin: dto.kind === 'header' ? 0 : dto.durationMin } })
       return this.get(planId, tx)
     }
     return createOnce(this.prisma, { user, kind: 'planItem', request: { ...dto, planId } }, create, async (tx, id) => ((await tx.planItem.count({ where: { id, planId } })) ? this.find(tx, planId) : null))
   }
 
   async updateItem(planId: string, itemId: string, dto: UpdateItemDto) {
-    const { id: _id, previous: _previous, personId, songId, description, arrangementId, songKey, ...rest } = dto
+    const { id: _id, previous: _previous, personId, songId, description, needs, technicalNotes, media, role, leadName, arrangementId, songKey, ...rest } = dto
     return this.prisma.$transaction(async (tx) => {
       await lockPlan(tx, planId)
       const current = await this.ensureItem(planId, itemId, tx)
@@ -175,10 +221,49 @@ export class PlansService {
           ...(personId !== undefined && { personId: personId || null }),
           ...(songId !== undefined && { songId: songId || null }),
           ...(await this.songChoice({ kind: dto.kind, songId, arrangementId, songKey }, current, tx)),
-          ...(description !== undefined && { description: description || null }),
+          ...(role !== undefined && { role: role || null }),
+          ...(leadName !== undefined && { leadName: leadName || null }),
+          ...partColumns({ description, needs, technicalNotes, media }),
         },
       })
       return this.get(planId, tx)
+    })
+  }
+
+  /** Whoever leads an item prepares it: its content and what it needs, never its time, its title or who leads it. */
+  async updatePart(user: AuthUser, planId: string, itemId: string, dto: UpdateItemPartDto) {
+    const { previous: _previous, ...part } = dto
+    return this.prisma.$transaction(async (tx) => {
+      await lockPlan(tx, planId)
+      const read = async () => toPlanFor(user)(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
+      const current = await this.ensureItem(planId, itemId, tx)
+      if (!can(user, 'planning')) {
+        if (current.personId !== user.personId) throw new ForbiddenException('Vous ne pouvez préparer que les moments qui vous sont confiés.')
+        const { date } = await tx.plan.findUniqueOrThrow({ where: { id: planId }, select: { date: true } })
+        if (date <= new Date()) throw new BadRequestException('Ce culte a déjà commencé.')
+      }
+      if (checkPrevious(dto, toPlanItem(current))) return replayed(await read())
+      await tx.planItem.update({ where: { id: itemId }, data: partColumns(part) })
+      return read()
+    })
+  }
+
+  /** Who leads each role, for all its items at once. All or nothing. */
+  async fillRoles(planId: string, { roles }: FillRolesDto) {
+    return this.prisma.$transaction(async (tx) => {
+      if (!(await lockPlan(tx, planId))) throw new NotFoundException('Plan introuvable')
+      const items = await tx.planItem.findMany({ where: { planId, role: { in: roles.map((r) => r.role) } }, select: { id: true, role: true, personId: true, leadName: true } })
+      let written = false
+      for (const next of roles) {
+        const ofRole = items.filter((it) => it.role === next.role)
+        const ids = ofRole.filter((it) => sameLead(it, next.previous) && !sameLead(it, next)).map((it) => it.id)
+        if (!ids.length && !ofRole.some((it) => sameLead(it, next))) throw new ConflictException(OUTDATED_FORM)
+        if (!ids.length) continue
+        await tx.planItem.updateMany({ where: { id: { in: ids } }, data: { personId: next.personId || null, leadName: next.leadName || null } })
+        written = true
+      }
+      const plan = await this.get(planId, tx)
+      return written ? plan : replayed(plan)
     })
   }
 
@@ -253,7 +338,7 @@ export class PlansService {
       const plan = await tx.plan.findUnique({ where: { id: planId }, select: { id: true } })
       if (!plan) throw new NotFoundException('Plan introuvable')
       const existing = await tx.assignment.findUnique({ where: { planId_personId: { planId, personId: dto.personId } } })
-      if (existing) throw new ConflictException(`Cette personne est déjà affectée à cette célébration (${existing.position}).`)
+      if (existing) throw new ConflictException(`Cette personne est déjà affectée à ce culte (${existing.position}).`)
       await tx.assignment.create({ data: { ...dto, planId, status: 'pending' } })
       return toPlan(await tx.plan.findUniqueOrThrow({ where: { id: planId }, include: PLAN_INCLUDE }))
     }
@@ -321,6 +406,17 @@ export class PlansController {
   @Roles('admin') @Delegate('planning') @Patch(':id/items/:itemId')
   updateItem(@Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: UpdateItemDto) {
     return this.service.updateItem(id, itemId, dto)
+  }
+
+  /** Open to members, for the items they lead. */
+  @Patch(':id/items/:itemId/part')
+  updatePart(@CurrentUser() user: AuthUser, @Param('id') id: string, @Param('itemId') itemId: string, @Body() dto: UpdateItemPartDto) {
+    return this.service.updatePart(user, id, itemId, dto)
+  }
+
+  @Roles('admin') @Delegate('planning') @Patch(':id/roles')
+  fillRoles(@Param('id') id: string, @Body() dto: FillRolesDto) {
+    return this.service.fillRoles(id, dto)
   }
 
   @Roles('admin') @Delegate('planning') @Post(':id/items/:itemId/move') @HttpCode(200)

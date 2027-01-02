@@ -268,7 +268,7 @@ export function PersonDetailPage() {
             </Card>
 
             <Card>
-              <CardHeader title="Préférences de service" subtitle="Prises en compte quand une célébration propose des bénévoles." />
+              <CardHeader title="Préférences de service" subtitle="Prises en compte quand un culte propose des bénévoles." />
               <div className="px-5 py-4">
                 <ServicePreferences key={person.id} personId={person.id} />
               </div>

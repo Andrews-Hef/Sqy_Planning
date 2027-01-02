@@ -3,7 +3,7 @@ import type { Permission } from '@rassemble/shared'
 export const PERMISSION_LABELS: Record<Permission, string> = {
   songs: 'Chants',
   teams: 'Équipes',
-  planning: 'Planning des célébrations',
+  planning: 'Planning des cultes',
   announcements: 'Annonces',
   attendance: 'Présences',
   people: 'Personnes',

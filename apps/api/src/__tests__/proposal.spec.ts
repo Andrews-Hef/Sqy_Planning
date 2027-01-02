@@ -84,7 +84,7 @@ describe('personnes jamais proposées', () => {
     expect(obstacle(person('a', [], { maxPerMonth: 3, services }), plan)).toBeNull()
   })
 
-  it('déjà sur la célébration, ou ayant refusé : sa réponse n’est jamais remplacée', () => {
+  it('déjà sur le culte, ou ayant refusé : sa réponse n’est jamais remplacée', () => {
     const busy = { ...plan, assignments: [taken('a', 'Piano'), taken('b', 'Console', 'declined')] }
     expect(obstacle(person('a', []), busy)).toBe('onPlan')
     expect(obstacle(person('b', []), busy)).toBe('declined')
@@ -105,7 +105,7 @@ describe('ordre', () => {
     expect(order(often, once, longAgo, person('d', []))).toEqual(['d', 'c', 'b', 'a'])
   })
 
-  it('ne compte pas les services après la célébration', () => {
+  it('ne compte pas les services après le culte', () => {
     expect(order(person('b', [], { services: [at('2027-01-03')] }), person('a', [], { services: [at('2027-04-04')] }))).toEqual(['a', 'b'])
   })
 
@@ -143,7 +143,7 @@ describe('ordre', () => {
 })
 
 describe('proposition', () => {
-  it('une personne par célébration, et le même résultat pour les mêmes données', () => {
+  it('une personne par culte, et le même résultat pour les mêmes données', () => {
     const people = ['a', 'b', 'c'].map((id) => person(id, ['son']))
     const teams = [team('son', ['Console', 'Retours'])]
     const s = situation(people, {}, teams)
@@ -195,7 +195,7 @@ describe('servir en famille', () => {
     expect(lines(situation([z], {}, son))).toEqual([['z', undefined]])
   })
 
-  it('suit une personne du foyer proposée sur la même célébration', () => {
+  it('suit une personne du foyer proposée sur le même culte', () => {
     const relative = person('b', ['son'], { householdId: 'f1' })
     // Without the wish: a, then b, then c, then z.
     const c = person('c', ['son'])
@@ -297,7 +297,7 @@ describe('ProposalService', () => {
     expect(createMany).not.toHaveBeenCalled()
   })
 
-  it('refuse une célébration commencée ou inconnue', async () => {
+  it('refuse un culte commencé ou inconnu', async () => {
     await expect(service.preview(admin, 'inconnu')).rejects.toMatchObject({ status: 404 })
     date = new Date(Date.now() - 1000)
     await expect(service.preview(admin, 'p')).rejects.toMatchObject({ status: 400 })
@@ -308,7 +308,7 @@ describe('ProposalService', () => {
     expect(Reflect.getMetadata(ROLES, ProposalController)).toEqual(['admin'])
     expect(await refusal(ProposalDto, lines)).toBeUndefined()
     expect(await refusal(ProposalDto, { assignments: [] })).toEqual(['Gardez au moins une ligne.'])
-    expect(await refusal(ProposalDto, { assignments: [...lines.assignments, ...lines.assignments] })).toEqual(['Une personne n’a qu’un poste par célébration.'])
+    expect(await refusal(ProposalDto, { assignments: [...lines.assignments, ...lines.assignments] })).toEqual(['Une personne n’a qu’un poste par culte.'])
     expect(await refusal(ProposalDto, { assignments: [null] })).toBeDefined()
   })
 })

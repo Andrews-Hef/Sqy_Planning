@@ -20,11 +20,11 @@ describe('canOpen', () => {
   const now = new Date('2026-12-21T12:00:00Z')
   const next = plan('a', '2026-12-27T09:00:00Z')
 
-  it('accepte un poste de l’équipe sur une célébration à venir', () => {
+  it('accepte un poste de l’équipe sur un culte à venir', () => {
     expect(canOpen(next, team, 'Chant', now)).toBe(true)
   })
 
-  it('refuse une célébration passée, un poste retiré ou une équipe d’un autre type', () => {
+  it('refuse un culte passé, un poste retiré ou une équipe d’un autre type', () => {
     expect(canOpen(plan('a', '2026-12-20T09:00:00Z'), team, 'Chant', now)).toBe(false)
     expect(canOpen(next, team, 'Flûte', now)).toBe(false)
     expect(canOpen(next, { ...team, serviceTypeIds: ['jeunes'] }, 'Chant', now)).toBe(false)
@@ -67,7 +67,7 @@ describe('isInTeam', () => {
 })
 
 describe('offersFor', () => {
-  it('range par date et laisse de côté les célébrations où la personne sert déjà', () => {
+  it('range par date et laisse de côté les cultes où la personne sert déjà', () => {
     const plans = [
       plan('déjà', '2026-12-27T09:00:00Z', [{ personId: 'moi', position: 'Piano', status: 'pending' }]),
       plan('tard', '2027-01-10T09:00:00Z'),
@@ -119,7 +119,7 @@ describe('conflictFor', () => {
     expect(conflictFor('moi', first, [at('2026-10-25T23:00:00Z')], [], PARIS)).toEqual({})
   })
 
-  it('ne cherche pas le jour de chaque célébration de plusieurs années', () => {
+  it('ne cherche pas le jour de chaque culte de plusieurs années', () => {
     const years = Array.from({ length: 400 }, (_, week) => plan(`p${week}`, new Date(Date.parse(evening.date) - week * 7 * 86_400_000).toISOString(), [{ personId: 'moi' }]))
     const written = vi.spyOn(Intl.DateTimeFormat.prototype as { readonly format: unknown }, 'format', 'get')
     try {
@@ -146,7 +146,7 @@ describe('postStates', () => {
     expect(postStates(p, [team])).toEqual(['pending'])
   })
 
-  it('ignore les équipes d’un autre type de célébration', () => {
+  it('ignore les équipes d’un autre type de culte', () => {
     expect(postStates(plan('a', day), [{ ...band, serviceTypeIds: ['jeunes'] }])).toEqual([])
   })
 })

@@ -52,7 +52,7 @@ export function RoleEditor({ role, onClose }: { role?: AccessRole; onClose: () =
     <Modal open onClose={onClose} title={role ? 'Modifier le rôle délégué' : 'Créer un rôle délégué'} size="lg">
       <form className="space-y-4" onSubmit={submit}>
         <Field label="Nom du rôle">
-          <Input autoFocus required value={name} onChange={(e) => { renew(); setName(e.target.value) }} maxLength={ROLE_NAME_MAX} placeholder="Responsable des célébrations" />
+          <Input autoFocus required value={name} onChange={(e) => { renew(); setName(e.target.value) }} maxLength={ROLE_NAME_MAX} placeholder="Responsable des cultes" />
         </Field>
         <fieldset>
           <legend className="mb-1.5 font-semibold">Droits accordés</legend>
