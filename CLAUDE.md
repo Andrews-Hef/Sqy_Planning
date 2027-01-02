@@ -77,7 +77,7 @@ apps/web/src/
   store/useAppStore.ts  # l'unique store : données (/api/bootstrap, state.ts) + actions par domaine (people.ts, services.ts…), aides communes dans slice.ts
   store/useAuthStore.ts # session JWT (localStorage, clé rassemble-auth)
   modules/<module>/     # pages et composants propres à chaque module
-  modules/settings/     # Réglages (admin) : église, page publique, champs des fiches, administrateurs, rôles délégués, journal
+  modules/settings/     # Réglages (admin) : église, page publique, champs des fiches, administrateurs, rôles délégués, clés d'accès, journal
   portal/               # portail membre (layout séparé, sans sidebar)
 apps/api/
   prisma/schema.prisma  # modèle de données ; migrations dans prisma/migrations
@@ -91,6 +91,7 @@ apps/api/
   src/<module>/         # people, services, groups, calendar, giving, announcements : contrôleur + service + DTO
   src/services/         # plans, setup (types de culte + modèles de déroulé, équipes), songs, arrangements, unavailabilities (un membre gère les siennes)
   src/calendar/         # événements (+ réservations et réglages d'inscription), check-ins, salles et matériel (resources), inscriptions (registrations, un membre gère les siennes) ; règles pures dans rules.ts (chevauchements, liste d'attente)
+  src/external/         # clés d'accès pour d'autres outils : gestion (admin) et routes en lecture seule qu'elles ouvrent
   src/event-requests/   # événements proposés par les membres, relus par un admin
   src/common/mappers.ts # lignes Prisma → types partagés
   src/common/prisma-exception.filter.ts # erreurs Prisma connues → 409 / 400 / 404 avec un message en français
@@ -117,6 +118,7 @@ apps/api/
 - Nouvelle donnée réservée : ajouter une marque `hidden(...)` dans `membre.db.spec.ts` et la ranger dans `READS` si un droit la lit. Une route admin non classée fait échouer `routes-access.spec.ts`.
 - **Comptes** : un compte (`User`) est lié à une fiche (`Person`). Pas d'envoi d'e-mail : l'admin crée un accès et reçoit un lien à usage unique (`/invitation/:token`, seul le hash SHA-256 est stocké) qu'il transmet lui-même. `tokenVersion` est incrémenté à chaque changement de mot de passe ou de rôle : le guard relit l'utilisateur à chaque requête, donc les anciennes sessions sont coupées immédiatement. Un admin ne peut ni se rétrograder, ni retirer son propre accès, ni supprimer sa propre fiche. Tout changement de mot de passe passe par `passwordColumns` (`auth/tokens.ts`) : sessions coupées et lien en attente annulé. Les routes `/api/auth/*` sont limitées en débit (`@nestjs/throttler`, `trust proxy` activé derrière Caddy) : par adresse IP, avec des limites larges car toute la salle partage la même, plus 10 connexions par minute pour un même compte depuis une même adresse (`THROTTLING`, `auth.module.ts`).
 - **Demandes de compte** (`src/account-requests`, `/inscription`, `/settings/accounts`) : ni `User` ni `Person` avant l'accord d'un admin. La réponse à un envoi est la même que l'adresse soit connue ou non : ne rien ajouter qui le dise (code, texte, durée) ; une demande à l'adresse d'un compte est gardée, et seul l'écran des admins le signale. « En attente » ne se dit qu'avec le bon mot de passe. Le hash ne sort jamais (`omit` dans `bootstrap`). Aucune adresse n'est vérifiée : jamais de fiche choisie d'office, jamais d'effacement automatique.
+- **Clés d'accès pour d'autres outils** (`src/external`, `/api/external/*`) : une route s'ouvre à une clé seulement avec `@ForKeys(contenu)` ; toutes les autres refusent une clé. Lecture seule, réponse écrite champ par champ (`rules.ts`), rien de l'annuaire ni note interne, période et nombre bornés. La clé n'est rendue qu'à sa création, jamais à un renvoi (`secret` absent) ; seul le hash est en base, et il ne sort jamais (`omit` dans `bootstrap`). Nouveau contenu : `ExternalContent`, `CONTENTS` (API et web), `external.db.spec.ts` et le groupe `key` de `routes-access.spec.ts`.
 - **Champs effaçables** : un `null` est refusé (400) par `common/validation.pipe.ts`, sauf sur un champ marqué `@Clearable()` (`common/clearable.ts`) ; `null-fields.spec.ts` en garde la liste. Dans le store, un patch passe par `nullify()` : JSON supprime `undefined`, donc un champ vidé ne serait pas enregistré.
 - Tailles et dates reçues : la durée de la validation croît avec le carré du nombre d'éléments. Une route qui accepte plus de 100 Ko passe par `acceptImports` (`apps/api/src/common/import-body.ts`), qui borne à 1 000 éléments par liste ou objet et 50 000 en tout. Une date donnée telle quelle à Prisma doit être complète (`@Matches` en plus de `@IsDateString`), sinon erreur 500.
 - Le temps réel ne transporte **aucune donnée** : seulement « invalidate », puis le client recharge `/api/bootstrap` et l'historique des pages ouvertes. L'écran qui écrit n'est pas prévenu : si une écriture arrive pendant un rechargement, `load()` relit.

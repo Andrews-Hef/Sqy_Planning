@@ -7,7 +7,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { Account, AccountLink, Announcement, Arrangement, ChildArrival, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
+import type { Account, AccountLink, Announcement, Arrangement, ChildArrival, CreatedApiKey, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { DepartmentRequestSettings, Organization, Prisma, PublicPage } from '../generated/prisma/client'
 import { YEAR } from './future'
@@ -127,6 +127,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   const cases: Record<string, () => Promise<Sending>> = {
     'PATCH access-roles': async () => patch(`/access-roles/${(await make('/access-roles', { name: RUN, permissions: ['songs'] })).id}`, { permissions: ['teams'] }, { permissions: ['songs'] }),
     'DELETE access-roles': async () => remove(`/access-roles/${(await make('/access-roles', { name: `${RUN} b`, permissions: ['songs'] })).id}`),
+    'DELETE api-keys': async () => remove(`/api-keys/${(await make<CreatedApiKey>('/api-keys', { name: RUN, contents: ['events'] })).apiKey.id}`),
     'POST accounts': async () => post('/accounts', { personId: await api.newPerson(), email: `${RUN}-${randomUUID()}@exemple.fr`, role: 'member' }),
     'PATCH accounts': async () => ({ method: 'PATCH', path: `/accounts/${(await newAccount()).account.id}`, body: { role: 'admin' } }),
     'PUT accounts/access-roles': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/access-roles`, body: { accessRoleIds: [(await make('/access-roles', { name: `${RUN} c`, permissions: ['songs'] })).id], previous: { accessRoleIds: [] } } }),

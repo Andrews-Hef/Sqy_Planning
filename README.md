@@ -73,6 +73,8 @@ Le mot de passe généré est affiché (ou passer `-e ADMIN_PASSWORD=…` à `ex
 
 **Rôles délégués** : Réglages → « Rôles délégués » donne à un membre la gestion d'un ou plusieurs domaines (chants, planning, annonces, présences, formulaires…) sans l'accès complet. Dans ces domaines, ce qui est écrit ci-dessous pour un admin vaut aussi pour le responsable, sauf les exceptions du [guide](docs/roles-et-permissions.md) (import, export et fusion de fiches, listes…).
 
+**Autres outils** : Réglages → « Clés d'accès pour d'autres outils » laisse le site de l'église ou un écran d'accueil lire les événements, les cultes et les annonces du site, sans rien de l'annuaire. Voir [l'exemple d'appel](docs/roles-et-permissions.md#connecter-un-autre-outil).
+
 **Fiches en double** : sur une fiche, « Fusionner » compare deux fiches et montre ce qui sera rattaché avant de confirmer. L'autre fiche est supprimée, sans retour possible.
 
 **Journal des modifications** : Réglages → « Ouvrir le journal » montre qui a créé, modifié, supprimé ou exporté quoi, et quand (administrateurs). Le contenu n'y est jamais enregistré.

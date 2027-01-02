@@ -32,7 +32,7 @@
  * Taken alone, hence outside this order: one type of
  * service (setup.controller.ts), one room or equipment (resources.controller.ts), one headcount, one
  * list of fiches, one position open to sign-ups, the church's information, the public page, the proposals of one person (event-requests.controller.ts),
- * the import of songs, the sending of a request for an account.
+ * the import of songs, the sending of a request for an account, the access keys for other tools.
  * One announcement comes after the event it is about (announcements.controller.ts), as when that event moves.
  * One gift comes after the fiche it is given to (giving.controller.ts), as when a fiche is deleted.
  */
@@ -59,6 +59,9 @@ export const lockRoleAccounts = (tx: Tx, id: string) => tx.$queryRaw<Row[]>`SELE
 
 /** Serializes the requests for an account: their number is limited. */
 export const lockAccountRequests = (tx: Tx) => hold(tx, 'account-requests')
+
+/** Serializes the creation of access keys: their number is limited. */
+export const lockApiKeys = (tx: Tx) => hold(tx, 'api-keys')
 
 /** Before deciding on a request for an account: two admins cannot both do it. False when it has been decided already. */
 export async function lockAccountRequest(tx: Tx, id: string) {

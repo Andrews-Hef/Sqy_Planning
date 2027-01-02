@@ -17,6 +17,7 @@ import { JournalModule } from './journal/journal.controller'
 import { ListChoicesModule } from './list-choices/list-choices.controller'
 import { OrganizationModule } from './organization/organization.controller'
 import { AutomationsModule } from './automations/automations.controller'
+import { ExternalModule } from './external/external.module'
 import { FilesModule } from './files/files.controller'
 import { DirectoryModule } from './directory/directory.controller'
 import { PastoralModule } from './pastoral/pastoral.controller'
@@ -43,7 +44,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, AccountRequestsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccountRequestsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule, ExternalModule],
   controllers: [HealthController],
 })
 export class AppModule {}

@@ -29,6 +29,7 @@ async function main() {
     prisma.announcement.deleteMany(),
     prisma.eventRequest.deleteMany(),
     prisma.accountRequest.deleteMany(),
+    prisma.apiKey.deleteMany(),
     prisma.departmentRequest.deleteMany(),
     prisma.departmentRequestSettings.deleteMany(),
     prisma.donation.deleteMany(),

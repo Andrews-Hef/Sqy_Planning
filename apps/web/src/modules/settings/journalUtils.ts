@@ -16,6 +16,7 @@ const TYPE_LABEL: Record<JournalType, string> = {
   requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',
   announcement: 'Annonce',
+  apiKey: 'Clé d’accès',
   assignment: 'Affectation d’un bénévole',
   calendarSubscription: 'Abonnement à l’agenda',
   checkIn: 'Présence',

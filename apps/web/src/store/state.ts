@@ -14,7 +14,7 @@ interface Status {
 }
 
 /** What the API only sends to admins: empty lists for a member. */
-type AdminLists = 'statuses' | 'messageCounts' | 'accounts' | 'accountRequests' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'automations' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
+type AdminLists = 'statuses' | 'messageCounts' | 'accounts' | 'accountRequests' | 'apiKeys' | 'households' | 'headcounts' | 'personLists' | 'tasks' | 'automations' | 'customFields' | 'customValues' | 'formCounts' | 'pathways' | 'pathwayFollowUps' | 'accessRoles'
 type OptionalLists = AdminLists | 'permissions'
 export type Data = Omit<BootstrapData, OptionalLists | 'people'> & Required<Pick<BootstrapData, OptionalLists>> & {
   people: Person[]
@@ -60,6 +60,7 @@ export const EMPTY: Data = {
   eventRequests: [],
   accounts: [],
   accountRequests: [],
+  apiKeys: [],
   accessRoles: [],
   permissions: [],
   households: [],

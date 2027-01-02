@@ -58,6 +58,7 @@ import { formsWhere } from '../forms/rules'
 import { FOLLOW_UPS_ORDER } from '../pathways/rules'
 import type { GroupMessage } from '../generated/prisma/client'
 import { canSeeGroup, joinRequestsWhere } from '../groups/rules'
+import { API_KEYS_ORDER, toApiKey } from '../external/rules'
 import { ACCOUNT_INCLUDE, toAccount } from '../accounts/accounts.controller'
 import { OrganizationModule, OrganizationService } from '../organization/organization.controller'
 import { toPublicPageSettings } from '../organization/public-page.controller'
@@ -186,6 +187,8 @@ export class BootstrapService {
     // Requests for an account: admins only. They concern no one else, and nobody has checked who sent them.
     const accountRequests = admin ? await this.prisma.accountRequest.findMany({ omit: { passwordHash: true }, orderBy: { createdAt: 'asc' } }) : null
     const accountRequestSettings = admin ? toAccountRequestSettings((await this.prisma.organization.findMany({ where: { id: 1 } }))[0]) : null
+    // The hash stays in the database.
+    const apiKeys = admin ? await this.prisma.apiKey.findMany({ omit: { keyHash: true }, orderBy: API_KEYS_ORDER }) : null
     // Single row, admins only.
     const publicPage = admin ? await this.prisma.publicPage.findMany() : null
 
@@ -254,6 +257,7 @@ export class BootstrapService {
       ...(accounts && { accounts: accounts.map(toAccount) }),
       ...(accountRequests && { accountRequests: accountRequests.map(toAccountRequest) }),
       ...(accountRequestSettings && { accountRequestSettings }),
+      ...(apiKeys && { apiKeys: apiKeys.map(toApiKey) }),
       ...(households && { households: households.map(toHousehold) }),
       ...(headcounts && { headcounts: headcounts.map(toHeadcount) }),
       ...(personLists && { personLists: personLists.map(toPersonList) }),
