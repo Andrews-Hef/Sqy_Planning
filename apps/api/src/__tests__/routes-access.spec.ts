@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import { AppModule } from '../app.module'
 import { DELEGATIONS, IS_PUBLIC, ROLES } from '../auth/decorators'
+import { VISIBLE_AS, type ViewAsPayload } from '../auth/view-as'
 import { routeOf } from '../journal/routes'
 import { PrismaService } from '../prisma/prisma.service'
 import { controllersOf } from './controllers'
@@ -106,6 +107,7 @@ const ROUTES = {
     'DELETE accounts/:id',
     'PATCH accounts/:id',
     'POST accounts/:id/link',
+    'POST accounts/:id/view-as',
     'POST announcements/:id/review',
     'POST check-ins',
     'POST check-ins/children',
@@ -229,10 +231,61 @@ const ROUTES = {
   ],
 }
 
+/**
+ * Every read, when a super-admin looks through someone's account (« Voir comme »). A new GET must be added here.
+ * - visible: no side effect, and nothing the super-admin could not read with their own account.
+ * - masked: private to the person, journaled, a file to take out, or only for admins, who cannot be seen.
+ */
+const VIEW_AS = {
+  visible: [
+    'GET bootstrap',
+    'GET directory',
+    'GET files/:id',
+    'GET forms/:id/responses',
+    'GET groups/:id/messages',
+    'GET history/announcements',
+    'GET history/events',
+    'GET history/events/:id',
+    'GET history/pathways/:id',
+    'GET history/plans',
+    'GET history/plans/:id/songs',
+    'GET history/songs/:id',
+    'GET plans/:id/proposal',
+    'GET service-types/sabbath-template',
+    'GET stats',
+  ],
+  masked: [
+    'GET auth/me',
+    'GET calendar/subscription',
+    'GET department-requests',
+    'GET department-requests/past/inbox',
+    'GET department-requests/past/mine',
+    'GET department-requests/settings',
+    'GET events/import/template',
+    'GET forms/:id/export',
+    'GET headcounts/export',
+    'GET history/donations',
+    'GET history/groups/:id',
+    'GET history/pastoral',
+    'GET history/people/:id',
+    'GET history/tasks',
+    'GET journal',
+    'GET me/data',
+    'GET people/:id/data',
+    'GET people/:id/merge/:absorbedId',
+    'GET people/export',
+    'GET people/import/template',
+    'GET people/inactive',
+    'GET person-lists/:id/people',
+    'GET reminders',
+  ],
+}
+
 const guardOf = (roles: string[] | undefined, isPublic: boolean | undefined) => (isPublic ? 'public' : roles?.length ? roles.join() : 'member')
 
 /** `METHOD path` → what the decorators of the real controllers say. */
 const delegations: Record<string, string[]> = {}
+const visibleAs: string[] = []
 const declared = new Map(
   controllersOf(AppModule).flatMap((controller) =>
     Object.getOwnPropertyNames(controller.prototype).flatMap((name) => {
@@ -242,6 +295,7 @@ const declared = new Map(
       const read = (key: string) => Reflect.getMetadata(key, handler) ?? Reflect.getMetadata(key, controller)
       const grants: string[] | undefined = read(DELEGATIONS)
       if (grants?.length) delegations[`${route.method} ${route.path}`] = [...grants].sort()
+      if (Reflect.getMetadata(VISIBLE_AS, handler)) visibleAs.push(`${route.method} ${route.path}`)
       return [[`${route.method} ${route.path}`, guardOf(read(ROLES), read(IS_PUBLIC))] as const]
     }),
   ),
@@ -255,6 +309,7 @@ describe('droits de chaque route', () => {
   let permissions: string[] = []
   let personal: { seesDonations?: boolean; seesPastoral?: boolean } = {}
   let role = 'member'
+  const superAdmin = { id: 'a1', email: 'admin@exemple.fr', role: 'admin', personId: 'p2', tokenVersion: 0, accessRoles: [] }
 
   beforeAll(async () => {
     vi.stubEnv('JWT_ACCESS_SECRET', 'acces-de-test')
@@ -263,7 +318,7 @@ describe('droits de chaque route', () => {
     const module = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue({
-        user: { findUnique: async () => ({ ...member, role, ...personal, accessRoles: [{ permissions }] }) },
+        user: { findUnique: async ({ where }: { where: { id: string } }) => (where.id === superAdmin.id ? superAdmin : { ...member, role, ...personal, accessRoles: [{ permissions }] }) },
         $transaction<T>(read: (client: unknown) => Promise<T>) { return read(this) },
       })
       .compile()
@@ -286,6 +341,25 @@ describe('droits de chaque route', () => {
     const answers = await Promise.all(routes.map(async (route) => ({ route, status: await call(route, headers) })))
     return answers.filter((a) => a.status !== status)
   }
+
+  it('« Voir comme » : chaque lecture est classée, et seules les lectures permises portent la marque', () => {
+    const reads = [...declared].filter(([route, right]) => route.startsWith('GET') && right !== 'public').map(([route]) => route)
+    expect([...VIEW_AS.visible, ...VIEW_AS.masked].sort()).toEqual(reads.sort())
+    expect(visibleAs.sort()).toEqual(VIEW_AS.visible)
+  })
+
+  it('« Voir comme » : toute écriture et toute lecture non permise sont refusées, même avec tous les droits', async () => {
+    permissions = [...PERMISSIONS]
+    personal = { seesDonations: true, seesPastoral: true }
+    const payload: ViewAsPayload = { viewed: 'u1', viewedVer: 0, by: 'a1', byVer: 0 }
+    const headers = { authorization: `Bearer ${await new JwtService().signAsync(payload, { secret: 'acces-de-test' })}` }
+    const signedIn = [...ROUTES.member, ...ROUTES.leader, ...ROUTES.admin]
+    const refused = signedIn.filter((route) => !VIEW_AS.visible.includes(route))
+    expect(await others(refused, 403, headers)).toEqual([])
+    for (const route of VIEW_AS.masked) expect(await call(route.replace('GET', 'HEAD'), headers), route).toBe(403)
+    permissions = []
+    personal = {}
+  })
 
   it('toute route de l’API est dans la liste, avec le droit de ses décorateurs', () => {
     const expected = Object.entries(ROUTES).flatMap(([right, routes]) => routes.map((route) => [route, right === 'leader' ? 'member' : right]))

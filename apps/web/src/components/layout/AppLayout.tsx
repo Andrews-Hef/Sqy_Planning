@@ -27,7 +27,7 @@ export function AppLayout() {
       <button
         type="button"
         onClick={() => main.current?.focus()}
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-40 focus:rounded-full focus:accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
+        className="sr-only focus:not-sr-only focus:fixed focus:top-[calc(0.75rem+var(--banner,0px))] focus:left-3 focus:z-40 focus:rounded-full focus:accent-fill focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-white"
       >
         Aller au contenu
       </button>

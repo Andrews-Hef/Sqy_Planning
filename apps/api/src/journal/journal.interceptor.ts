@@ -8,7 +8,7 @@ import { PrismaService } from '../prisma/prisma.service'
 import { journalLine, routeOf, type Route } from './routes'
 
 /**
- * The only place that writes to the journal: one line after each successful write.
+ * Writes the journal: one line after each successful write. Only « Voir comme » writes its own, before it starts.
  * The answer does not wait for it, and a failure only shows in the server logs.
  */
 @Injectable()

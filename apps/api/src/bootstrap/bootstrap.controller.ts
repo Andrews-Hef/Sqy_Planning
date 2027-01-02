@@ -3,6 +3,7 @@ import type { AuthUser, BootstrapData } from '@rassemble/shared'
 import { toAccountRequest, toAccountRequestSettings } from '../account-requests/rules'
 import { toAccessRole } from '../access-roles/rules'
 import { can, CurrentUser, isAdmin } from '../auth/decorators'
+import { VisibleAs } from '../auth/view-as'
 import {
   EVENT_INCLUDE,
   FOLLOW_UP_INCLUDE,
@@ -72,7 +73,7 @@ const LOADS_AT_ONCE = 4
 @Injectable()
 export class BootstrapService {
   private readonly inTurn = turns(LOADS_AT_ONCE)
-  /** Loads not started yet, by account and rights. */
+  /** Loads not started yet, by account, rights and who looks: « Voir comme » never shares the answer of the person. */
   private readonly waiting = new Map<string, Promise<BootstrapData>>()
 
   constructor(
@@ -143,7 +144,8 @@ export class BootstrapService {
       this.prisma.registration.groupBy({ by: ['eventId', 'status'], where: { event: events }, _sum: { seats: true } }),
       this.prisma.resource.findMany({ orderBy: [{ kind: 'asc' }, { name: 'asc' }] }),
       this.prisma.registration.findMany({ where: { ...own, event: events }, orderBy: { createdAt: 'asc' } }),
-      this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
+      // Theirs only: not even for a super-admin who looks through their account.
+      user.viewedBy ? [] : this.prisma.donation.findMany({ where: own, orderBy: { date: 'desc' } }),
       admin ? this.prisma.user.findMany({ include: ACCOUNT_INCLUDE }) : Promise.resolve(null),
       // Members: their own requests and what the portal shows today, never others' requests or refusals.
       this.prisma.announcement.findMany({ where: announcementsWhere(user, today(), plansSince(now)), orderBy: ANNOUNCEMENTS_ORDER }),
@@ -261,6 +263,7 @@ export class BootstrapService {
 export class BootstrapController {
   constructor(private readonly service: BootstrapService) {}
 
+  @VisibleAs()
   @Get()
   load(@CurrentUser() user: AuthUser) {
     return this.service.load(user)

@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { postJson, readLimit, toApiError } from '../lib/http'
 import { useConnectionStore } from './useConnectionStore'
+import { useViewAsStore } from './useViewAsStore'
 
 export interface Session {
   accessToken: string
@@ -91,4 +92,12 @@ export const useAuthStore = create<AuthState>()(
 /** Takes the session as the last tab to change it left it. Reads only, so tabs never answer each other. */
 export const adoptStoredSession = () => void useAuthStore.persist.rehydrate()
 
-export const useIsAdmin = () => useAuthStore((s) => s.session?.user.role === 'admin')
+/** Whose rights apply in this tab: the person seen with « Voir comme », or else who signed in. */
+export const currentAccess = () => useViewAsStore.getState().view ?? useAuthStore.getState().session
+
+export function useCurrentUser(): AuthUser | undefined {
+  const own = useAuthStore((s) => s.session?.user)
+  return useViewAsStore((s) => s.view?.user) ?? own
+}
+
+export const useIsAdmin = () => useCurrentUser()?.role === 'admin'

@@ -1,7 +1,7 @@
 import type { Organization } from '@rassemble/shared'
 import { Workflow, Check, ShieldCheck, TriangleAlert, UserMinus, UserPlus } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Avatar } from '../../components/ui/Avatar'
 import { Badge } from '../../components/ui/Badge'
 import { Button, ButtonLink } from '../../components/ui/Button'
@@ -26,6 +26,11 @@ import { CustomFieldsCard } from './CustomFieldsCard'
 import { PublicPageCard } from './PublicPageCard'
 
 export function SettingsPage() {
+  const { hash } = useLocation()
+  // From a fiche: « Gérer les rôles ».
+  useEffect(() => {
+    if (hash === '#roles') document.getElementById('roles')?.scrollIntoView()
+  }, [hash])
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <PageHeader title="Réglages" subtitle="Informations de l’église, page publique, champs des fiches et droits d’accès" />
@@ -34,7 +39,9 @@ export function SettingsPage() {
       <CustomFieldsCard />
       <AccountRequestsCard />
       <AdminsCard />
-      <AccessRolesCard />
+      <div id="roles">
+        <AccessRolesCard />
+      </div>
       <DonationsAccessCard />
       <PastoralAccessCard />
       <Card>

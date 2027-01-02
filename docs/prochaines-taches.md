@@ -16,7 +16,7 @@ Sur les 64 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Groupes et agenda : rencontres, discussions, salles et matériel, inscriptions avec liste d'attente, présences, agenda externe.
 - [x] Annonces : proposition, validation, portail (en cours, à venir, passées), page publique, synthèse de la semaine.
 - [x] Demandes aux départements : prêtes à essayer, circuits désactivés tant que les équipes n'ont pas choisi leurs destinataires.
-- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité.
+- [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité, « Voir comme » en lecture seule.
 - [x] Notes de suivi pastoral : datées, lues par les seuls comptes autorisés un par un.
 - [x] Annuaire des membres : personne n'y figure sans l'avoir choisi, réservé aux majeurs.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.

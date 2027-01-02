@@ -41,6 +41,12 @@ describe('connexion au temps réel', () => {
   })
 })
 
+describe('« Voir comme »', () => {
+  it('n’ouvre aucune connexion, ni au nom de la personne ni à celui de l’administrateur', async () => {
+    expect(await connect(jwt.sign({ viewed: 'u1', viewedVer: 3, by: 'u1', byVer: 3 }, { secret: 'acces' }))).toBe('Session expirée')
+  })
+})
+
 /** A gateway with one open client per name; `u1` has two. `concerned`: what the database answers for an audience. */
 async function clients(concerned: string[] = []) {
   vi.stubEnv('JWT_ACCESS_SECRET', 'acces')

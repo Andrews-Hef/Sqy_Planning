@@ -794,6 +794,15 @@ export interface AuthUser {
   role: Role
   /** The directory entry linked to this account. */
   personId: string
+  /** Account of the super-admin who looks through this one (« Voir comme »): read only, without the personal rights. */
+  viewedBy?: string
+}
+
+/** « Voir comme »: an access of its own, short and never renewed. `user`: the person seen. */
+export interface ViewAsSession {
+  accessToken: string
+  expiresInMs: number
+  user: AuthUser
 }
 
 export interface AuthResponse {
@@ -1245,6 +1254,7 @@ export type JournalType =
   | 'task'
   | 'team'
   | 'unavailability'
+  | 'viewAs'
 
 /** Who did what, when, on which object. Never what the object contained. */
 export interface JournalEntry {

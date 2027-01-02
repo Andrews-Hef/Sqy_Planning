@@ -2,6 +2,17 @@ import type { AccessRole, Account, RolePermission } from '@rassemble/shared'
 import { byName, normalize } from '../../lib/format'
 import { PERMISSION_LABELS } from '../../lib/permissions'
 
+/** What an access gives, as chosen on a fiche. `delegated`: a member with at least one delegated role. */
+export type AccessLevel = 'member' | 'delegated' | 'admin'
+
+export const ACCESS_LEVELS: Record<AccessLevel, string> = {
+  member: 'Membre (portail)',
+  delegated: 'Membre avec des responsabilités',
+  admin: 'Super-administrateur (accès complet)',
+}
+
+export const accessLevel = ({ role, accessRoleIds }: Pick<Account, 'role' | 'accessRoleIds'>): AccessLevel => (role === 'member' && accessRoleIds?.length ? 'delegated' : role)
+
 export const ROLE_NAME_MAX = 100
 
 export const PERMISSION_DETAILS: Record<RolePermission, string> = {
@@ -24,6 +35,9 @@ export function effectivePermissions(roles: AccessRole[], roleIds: string[]): Ro
   const held = new Set(roles.filter((r) => roleIds.includes(r.id)).flatMap((r) => r.permissions))
   return PERMISSIONS.filter((permission) => held.has(permission))
 }
+
+/** True when one of them was removed meanwhile by another administrator. */
+export const someMissing = (roles: AccessRole[], roleIds: string[]) => roleIds.some((id) => !roles.some((role) => role.id === id))
 
 export const assignedRoles = (roles: AccessRole[], account: Account) =>
   roles.filter((role) => account.accessRoleIds?.includes(role.id)).sort(byName)

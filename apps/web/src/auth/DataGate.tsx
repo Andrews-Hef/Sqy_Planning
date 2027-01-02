@@ -1,4 +1,4 @@
-import { CircleAlert, WifiOff, X } from 'lucide-react'
+import { CircleAlert, Eye, WifiOff, X } from 'lucide-react'
 import { useEffect, type ReactNode } from 'react'
 import { Button } from '../components/ui/Button'
 import { Loading } from '../components/ui/Loading'
@@ -7,6 +7,7 @@ import { useRealtime } from '../lib/realtime'
 import { useReconnect } from '../lib/reconnect'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
+import { useViewAsStore, useViewing } from '../store/useViewAsStore'
 
 /** Loads the data once signed in, keeps it live, and shows API errors as a toast. */
 export function DataGate({ children }: { children: ReactNode }) {
@@ -18,8 +19,9 @@ export function DataGate({ children }: { children: ReactNode }) {
     void load()
   }, [load])
   const { interrupted, retrying } = useReconnect()
-  // Reopened once the API answers again, with the current token.
-  useRealtime(status === 'ready' && !interrupted)
+  const viewing = useViewing()
+  // Reopened once the API answers again, with the current token. « Voir comme » has no live connection.
+  useRealtime(status === 'ready' && !interrupted && !viewing)
 
   if (status === 'idle' || status === 'loading') {
     return <Loading />
@@ -36,9 +38,11 @@ export function DataGate({ children }: { children: ReactNode }) {
         </p>
         <div className="flex gap-2">
           <Button onClick={() => void load()}>Réessayer</Button>
-          <Button variant="secondary" onClick={logout}>
-            Se déconnecter
-          </Button>
+          {!viewing && (
+            <Button variant="secondary" onClick={logout}>
+              Se déconnecter
+            </Button>
+          )}
         </div>
       </div>
     )
@@ -49,6 +53,7 @@ export function DataGate({ children }: { children: ReactNode }) {
       {children}
       <div className="fixed right-4 bottom-above-tabs left-4 z-50 flex max-w-sm flex-col gap-2 sm:bottom-4 sm:left-auto">
         {interrupted && <InterruptedNotice />}
+        <ViewAsNotice />
         <ErrorToast />
       </div>
     </>
@@ -62,6 +67,22 @@ function InterruptedNotice() {
     <div role="status" className={cn(NOTICE, 'border-line')}>
       <WifiOff className="mt-0.5 size-4 shrink-0 text-ink-soft" />
       <span className="flex-1">Connexion interrompue. Nouvelle tentative automatique…</span>
+    </div>
+  )
+}
+
+/** « Voir comme » ended by itself: stays until closed, as the page has changed on its own. */
+function ViewAsNotice() {
+  const notice = useViewAsStore((s) => s.notice)
+  const dismiss = useViewAsStore((s) => s.dismissNotice)
+  if (!notice) return null
+  return (
+    <div role="status" className={cn(NOTICE, 'border-line')}>
+      <Eye className="mt-0.5 size-4 shrink-0 text-ink-soft" aria-hidden />
+      <span className="flex-1">{notice}</span>
+      <button type="button" aria-label="Fermer" onClick={dismiss} className="text-ink-soft hover:text-ink">
+        <X className="size-4" />
+      </button>
     </div>
   )
 }

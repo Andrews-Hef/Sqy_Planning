@@ -123,6 +123,7 @@ export const NOT_JOURNALED: Record<string, string> = {
   'department-requests/withdraw': 'retrait d’une demande privée',
   'department-requests/parts/decision': 'échange privé avec un département',
   'account-requests': 'demande d’une personne sans compte : elle figure dans la liste à valider',
+  'accounts/view-as': 'ligne écrite par la route elle-même, avant de donner l’accès',
   'auth/login': 'connexion',
   'auth/refresh': 'connexion',
   'forms/response': 'réponse d’une personne pour elle-même : le journal ne garde pas qui a répondu, ni qui a retiré sa réponse',
@@ -181,6 +182,7 @@ export const TYPE_LABEL: Record<JournalType, string> = {
   task: 'Tâche',
   team: 'Équipe',
   unavailability: 'Indisponibilité',
+  viewAs: 'Application vue comme une autre personne',
 }
 
 /** The only reads that leave a line: an admin taking personal data out of the app. */

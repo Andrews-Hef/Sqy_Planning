@@ -3,12 +3,12 @@ import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { currentEntry, delegatedModules } from '../../app/delegations'
 import { PERMISSION_LABELS } from '../../lib/permissions'
-import { useIsAdmin } from '../../store/useAuthStore'
 import { BRAND, MODULES, SETTINGS, type ModuleDef } from '../../app/modules'
 import { accentStyle } from '../../lib/accent'
 import { churchLabel, cn } from '../../lib/format'
 import { useAppStore } from '../../store/useAppStore'
-import { useAuthStore } from '../../store/useAuthStore'
+import { useAuthStore, useCurrentUser, useIsAdmin } from '../../store/useAuthStore'
+import { useViewing } from '../../store/useViewAsStore'
 import { ChangePasswordModal } from '../../auth/ChangePasswordModal'
 import { Avatar } from '../ui/Avatar'
 
@@ -32,7 +32,8 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const modules = full ? MODULES.filter((m) => m.id !== 'giving' || permissions.includes('giving')) : delegatedModules(permissions, PERMISSION_LABELS)
   const { pathname } = useLocation()
   const current = currentEntry([...modules, SETTINGS].map((m) => m.path), pathname)
-  const email = useAuthStore((s) => s.session?.user.email)
+  const email = useCurrentUser()?.email
+  const viewing = useViewing()
   const logout = useAuthStore((s) => s.logout)
   const [changingPassword, setChangingPassword] = useState(false)
 
@@ -64,25 +65,30 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
           <p className="truncate text-sm font-semibold">{me ? `${me.firstName} ${me.lastName}` : email}</p>
           <p className="text-xs text-ink-soft">{full ? 'Super-administrateur' : 'Responsable'}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => setChangingPassword(true)}
-          aria-label="Changer mon mot de passe"
-          title="Changer mon mot de passe"
-          className="rounded-lg p-2 text-ink-soft transition hover:bg-white/60 hover:text-ink"
-        >
-          <KeyRound className="size-4" />
-        </button>
-        <button
-          type="button"
-          onClick={logout}
-          aria-label="Se déconnecter"
-          title="Se déconnecter"
-          className="rounded-lg p-2 text-ink-soft transition hover:bg-white/60 hover:text-ink"
-        >
-          <LogOut className="size-4" />
-        </button>
-        <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
+        {/* Theirs, not ours to touch: the banner leaves this mode. */}
+        {!viewing && (
+          <>
+            <button
+              type="button"
+              onClick={() => setChangingPassword(true)}
+              aria-label="Changer mon mot de passe"
+              title="Changer mon mot de passe"
+              className="rounded-lg p-2 text-ink-soft transition hover:bg-white/60 hover:text-ink"
+            >
+              <KeyRound className="size-4" />
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              aria-label="Se déconnecter"
+              title="Se déconnecter"
+              className="rounded-lg p-2 text-ink-soft transition hover:bg-white/60 hover:text-ink"
+            >
+              <LogOut className="size-4" />
+            </button>
+            <ChangePasswordModal open={changingPassword} onClose={() => setChangingPassword(false)} />
+          </>
+        )}
       </div>
     </aside>
   )

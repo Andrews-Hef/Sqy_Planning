@@ -24,6 +24,8 @@ Les changements notables de Rassemble, version par version. Format inspiré de [
 - **Import d'événements** (Agenda → Importer) : tout un programme depuis un fichier CSV, avec un modèle, un aperçu et les doublons signalés. Il ne réserve aucune salle et n'ouvre aucune inscription.
 - **Annoncer un événement** (Agenda, ouvrir l'événement) : le formulaire est déjà rempli. La date, l'heure et le lieu suivent l'événement s'il change, et **supprimer l'événement supprime son annonce**.
 - **Sujets de prière** : un type d'annonce à part. « Reprendre » publie la suivante à partir de la précédente, par exemple chaque semaine avec d'autres noms.
+- **Responsabilités depuis la fiche** (Accès à l'application) : « Membre », « Membre avec des responsabilités » (rôles à cocher, avec leurs droits) ou « Super-administrateur », dès l'invitation ou plus tard. Les attributions des Réglages restent.
+- **Voir comme** (fiche d'une personne → Accès à l'application) : un super-administrateur voit l'application comme cette personne, pour comprendre un problème. Lecture seule, 30 minutes au plus, noté dans le journal. Ses dons, le suivi pastoral, ses demandes aux départements et ses données personnelles restent masqués.
 - **Dons** : un don saisi par erreur peut être corrigé ou supprimé, par les seuls comptes qui ont le droit « Dons ». Le journal en garde la trace.
 
 ### Corrigé

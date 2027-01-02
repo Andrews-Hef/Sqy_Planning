@@ -136,6 +136,11 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE donations': async () => remove(`/donations/${(await newGift()).id}`),
     'PUT accounts/donations': async () => ({ method: 'PUT', path: `/accounts/${(await newAccount()).account.id}/donations`, body: { seesDonations: true } }),
     'POST accounts/link': async () => post(`/accounts/${(await newAccount()).account.id}/link`),
+    'POST accounts/view-as': async () => {
+      const personId = await api.newPerson()
+      await api.signIn(personId, 'member')
+      return post(`/accounts/${(await api.prisma.user.findUniqueOrThrow({ where: { personId } })).id}/view-as`)
+    },
     'DELETE accounts': async () => remove(`/accounts/${(await newAccount()).account.id}`),
     'POST auth/links': async () => post(`/auth/links/${(await newAccount()).link.token}`, { password: randomUUID() }),
     'PATCH account-requests/settings': async () => patch('/account-requests/settings', { enabled: !church?.acceptsAccountRequests }, { enabled: !!church?.acceptsAccountRequests }),
@@ -383,7 +388,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
   }
   const NOTHING_LEFT = ['DELETE calendar/subscription', 'DELETE groups/members']
   /** A secret is never kept: each sending gives a new one, and the last one works. */
-  const NEW_SECRET = ['POST accounts/link', 'POST calendar/subscription']
+  const NEW_SECRET = ['POST accounts/link', 'POST accounts/view-as', 'POST calendar/subscription']
   /** Only its date changes. */
   const REPLACED = ['PUT forms/response']
 
