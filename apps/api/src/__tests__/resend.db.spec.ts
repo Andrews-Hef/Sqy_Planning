@@ -7,7 +7,7 @@
  */
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
-import type { Account, AccountLink, Announcement, Arrangement, ChildArrival, CreatedApiKey, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, Song, Team } from '@rassemble/shared'
+import type { Account, AccountLink, Announcement, Arrangement, ChildArrival, CreatedApiKey, CustomField, DepartmentRequest, Form, Group, GroupJoinRequest, GroupMeeting, Pathway, PathwayFollowUp, Plan, RequestSettings, RequestSettingsUpdate, SentPrivateMessage, Song, Team } from '@rassemble/shared'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { DepartmentRequestSettings, Organization, Prisma, PublicPage } from '../generated/prisma/client'
 import { YEAR } from './future'
@@ -120,6 +120,16 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     return make<DepartmentRequest>('/department-requests', { id: randomUUID(), revision: saved.data.revision, circuitId: id, title: RUN, parts: [{ departmentId: id, answers: ['x'] }] }, 'member')
   }
 
+  /** A private message received by the member, in a conversation started by someone they share a group with. */
+  const received = async () => {
+    const { id: groupId } = await newGroup()
+    const from = await api.newPerson()
+    await make(`/groups/${groupId}/members`, { personIds: [from, api.ids.member] })
+    const sent = await api.callAs<SentPrivateMessage>(await api.signIn(from, 'member'), 'POST', '/private-messages', { id: randomUUID(), personId: api.ids.member, text: 'x' })
+    expect(sent.status, sent.text).toBe(201)
+    return { from, path: `/private-messages/${sent.data.conversation.id}`, id: sent.data.message.id }
+  }
+
   const patch = (path: string, body: object, previous: object): Sending => ({ method: 'PATCH', path, body: { ...body, previous } })
   const remove = (path: string, who?: Who): Sending => ({ method: 'DELETE', path, who })
   const post = (path: string, body: object = {}, who?: Who): Sending => ({ method: 'POST', path, body, who })
@@ -214,6 +224,25 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
       const { id } = (await askDepartment()).parts[0]
       await make(`/department-requests/parts/${id}/decision`, { revision: 0, action: 'clarify', text: 'Quand ?' })
       return post(`/department-requests/parts/${id}/decision`, { revision: 1, action: 'reply', text: 'Mardi' }, 'member')
+    },
+    'POST private-messages/read': async () => {
+      const { path, id } = await received()
+      return post(`${path}/read`, { upTo: id }, 'member')
+    },
+    'PUT private-messages/block': async () => ({ who: 'member', method: 'PUT', path: `${(await received()).path}/block`, body: { blocked: true } }),
+    'POST private-messages/messages/report': async () => {
+      const { path, id } = await received()
+      return post(`${path}/messages/${id}/report`, { reason: 'x' }, 'member')
+    },
+    'DELETE private-messages/messages': async () => {
+      const { from, path } = await received()
+      const { message } = await make<SentPrivateMessage>('/private-messages', { id: randomUUID(), personId: from, text: 'x' }, 'member')
+      return remove(`${path}/messages/${message.id}`, 'member')
+    },
+    'POST private-messages/reports/handle': async () => {
+      const { path, id } = await received()
+      await make(`${path}/messages/${id}/report`, {}, 'member')
+      return post(`/private-messages/reports/${(await api.prisma.privateMessageReport.findUniqueOrThrow({ where: { messageId: id } })).id}/handle`)
     },
     'PATCH events': async () => patch(`/events/${(await newEvent()).id}`, { location: 'Salle' }, { location: '' }),
     'DELETE events': async () => remove(`/events/${(await newEvent()).id}`),
@@ -423,7 +452,7 @@ describe.skipIf(!url)('le même envoi deux fois, vraie base', () => {
     'DELETE forms/response': [404, 'Vous n’avez pas de réponse à ce formulaire.'],
     'DELETE allocations': [404, 'Cette répartition n’existe plus.'],
   }
-  const NOTHING_LEFT = ['DELETE calendar/subscription', 'DELETE groups/members']
+  const NOTHING_LEFT = ['DELETE private-messages/messages', 'DELETE calendar/subscription', 'DELETE groups/members']
   /** A secret is never kept: each sending gives a new one, and the last one works. */
   const NEW_SECRET = ['POST accounts/link', 'POST accounts/view-as', 'POST calendar/subscription']
   /** Only its date changes, or the count of what this very sending did. */

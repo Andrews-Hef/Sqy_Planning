@@ -124,9 +124,9 @@ describe.skipIf(!url)('rappels, vraie base', () => {
 
   it('une annonce se signale une fois, de jour, et seulement à qui l’a demandé', async () => {
     await turnOn('services')
-    expect((await turnOn('annonces', 'admin', { services: false, announcements: true })).data).toEqual({ services: false, announcements: true })
+    expect((await turnOn('annonces', 'admin', { services: false, announcements: true })).data).toEqual({ services: false, announcements: true, messages: false })
     // Opened again without a choice: nothing is lost.
-    expect((await turnOn('annonces', 'admin')).data).toEqual({ services: false, announcements: true })
+    expect((await turnOn('annonces', 'admin')).data).toEqual({ services: false, announcements: true, messages: false })
     const announce = (over: object = {}) =>
       api.prisma.announcement.create({ data: { title: RUN, body: 'x', contact: 'x', startDate: new Date('2037-01-10'), endDate: new Date('2037-01-12'), channels: ['portail'], status: 'accepted', ...over } })
     try {

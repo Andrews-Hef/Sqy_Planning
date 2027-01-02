@@ -1,6 +1,18 @@
-import type { Allocation, BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics, PastoralNote } from '@rassemble/shared'
+import type { Allocation, BootstrapData, HistoryScope, Person, RequestDesk, RequestSettings, SongLyrics, PastoralNote, PrivateConversation, PrivateMessagePage } from '@rassemble/shared'
+
+/** What the Messages page shows. In memory while it is open, and nowhere else. */
+export interface PrivatePage {
+  /** The other person of the conversation shown, if one is. */
+  personId?: string
+  /** Absent while they are being read for the first time. */
+  conversations?: PrivateConversation[]
+  /** The conversation shown, as far back as asked. */
+  thread?: PrivateMessagePage
+  error?: string
+}
 
 interface Status {
+  privatePage?: PrivatePage
   requestDesk?: RequestDesk
   requestSettings?: RequestSettings
   requestError?: string
@@ -83,4 +95,6 @@ export const EMPTY: Data = {
   accountRequestSettings: undefined,
   plansSince: undefined,
   eventsSince: undefined,
+  privateUnread: undefined,
+  privateReports: undefined,
 }

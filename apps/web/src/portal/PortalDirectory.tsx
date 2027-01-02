@@ -9,6 +9,8 @@ import { SearchInput } from '../components/ui/SearchInput'
 import { api } from '../lib/api'
 import { formatDayMonth, fullName, normalize } from '../lib/format'
 import { DirectoryChoiceCard } from './DirectoryChoiceCard'
+import { useContacts } from './messages/useContacts'
+import { WriteLink } from './messages/WriteLink'
 
 /** The members who chose to appear, with only what they show. Read again at each visit: a choice may have changed. */
 export function PortalDirectory() {
@@ -44,6 +46,7 @@ export function PortalDirectory() {
 }
 
 function People({ people, query, onQuery }: { people: DirectoryPerson[]; query: string; onQuery: (query: string) => void }) {
+  const { contacts } = useContacts()
   const q = normalize(query.trim())
   const found = people.filter((p) => normalize(`${fullName(p)} ${p.city ?? ''}`).includes(q))
   if (people.length === 0) return <EmptyCard>Personne n’y figure pour le moment.</EmptyCard>
@@ -68,6 +71,7 @@ function People({ people, query, onQuery }: { people: DirectoryPerson[]; query: 
                     {/* Any leap year, for 29 February. */}
                     {p.birthday && <Detail icon={<Cake />} label="Anniversaire">{formatDayMonth(`2000-${p.birthday}`)}</Detail>}
                   </ul>
+                  {contacts?.has(p.id) && <WriteLink person={p} className="mt-2" />}
                 </div>
               </Card>
             </li>

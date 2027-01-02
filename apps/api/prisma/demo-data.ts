@@ -291,6 +291,7 @@ export interface DemoData {
   checkIns: CheckIn[]
   groups: Group[]
   groupMessages: GroupMessage[]
+  privateMessages: DemoPrivateMessage[]
   groupMeetings: DemoMeeting[]
   groupLinks: GroupLink[]
   groupRequests: GroupJoinRequest[]
@@ -580,7 +581,17 @@ function createGroupMeetings(byName: (first: string) => string): DemoMeeting[] {
   ]
 }
 
-function createGroups(people: Person[]): { groups: Group[]; groupMessages: GroupMessage[]; groupRequests: GroupJoinRequest[] } {
+/** Between two people, the oldest first, all conversations together. `reported`: the reason given by the one who received it. */
+export interface DemoPrivateMessage {
+  from: string
+  to: string
+  text: string
+  sentAt: string
+  unread?: boolean
+  reported?: string
+}
+
+function createGroups(people: Person[]): Pick<DemoData, 'groups' | 'groupMessages' | 'privateMessages' | 'groupRequests'> {
   const id = (first: string) => people.find((p) => p.firstName === first)!.id
   const ids = (...firsts: string[]) => firsts.map(id)
   const withTag = (tag: string) => people.filter((p) => p.tags.includes(tag) && p.status !== 'inactif').map((p) => p.id)
@@ -683,10 +694,18 @@ function createGroups(people: Person[]): { groups: Group[]; groupMessages: Group
     ['g-decouverte', 'Marie', 'Merci, j’y serai.', 90],
   ]
   const groupMessages = msgs.map(([groupId, first, text, h], i) => ({ id: `gm${i + 1}`, groupId, personId: id(first), text, sentAt: ago(h) }))
+  const privateMessages: DemoPrivateMessage[] = [
+    { from: id('Claire'), to: id('Sophie'), text: 'Bonjour Sophie ! Est-ce que tu as gardé mon grand plat bleu ?', sentAt: ago(46) },
+    { from: id('Sophie'), to: id('Claire'), text: 'Oui, il est chez moi. Je te le rapporte mardi.', sentAt: ago(45) },
+    { from: id('Julien'), to: id('Manon'), text: 'Bonjour Manon, tu as trouvé une place pour te garer la dernière fois ?', sentAt: ago(29) },
+    { from: id('Paul'), to: id('Sophie'), text: 'Je vends une armoire, une table et six chaises. Parles-en autour de toi !', sentAt: ago(28), reported: 'De la publicité, pour la troisième fois.' },
+    { from: id('Manon'), to: id('Julien'), text: 'Oui, juste derrière la boulangerie !', sentAt: ago(27), unread: true },
+    { from: id('Claire'), to: id('Sophie'), text: 'Parfait, merci ! Je t’apporterai la recette de la quiche.', sentAt: ago(4), unread: true },
+  ]
   const groupRequests: GroupJoinRequest[] = [
     { id: 'gd1', groupId: 'g-maison-villeurbanne', personId: id('Paul'), message: 'Bonjour, j’habite maintenant tout près. Reste-t-il une place ?', status: 'pending', createdAt: ago(20) },
   ]
-  return { groups, groupMessages, groupRequests }
+  return { groups, groupMessages, privateMessages, groupRequests }
 }
 
 export function createDemoData(): DemoData {

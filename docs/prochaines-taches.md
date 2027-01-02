@@ -6,7 +6,7 @@
 
 ## Où on en est (2 janvier 2027)
 
-Sur les 71 fonctions des deux premières listes des [priorités](priorites.md), **62 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
+Sur les 72 fonctions des deux premières listes des [priorités](priorites.md), **63 sont faites, 7 partielles et 2 à faire**. Le travail réuni dans la [proposition 58](https://github.com/Andrews-Hef/Sqy_Planning/pull/58) et le nouveau style (60 et 62) sont dans `dev`, comme les propositions 63 à 75 et 77 : décisions du groupe, droit pour les dons, foyers à l'import, fiches sans activité, rappels, heures du sabbat, encart et page Annonces des membres, suivi pastoral, notifications, annuaire, automatisations, fichiers et sortie des enfants.
 
 ### Fait
 
@@ -19,6 +19,7 @@ Sur les 71 fonctions des deux premières listes des [priorités](priorites.md), 
 - [x] Droits : dix domaines à donner à un responsable, deux passes de sécurité, « Voir comme » en lecture seule.
 - [x] Notes de suivi pastoral : datées, lues par les seuls comptes autorisés un par un.
 - [x] API pour d'autres outils : clés d'accès en lecture seule pour les événements, les cultes et les annonces du site. À essayer avec le vrai site de l'église.
+- [x] Messages privés : entre deux adultes, avec blocage et signalement. Les administrateurs ne lisent que les messages signalés.
 - [x] Annuaire des membres : personne n'y figure sans l'avoir choisi, réservé aux majeurs.
 - [x] Solidité : pas d'écrasement entre deux personnes, pas de doublon après une coupure, dimanche simulé avec 300 téléphones.
 - [x] Mise en ligne : installation, mise à jour, sauvegarde et restauration essayées en local.
@@ -27,7 +28,7 @@ Sur les 71 fonctions des deux premières listes des [priorités](priorites.md), 
 
 - [ ] Automatisations : tâches créées toutes seules, faites. Message de bienvenue : attend le choix pour les e-mails.
 - [ ] ProPresenter : reprise des chants, envoi du déroulé et projection des annonces. Les fichiers sont prêts, l'essai dans le logiciel reste à faire ([2.1](#21-essayer-propresenter-à-la-main-sans-coder) et [2.4](#24-essayer-la-projection-des-annonces-mission-45)).
-- [ ] Données personnelles : fiches sans activité depuis 3 ans signalées ; durée de garde du journal et des sauvegardes à décider.
+- [ ] Données personnelles : fiches sans activité depuis 3 ans signalées ; durée de garde du journal, des messages privés et des sauvegardes à décider.
 
 ### Reste à faire
 
@@ -265,7 +266,7 @@ Les équipes peuvent déjà essayer les circuits avant de décider lesquels ouvr
 
 Restent à trancher en groupe :
 
-- Données : qui répond à une demande de suppression ? Combien de temps garder le journal et les sauvegardes ?
+- Données : qui répond à une demande de suppression ? Combien de temps garder le journal, les messages privés et les sauvegardes ?
 - Sauvegardes : qui garde la copie hors du serveur, et qui lit le journal des sauvegardes chaque semaine ?
 - Droits : la licence de chants couvre-t-elle le stockage des paroles pour l'équipe ?
 

@@ -14,6 +14,7 @@ import type { ChoiceList } from '@rassemble/shared'
 import * as argon2 from 'argon2'
 import { PrismaClient, type Prisma } from '../src/generated/prisma/client'
 import { DEFAULT_ACCESS_ROLES, DEFAULT_CHOICES, insertServiceTypes, insertTeams } from '../src/common/defaults'
+import { columnsOf, pairOf } from '../src/private-messages/rules'
 import { createDemoData } from './demo-data'
 
 const ADMIN_EMAIL = 'julien.roux@exemple.fr'
@@ -215,6 +216,13 @@ async function main() {
     data: data.groups.flatMap((g) => [...new Set(g.memberIds)].map((personId) => ({ groupId: g.id, personId }))),
   })
   await prisma.groupMessage.createMany({ data: data.groupMessages.map((m) => ({ ...m, sentAt: date(m.sentAt) })) })
+  for (const { from, to, text, sentAt, unread, reported } of data.privateMessages) {
+    const pair = pairOf(from, to)
+    const { id: conversationId } = await prisma.privateConversation.upsert({ where: { firstId_secondId: pair }, create: { ...pair, createdAt: date(sentAt) }, update: {} })
+    const message = await prisma.privateMessage.create({ data: { conversationId, senderId: from, text, sentAt: date(sentAt) } })
+    if (!unread) await prisma.privateConversation.update({ where: { id: conversationId }, data: columnsOf(pair, to, { read: message.position }) })
+    if (reported) await prisma.privateMessageReport.create({ data: { messageId: message.id, authorId: from, reporterId: to, text, sentAt: date(sentAt), reason: reported, createdAt: date(sentAt) } })
+  }
   await prisma.groupJoinRequest.createMany({ data: data.groupRequests.map((r) => ({ ...r, createdAt: date(r.createdAt) })) })
   await prisma.groupMeeting.createMany({ data: data.groupMeetings.map(({ responses: _r, ...m }) => m) })
   await prisma.groupMeetingResponse.createMany({ data: data.groupMeetings.flatMap((m) => m.responses.map((r) => ({ ...r, meetingId: m.id }))) })

@@ -33,7 +33,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 - **Écrans :** dix droits délégués, clavier, saisies gardées et petits écrans vérifiés.
 - **Pas encore essayé :** vrai serveur, vrais téléphones, Safari et Firefox, lecteur d'écran.
 
-## 1. Tout de suite (35)
+## 1. Tout de suite (38)
 
 | Module | Fonction | État | Ce qui manque ou à savoir |
 |---|---|---|---|
@@ -64,7 +64,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Agenda | Synchronisation avec un agenda externe | Fait | Adresse secrète par personne, en lecture seule. À essayer avec Google, Apple et Outlook une fois en ligne |
 | Agenda | Inscription aux événements | Fait | Les places sont comptées dès le départ. La liste complète se charge à l’ouverture de l’événement dans l’administration. [Mesure sur cinq ans de données fictives](prochaines-taches.md#mission-49--inscriptions-au-démarrage) |
 | Communication | E-mails aux membres et modèles | À faire | |
-| Communication | Notifications sur téléphone | En partie | Services et nouvelles annonces, au choix de chacun. À essayer sur de vrais téléphones |
+| Communication | Notifications sur téléphone | En partie | Services, nouvelles annonces et messages privés, au choix de chacun. À essayer sur de vrais téléphones |
 | Communication | Annonces dans le portail et sur le site | Fait | Portail : réunies avec les événements dans « Actualités », passées sur demande, nouveautés signalées. Page publique : entre les dates choisies, si l'option est cochée |
 | Portail | Demandes à un ou plusieurs départements | Fait | [Réglages et suivi](demandes-departements.md), décisions par volet, agenda et historique. Les modèles sont en brouillon. |
 | Communication | Préparer les annonces de la semaine | Fait | Sélection par jour et support. Synthèse à copier et liste séparée des annonces à relire. |
@@ -76,7 +76,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Général | Outils RGPD | Partiel | Coordonnées masquées et suppression possibles. Étiquettes, genre, date d'arrivée et statut ne sont plus envoyés aux simples membres. L'export des données d'une personne est fait. Les fiches sans activité depuis 3 ans sont signalées, jamais effacées toutes seules. Manque la durée de conservation du journal et des sauvegardes, à décider |
 | Général | Hébergement sur son propre serveur | Fait | Images Docker prêtes, sauvegarde automatique et restauration essayées en local. Restent un vrai serveur et une copie des sauvegardes ailleurs ([étapes](mise-en-ligne.md)) |
 
-## 2. Ensuite (29)
+## 2. Ensuite (34)
 
 | Module | Fonction | État |
 |---|---|---|
@@ -100,6 +100,7 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Groupes | Discussion de groupe | Fait. Le portail affiche le dernier message et charge la [discussion complète](prochaines-taches.md#mission-51--discussions-des-groupes-à-la-demande) à l’ouverture du groupe. |
 | Groupes | Partage de fichiers et de liens | Fait : 20 liens et 20 fichiers par groupe (PDF, MP3, M4A, 15 Mo au plus) |
 | Groupes | Groupes confidentiels | Fait |
+| Portail | Messages privés entre deux personnes | Fait : entre adultes, avec blocage et signalement. Les administrateurs ne lisent que les messages signalés ([qui lit quoi](roles-et-permissions.md#messages-privés--qui-lit-quoi)). Durée de conservation à décider |
 | Agenda | Comptage simple, sans noms | Fait |
 | Agenda | Sortie sécurisée des enfants | Fait : code remis au parent à l'arrivée, demandé à la sortie. Pas d'étiquette à imprimer |
 | Agenda | Réservation de salles et de matériel | Fait |
@@ -114,11 +115,11 @@ Contrôlé en décembre 2026, avec des données inventées :
 | Général | API pour connecter d'autres outils | Fait en lecture seule : clés d'accès dédiées (Réglages) pour les événements, les cultes et les annonces du site, [sans rien de l'annuaire](roles-et-permissions.md#connecter-un-autre-outil). Écrire depuis un autre outil n'est pas prévu |
 | Général | Connexion à un assistant IA | À faire |
 
-## 3. Un jour (21)
+## 3. Un jour (20)
 
 - **Cultes et chants :** lecteur de répétition, partitions annotables, import depuis PraiseCharts, import depuis SongSelect.
 - **Groupes et accueil :** suivi de la vitalité des groupes, borne d'arrivée sur tablette, préparation de l'arrivée depuis le téléphone, impression d'étiquettes, SMS d'urgence aux parents, capacité des salles et ratio d'encadrement, vérification des antécédents des bénévoles.
-- **Communication et site :** SMS, messages privés, site complet avec son propre domaine, blog.
+- **Communication et site :** SMS, site complet avec son propre domaine, blog.
 - **Prédications :** bibliothèque, diffusion en direct, podcast, notes à compléter, Bible et verset du jour.
 - **Général :** plusieurs sites ou campus.
 

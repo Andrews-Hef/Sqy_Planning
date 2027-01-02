@@ -50,10 +50,17 @@ const ANNOUNCEMENT = {
   tag: 'announcement',
   page: '/portal/news',
 }
+/** Neither the text nor who wrote it: this may show on a locked screen. */
+const PRIVATE_MESSAGE = {
+  title: 'Nouveau message',
+  tag: 'message',
+  page: '/portal/messages',
+}
+const KINDS = { a: ANNOUNCEMENT, m: PRIVATE_MESSAGE }
 
 self.addEventListener('push', (event) => {
   // Same letters as MESSAGE, in apps/api/src/reminders/push.ts. No message: a device known before there were any.
-  const { title, body, tag, page } = event.data?.text() === 'a' ? ANNOUNCEMENT : SERVICE
+  const { title, body, tag, page } = KINDS[event.data?.text()] ?? SERVICE
   event.waitUntil(self.registration.showNotification(title, { body, tag, data: page, icon: '/apple-touch-icon.png', lang: 'fr' }))
 })
 

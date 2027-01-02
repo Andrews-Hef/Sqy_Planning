@@ -26,6 +26,7 @@ import { DonationsAccessCard, PastoralAccessCard } from './PersonalRightCard'
 import { CustomFieldsCard } from './CustomFieldsCard'
 import { ListChoicesCard } from './ListChoicesCard'
 import { PublicPageCard } from './PublicPageCard'
+import { PrivateReportsCard } from './privateReports/PrivateReportsCard'
 
 export function SettingsPage() {
   const { hash } = useLocation()
@@ -55,6 +56,7 @@ export function SettingsPage() {
           </ButtonLink>
         </div>
       </Card>
+      <PrivateReportsCard />
       <ApiKeysCard />
       <JournalCard />
     </div>

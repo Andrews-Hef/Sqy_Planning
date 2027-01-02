@@ -13,6 +13,7 @@ import { useAppStore, usePeopleById } from '../../store/useAppStore'
 import { InactiveNotice } from '../people/InactiveNotice'
 import { staffing } from '../services/planUtils'
 import { AccountRequestsNotice } from '../settings/accountRequests/AccountRequestsNotice'
+import { PrivateReportsNotice } from '../settings/privateReports/PrivateReportsNotice'
 import { MyTasksCard } from '../tasks/MyTasksCard'
 
 export function HomePage() {
@@ -49,6 +50,7 @@ export function HomePage() {
       </div>
 
       {full && <AccountRequestsNotice className="mb-8" />}
+      <PrivateReportsNotice className="mb-8" />
 
       <div className="mb-8 empty:hidden" style={accentStyle(colorOf('calendar'))}>
         <SabbathCard />

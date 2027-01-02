@@ -1,4 +1,5 @@
 import { Injectable, Logger, type OnApplicationBootstrap, type OnApplicationShutdown } from '@nestjs/common'
+import type { Prisma } from '../generated/prisma/client'
 import { PrismaService } from '../prisma/prisma.service'
 import { shownOnPortalWhere } from '../announcements/rules'
 import { pushKeys, wake, type Device, type MessageKind } from './push'
@@ -16,6 +17,8 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
   readonly keys = pushKeys()
   private timer?: NodeJS.Timeout
   private running: Promise<unknown> | null = null
+  /** Notifications of private messages on their way. */
+  private readonly leaving = new Set<Promise<void>>()
 
   constructor(private readonly prisma: PrismaService) {}
 
@@ -32,6 +35,7 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
   async onApplicationShutdown() {
     clearInterval(this.timer)
     await this.running
+    await Promise.all(this.leaving)
   }
 
   /** One failing does not hold back the other. */
@@ -82,6 +86,23 @@ export class RemindersService implements OnApplicationBootstrap, OnApplicationSh
     const devices = await this.prisma.reminderDevice.findMany({ where: { announcements: true }, select: DEVICE })
     await this.deliver(devices, 'announcement')
     return devices.length
+  }
+
+  /** Whether this person has asked, on a device, to be told of private messages. */
+  async wantsMessages(tx: Prisma.TransactionClient, personId: string): Promise<boolean> {
+    return !!this.keys && (await tx.reminderDevice.count({ where: { messages: true, user: { personId } } })) > 0
+  }
+
+  /** « Nouveau message », once the message is saved: whoever sends it does not wait. */
+  notifyMessage(personId: string) {
+    const sending = this.sendMessage(personId)
+      .catch((err: Error) => this.logger.error(`Message non signalé (${(err as { code?: string }).code ?? err.name})`))
+      .finally(() => this.leaving.delete(sending))
+    this.leaving.add(sending)
+  }
+
+  private async sendMessage(personId: string) {
+    await this.deliver(await this.prisma.reminderDevice.findMany({ where: { messages: true, user: { personId } }, select: DEVICE }), 'message')
   }
 
   private async deliver(devices: (Device & { id: string })[], kind: MessageKind) {

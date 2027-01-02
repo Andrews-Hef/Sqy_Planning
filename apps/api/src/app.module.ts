@@ -23,6 +23,7 @@ import { DirectoryModule } from './directory/directory.controller'
 import { PastoralModule } from './pastoral/pastoral.controller'
 import { PathwaysModule } from './pathways/pathways.controller'
 import { PeopleModule } from './people/people.controller'
+import { PrivateMessagesModule } from './private-messages/private-messages.controller'
 import { PrismaModule, PrismaService } from './prisma/prisma.service'
 import { RealtimeModule } from './realtime/realtime.gateway'
 import { RemindersModule } from './reminders/reminders.controller'
@@ -44,7 +45,7 @@ class HealthController {
 }
 
 @Module({
-  imports: [PrismaModule, AuthModule, AccountsModule, AccountRequestsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule, ExternalModule],
+  imports: [PrismaModule, AuthModule, AccountsModule, AccountRequestsModule, AccessRolesModule, RealtimeModule, BootstrapModule, OrganizationModule, PeopleModule, ServicesModule, GroupsModule, CalendarModule, HeadcountsModule, GivingModule, AnnouncementsModule, EventRequestsModule, DepartmentRequestsModule, PrivateMessagesModule, TasksModule, AutomationsModule, DirectoryModule, FilesModule, FormsModule, PastoralModule, PathwaysModule, JournalModule, ListChoicesModule, StatsModule, RemindersModule, ExternalModule],
   controllers: [HealthController],
 })
 export class AppModule {}

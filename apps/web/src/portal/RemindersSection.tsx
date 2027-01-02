@@ -5,12 +5,14 @@ import { ChoiceLine } from '../components/ui/ChoiceLine'
 import { ErrorMessage } from '../components/ui/ErrorMessage'
 import { api } from '../lib/api'
 import { deviceState, subscribeDevice, unsubscribeDevice, type DeviceState } from '../lib/reminders'
+import { useHasMessages } from './messages/useHasMessages'
 
-const NONE: ReminderChoices = { services: false, announcements: false }
+const NONE: ReminderChoices = { services: false, announcements: false, messages: false }
 
 const CHOICES: { key: keyof ReminderChoices; label: string; hint: string }[] = [
   { key: 'services', label: 'Mes services', hint: '2 jours avant, et 5 jours avant si je n’ai pas encore répondu.' },
   { key: 'announcements', label: 'Les nouvelles annonces', hint: 'Le jour où elles paraissent, entre 9 h et 20 h.' },
+  { key: 'messages', label: 'Mes messages privés', hint: 'Dès qu’un message arrive, sans dire de qui. Une seule fois par conversation, tant que je ne l’ai pas ouverte.' },
 ]
 
 /** What this device is told about. Nothing at all while the site has no keys for notifications. */
@@ -20,6 +22,7 @@ export function RemindersSection() {
   const [choices, setChoices] = useState(NONE)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const hasMessages = useHasMessages()
 
   useEffect(() => {
     let cancelled = false
@@ -46,7 +49,7 @@ export function RemindersSection() {
   /** The device is subscribed with the first choice, and forgotten with the last. */
   const apply = async (wanted: ReminderChoices) => {
     const { device } = await deviceState(publicKey)
-    if (!wanted.services && !wanted.announcements) {
+    if (!Object.values(wanted).includes(true)) {
       if (device) await api.reminders.remove(device.endpoint)
       await unsubscribeDevice()
       setChoices(NONE)
@@ -82,7 +85,7 @@ export function RemindersSection() {
         {(state === 'on' || state === 'off') && (
           <fieldset disabled={busy} className="space-y-3">
             <legend className="mb-3 text-ink-soft">Me prévenir sur cet appareil. La notification ne donne aucun détail : tout est dans Rassemble.</legend>
-            {CHOICES.map(({ key, label, hint }) => (
+            {CHOICES.filter(({ key }) => key !== 'messages' || hasMessages).map(({ key, label, hint }) => (
               <ChoiceLine key={key} label={label} hint={hint} checked={choices[key]} onChange={(on) => void choose(key, on)} />
             ))}
           </fieldset>

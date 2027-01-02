@@ -1,5 +1,5 @@
 /**
- * Notifications sur un appareil (Web Push). Le message est une seule lettre, chiffrée : service ou annonce. Google,
+ * Notifications sur un appareil (Web Push). Le message est une seule lettre, chiffrée : service, annonce ou message privé. Google,
  * Apple ou Mozilla apprennent seulement qu'un appareil est à réveiller. Les textes, les mêmes pour tous, sont dans
  * apps/web/public/sw.js. Signed request: VAPID, RFC 8292. Encryption: RFC 8291.
  */
@@ -53,7 +53,7 @@ export function authorization({ publicKey, privateKey, contact }: PushKeys, addr
 }
 
 /** One letter each, so that the length says nothing. Read by sw.js. */
-export const MESSAGE = { service: 's', announcement: 'a' } as const
+export const MESSAGE = { service: 's', announcement: 'a', message: 'm' } as const
 export type MessageKind = keyof typeof MESSAGE
 
 /** `p256dh` and `auth`: null on a device known before messages had a content. */

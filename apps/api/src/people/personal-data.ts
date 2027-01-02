@@ -120,6 +120,9 @@ export const PERSONAL_DATA_SELECT = {
   },
 } as const satisfies Prisma.PersonSelect
 
+/** Relations never read with the others: the text of a private message is not even read for an admin. See the functions below. */
+export const READ_APART = ['privateFirst', 'privateSecond', 'privateMessages', 'reportsAbout', 'reportsMade'] as const satisfies (keyof Prisma.PersonInclude)[]
+
 export type PersonalDataRow = Prisma.PersonGetPayload<{ select: typeof PERSONAL_DATA_SELECT }>
 
 /** Lines of the journal written by the person. `objectId` is never read: it may point to someone else. */
@@ -148,6 +151,31 @@ export const requestData = (r: RequestDataRow) => ({
 export const requestsHidden = (count: number) => ({
   nombre: count,
   precision: count ? 'Leur contenu est privé et ne figure pas dans ce fichier : la personne le trouve dans son propre fichier de données.' : 'Aucune demande envoyée à un département.',
+})
+
+export const PRIVATE_HIDDEN = 'Ces messages sont privés : leur texte ne figure jamais dans un fichier demandé par un administrateur. La personne trouve ceux qu’elle a écrits dans son propre fichier de données.'
+export const PRIVATE_RECEIVED = 'Les messages reçus appartiennent aussi à la personne qui les a écrits : ils se lisent dans l’application, à la page Messages. Un message signalé est gardé à part, et seuls les super-administrateurs le lisent.'
+
+/** For an admin: how many there are, never what they say nor with whom. */
+export const privateHidden = (sent: number, received: number) => ({ envoyes: sent, recus: received, precision: PRIVATE_HIDDEN })
+
+export const PRIVATE_SELECT = {
+  text: true, sentAt: true,
+  conversation: { select: { first: { select: { id: true, firstName: true, lastName: true } }, second: { select: { id: true, firstName: true, lastName: true } } } },
+} as const satisfies Prisma.PrivateMessageSelect
+export const PRIVATE_REPORT_SELECT = { createdAt: true, reason: true } as const satisfies Prisma.PrivateMessageReportSelect
+
+type PrivateRow = Prisma.PrivateMessageGetPayload<{ select: typeof PRIVATE_SELECT }>
+
+/** For the person: what they wrote, to whom, and what they reported. */
+export const privateData = (personId: string, sent: PrivateRow[], received: number, reports: Prisma.PrivateMessageReportGetPayload<{ select: typeof PRIVATE_REPORT_SELECT }>[]) => ({
+  envoyes: sent.map(({ text, sentAt, conversation: { first, second } }) => {
+    const to = first.id === personId ? second : first
+    return { a: `${to.firstName} ${to.lastName}`.trim(), envoyeLe: instant(sentAt), texte: text }
+  }),
+  recus: received,
+  signalements: reports.map((r) => ({ signaleLe: instant(r.createdAt), motif: r.reason })),
+  precision: PRIVATE_RECEIVED,
 })
 
 /** What a custom field or a question of a form holds. */

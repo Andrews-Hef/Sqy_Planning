@@ -7,10 +7,11 @@
 import 'reflect-metadata'
 import { randomUUID } from 'node:crypto'
 import type { GroupMessage } from '@rassemble/shared'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { PERMISSIONS } from '../access-roles/rules'
 import type { Prisma } from '../generated/prisma/client'
 import { adminAudience, allocationAudience, checkInAudience, messageAudience } from '../realtime/audience'
+import { RealtimeGateway } from '../realtime/realtime.gateway'
 import { startApi } from './live-api'
 
 const url = process.env.TEST_DATABASE_URL
@@ -106,6 +107,17 @@ describe.skipIf(!url)('destinataires du temps réel, vraie base', () => {
     await api.prisma.organization.update({ where: { id: 1 }, data: church })
     expect(changed).toEqual(['admin'])
     expect(await told(adminAudience(undefined))).toEqual(changed)
+  })
+
+  it('message privé : les deux personnes, et personne d’autre', async () => {
+    const [from, to] = [accounts.get('du groupe')!, accounts.get('arrivé')!]
+    await api.callAs(to.token, 'PUT', '/directory/me', { listed: true, showPhone: false, showEmail: false, showCity: false, showBirthday: false })
+    const invalidate = vi.spyOn(RealtimeGateway.prototype, 'invalidate')
+    const changed = await changedBy(['/bootstrap', '/private-messages'], () => api.callAs(from.token, 'POST', '/private-messages', { id: randomUUID(), personId: to.personId, text: 'Bonjour' }))
+    const audience = invalidate.mock.calls.at(-1)?.[1]
+    invalidate.mockRestore()
+    expect(changed).toEqual(['arrivé', 'du groupe'])
+    expect(await told(audience!)).toEqual(changed)
   })
 
   it('message : les membres du groupe et les admins', async () => {

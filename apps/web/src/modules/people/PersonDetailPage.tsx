@@ -77,7 +77,7 @@ export function PersonDetailPage() {
 
   const remove = () => {
     if (!canRemove) return
-    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations et ses inscriptions aux événements seront retirées, et ses demandes aux départements supprimées, comme ses éventuelles notes de suivi pastoral. Ses éventuels dons resteront, sans son nom.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
+    if (confirm(`Supprimer ${fullName(person)} de l’annuaire ? Ses affectations et ses inscriptions aux événements seront retirées, et ses demandes aux départements supprimées, comme ses éventuelles notes de suivi pastoral et ses éventuelles conversations privées, aussi pour l’autre personne. Ses éventuels dons resteront, sans son nom.${personRemovalNotice(useAppStore.getState(), person.id)}`)) {
       removePerson(person.id)
       navigate('/people')
     }

@@ -12,14 +12,15 @@ import { useViewing } from '../../store/useViewAsStore'
 import { ChangePasswordModal } from '../../auth/ChangePasswordModal'
 import { Avatar } from '../ui/Avatar'
 
-export function Logo() {
+/** `compact`: the sign alone on the narrowest screens, to leave room for what is beside it. */
+export function Logo({ compact = false }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       {/* The logo keeps its colour in every category */}
       <span aria-hidden style={accentStyle(BRAND)} className="grid size-8 place-items-center rounded-xl accent-fill shadow-clay-color">
         <span className="grid h-5.5 w-4.5 place-items-center rounded-md bg-white text-sm font-extrabold text-brand">R</span>
       </span>
-      <span className="text-lg font-bold tracking-tight text-ink">Rassemble</span>
+      <span className={cn('text-lg font-bold tracking-tight text-ink', compact && 'max-[25rem]:sr-only')}>Rassemble</span>
     </div>
   )
 }

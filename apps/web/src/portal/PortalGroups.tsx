@@ -20,6 +20,7 @@ import { bySentAt, groupsToDiscover, leaveWarning } from '../modules/groups/grou
 import { useCanManageGroup } from '../modules/groups/useCanManageGroup'
 import { useAppStore, usePeopleById } from '../store/useAppStore'
 import { JoinGroup } from './JoinGroup'
+import { GroupMembersButton } from './messages/GroupMembersButton'
 
 export function PortalGroups() {
   const me = useAppStore((s) => s.currentUserId)
@@ -130,6 +131,7 @@ export function PortalGroup() {
         </div>
         {isMember && (
           <div className="mt-4 flex flex-wrap gap-2">
+            <GroupMembersButton members={members} />
             {group.access === 'confidential' && canManage && <AddMembersButton group={group} />}
             <Button size="sm" variant="danger" onClick={leave}>
               <LogOut className="size-4" /> Quitter le groupe

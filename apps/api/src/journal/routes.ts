@@ -135,6 +135,13 @@ export const NOT_JOURNALED: Record<string, string> = {
   'department-requests': 'demande privée',
   'department-requests/withdraw': 'retrait d’une demande privée',
   'department-requests/parts/decision': 'échange privé avec un département',
+  // Nothing of a private message, not even that one was sent. Who handled a report is kept on the report.
+  'private-messages': 'message privé',
+  'private-messages/read': 'lecture d’une conversation privée',
+  'private-messages/block': 'blocage entre deux personnes : privé',
+  'private-messages/messages': 'suppression de son propre message privé',
+  'private-messages/messages/report': 'signalement d’un message privé : lu seulement dans la liste des signalements',
+  'private-messages/reports/handle': 'signalement traité : la date et le nom sont gardés sur le signalement',
   'account-requests': 'demande d’une personne sans compte : elle figure dans la liste à valider',
   'accounts/view-as': 'ligne écrite par la route elle-même, avant de donner l’accès',
   'auth/login': 'connexion',
@@ -151,6 +158,7 @@ export const NOT_JOURNALED: Record<string, string> = {
 /** What a line is about, in French, for the file of a person's data. Same words as the journal screen (no code is shared between the two). */
 export const TYPE_LABEL: Record<JournalType, string> = {
   departmentRequest: 'Demande à un département',
+  privateMessage: 'Message privé',
   requestSettings: 'Circuits de validation',
   accessRole: 'Rôle délégué',
   account: 'Compte',

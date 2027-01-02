@@ -49,17 +49,18 @@ export function ButtonLink({
   variant = 'primary',
   className,
   children,
+  'aria-label': label,
   ...target
-}: { variant?: Variant; className?: string; children: ReactNode } & ({ to: string } | { href: string })) {
+}: { variant?: Variant; className?: string; children: ReactNode; 'aria-label'?: string } & ({ to: string } | { href: string })) {
   const classes = cn(base, variants[variant], sizes.md, 'h-auto min-h-11 py-2.5', className)
   if ('to' in target)
     return (
-      <Link to={target.to} className={classes}>
+      <Link to={target.to} aria-label={label} className={classes}>
         {children}
       </Link>
     )
   return (
-    <a href={target.href} target="_blank" rel="noopener noreferrer" className={classes}>
+    <a href={target.href} target="_blank" rel="noopener noreferrer" aria-label={label} className={classes}>
       {children} <ExternalLink className="size-4 shrink-0" aria-hidden />
       <span className="sr-only">(nouvel onglet)</span>
     </a>

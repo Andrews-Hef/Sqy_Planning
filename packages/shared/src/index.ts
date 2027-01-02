@@ -578,6 +578,70 @@ export interface GroupMessage {
   sentAt: string // ISO datetime
 }
 
+/** One message between two people, as one of them reads it. */
+export interface PrivateMessage {
+  id: string
+  /** Written by the one who reads. */
+  mine: boolean
+  /** null: deleted by its author. */
+  text: string | null
+  sentAt: string // ISO datetime
+  /** Received, and already reported by the one who reads. The author is never told. */
+  reported?: boolean
+}
+
+/** A private conversation, as one of its two participants reads it. Nobody else ever does. */
+export interface PrivateConversation {
+  id: string
+  /** The other participant. */
+  personId: string
+  lastMessage: PrivateMessage
+  unread: number
+  /** The one who reads has blocked the other. Being blocked is never said. */
+  blocked: boolean
+  /** false, without saying why: blocked, account removed… */
+  canWrite: boolean
+}
+
+export interface PrivateMessagePage {
+  /** Oldest first. */
+  messages: PrivateMessage[]
+  /** Older ones remain: ask again before the first of these. */
+  more: boolean
+}
+
+/** To a person: the conversation starts with its first message. */
+export interface NewPrivateMessage {
+  personId: string
+  text: string
+}
+
+export interface SentPrivateMessage {
+  conversation: PrivateConversation
+  message: PrivateMessage
+}
+
+/** `read`: false when no super-admin but the author of the message can read this report for now. */
+export interface PrivateReportReceipt {
+  read: boolean
+}
+
+/** One reported message, copied when it was reported, never the rest of the conversation. Super-admins only, but its author. */
+export interface PrivateMessageReport {
+  id: string
+  authorId: string
+  /** null: that fiche was deleted since. */
+  reporterId: string | null
+  text: string
+  sentAt: string // ISO datetime
+  /** Empty when the person gave none. */
+  reason: string
+  createdAt: string // ISO datetime
+  handledAt: string | null // ISO datetime
+  /** Fiche of the super-admin who handled it; null when their account was removed. */
+  handledBy: string | null
+}
+
 /** Admins only. */
 export interface MessageCount {
   groupId: string
@@ -972,6 +1036,8 @@ export interface ReminderSettings {
 export interface ReminderChoices {
   services: boolean
   announcements: boolean
+  /** A private message has arrived: neither its text nor who wrote it. */
+  messages: boolean
 }
 
 /** A device, as its browser describes it. The keys encrypt what is sent to it. */
@@ -1192,6 +1258,10 @@ export interface BootstrapData {
   accountRequestSettings?: AccountRequestSettings
   /** Admins only: the access keys given to other tools. */
   apiKeys?: ApiKey[]
+  /** Number of private messages not read yet, and nothing else about them. Absent: this account does not have them (minor, « Voir comme »). */
+  privateUnread?: number
+  /** Super-admins only: reported messages not handled yet, without those they wrote themselves. */
+  privateReports?: number
 }
 
 /**
@@ -1340,6 +1410,7 @@ export type JournalAction = 'create' | 'update' | 'delete' | 'export'
 /** What a journal line is about. The API maps each route to one of these; the web app gives them a French label. */
 export type JournalType =
   | 'departmentRequest'
+  | 'privateMessage'
   | 'requestSettings'
   | 'accessRole'
   | 'account'

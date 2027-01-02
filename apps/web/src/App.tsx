@@ -7,6 +7,7 @@ import { InvitationPage } from './auth/InvitationPage'
 import { LoginPage } from './auth/LoginPage'
 import { SignUpPage } from './auth/SignUpPage'
 import { LivePage } from './modules/services/LivePage'
+import { PortalMessages } from './portal/messages/PortalMessages'
 import { PortalForm } from './portal/PortalForm'
 import { PortalDirectory } from './portal/PortalDirectory'
 import { PortalGive } from './portal/PortalGive'
@@ -65,6 +66,7 @@ export default function App() {
           <Route path="groups" element={<PortalGroups />} />
           <Route path="groups/:groupId" element={<PortalGroup />} />
           <Route path="directory" element={<PortalDirectory />} />
+          <Route path="messages/:personId?" element={<PortalMessages />} />
           <Route path="give" element={<PortalGive />} />
           <Route path="forms/:formId" element={<PortalForm />} />
           <Route path="requests" element={<RequestDeskPage />} />

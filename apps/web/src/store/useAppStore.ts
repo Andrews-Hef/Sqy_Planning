@@ -10,6 +10,7 @@ import { groupsActions, type GroupsActions } from './groups'
 import { loadActions, type LoadActions } from './load'
 import { pastoralActions, type PastoralActions } from './pastoral'
 import { peopleActions, type PeopleActions } from './people'
+import { privateMessagesActions, type PrivateMessagesActions } from './privateMessages'
 import { servicesActions, type ServicesActions } from './services'
 import { settingsActions, type SettingsActions } from './settings'
 import { songsActions, type SongsActions } from './songs'
@@ -19,7 +20,7 @@ import { EMPTY, type State } from './state'
 export type { EventInput } from './calendar'
 
 /** An interface: TypeScript then refuses two domains whose actions share a name with different types. */
-interface Actions extends LoadActions, DepartmentRequestActions, SettingsActions, PeopleActions, PastoralActions, FollowUpActions, FormsActions, ServicesActions, SongsActions, GroupsActions, CalendarActions, GivingActions, AnnouncementsActions {}
+interface Actions extends LoadActions, DepartmentRequestActions, PrivateMessagesActions, SettingsActions, PeopleActions, PastoralActions, FollowUpActions, FormsActions, ServicesActions, SongsActions, GroupsActions, CalendarActions, GivingActions, AnnouncementsActions {}
 
 export type AppState = State & Actions
 
@@ -33,6 +34,7 @@ export const useAppStore = create<AppState>()((set, get) => {
     history: {},
     ...loadActions(tools),
     ...departmentRequestActions(tools),
+    ...privateMessagesActions(tools),
     ...settingsActions(tools),
     ...peopleActions(tools),
     ...pastoralActions(tools),

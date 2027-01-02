@@ -11,6 +11,7 @@ import { useAppStore } from '../store/useAppStore'
 import { AgendaItemCard } from './AgendaItemCard'
 import { newsItems } from './news'
 import { NewsCard } from './NewsCard'
+import { MessagesLink } from './messages/MessagesLink'
 import { MyDataCard } from './MyDataCard'
 import { OpenForms } from './OpenForms'
 import { ScheduleCard } from './ScheduleCard'
@@ -86,6 +87,7 @@ export function PortalHome() {
         <LinkCard to="/portal/requests" title="Faire une demande" heading>
           Contacter un département, suivre mes demandes et lire les réponses.
         </LinkCard>
+        <MessagesLink />
         <AccentZone color={colorOf('people')}>
           <LinkCard to="/portal/directory" title="Annuaire des membres" heading>
             Retrouver quelqu’un, et choisir si vous y figurez.

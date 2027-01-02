@@ -64,6 +64,8 @@ import { OrganizationModule, OrganizationService } from '../organization/organiz
 import { toPublicPageSettings } from '../organization/public-page.controller'
 import { loadCustomData } from '../people/custom-values'
 import { listChoices } from '../list-choices/choices'
+import { isMinor } from '../directory/rules'
+import { countUnread, reportsFor } from '../private-messages/private-messages.service'
 import { PrismaService } from '../prisma/prisma.service'
 import { isInTeam, isOffered, lastServed, PLANS_ORDER, plansSince, plansWhere, songsWhere, TYPES_ORDER } from '../services/rules'
 import { HistoryController } from './history.controller'
@@ -214,6 +216,9 @@ export class BootstrapService {
       const team = teamById.get(teamId)
       return plan && team && isOffered({ position, plan, team }) && (planning || (me && isInTeam(me, team)))
     })
+    // Never a text, nor with whom. Nothing at all for a minor, nor for a super-admin who looks through this account.
+    const privateUnread = me && !user.viewedBy && !isMinor(me.birthdate, today()) ? await countUnread(this.prisma, me.id) : undefined
+    const privateReports = admin && !user.viewedBy ? (await this.prisma.privateMessageReport.findMany({ where: { ...reportsFor(user), handledAt: null }, select: { id: true } })).length : undefined
     return {
       currentUserId: user.personId,
       ...(accessRoles && { accessRoles: accessRoles.map(toAccessRole) }),
@@ -274,6 +279,8 @@ export class BootstrapService {
       ...(followUps && { pathwayFollowUps: followUps.map(toFollowUp) }),
       ...(custom && { customFields: custom.fields, customValues: custom.values }),
       ...(publicPage && { publicPage: toPublicPageSettings(publicPage[0]) }),
+      ...(privateUnread !== undefined && { privateUnread }),
+      ...(privateReports !== undefined && { privateReports }),
     }
   }
 }
